@@ -24,8 +24,9 @@ export async function FaqsSection({ id, index }: LandingSectionProps) {
   return (
     <WebSection id={id}>
       {/* Real gutters (the container's default 8px put the answers against the screen edge on
-          tablets) and room above, so the FAQ doesn't butt against the CTA section. */}
-      <WebSection.Container className="max-w-6xl px-5 pt-12 pb-24 tablet:px-10 tablet:pt-16">
+          tablets) and room above, so the FAQ doesn't butt against the CTA section. Same width as the
+          "first 15 minutes" section. */}
+      <WebSection.Container className="max-w-(--breakpoint-desktop) px-5 pt-12 pb-24 tablet:px-10 tablet:pt-16 laptop:px-12">
         <FaqsContent
           ids={LANDING_FAQ_IDS}
           variant="editorial"

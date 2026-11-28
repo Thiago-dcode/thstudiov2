@@ -3,6 +3,7 @@
 import { cn } from "@repo/ui/lib/utils";
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import {
+  SECTION_WIDTH_CLASS,
   STEP_BODY_CLASS,
   StepDescription,
   StepNumber,
@@ -70,7 +71,7 @@ export function FirstMinutesScrubber({ steps }: StepsProps) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 tablet:gap-16">
+    <div className={`${SECTION_WIDTH_CLASS} flex flex-col gap-8 tablet:gap-16`}>
       {/* Inset so the time labels centred over the first and last dots stay inside the column. */}
       <div className="px-5 tablet:px-8">
         <div className="relative mb-2 h-4 tablet:mb-3">

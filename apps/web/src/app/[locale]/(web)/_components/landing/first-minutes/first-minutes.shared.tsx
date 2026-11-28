@@ -91,5 +91,9 @@ export const TIME_CLASS =
 /** Body copy under a step title. */
 export const STEP_BODY_CLASS = "text-base! leading-relaxed text-text-muted";
 
+/** The section's width cap: header and every design share it, so they stay on one column. */
+export const SECTION_WIDTH_CLASS =
+  "mx-auto w-full max-w-(--breakpoint-desktop)";
+
 /** Hooks a step into the section's scroll-linked fade (see `FirstMinutesSection`). */
 export const STEP_FADE_CLASS = "first-minutes-step";

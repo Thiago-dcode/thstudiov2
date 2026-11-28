@@ -1,5 +1,6 @@
 import { editorialHeadlineClass } from "@repo/ui/components/custom/editorial";
 import {
+  SECTION_WIDTH_CLASS,
   STEP_BODY_CLASS,
   STEP_FADE_CLASS,
   StepDescription,
@@ -16,7 +17,9 @@ import {
  */
 export function FirstMinutesIndex({ steps }: StepsProps) {
   return (
-    <ol className="mx-auto flex w-full max-w-6xl flex-col border-b border-border">
+    <ol
+      className={`${SECTION_WIDTH_CLASS} flex flex-col border-b border-border`}
+    >
       {steps.map((step, stepIndex) => (
         <li
           key={step.time}
