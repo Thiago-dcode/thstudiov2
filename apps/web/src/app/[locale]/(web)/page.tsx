@@ -11,10 +11,19 @@ import { CtaSection } from "./_components/landing/cta-section";
 import { FaqsSection } from "./_components/landing/faqs-section";
 import { FeaturedArtistsSection } from "./_components/landing/featured-artists-section";
 import { FeaturedPortfolioSection } from "./_components/landing/featured-portfolio-section";
-import { FirstMinutesSection } from "./_components/landing/first-minutes-section";
+import {
+  type FirstMinutesDesign,
+  FirstMinutesSection,
+} from "./_components/landing/first-minutes/first-minutes-section";
 import { HeroSection } from "./_components/landing/hero/hero-section";
 import { ValuePillarsSection } from "./_components/landing/value-pillars-section";
 import type { LandingSectionProps } from "./_components/landing/web-section";
+
+/**
+ * Which design "Your first 15 minutes" uses: 1 zigzag, 2 timeline, 3 index, 4 scrubber. Change it
+ * and reload to compare; see `first-minutes-section.tsx`.
+ */
+const FIRST_MINUTES_DESIGN: FirstMinutesDesign = 4;
 
 /**
  * The homepage, top to bottom. Each section gets its own anchor id and the next one's, so the
@@ -26,7 +35,12 @@ const SECTIONS: {
   Component: ComponentType<LandingSectionProps>;
 }[] = [
   { id: "home-hero-section", Component: HeroSection },
-  { id: "first-15-minutes", Component: FirstMinutesSection },
+  {
+    id: "first-15-minutes",
+    Component: (props) => (
+      <FirstMinutesSection {...props} design={FIRST_MINUTES_DESIGN} />
+    ),
+  },
   { id: "value-pillars", Component: ValuePillarsSection },
   { id: "featured-portfolio", Component: FeaturedPortfolioSection },
   { id: "featured-artists", Component: FeaturedArtistsSection },

@@ -40,14 +40,12 @@ type ListSection = {
 };
 
 /**
- * Stacked layout: an accordion on small phones, editorial sections from 640px up. `mobileOnly`
- * renders just the accordion, for layouts that bring their own view from 640px up (tabs).
+ * Stacked layout: an accordion on small phones, editorial sections from 640px up.
  */
 export const ArtistSectionsListView = async ({
   sections,
   username,
-  mobileOnly = false,
-}: ArtistSectionsViewProps & { mobileOnly?: boolean }) => {
+}: ArtistSectionsViewProps) => {
   const t = await getTranslations("artists.sections");
   const portfolios = sections.portfolios.data ?? [];
   const collections = sections.collections.data ?? [];
@@ -169,35 +167,31 @@ export const ArtistSectionsListView = async ({
       </Accordion>
 
       {/* Desktop: regular sections */}
-      {!mobileOnly && (
-        <div className="hidden phone-lg:block tablet:space-y-40">
-          {list.map((section) => (
-            <section key={section.value}>
-              {/* Editorial opening: a hairline and the section title. h2: these are the top-level
+      <div className="hidden phone-lg:block tablet:space-y-40">
+        {list.map((section) => (
+          <section key={section.value}>
+            {/* Editorial opening: a hairline and the section title. h2: these are the top-level
                 sections of the artist profile, whose only other heading is the identity h1. */}
-              <div className="mb-8 flex items-end justify-between gap-6 border-t border-border pt-6 tablet:mb-12">
-                <h2 className={editorialHeadlineClass("sub")}>
-                  {section.label}
-                </h2>
-                {section.viewAll && (
-                  <Link
-                    href={section.viewAll.href}
-                    aria-label={section.viewAll.ariaLabel}
-                    className="group inline-flex min-h-11 items-center gap-1.5 text-xs uppercase tracking-[0.24em] text-text-muted transition-colors duration-300 hover:text-text"
-                  >
-                    <span className="hidden phone:inline">{t("viewAll")}</span>
-                    <ArrowRight
-                      className="size-3 transition-transform duration-300 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                )}
-              </div>
-              <div className={SECTION_GRID_CLASS}>{section.desktop}</div>
-            </section>
-          ))}
-        </div>
-      )}
+            <div className="mb-8 flex items-end justify-between gap-6 border-t border-border pt-6 tablet:mb-12">
+              <h2 className={editorialHeadlineClass("sub")}>{section.label}</h2>
+              {section.viewAll && (
+                <Link
+                  href={section.viewAll.href}
+                  aria-label={section.viewAll.ariaLabel}
+                  className="group inline-flex min-h-11 items-center gap-1.5 text-xs uppercase tracking-[0.24em] text-text-muted transition-colors duration-300 hover:text-text"
+                >
+                  <span className="hidden phone:inline">{t("viewAll")}</span>
+                  <ArrowRight
+                    className="size-3 transition-transform duration-300 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </Link>
+              )}
+            </div>
+            <div className={SECTION_GRID_CLASS}>{section.desktop}</div>
+          </section>
+        ))}
+      </div>
     </>
   );
 };
