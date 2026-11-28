@@ -1,4 +1,5 @@
 import {
+  SECTION_WIDTH_CLASS,
   STEP_BODY_CLASS,
   STEP_FADE_CLASS,
   StepDescription,
@@ -66,7 +67,7 @@ export function FirstMinutesZigzag({ steps }: StepsProps) {
               key={step.time}
               // Text-left steps nudge right and mirrored ones left, so the pairs zigzag. Uses
               // `left` (not translate) because the fade-in animation owns transform.
-              className={`${STEP_FADE_CLASS} relative mx-auto flex w-full max-w-6xl flex-row items-start ${flip ? "flex-row-reverse tablet:-left-4 laptop:-left-10 desktop:-left-16" : "tablet:left-4 laptop:left-10 desktop:left-16"}`}
+              className={`${STEP_FADE_CLASS} relative ${SECTION_WIDTH_CLASS} flex flex-row items-start ${flip ? "flex-row-reverse tablet:-left-4 laptop:-left-10 desktop:-left-16" : "tablet:left-4 laptop:left-10 desktop:left-16"}`}
             >
               <div
                 className={`flex w-[45%] flex-none flex-col gap-3 ${flip ? "text-right" : ""}`}

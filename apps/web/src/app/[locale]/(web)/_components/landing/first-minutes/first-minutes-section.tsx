@@ -5,7 +5,11 @@ import {
   type LandingSectionProps,
   WebSection,
 } from "../web-section";
-import type { Step, StepsProps } from "./first-minutes.shared";
+import {
+  SECTION_WIDTH_CLASS,
+  type Step,
+  type StepsProps,
+} from "./first-minutes.shared";
 import { FirstMinutesIndex } from "./first-minutes-index";
 import { FirstMinutesScrubber } from "./first-minutes-scrubber";
 import { FirstMinutesTimeline } from "./first-minutes-timeline";
@@ -38,9 +42,9 @@ export async function FirstMinutesSection({
 
   return (
     <WebSection id={id} className="overflow-hidden">
-      <WebSection.Container className="flex flex-col gap-16 px-5 py-20 tablet:px-10 tablet:py-28 laptop:gap-24">
+      <WebSection.Container className="flex flex-col gap-16 px-5 py-20 tablet:px-10 tablet:py-28 laptop:gap-24 laptop:px-12">
         <WebSection.EditorialHeader
-          className="mx-auto w-full max-w-6xl"
+          className={SECTION_WIDTH_CLASS}
           label={t("badge")}
           qualifier={index ? editorialNumber(index) : undefined}
           title={`${t("title")}`}

@@ -7,7 +7,10 @@ import { routing } from "@/i18n/routing";
 import { isDirectoryOpen } from "@/lib/directory-visibility";
 import { buildHomeJsonLd, JsonLd } from "@/lib/seo/json-ld";
 import { buildStaticPageMetadata } from "@/lib/seo/static-metadata";
-import { CtaSection } from "./_components/landing/cta-section";
+import {
+  type CtaDesign,
+  CtaSection,
+} from "./_components/landing/cta/cta-section";
 import { FaqsSection } from "./_components/landing/faqs-section";
 import { FeaturedArtistsSection } from "./_components/landing/featured-artists-section";
 import { FeaturedPortfolioSection } from "./_components/landing/featured-portfolio-section";
@@ -24,6 +27,12 @@ import type { LandingSectionProps } from "./_components/landing/web-section";
  * and reload to compare; see `first-minutes-section.tsx`.
  */
 const FIRST_MINUTES_DESIGN: FirstMinutesDesign = 4;
+
+/**
+ * Which design the closing CTA uses: 1 centred, 2 split, 3 poster. Change it and reload to
+ * compare; see `cta/cta-section.tsx`.
+ */
+const CTA_DESIGN: CtaDesign = 3;
 
 /**
  * The homepage, top to bottom. Each section gets its own anchor id and the next one's, so the
@@ -44,7 +53,10 @@ const SECTIONS: {
   { id: "value-pillars", Component: ValuePillarsSection },
   { id: "featured-portfolio", Component: FeaturedPortfolioSection },
   { id: "featured-artists", Component: FeaturedArtistsSection },
-  { id: "landing-cta-section", Component: CtaSection },
+  {
+    id: "landing-cta-section",
+    Component: (props) => <CtaSection {...props} design={CTA_DESIGN} />,
+  },
   { id: "landing-faqs", Component: FaqsSection },
 ];
 

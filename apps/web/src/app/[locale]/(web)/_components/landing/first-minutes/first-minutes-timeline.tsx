@@ -1,4 +1,5 @@
 import {
+  SECTION_WIDTH_CLASS,
   STEP_BODY_CLASS,
   STEP_FADE_CLASS,
   StepDescription,
@@ -15,7 +16,9 @@ import {
  */
 export function FirstMinutesTimeline({ steps }: StepsProps) {
   return (
-    <ol className="mx-auto grid w-full max-w-6xl grid-cols-1 tablet:grid-cols-2 tablet:gap-x-10 tablet:gap-y-16 laptop:grid-cols-4 laptop:gap-x-8">
+    <ol
+      className={`${SECTION_WIDTH_CLASS} grid grid-cols-1 tablet:grid-cols-2 tablet:gap-x-10 tablet:gap-y-16 laptop:grid-cols-4 laptop:gap-x-8`}
+    >
       {steps.map((step, stepIndex) => (
         <li
           key={step.time}
