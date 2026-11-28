@@ -32,7 +32,7 @@ const CardGridSkeleton = ({
 const TAB_KEYS = ["t1", "t2", "t3"];
 const TAB_CARD_KEYS = ["c1", "c2", "c3", "c4", "c5"];
 
-/** Mirrors `ArtistSectionsTabsView` (640px up): a hairline tab bar, then the first tab's grid. */
+/** Mirrors `ArtistSectionsTabsView`: a hairline tab bar, then the first tab's grid. */
 const TabsSkeleton = ({ className }: { className?: string }) => (
   <div
     className={cn(
@@ -41,10 +41,10 @@ const TabsSkeleton = ({ className }: { className?: string }) => (
     )}
     aria-hidden="true"
   >
-    <div className="mb-10 flex gap-8 border-b border-border tablet:mb-14 tablet:gap-12">
+    <div className="mb-8 flex gap-5 border-b border-border phone-lg:mb-10 phone-lg:gap-8 tablet:mb-14 tablet:gap-12">
       {TAB_KEYS.map((key, index) => (
         <div key={key} className="relative flex min-h-11 items-center py-4">
-          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-3 w-16 phone-lg:w-20" />
           {index === 0 && (
             <span className="absolute inset-x-0 -bottom-px h-px bg-border-em" />
           )}
@@ -72,16 +72,7 @@ export const ArtistSectionsSkeleton = ({
   sectionStyle = "list",
 }: {
   sectionStyle?: "tab" | "list";
-}) =>
-  sectionStyle === "tab" ? (
-    // Same split as the tab layout: the list's sections on phones, tabs from 640px up.
-    <>
-      <ListSkeleton className="phone-lg:hidden" />
-      <TabsSkeleton className="hidden phone-lg:block" />
-    </>
-  ) : (
-    <ListSkeleton />
-  );
+}) => (sectionStyle === "tab" ? <TabsSkeleton /> : <ListSkeleton />);
 
 const ListSkeleton = ({ className }: { className?: string }) => (
   <div

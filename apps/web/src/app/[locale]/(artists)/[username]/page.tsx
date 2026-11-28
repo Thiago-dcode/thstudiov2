@@ -5,6 +5,7 @@ import {
   EditorialRule,
   editorialHeadlineClass,
 } from "@repo/ui/components/custom/editorial";
+import { cn } from "@repo/ui/lib/utils";
 import { Globe, Mail, MapPin, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -142,7 +143,7 @@ const ArtistHomePage = async ({ params, searchParams }: Props) => {
 
       {/* Hero Banner — full-bleed up to desktop */}
       <section className="relative w-full" aria-label={t("bannerRegion")}>
-        <div className="relative h-[30vh] w-full tablet:h-[38vh] laptop:h-[42vh] desktop:h-[46vh]">
+        <div className="relative h-[22vh] w-full phone-lg:h-[30vh] tablet:h-[38vh] laptop:h-[42vh] desktop:h-[46vh]">
           <Image
             alt={t("bannerAlt", { name: heading })}
             src={profile.banner || fallbackBanner}
@@ -157,7 +158,7 @@ const ArtistHomePage = async ({ params, searchParams }: Props) => {
 
         {/* Avatar — anchored at banner bottom */}
         <div className="absolute bottom-0 left-1/2 z-10 -translate-x-1/2 translate-y-1/2">
-          <div className="relative size-32 overflow-hidden bg-fg shadow-2xl ring-[5px] ring-bg tablet:size-36 laptop:size-40 rounded-full!">
+          <div className="relative size-24 overflow-hidden bg-fg shadow-2xl ring-4 ring-bg phone-lg:size-32 phone-lg:ring-[5px] tablet:size-36 laptop:size-40 rounded-full!">
             {profile.avatar ? (
               <Image
                 src={profile.avatar}
@@ -178,23 +179,31 @@ const ArtistHomePage = async ({ params, searchParams }: Props) => {
       </section>
 
       {/* Profile identity */}
-      <section className="mx-auto flex w-full max-w-3xl flex-col items-center gap-7 px-5 pt-24 pb-14 text-center tablet:pt-28">
+      <section className="mx-auto flex w-full max-w-3xl flex-col items-center gap-5 px-5 pt-20 pb-8 text-center phone-lg:gap-7 phone-lg:pt-24 phone-lg:pb-14 tablet:pt-28">
         {/* Editorial order: metadata label (profession), the name large, then quiet details. */}
-        <div className="flex flex-col items-center gap-5">
-          {profession && <EditorialLabel>{profession}</EditorialLabel>}
-          <h1 className={`text-balance ${editorialHeadlineClass("page")}`}>
+        <div className="flex flex-col items-center gap-3 phone-lg:gap-5">
+          {profession && (
+            <EditorialLabel className="text-[0.625rem]! tracking-[0.2em]! phone-lg:text-xs! phone-lg:tracking-[0.24em]!">
+              {profession}
+            </EditorialLabel>
+          )}
+          <h1
+            className={cn(
+              "text-balance",
+              editorialHeadlineClass("page"),
+              "text-3xl! phone-lg:text-4xl! tablet:text-5xl! laptop:text-6xl!",
+            )}
+          >
             {heading}
           </h1>
-          {fullName && (
-            <p className="text-sm! tracking-wide text-text-muted">
-              @{profile.username}
-            </p>
-          )}
         </div>
 
         {profile.address?.formated_address && (
-          <p className="flex items-center gap-1.5 text-sm text-text-muted">
-            <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+          <p className="flex items-center gap-1.5 text-xs! text-text-muted phone-lg:text-sm!">
+            <MapPin
+              className="size-3 shrink-0 phone-lg:size-3.5"
+              aria-hidden="true"
+            />
             <span>{profile.address.formated_address}</span>
           </p>
         )}
@@ -219,7 +228,7 @@ const ArtistHomePage = async ({ params, searchParams }: Props) => {
         {/* Email sits with the other contact icons. About lives in artist navigation. */}
         <nav
           aria-label={t("connect")}
-          className="flex flex-wrap items-center justify-center gap-1 pt-1"
+          className="-my-2 flex flex-wrap items-center justify-center gap-1 phone-lg:my-0 phone-lg:pt-1"
         >
           <ArtistContactDialog>
             <button
@@ -293,12 +302,12 @@ const ArtistHomePage = async ({ params, searchParams }: Props) => {
       {/* Short Biography — editorial pull-quote */}
       {profile.short_biography && (
         <section
-          className="mx-auto w-full max-w-(--breakpoint-desktop-lg) px-4 pb-20 phone-lg:px-6 tablet:px-10 laptop:px-12"
+          className="mx-auto w-full max-w-(--breakpoint-desktop-lg) px-4 pb-10 phone-lg:px-6 phone-lg:pb-20 tablet:px-10 laptop:px-12"
           aria-label={t("bioRegion")}
         >
-          <div className="relative flex flex-col items-center gap-10 py-8">
+          <div className="relative flex flex-col items-center gap-6 phone-lg:gap-10 phone-lg:py-8">
             <EditorialRule />
-            <blockquote className="mx-auto w-full max-w-2xl text-center font-serif! text-xl! italic leading-relaxed text-text-muted tablet:text-2xl">
+            <blockquote className="mx-auto w-full max-w-2xl text-center font-serif! text-lg! italic leading-relaxed text-text-muted phone-lg:text-xl! tablet:text-2xl!">
               &ldquo;{profile.short_biography}&rdquo;
             </blockquote>
           </div>
@@ -306,7 +315,7 @@ const ArtistHomePage = async ({ params, searchParams }: Props) => {
       )}
 
       {/* Highlighted Content Sections */}
-      <div className="w-full pt-8 pb-24">
+      <div className="w-full pb-24 phone-lg:pt-8">
         <Suspense fallback={<ArtistSectionsSkeleton sectionStyle="tab" />}>
           <ArtistSections
             username={profile.username}
