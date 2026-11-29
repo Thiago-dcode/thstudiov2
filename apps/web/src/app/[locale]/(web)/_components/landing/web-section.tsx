@@ -15,6 +15,13 @@ import { ScrollHashLink } from "./scroll-hash-link";
 export const FULL_SCREEN_MIN_H = "min-h-[calc(100svh-5rem)]";
 /** Exactly one screen, for sections whose content would otherwise grow them (the hero's grid). */
 export const FULL_SCREEN_H = "h-[calc(100svh-5rem)]";
+/**
+ * The homepage's one text column: width and gutters every section's header and content share, so
+ * labels and headlines start on the same line from section to section. Pass it to
+ * `WebSection.Container`. Full-bleed sections (hero, value pillars) opt out on purpose.
+ */
+export const LANDING_COLUMN_CLASS =
+  "max-w-(--breakpoint-desktop) px-5 tablet:px-10 laptop:px-12";
 
 function Root({
   children,

@@ -6,6 +6,7 @@ import { NextSectionArrow } from "../next-section-arrow";
 import {
   editorialNumber,
   FULL_SCREEN_MIN_H,
+  LANDING_COLUMN_CLASS,
   type LandingSectionProps,
   WebSection,
 } from "../web-section";
@@ -46,7 +47,7 @@ export async function CtaSection({
       id={id}
       className={`relative flex ${FULL_SCREEN_MIN_H} items-center justify-center overflow-hidden`}
     >
-      <WebSection.Container className="px-5 py-24 tablet:px-10">
+      <WebSection.Container className={`${LANDING_COLUMN_CLASS} py-24`}>
         <Design
           content={{
             label: (

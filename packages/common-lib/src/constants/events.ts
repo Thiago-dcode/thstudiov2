@@ -9,3 +9,5 @@ export const CANCEL_SUBSCRIPTION_RENEWAL_EVENT = 'cancel-renewal.subscription' a
 export const CANCEL_ACCOUNT_PAYMENTS_EVENT = 'cancel-payments.subscription' as const;
 /** Something an artist's public pages render changed: purge their edge-cached HTML. */
 export const ARTIST_PUBLIC_PAGES_CHANGED_EVENT = 'changed.artist-public-pages' as const;
+/** Something the homepage renders (the featured portfolio) changed: purge its edge-cached HTML. */
+export const HOMEPAGE_CHANGED_EVENT = 'changed.homepage' as const;

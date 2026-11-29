@@ -8,8 +8,9 @@ import { EdgeCacheService } from './edge-cache.service';
 import { EdgePurgeLedger } from './edge-purge-ledger';
 
 /**
- * Purges an artist's edge-cached public pages from Cloudflare when they change (no HTTP surface).
- * Takes the user repository directly rather than importing `UserModule`.
+ * Purges an artist's edge-cached public pages, and the homepage when its featured portfolio changes,
+ * from Cloudflare (no HTTP surface). Takes the user repository directly rather than importing
+ * `UserModule`; `Helpers` comes from the global `ServicesModule`.
  */
 @Module({
   imports: [

@@ -34,7 +34,7 @@ class PortfolioService extends BaseService {
   }
   /**
    * Public portfolios in any of `categories`, for marketing pages (the discipline landings). Same
-   * public + cached treatment as `getFeatured`: no visitor headers, so one cached copy serves everyone.
+   * public, cached treatment as the other landing fetches: no visitor headers, so one cached copy serves everyone.
    */
   async findPublicByCategories(
     categories: string[],
@@ -53,12 +53,17 @@ class PortfolioService extends BaseService {
   async getHighlightCount(): Promise<ApiResponse<HighlightCount>> {
     return await this.fetchApi.get({ resource: "/highlight-count" });
   }
-  /** Public, admin-curated, and rendered on every landing page view — cached rather than re-fetched. */
+  /**
+   * Public, admin-curated portfolio on the homepage. Not cached in Next: the API's shared Redis
+   * entry is the only cache, and the API drops it when the featured portfolio is edited. A Next
+   * data cache lives per web replica, so a `revalidateTag` would only clear one of them and the
+   * other could serve (and get the edge to re-cache) the old portfolio.
+   */
   async getFeatured(): Promise<ApiResponse<FullPortfolio | null>> {
     return await this.fetchApi.get({
       resource: "/featured",
       isPublic: true,
-      cacheOptions: landingCache("portfolio-featured"),
+      cacheOptions: { cache: "no-store" },
     });
   }
   async create(body: CreatePortfolioPayload): Promise<ApiResponse<Portfolio>> {
