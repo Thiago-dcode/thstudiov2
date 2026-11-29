@@ -58,6 +58,7 @@ const build = ({
     consoleRequestService(logger as never),
     ledger as never,
     queue as never,
+    { deleteCached: async () => undefined } as never,
   );
   return { processor, purgePrefixes, userRepository, usernameHistoryRepository, logger, ledger, queue };
 };

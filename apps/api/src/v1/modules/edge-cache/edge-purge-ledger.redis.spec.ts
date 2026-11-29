@@ -119,6 +119,7 @@ describeRedis('EdgePurgeLedger + BullMQ rate limit (real Redis)', () => {
       consoleRequestService(logger as never),
       ledger,
       queue,
+      { deleteCached: async () => undefined } as never,
     );
     // The window is full, but its oldest call leaves it in ~1 s.
     const now = await redisNow();

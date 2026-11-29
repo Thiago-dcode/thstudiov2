@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { FaqsContent } from "@/lib/components/faqs";
 import {
   editorialNumber,
+  LANDING_COLUMN_CLASS,
   type LandingSectionProps,
   WebSection,
 } from "./web-section";
@@ -26,7 +27,9 @@ export async function FaqsSection({ id, index }: LandingSectionProps) {
       {/* Real gutters (the container's default 8px put the answers against the screen edge on
           tablets) and room above, so the FAQ doesn't butt against the CTA section. Same width as the
           "first 15 minutes" section. */}
-      <WebSection.Container className="max-w-(--breakpoint-desktop) px-5 pt-12 pb-24 tablet:px-10 tablet:pt-16 laptop:px-12">
+      <WebSection.Container
+        className={`${LANDING_COLUMN_CLASS} pt-12 pb-24 tablet:pt-16`}
+      >
         <FaqsContent
           ids={LANDING_FAQ_IDS}
           variant="editorial"

@@ -8,7 +8,7 @@ import type { CtaDesignProps } from "./cta.shared";
  */
 export function CtaSplit({ content }: CtaDesignProps) {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 border-t border-border pt-6 laptop:pt-8">
+    <div className="flex w-full flex-col gap-10 border-t border-border pt-6 laptop:pt-8">
       {content.label}
       <div className="grid gap-12 laptop:grid-cols-12 laptop:items-end laptop:gap-x-10">
         <h2
