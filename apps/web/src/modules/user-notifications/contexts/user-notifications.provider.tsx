@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { requestMilestoneClaim } from "@/lib/analytics/milestones";
 import { useWebsocket } from "@/lib/hooks/useWebsocket";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
 import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
@@ -132,6 +133,9 @@ export const UserNotificationsProvider = ({
         addNotificationCallbacks.current.values(),
       ).map(async (cb) => await cb(notification));
       promises.push(refresh());
+      // The same server-side changes (media completed, portfolio published…) can record a funnel
+      // milestone: the root-level reporter claims it.
+      requestMilestoneClaim();
       // Settled, not all: one subscriber throwing must not cancel the others or the metrics
       // refresh, and must not reject into the socket handler that only `void`s this.
       await Promise.allSettled(promises);

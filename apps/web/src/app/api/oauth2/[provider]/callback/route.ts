@@ -4,6 +4,12 @@ import type { OauthProviders } from "@repo/common-lib/types/auth";
 import { revalidateTag } from "next/cache";
 import { type NextRequest, NextResponse } from "next/server";
 import { serverEnv } from "@/env/server";
+import {
+  ANALYTICS_FLASH_COOKIE,
+  ANALYTICS_FLASH_LOGIN_GOOGLE,
+  ANALYTICS_FLASH_MAX_AGE_S,
+} from "@/lib/analytics/events";
+import { CONSENT_COOKIE, parseConsent } from "@/lib/consent/consent";
 import { errorName, webLogger, withLogTrace } from "@/lib/logging/logger";
 import authService from "@/modules/auth/auth.service";
 import {
@@ -39,6 +45,17 @@ const redirectTo = (path: string) => {
 };
 
 const LOG_FIELDS = { operation: "oauth-callback" };
+
+/** Has this browser already granted analytics? The cookie is URI-encoded, as `writeConsent` writes it. */
+const hasAnalyticsConsent = (request: NextRequest) => {
+  const raw = request.cookies.get(CONSENT_COOKIE)?.value ?? null;
+  if (!raw) return false;
+  try {
+    return parseConsent(decodeURIComponent(raw)).analytics === true;
+  } catch {
+    return false;
+  }
+};
 
 /** The line's `request`: the route pattern as written in the app dir, never the requested URL. */
 const CALLBACK_LOG_CONTEXT = {
@@ -168,10 +185,28 @@ export async function GET(
         revalidateTag(`user-exists-${auth.username}`, { expire: 0 });
       const response = redirectTo(alreadyExist ? "/atelier" : "/get-started");
       await setUserSessionByCookie(auth, response.cookies);
+      // The login happened in this server redirect, so the browser can't report it: a one-shot
+      // flash the GA gate reads, deletes and reports. Existing accounts only (a new one is the
+      // `sign_up` milestone), and only with analytics consent already given (no cookie without it).
+      const loginFlash = alreadyExist && hasAnalyticsConsent(request);
+      if (loginFlash) {
+        response.cookies.set(
+          ANALYTICS_FLASH_COOKIE,
+          ANALYTICS_FLASH_LOGIN_GOOGLE,
+          {
+            httpOnly: false,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/",
+            maxAge: ANALYTICS_FLASH_MAX_AGE_S,
+          },
+        );
+      }
       webLogger.success("OAuth callback completed", {
         ...info,
         user_id: auth.id,
         new_account: !alreadyExist,
+        login_flash: loginFlash,
         ...LOG_FIELDS,
       });
       return response;

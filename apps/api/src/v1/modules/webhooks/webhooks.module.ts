@@ -6,6 +6,7 @@ import { PlanSubscriptionsModule } from '../plan-subscriptions/plan-subscription
 import { UserModule } from '../users/users.module';
 import { PlanPricesModule } from '../plan-prices/plan-prices.module';
 import { UserBenefitModule } from '../user-benefit/user-benefit.module';
+import { UserMilestonesModule } from '../user-milestones/user-milestones.module';
 import { PLAN_SUBSCRIPTIONS_QUEUE, STRIPE_WEBHOOKS_QUEUE } from '@repo/common-lib/constants/queues';
 
 @Module({
@@ -18,6 +19,7 @@ import { PLAN_SUBSCRIPTIONS_QUEUE, STRIPE_WEBHOOKS_QUEUE } from '@repo/common-li
     UserModule,
     PlanPricesModule,
     UserBenefitModule,
+    UserMilestonesModule,
   ],
   controllers: [WebhooksController],
   providers: [

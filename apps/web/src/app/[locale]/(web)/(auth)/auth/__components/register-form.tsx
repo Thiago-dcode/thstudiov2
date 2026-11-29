@@ -38,19 +38,14 @@ export const RegisterForm = ({
           turnstileRef.current?.reset();
           return;
         }
-        trackEvent("sign_up", { method: "email" });
+        // The account exists but isn't verified yet: `sign_up` itself is the server milestone,
+        // recorded when the email code is confirmed.
+        trackEvent("sign_up_started", { method: "email" });
         router.push(result.data.token ? "/get-started" : "/auth/2fa");
       },
     });
 
-  // Fires once, on the first field the visitor touches (mounting would also count bounces).
-  const signupStartedRef = useRef(false);
-  const handleFieldChange = () => {
-    cleanErrors();
-    if (signupStartedRef.current) return;
-    signupStartedRef.current = true;
-    trackEvent("signup_started");
-  };
+  const handleFieldChange = () => cleanErrors();
 
   return (
     <FormComponent.Container>

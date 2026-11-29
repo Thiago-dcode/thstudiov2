@@ -6,12 +6,12 @@ import {
 import { readUniformLayoutConfig } from "@repo/common-lib/utils/layout";
 import { Gallery } from "@repo/ui/components/custom/gallery/gallery";
 import { GalleryGrid } from "@repo/ui/components/custom/gallery/gallery-grid";
-import { GalleryProvider } from "@repo/ui/providers/gallery.provider";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
 import { localePrefix, urlLocaleToLanguageCode } from "@/i18n/routing";
+import { TrackedGalleryProvider } from "@/lib/components/tracked-gallery-provider";
 import Web from "@/lib/components/web-page.component";
 import { config } from "@/lib/config";
 import { getGalleryLabels } from "@/lib/gallery-labels";
@@ -168,7 +168,8 @@ export default async function Page({ params, searchParams }: Props) {
 
       <section className="relative">
         {collection.media && collection.media.length > 0 ? (
-          <GalleryProvider
+          <TrackedGalleryProvider
+            username={username}
             labels={await getGalleryLabels()}
             defaultCurrentItem={defaultCurrentItem}
             items={collection.media.map((m) => ({
@@ -200,7 +201,7 @@ export default async function Page({ params, searchParams }: Props) {
             <div className="hidden tablet:block">
               <Gallery />
             </div>
-          </GalleryProvider>
+          </TrackedGalleryProvider>
         ) : (
           <div className="flex min-h-[40vh] items-center justify-center border-t border-border font-serif text-lg italic text-text-muted">
             {t("galleryEmpty")}

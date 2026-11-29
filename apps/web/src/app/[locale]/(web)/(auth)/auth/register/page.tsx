@@ -68,7 +68,11 @@ export default async function RegisterPage({
 
   return (
     <AuthCard title={t("title")}>
-      <Oauth2Strategy invitationLink={ref} invitationEmail={invitationEmail} />
+      <Oauth2Strategy
+        invitationLink={ref}
+        invitationEmail={invitationEmail}
+        intent="register"
+      />
       <AuthDivider />
       <RegisterForm
         initialEmail={initialEmail}

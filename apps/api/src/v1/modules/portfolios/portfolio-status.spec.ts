@@ -62,6 +62,7 @@ const build = (opts: { current?: Current; highlightCount?: number; updated?: unk
     {} as never,
     {} as never,
     {} as never,
+    { recordFirstPortfolioPublished: jest.fn().mockResolvedValue(false) } as never,
   );
   return { service, repository, emitter, helpers, lines };
 };

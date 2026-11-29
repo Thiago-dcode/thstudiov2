@@ -91,6 +91,7 @@ export const TABLES_ENUM = {
   USERS: 'users',
   USER_OAUTH_PROVIDERS: 'user_oauth_providers',
   USERNAME_HISTORY: 'username_history',
+  USER_MILESTONES: 'user_milestones',
   USER_TRANSLATIONS: 'user_translations',
   CATEGORIES: 'categories',
   USER_CATEGORIES: 'user_categories',

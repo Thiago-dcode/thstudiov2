@@ -94,6 +94,7 @@ describe('MediaProcessor.processMedia', () => {
             {} as any,
             {} as any,
             logger,
+            { record: jest.fn().mockResolvedValue(false) } as any,
         );
 
         return { processor, storageService, mediaRepository, log };
@@ -347,6 +348,7 @@ describe('MediaProcessor.processMedia', () => {
                     findFreePlan: jest.fn().mockResolvedValue({ name: 'Free' }),
                 } as any,
                 logger,
+                { record: jest.fn().mockResolvedValue(false) } as any,
             );
 
             return { processor, compressService, aiService };
@@ -514,6 +516,7 @@ describe('MediaProcessor.processMedia', () => {
                     findFreePlan: jest.fn().mockResolvedValue({ name: 'Free' }),
                 } as any,
                 logger,
+                { record: jest.fn().mockResolvedValue(false) } as any,
             );
 
             await processor.processMedia();

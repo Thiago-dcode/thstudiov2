@@ -41,6 +41,7 @@ import {
 import { ENTITY_CREATE_LOCK_TTL_MS, withUserLock } from "src/common/utils/user-lock";
 import { descriptiveFilename, versionedAssetPath } from "src/common/utils/asset-path.util";
 import { PublicViewerService } from "src/common/services/public-viewer.service";
+import { UserMilestonesService } from "../user-milestones/user-milestones.service";
 import { PUBLIC_ENTITY_FILTERS } from "src/common/utils/public-entity";
 import type { ApiLogger } from 'src/common/services/request.service';
 
@@ -77,6 +78,7 @@ export class PortfolioService {
     private readonly aiService: AiService,
     private readonly layoutService: LayoutService,
     private readonly publicViewer: PublicViewerService,
+    private readonly userMilestonesService: UserMilestonesService,
   ) {
     this.logger = this.requestService.log('portfolios');
     this.reorderLog = this.requestService.log('portfolios', { operation: 'portfolio-reorder' });
@@ -319,6 +321,11 @@ export class PortfolioService {
       ARTIST_PUBLIC_PAGES_CHANGED_EVENT,
       new ArtistPublicPagesChangedEvent(request.user_id),
     );
+    // The SQL listed predicate is the real gate; this only skips a query for a hidden portfolio.
+    // Never rejects.
+    if (portfolio.is_active) {
+      await this.userMilestonesService.recordFirstPortfolioPublished(portfolio.user_id, portfolio.id, 'portfolio-create');
+    }
     return portfolio;
 
   }
@@ -447,6 +454,11 @@ export class PortfolioService {
       ARTIST_PUBLIC_PAGES_CHANGED_EVENT,
       new ArtistPublicPagesChangedEvent(portfolio.user_id),
     );
+    // The SQL listed predicate is the real gate; this only skips a query for a hidden portfolio.
+    // Never rejects.
+    if (request.is_active ?? portfolio.is_active) {
+      await this.userMilestonesService.recordFirstPortfolioPublished(portfolio.user_id, id, 'portfolio-update');
+    }
 
     return updated;
   }
@@ -481,7 +493,7 @@ export class PortfolioService {
    */
   async updateStatus(id: number, request: UpdateModuleStatusRequest): Promise<ModuleStatus> {
     const userId = this.requestService.user.id;
-    return updateOwnedModuleStatus({
+    const status = await updateOwnedModuleStatus({
       labels: PORTFOLIO_LABELS,
       log: this.statusLog,
       userId,
@@ -508,6 +520,11 @@ export class PortfolioService {
         );
       },
     });
+    // The SQL listed predicate is the real gate (a blocked portfolio records nothing). Never rejects.
+    if (status.is_active === true) {
+      await this.userMilestonesService.recordFirstPortfolioPublished(userId, id, 'portfolio-status');
+    }
+    return status;
   }
 
   async delete(id: number) {

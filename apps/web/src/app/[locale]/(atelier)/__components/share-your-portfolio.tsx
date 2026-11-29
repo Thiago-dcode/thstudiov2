@@ -53,12 +53,14 @@ export async function ShareYourPortfolio({ username }: { username: string }) {
           value={bioUrl}
           copyLabel={t("shareKitCopy")}
           copiedLabel={t("shareKitCopied")}
+          analytics={{ content_type: "profile" }}
         />
         <CopyField
           label={t("shareKitSnippetLabel")}
           value={snippet}
           copyLabel={t("shareKitCopy")}
           copiedLabel={t("shareKitCopied")}
+          analytics={{ content_type: "badge" }}
           mono
         />
       </div>

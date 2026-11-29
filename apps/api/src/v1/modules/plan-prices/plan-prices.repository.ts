@@ -26,6 +26,7 @@ export class PlanPricesRepository extends BaseRepository {
     'plans.is_active as p_is_active',
     // plans non-colliding fields
     'plans.name',
+    'plans.unique_identifier',
     'plans.short_description',
     'plans.base_price',
     'plans.is_free',
@@ -48,6 +49,7 @@ export class PlanPricesRepository extends BaseRepository {
       plan: {
         id: result.p_id,
         name: result.name,
+        unique_identifier: result.unique_identifier ?? null,
         base_price: result.base_price,
         is_free: result.is_free,
         is_active: result.p_is_active,
