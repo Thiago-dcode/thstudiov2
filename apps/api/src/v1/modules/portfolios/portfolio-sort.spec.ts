@@ -50,6 +50,7 @@ const build = (updatedCount = 2) => {
     {} as never,
     {} as never,
     {} as never,
+    { recordFirstPortfolioPublished: jest.fn().mockResolvedValue(false) } as never,
   );
   return { service, repository, emitter, lines };
 };

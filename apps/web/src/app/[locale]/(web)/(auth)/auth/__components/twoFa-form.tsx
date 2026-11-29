@@ -8,6 +8,7 @@ import { Input } from "@repo/ui/components/shadcn/input";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
+import { trackEvent } from "@/lib/analytics/track";
 import FormComponent from "@/lib/components/form-component";
 import type { TwoFaUser } from "@/modules/auth/auth.types";
 import { getHomePath } from "@/modules/auth/auth.utils";
@@ -31,6 +32,8 @@ export const TwoFaForm = ({
       if (!result.data) {
         return;
       }
+      // A new account's first code is the `sign_up` milestone (server-recorded), not a login.
+      if (!user.is_new) trackEvent("login", { method: "email" });
       const destination = redirectTo
         ? resolveRedirectToTarget(redirectTo)
         : null;

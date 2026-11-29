@@ -44,6 +44,8 @@ type Props = {
     input: ModuleStatusInput,
   ) => Promise<ActionReturn<ModuleStatus>>;
   controls: SortableControls;
+  /** After the API confirmed a toggle: the stored status, and the item as it was before. */
+  onStatusUpdated?: (status: ModuleStatus, previous: AtelierModuleItem) => void;
 };
 
 export function ModuleStatusCard({
@@ -54,6 +56,7 @@ export function ModuleStatusCard({
   labels,
   updateStatus,
   controls,
+  onStatusUpdated,
 }: Props) {
   const t = useTranslations("atelier.common.moduleCard");
 
@@ -75,7 +78,9 @@ export function ModuleStatusCard({
       if (result.errors) {
         for (const error of result.errors) toast.error(error);
         setOptimistic({});
+        return;
       }
+      if (result.data) onStatusUpdated?.(result.data, item);
     },
   });
 

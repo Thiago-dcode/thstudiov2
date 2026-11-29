@@ -5,8 +5,12 @@
  *
  * Browser-only. Nothing here runs unless the visitor granted `analytics` (see `GoogleAnalyticsGate`).
  */
+import { classifyPageCategory } from "@repo/common-lib/utils/page-category";
+import { SUPPORTED_LOCALES } from "@/i18n/routing";
 import { deleteCookies, listCookieNames } from "@/lib/consent/cookie";
+import { isAnalyticsDebug } from "./debug";
 import { sanitizePath, sanitizeQuery, sanitizeUrl } from "./page-location";
+import { setAnalyticsContext, trackPageView } from "./track";
 
 declare global {
   interface Window {
@@ -73,16 +77,24 @@ export const stopGtag = (gaId: string) => {
   lastLocation = null;
 };
 
-/** Sends a page_view for `pathname` with the sanitized URL and referrer. */
+/**
+ * Sends a page_view for `pathname` with the sanitized URL and referrer, and its `page_category`.
+ * Through the transport in `track.ts`, so the local debug mode (no gtag) logs it too.
+ */
 export const sendPageView = (pathname: string) => {
-  if (!window.gtag) return;
+  if (!window.gtag && !isAnalyticsDebug()) return;
   const { origin, search } = window.location;
   const pageLocation = `${origin}${sanitizePath(pathname)}${sanitizeQuery(search)}`;
   if (pageLocation === lastLocation) return;
   const pageReferrer = lastLocation ?? sanitizeUrl(document.referrer, origin);
   lastLocation = pageLocation;
-  const page = { page_location: pageLocation, page_referrer: pageReferrer };
-  // `set` so every later event on this page (custom, scroll, clicks) reports the sanitized URL too.
-  window.gtag("set", page);
-  window.gtag("event", "page_view", page);
+  const page = {
+    page_location: pageLocation,
+    page_referrer: pageReferrer,
+    page_category: classifyPageCategory(pathname, SUPPORTED_LOCALES),
+  };
+  // `set` so every later event on this page (custom, scroll, clicks) reports the sanitized URL and
+  // the category too.
+  setAnalyticsContext(page);
+  trackPageView(page);
 };

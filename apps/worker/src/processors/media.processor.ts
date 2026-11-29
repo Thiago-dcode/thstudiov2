@@ -44,6 +44,9 @@ import {
 import { MediaRepository } from "@repo/database/repositories/media";
 import { UserExtraDataRepository } from "@repo/database/repositories/user-extra-data";
 import { PlansRepository } from "@repo/database/repositories/plans";
+import { UserMilestonesRepository } from "@repo/database/repositories/user-milestones";
+import { milestoneKey } from "@repo/common-lib/constants/milestones";
+import type { MilestoneMediaType, MilestoneParams } from "@repo/common-lib/types/user-milestone";
 import { QueueHelper, type LogTraceCarrier } from "@repo/backend-lib/utils";
 import { bytesToMB, mbToBytes } from "@repo/common-lib/utils/bytes";
 import { DEFAULT_COMPRESSION_LVL } from "@repo/common-lib/constants/enums";
@@ -73,6 +76,7 @@ export class MediaProcessor {
         private readonly userExtraDataRepository: UserExtraDataRepository,
         private readonly plansRepository: PlansRepository,
         private readonly logFor: (operation: string) => WorkerLogger,
+        private readonly userMilestonesRepository: UserMilestonesRepository,
     ) { }
 
     static async handle(job: Job): Promise<void> {
@@ -86,6 +90,7 @@ export class MediaProcessor {
             PlansRepository.instance(),
             // The job's own logger per flow, with the trace id of whoever enqueued it (the upload request).
             (operation) => workerLogger('media', job, { operation }),
+            UserMilestonesRepository.instance(),
         );
         switch (job.name) {
             case JOB_PROCESS_MEDIA:
@@ -108,6 +113,42 @@ export class MediaProcessor {
     /** The worker carrier with this job's trace id: pass it to every enqueue, so the trace carries on. */
     private traceLog(): LogTraceCarrier {
         return workerTraceCarrier(this.job);
+    }
+
+    /**
+     * Records `first_artwork_uploaded` once the row is a live artwork (COMPLETED, not blocked).
+     * Runs before the `CREATE_UPDATE_MEDIA` notification, so the claim that notification triggers
+     * finds the row. Optional: it logs and swallows every error, so the media stays COMPLETED and
+     * the outer catch never sees it.
+     */
+    private async recordFirstArtwork(completedMedia: Media | null | undefined) {
+        if (!completedMedia || !MediaHelper.isCompleted(completedMedia)) return;
+        const log = workerLogger('user-milestones', this.job, { operation: 'milestone-record' });
+        const pivots = {
+            user_id: completedMedia.user_id,
+            milestone: 'first_artwork_uploaded',
+            step: 'media-completed',
+            media_id: completedMedia.id,
+        };
+        try {
+            const artworkCount = await this.mediaRepository.countCompletedByUser(completedMedia.user_id);
+            const params: MilestoneParams['first_artwork_uploaded'] = {
+                media_type: String(completedMedia.media_type).toLowerCase() as MilestoneMediaType,
+                artwork_count: artworkCount,
+            };
+            const inserted = await this.userMilestonesRepository.record(
+                completedMedia.user_id,
+                milestoneKey('first_artwork_uploaded'),
+                params,
+            );
+            if (inserted) log.info('Milestone recorded', pivots);
+        } catch (error) {
+            // Only the error's name: its message could carry SQL values.
+            log.warn('Milestone record failed', {
+                ...pivots,
+                error_name: error instanceof Error ? error.name : typeof error,
+            });
+        }
     }
 
     /**
@@ -1088,6 +1129,8 @@ export class MediaProcessor {
                 failed_reason: null,
             });
             completed = true;
+            // Never throws.
+            await this.recordFirstArtwork(completedMedia);
 
             // Deliberately after the commit, not before it. Deleting the source earlier left a
             // window where a crash between the delete and the commit stranded the media for good:

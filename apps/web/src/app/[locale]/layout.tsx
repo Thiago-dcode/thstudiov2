@@ -10,8 +10,12 @@ import type { ReactNode } from "react";
 import { getServerEnv } from "@/env/server";
 import { body, brand } from "@/font";
 import { routing } from "@/i18n/routing";
-import { getAnalyticsId } from "@/lib/analytics/enabled";
+import {
+  getAnalyticsId,
+  isAnalyticsDebugEnabled,
+} from "@/lib/analytics/enabled";
 import { GoogleAnalyticsGate } from "@/lib/analytics/google-analytics";
+import { getAnalyticsUserId, isInternalSession } from "@/lib/analytics/user-id";
 import { CookieBanner } from "@/lib/components/cookie-banner";
 import { getActiveConsentCategories } from "@/lib/consent/active-categories";
 import { AppStatusProvider } from "@/lib/providers/app-status.provider";
@@ -144,7 +148,13 @@ export default async function RootLayout({
                   {children}
                   <Toaster />
                   <CookieBanner />
-                  <GoogleAnalyticsGate gaId={getAnalyticsId()} />
+                  <GoogleAnalyticsGate
+                    gaId={getAnalyticsId()}
+                    userId={getAnalyticsUserId(session)}
+                    signedIn={!!session}
+                    internal={isInternalSession(session)}
+                    debug={isAnalyticsDebugEnabled()}
+                  />
                 </ThemeProvider>
               </AppStatusProvider>
             </NextIntlClientProvider>

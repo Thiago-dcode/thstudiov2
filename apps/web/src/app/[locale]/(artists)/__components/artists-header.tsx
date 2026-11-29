@@ -5,13 +5,13 @@ import {
   artistPath,
 } from "@repo/common-lib/utils/artist-path";
 import { EDITORIAL_LABEL_CLASS } from "@repo/ui/components/custom/editorial";
-import { ShareButton } from "@repo/ui/components/custom/share-button";
 import { cn } from "@repo/ui/lib/utils";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { RegistrationCtaButton } from "@/lib/components/registration-cta-button";
 import { SiteHeader, useSiteHeader } from "@/lib/components/site-header";
+import { TrackedShareButton } from "@/lib/components/tracked-share-button";
 import { useAppStatus } from "@/lib/providers/app-status.provider";
 import { useSession } from "@/lib/providers/session.provider";
 import { ArtistSearch } from "@/modules/users/components/artist-search";
@@ -125,7 +125,8 @@ export const ArtistsHeader = () => {
           </Link>
 
           <SiteHeader.MobileControls className="tablet:flex tablet:gap-2">
-            <ShareButton
+            <TrackedShareButton
+              username={username}
               title={`@${username}`}
               ariaLabel={tShare("shareProfile")}
               className="flex items-center justify-center size-10 shrink-0"

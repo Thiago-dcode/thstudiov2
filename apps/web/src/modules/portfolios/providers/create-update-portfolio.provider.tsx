@@ -38,6 +38,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { requestMilestoneClaim } from "@/lib/analytics/milestones";
 import { trackEvent } from "@/lib/analytics/track";
 import { toastErrorThrottled } from "@/lib/utils/throttled-toast";
 import type { UserAuth } from "@/modules/auth/auth.types";
@@ -313,12 +314,32 @@ export const PortfolioProvider = ({
           toast.error(error);
         }
       } else if (result.data) {
+        // From the saved row, not the draft: the API decides what is live.
+        const artworkCount = portfolioInput.portfolioItems.length;
+        const isPublished = result.data.is_active && !result.data.blocked_at;
         if (currentPortfolio) {
+          if (isPublished && !currentPortfolio.is_active) {
+            trackEvent("portfolio_published", {
+              artwork_count: artworkCount,
+              publish_source: "edit",
+            });
+          }
+          requestMilestoneClaim();
           // Update: keep the just-saved values on screen and revalidate the
           // server-rendered `defaultPortfolio` instead of clearing to a draft.
           router.refresh();
         } else {
-          trackEvent("portfolio_created");
+          trackEvent("portfolio_created", {
+            artwork_count: artworkCount,
+            is_published: isPublished,
+          });
+          if (isPublished) {
+            trackEvent("portfolio_published", {
+              artwork_count: artworkCount,
+              publish_source: "create",
+            });
+          }
+          requestMilestoneClaim();
           clear();
           await refreshMetrics();
         }

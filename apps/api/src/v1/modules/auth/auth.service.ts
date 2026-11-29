@@ -60,6 +60,7 @@ import { TWOFA_LOCK_TTL_MS, TWOFA_LOCK_WAIT_MS, withUserLock } from 'src/common/
 import { GoogleOauth2Service } from '@repo/backend-lib/services/googleapi-service'
 import { config } from '@repo/common-lib/config';
 import { UserOauthProvidersService } from '../user-oauth-providers/user-oauth-providers.service';
+import { UserMilestonesService } from '../user-milestones/user-milestones.service';
 import { EnumType } from '@repo/common-lib/constants/enums';
 @Injectable()
 export class AuthService {
@@ -83,6 +84,7 @@ export class AuthService {
     private readonly waitListService: WaitListService,
     private readonly googleOauth2Service: GoogleOauth2Service,
     private readonly userOauthProvidersService: UserOauthProvidersService,
+    private readonly userMilestonesService: UserMilestonesService,
   ) {
     this.logService = this.requestService.log('auth');
   }
@@ -178,6 +180,8 @@ export class AuthService {
         twofa_attempts: 0,
       });
       this.audit('info', 'register', 'Register 2FA skipped: wait-list validated device', undefined, user.id);
+      // Never rejects: a milestone must not cost the user their login.
+      await this.userMilestonesService.recordSignUp(user.id, 'email', 'pre-validated-device');
       return await this.handleLogin(validatedUser, 'pre_validated_device', device);
     } catch (error) {
       // The account exists either way; a failure here must not lose it, only cost a 2FA code.
@@ -312,6 +316,11 @@ export class AuthService {
         email_validated: true,
       }),
     ]);
+    // The first verified code is the signup (`user` is the pre-update row); a device login is not.
+    // Never rejects: a milestone must not cost the user their login.
+    if (!user.email_validated) {
+      await this.userMilestonesService.recordSignUp(user.id, 'email', 'verify-2fa');
+    }
 
     return await this.handleLogin(updatedUser, 'twofa', userAuthDevice);
   }
@@ -1019,6 +1028,8 @@ export class AuthService {
 
       this.eventEmitter.emit(NEW_USER_EVENT, new NewUserEvent(linkedUser));
       alreadyExist = false;
+      // Never rejects: a milestone must not cost the sign-up.
+      await this.userMilestonesService.recordSignUp(linkedUser.id, provider, 'oauth-callback');
 
     }
     // Can't happen: a linked account 404s above when its user is gone, and sign-up assigns the new

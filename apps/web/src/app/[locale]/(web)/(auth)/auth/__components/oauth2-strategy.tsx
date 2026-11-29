@@ -8,6 +8,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
+import { trackEvent } from "@/lib/analytics/track";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
 import { oauth2InitiateAction } from "@/modules/auth/server-actions/Oauth2Initiate.action";
 
@@ -19,10 +20,13 @@ const PROVIDER_LABELS: Record<OauthProviders, string> = {
 export const Oauth2Strategy = ({
   invitationLink,
   invitationEmail,
+  intent = "login",
 }: {
   invitationLink?: string;
   /** Email the invitation was issued to; the provider account must match it. */
   invitationEmail?: string;
+  /** `register` (the sign-up page) reports `sign_up_started`; a login-page click isn't signup intent. */
+  intent?: "register" | "login";
 }) => {
   const t = useTranslations("auth.oauth");
   const providerRef = useRef<OauthProviders>(null);
@@ -35,8 +39,14 @@ export const Oauth2Strategy = ({
       return await oauth2InitiateAction(providerRef.current, invitationLink);
     },
     afterAction: async (result) => {
+      if (!result?.data) return;
+      if (intent === "register") {
+        trackEvent("sign_up_started", {
+          method: providerRef.current ?? "google",
+        });
+      }
       // A full navigation: the provider's consent page is another origin.
-      if (result?.data) router.push(result.data);
+      router.push(result.data);
     },
   });
 
