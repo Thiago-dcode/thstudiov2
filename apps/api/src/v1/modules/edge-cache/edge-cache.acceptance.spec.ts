@@ -79,6 +79,7 @@ const build = ({ current = 'ana', reserved = [] as string[] } = {}) => {
     consoleRequestService(logger as never),
     ledger as never,
     queue as never,
+    { deleteCached: async () => undefined } as never,
   );
   return { processor, logger, userRepository, history };
 };
