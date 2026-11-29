@@ -179,7 +179,7 @@ const ArtistHomePage = async ({ params, searchParams }: Props) => {
       </section>
 
       {/* Profile identity */}
-      <section className="mx-auto flex w-full max-w-3xl flex-col items-center gap-5 px-5 pt-20 pb-8 text-center phone-lg:gap-7 phone-lg:pt-24 phone-lg:pb-14 tablet:pt-28">
+      <section className="mx-auto flex w-full max-w-3xl flex-col items-center gap-5 px-5 pt-20 pb-8 text-center phone-lg:gap-7 phone-lg:pt-24 phone-lg:pb-10 tablet:pt-28">
         {/* Editorial order: metadata label (profession), the name large, then quiet details. */}
         <div className="flex flex-col items-center gap-3 phone-lg:gap-5">
           {profession && (
@@ -305,7 +305,7 @@ const ArtistHomePage = async ({ params, searchParams }: Props) => {
           className="mx-auto w-full max-w-(--breakpoint-desktop-lg) px-4 pb-10 phone-lg:px-6 phone-lg:pb-20 tablet:px-10 laptop:px-12"
           aria-label={t("bioRegion")}
         >
-          <div className="relative flex flex-col items-center gap-6 phone-lg:gap-10 phone-lg:py-8">
+          <div className="relative flex flex-col items-center gap-5 phone-lg:gap-6 phone-lg:pb-8">
             <EditorialRule />
             <blockquote className="mx-auto w-full max-w-2xl text-center font-serif! text-lg! italic leading-relaxed text-text-muted phone-lg:text-xl! tablet:text-2xl!">
               &ldquo;{profile.short_biography}&rdquo;

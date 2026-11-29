@@ -6,11 +6,13 @@ import {
 } from "@repo/ui/components/custom/editorial";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { getServerEnv } from "@/env/server";
 import { Link } from "@/i18n/navigation";
 import {
   type FaqItem,
   faqAnswerClassName,
   localizeFaqAnswer,
+  visibleFaqItems,
 } from "@/lib/components/faqs";
 import { buildFaqPageJsonLd, JsonLd } from "@/lib/seo/json-ld";
 import { buildStaticPageMetadata } from "@/lib/seo/static-metadata";
@@ -38,7 +40,10 @@ export default async function FaqsPage({
 }) {
   const { locale } = await params;
   const t = await getTranslations("faqs");
-  const items = t.raw("items") as FaqItem[];
+  // The wait-list is open exactly while registration is closed (same switch as the root layout).
+  const items = visibleFaqItems(t.raw("items") as FaqItem[], {
+    waitListOpen: Boolean(getServerEnv().REGISTRATION_IS_CLOSED),
+  });
 
   return (
     <div className="mx-auto w-full max-w-6xl px-5 py-20 tablet:px-10 tablet:py-28">

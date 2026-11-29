@@ -71,6 +71,7 @@ export default async function Page({ params, searchParams }: Props) {
   );
   const t = await getTranslations("artists.portfolios");
   const tEdit = await getTranslations("artists.editAria");
+  const tArtists = await getTranslations("artists");
 
   const [userExist, response, userAuth, profile, seo] = await Promise.all([
     usersService.usernameExists(username),
@@ -143,12 +144,8 @@ export default async function Page({ params, searchParams }: Props) {
       />
 
       <Web.Header
-        // Categories read as the editorial metadata line (`LANDSCAPE / TRAVEL`), not badges.
-        label={
-          portfolio.categories?.length
-            ? portfolio.categories.map((c) => c.name).join(" / ")
-            : undefined
-        }
+        align="start"
+        aside={tArtists("pieceCount", { count: mediaItems.length })}
         title={portfolio.title}
         description={portfolio.description || undefined}
       >

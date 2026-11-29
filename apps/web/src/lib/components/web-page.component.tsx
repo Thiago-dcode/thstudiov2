@@ -1,4 +1,5 @@
 import {
+  EDITORIAL_LABEL_CLASS,
   EDITORIAL_STANDFIRST_CLASS,
   EditorialLabel,
   editorialHeadlineClass,
@@ -7,6 +8,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { Pencil } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
+import { ExpandableStandfirst } from "./expandable-standfirst";
 
 const Container = ({
   children,
@@ -39,6 +41,8 @@ const Header = ({
   description,
   label,
   qualifier,
+  align = "center",
+  aside,
   children,
 }: {
   title: string;
@@ -47,8 +51,51 @@ const Header = ({
   label?: ReactNode;
   /** The part after the slash in `label` (`PLACE / MADRID, SPAIN`). */
   qualifier?: ReactNode;
+  /**
+   * `start`: full-width and left-aligned at every size, lined up with the content below it (the
+   * artist's portfolio, collection and media pages). The default stays centred from md.
+   */
+  align?: "center" | "start";
+  /** Quiet metadata on the right of a `start` header, bottom-aligned with the text (`45 PIECES`). */
+  aside?: ReactNode;
   children?: ReactNode;
 }) => {
+  if (align === "start") {
+    return (
+      <header className="mt-8 mb-6 flex w-full md:mt-10 flex-col gap-5 md:mb-8 md:flex-row md:items-end md:justify-between md:gap-12">
+        <div className="flex min-w-0 max-w-6xl flex-col items-start gap-5">
+          {label ? (
+            <EditorialLabel qualifier={qualifier}>{label}</EditorialLabel>
+          ) : null}
+          <h1 className={cn(editorialHeadlineClass("section"), "text-balance")}>
+            {title}
+          </h1>
+          {description && (
+            <ExpandableStandfirst
+              className={cn(
+                EDITORIAL_STANDFIRST_CLASS,
+                "max-w-5xl text-pretty md:text-xl!",
+              )}
+            >
+              {description}
+            </ExpandableStandfirst>
+          )}
+        </div>
+        {/* Actions (e.g. EditLink) sit on the right with the metadata, out of the reading column. */}
+        {aside || children ? (
+          <div className="flex w-full shrink-0 flex-row items-center justify-between gap-4 md:w-auto md:flex-col md:items-end md:justify-start md:gap-3">
+            {children}
+            {aside ? (
+              <p className={cn(EDITORIAL_LABEL_CLASS, "tabular-nums")}>
+                {aside}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </header>
+    );
+  }
+
   return (
     <header className="mx-auto mb-10 flex w-full max-w-4xl flex-col items-start gap-5 md:mb-16 md:items-center md:text-center">
       {label ? (
@@ -88,7 +135,7 @@ const EditLink = ({ href, label }: { href: string; label: string }) => {
 
 const List = ({ children }: { children: Iterable<ReactNode> }) => {
   return (
-    <section className="grid w-full grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 tablet:grid-cols-4 tablet:gap-x-6 tablet:gap-y-12">
+    <section className="grid w-full grid-cols-2 gap-x-4 gap-y-8 phone-lg:grid-cols-3 tablet:gap-x-6 tablet:gap-y-10 tablet-lg:grid-cols-4 desktop:grid-cols-5 desktop-lg:grid-cols-6 ultrawide:grid-cols-7">
       {Array.from(children)}
     </section>
   );

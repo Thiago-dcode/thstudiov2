@@ -41,7 +41,11 @@ export function MediaGalleryCard({
 
   const className =
     "cursor-pointer media-gallery-card group relative block w-full overflow-hidden transition-all duration-500 ease-out hover:ring-1 hover:ring-text/20";
-  const style = singleColumn
+  const masonry = resolvedLayout.name === "MASONRY";
+  const style = masonry
+    ? // Masonry rows are justified: gallery-grid.css sizes each tile from this ratio.
+      ({ "--media-ratio": aspectRatioToCss(media.aspect_ratio) } as CSSProperties)
+    : singleColumn
     ? ({
         // With a caption the ratio belongs to the media frame, not the whole card; gallery-grid.css
         // applies it there from --media-ratio (an inline aspect-ratio here would win over it).

@@ -111,7 +111,11 @@ export default async function Page({ params, searchParams }: Props) {
         ]}
       />
 
-      <Web.Header title={t("pageTitle")} />
+      <Web.Header
+        align="start"
+        title={t("pageTitle")}
+        description={t("listIntro", { name })}
+      />
 
       {services.length > 0 ? (
         <section className=" grid-cols-1 tablet:grid-cols-2 gap-5 grid laptop:grid-cols-3 desktop-lg:grid-cols-5 tablet:gap-6">

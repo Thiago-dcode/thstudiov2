@@ -7,7 +7,6 @@ import { CollectionGalleryCard } from "./collection-gallery-card";
 import {
   getGalleryGridClassName,
   getGalleryGridContainerStyle,
-  needsMasonryWrapper,
   normalizeGalleryLayout,
 } from "./gallery-layout";
 import { MediaGalleryCard } from "./media-gallery-card";
@@ -41,16 +40,6 @@ export const GalleryGridContainer = ({
   const resolvedLayout = normalizeGalleryLayout(layout);
   const gridClassName = getGalleryGridClassName(resolvedLayout);
   const containerStyle = getGalleryGridContainerStyle(resolvedLayout);
-
-  if (needsMasonryWrapper(resolvedLayout)) {
-    return (
-      <div className="layout-masonry-wrapper">
-        <div className={cn(gridClassName)} style={containerStyle}>
-          {children}
-        </div>
-      </div>
-    );
-  }
 
     return (
         <div className={cn(gridClassName)} style={containerStyle}>

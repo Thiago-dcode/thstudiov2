@@ -108,7 +108,11 @@ export default async function Page({ params, searchParams }: Props) {
         ]}
       />
 
-      <Web.Header title={t("pageTitle")} />
+      <Web.Header
+        align="start"
+        title={t("pageTitle")}
+        description={t("listIntro", { name })}
+      />
 
       {portfolios.length > 0 ? (
         <Web.List>

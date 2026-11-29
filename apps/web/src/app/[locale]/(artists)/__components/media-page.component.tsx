@@ -72,6 +72,7 @@ export const MediaPageComponent = async ({
         backUrl={backUrl}
       />
       <Web.Header
+        align="start"
         title={title}
         description={description}
         label={place ? t("placeLabel") : undefined}
