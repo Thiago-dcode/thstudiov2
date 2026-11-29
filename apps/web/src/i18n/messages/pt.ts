@@ -428,10 +428,16 @@ const messages = {
           "Uma coleção é um projeto ou evento específico agrupado — por exemplo, “Casamento de Maria e João 2024” reuniria todas as fotos entregues daquele ensaio. Enquanto um <a href='#what-is-a-portfolio'>portfólio</a> é a sua seleção do melhor ao longo de vários projetos, uma coleção é a forma de organizar as peças de um único trabalho, sessão ou conjunto de obras.",
       },
       {
+        id: "portfolio-vs-collection",
+        question: "Portfólio ou coleção: qual é a diferença?",
+        answer:
+          "Pense nisso como <strong>o seu melhor trabalho</strong> versus <strong>uma única história</strong>.<ul><li><strong>Um <a href='#what-is-a-portfolio'>portfólio</a> é uma seleção por especialidade</strong>, como “Fotografia de casamento” ou “Paisagem”. Reúne as suas peças mais fortes de vários ensaios e é o que um cliente vê para decidir se o contrata. Você escolhe o layout (masonry, uniforme ou colunas).</li><li><strong>Uma <a href='#what-is-a-collection'>coleção</a> é um projeto, ensaio ou série</strong>, como “Casamento de Maria e João 2024” ou “Islândia, inverno 2025”. Mantém juntas, e em ordem, as peças desse único trabalho.</li></ul>Os dois se complementam: você pode adicionar uma coleção inteira a um portfólio, assim um bom projeto aparece na sua seleção sem precisar enviá-lo duas vezes. Uma regra simples: se responde a “o que você faz?”, crie um portfólio; se responde a “o que aconteceu neste ensaio?”, crie uma coleção.",
+      },
+      {
         id: "create-account",
         question: "Como posso criar uma conta?",
         answer:
-          "Começar leva só um minuto. Acesse a <a href='/auth/register'>página de cadastro</a>, crie sua conta gratuita e configure seu perfil. Você monta seu primeiro portfólio em minutos — sem precisar programar, hospedar ou ter habilidades de web design. Se os cadastros estiverem temporariamente fechados, você pode <a href='#wait-list-how-it-works'>entrar na lista de espera</a> e avisaremos assim que sua vaga abrir.",
+          "Começar leva só um minuto. Acesse a <a href='/auth/register'>página de cadastro</a>, crie sua conta gratuita e configure seu perfil. Você monta seu primeiro portfólio em minutos — sem precisar programar, hospedar ou ter habilidades de web design.",
       },
       {
         id: "wait-list-how-it-works",
@@ -1889,10 +1895,14 @@ const messages = {
       editMedia: "Editar mídia",
       editAboutPage: "Editar página Sobre",
     },
+    pieceCount: "{count, plural, one {# obra} other {# obras}}",
+    showMore: "Ver mais",
+    showLess: "Ver menos",
     portfolios: {
       metaDescriptionDetailed:
         "Portfólios de {name}, {profession} em {location}: o melhor do seu trabalho na A11STUDIO.",
       listTitle: "Portfólios de {name}",
+      listIntro: "Estes são os portfólios de {name}.",
       fromCollection: "{title} (Coleção: {collection})",
       pageTitle: "Portfólios",
       metaDescription:
@@ -1904,6 +1914,7 @@ const messages = {
       metaDescriptionDetailed:
         "Coleções de {name}, {profession} em {location}: projetos, viagens e séries na A11STUDIO.",
       listTitle: "Coleções de {name}",
+      listIntro: "Estas são as coleções de {name}.",
       pageTitle: "Coleções",
       metaDescription:
         "Explore as coleções de {name} na A11STUDIO — conjuntos selecionados do seu trabalho.",
@@ -1914,6 +1925,7 @@ const messages = {
       metaDescriptionDetailed:
         "Serviços de {name}, {profession} em {location}. Veja o que está incluído e entre em contato na A11STUDIO.",
       listTitle: "Serviços de {name}",
+      listIntro: "Estes são os serviços oferecidos por {name}.",
       pageTitle: "Serviços",
       metaDescription:
         "Conheça os serviços oferecidos por {name} na A11STUDIO e entre em contato para colaborar.",

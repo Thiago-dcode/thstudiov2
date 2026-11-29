@@ -16,6 +16,20 @@ export type FaqItem = { id: string; question: string; answer: string };
 export const WAIT_LIST_FAQ_ID = "wait-list-how-it-works" as const;
 
 /**
+ * Drops the wait-list FAQ while the wait-list isn't open (registration open): it only describes a
+ * flow people can't use then. Apply it before rendering *and* before building the FAQPage JSON-LD,
+ * so structured data never lists a question the page doesn't show.
+ */
+export function visibleFaqItems(
+  items: FaqItem[],
+  { waitListOpen }: { waitListOpen: boolean },
+): FaqItem[] {
+  return waitListOpen
+    ? items
+    : items.filter((faq) => faq.id !== WAIT_LIST_FAQ_ID);
+}
+
+/**
  * Shared styles for the rich HTML rendered inside a FAQ answer.
  * Answers come from the translation files and may include custom markup
  * (links, emphasis) — anchors are styled here so authors only need to add

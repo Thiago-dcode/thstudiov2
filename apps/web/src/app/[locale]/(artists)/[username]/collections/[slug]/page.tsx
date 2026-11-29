@@ -67,6 +67,7 @@ export default async function Page({ params, searchParams }: Props) {
   );
   const t = await getTranslations("artists.collections");
   const tEdit = await getTranslations("artists.editAria");
+  const tArtists = await getTranslations("artists");
 
   const [userExist, response, userAuth, profile, seo] = await Promise.all([
     usersService.usernameExists(username),
@@ -155,6 +156,10 @@ export default async function Page({ params, searchParams }: Props) {
       />
 
       <Web.Header
+        align="start"
+        aside={tArtists("pieceCount", {
+          count: collection.media?.length ?? 0,
+        })}
         title={collection.title}
         description={collection.description || undefined}
       >
