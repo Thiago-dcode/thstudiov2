@@ -9,7 +9,7 @@ import type { CtaDesignProps } from "./cta.shared";
  */
 export function CtaPoster({ content }: CtaDesignProps) {
   return (
-    <div className="mx-auto flex w-full max-w-(--breakpoint-desktop-lg) flex-col gap-12 tablet:gap-16">
+    <div className="flex w-full flex-col gap-12 tablet:gap-16">
       {content.label}
       <h2
         className={cn(
