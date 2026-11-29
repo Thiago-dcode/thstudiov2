@@ -63,7 +63,8 @@ export async function ValuePillarsSection({
             <ValueCarousel items={items} />
             <RegistrationCtaButton
               size="lg"
-              className=" self-end mr-4 py-2"
+              // Same size and shape as every other landing CTA (`lg`): only placement here.
+              className="mr-4 self-end"
               label={t("cta")}
             />
           </div>

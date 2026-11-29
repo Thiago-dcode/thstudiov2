@@ -36,7 +36,7 @@ type TabSection = {
 };
 
 /**
- * Tabbed layout for the artist highlights from 640px up (phones get the list's accordion). Every
+ * Tabbed layout for the artist highlights, at every size. Every
  * panel stays mounted (hidden when inactive) so all card links are in the server HTML for
  * crawlers, not just the first tab's.
  */
@@ -128,14 +128,15 @@ export const ArtistSectionsTabsView = ({
 
   return (
     <Tabs defaultValue={tabs[0].value} className="w-full">
-      {/* Editorial tab bar: a hairline with quiet uppercase labels; the active one gets an ink rule. */}
-      <div className="mb-10 border-b border-border tablet:mb-14">
-        <TabsList className="flex h-auto w-full justify-start gap-8 bg-transparent p-0 tablet:gap-12">
+      {/* Editorial tab bar: a hairline with quiet uppercase labels; the active one gets an ink rule.
+          Phones get smaller type, tracking and gaps so all three labels fit with room around them. */}
+      <div className="mb-8 border-b border-border phone-lg:mb-10 tablet:mb-14">
+        <TabsList className="flex h-auto w-full justify-start gap-5 bg-transparent p-0 phone-lg:gap-8 tablet:gap-12">
           {tabs.map((tab) => (
             <TabsTrigger
               key={tab.value}
               value={tab.value}
-              className="relative min-h-11 shrink-0 cursor-pointer bg-transparent px-0 py-4 text-xs font-medium uppercase tracking-[0.24em] text-text-muted shadow-none transition-colors duration-300 hover:text-text focus-visible:ring-offset-0 data-[state=active]:bg-transparent data-[state=active]:text-text data-[state=active]:shadow-none data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:-bottom-px data-[state=active]:after:h-px data-[state=active]:after:bg-text"
+              className="relative min-h-11 shrink-0 cursor-pointer bg-transparent px-0 py-4 text-[0.625rem] font-medium uppercase tracking-[0.14em] phone:text-[0.6875rem] phone:tracking-[0.18em] phone-lg:text-xs phone-lg:tracking-[0.24em] text-text-muted shadow-none transition-colors duration-300 hover:text-text focus-visible:ring-offset-0 data-[state=active]:bg-transparent data-[state=active]:text-text data-[state=active]:shadow-none data-[state=active]:after:absolute data-[state=active]:after:inset-x-0 data-[state=active]:after:-bottom-px data-[state=active]:after:h-px data-[state=active]:after:bg-text"
             >
               {tab.label}
             </TabsTrigger>
