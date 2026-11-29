@@ -58,6 +58,7 @@ import { PlanSubscriptionsProcessorModule } from './v1/modules/plan-subscription
 import { AccountDeletionModule } from './v1/modules/account-deletion/account-deletion.module';
 import { ContentReportModule } from './v1/modules/content-reports/content-report.module';
 import { WaitListModule } from './v1/modules/wait-list/wait-list.module';
+import { UserMilestonesModule } from './v1/modules/user-milestones/user-milestones.module';
 import { EmailPreferencesModule } from './v1/modules/email-preferences/email-preferences.module';
 import { UserEmailPreferencesModule } from './v1/modules/user-email-preferences/user-email-preferences.module';
 import { AssetsModule } from './v1/modules/assets/assets.module';
@@ -104,6 +105,8 @@ const API_V1_MODULES = [
   SitemapModule,
   IndexNowModule,
   ContentReportModule,
+  /** `POST analytics/milestones/claim`; its service records milestones for auth, portfolios, ... */
+  UserMilestonesModule,
 ];
 const ADMIN_V1_MODULES = [
   AdminModule

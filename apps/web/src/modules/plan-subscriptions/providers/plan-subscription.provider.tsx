@@ -5,9 +5,11 @@ import type { BenefitWithRedeemed } from "@repo/common-lib/types/benefit";
 import type { PaymentMethod } from "@repo/common-lib/types/payment-method";
 import type { FullPlan } from "@repo/common-lib/types/plan";
 import type { PlanPrice as PlanPriceType } from "@repo/common-lib/types/plan-price";
+import type { MilestoneBillingCycle } from "@repo/common-lib/types/user-milestone";
 import { getPurchasablePrices } from "@repo/common-lib/utils/calculatePrice";
 import { useRouter } from "next/navigation";
 import { createContext, type ReactNode, useContext, useState } from "react";
+import { trackEvent } from "@/lib/analytics/track";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
 import { initiateSubscriptionAction } from "../server-actions/initiate-subscription.action";
 
@@ -59,6 +61,34 @@ type PlanSubscriptionProviderProps = {
   onFreeComponent: ReactNode;
 };
 
+/**
+ * `begin_checkout`, sent before navigating (a Stripe redirect leaves the page). The paid outcome is
+ * the webhook-confirmed `subscription_started` milestone. Can't throw: nothing here may stand
+ * between a confirmed initiate and the redirect to checkout.
+ */
+const trackBeginCheckout = (
+  plan: FullPlan | undefined,
+  price: PlanPriceType | undefined,
+  benefit: BenefitWithRedeemed | undefined,
+) => {
+  try {
+    if (!plan || !price) return;
+    trackEvent("begin_checkout", {
+      plan_id: plan.unique_identifier ?? "unknown",
+      billing_cycle: price.billing_type.toLowerCase() as MilestoneBillingCycle,
+      value: price.price,
+      currency: "EUR",
+      has_trial:
+        !!benefit &&
+        benefit.active &&
+        !benefit.redeemed &&
+        benefit.trial_days > 0,
+    });
+  } catch {
+    // Analytics is best effort.
+  }
+};
+
 export const PlanSubscriptionProvider = ({
   children,
   availablePaymentMethods,
@@ -97,6 +127,7 @@ export const PlanSubscriptionProvider = ({
     afterAction: async (result) => {
       if (result.data) {
         if (result.data.ok) {
+          trackBeginCheckout(planSelected, priceSelected, benefit);
           if (result.data.redirect_url) router.push(result.data.redirect_url);
           else if (result.inputs?.success_url)
             router.push(result.inputs.success_url);

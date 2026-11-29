@@ -9,12 +9,12 @@ import {
 } from "@repo/common-lib/utils/portfolio";
 import { Gallery } from "@repo/ui/components/custom/gallery/gallery";
 import { PortfolioGrid } from "@repo/ui/components/custom/gallery/gallery-grid";
-import { GalleryProvider } from "@repo/ui/providers/gallery.provider";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
 import { localePrefix, urlLocaleToLanguageCode } from "@/i18n/routing";
+import { TrackedGalleryProvider } from "@/lib/components/tracked-gallery-provider";
 import Web from "@/lib/components/web-page.component";
 import { config } from "@/lib/config";
 import { getGalleryLabels } from "@/lib/gallery-labels";
@@ -71,6 +71,7 @@ export default async function Page({ params, searchParams }: Props) {
   );
   const t = await getTranslations("artists.portfolios");
   const tEdit = await getTranslations("artists.editAria");
+  const tArtists = await getTranslations("artists");
 
   const [userExist, response, userAuth, profile, seo] = await Promise.all([
     usersService.usernameExists(username),
@@ -143,12 +144,8 @@ export default async function Page({ params, searchParams }: Props) {
       />
 
       <Web.Header
-        // Categories read as the editorial metadata line (`LANDSCAPE / TRAVEL`), not badges.
-        label={
-          portfolio.categories?.length
-            ? portfolio.categories.map((c) => c.name).join(" / ")
-            : undefined
-        }
+        align="start"
+        aside={tArtists("pieceCount", { count: mediaItems.length })}
         title={portfolio.title}
         description={portfolio.description || undefined}
       >
@@ -162,7 +159,8 @@ export default async function Page({ params, searchParams }: Props) {
 
       <section className="relative m-auto">
         {portfolio.media.length > 0 ? (
-          <GalleryProvider
+          <TrackedGalleryProvider
+            username={username}
             labels={await getGalleryLabels()}
             defaultCurrentItem={defaultCurrentItem}
             items={mediaItems.map((m) => ({
@@ -193,7 +191,7 @@ export default async function Page({ params, searchParams }: Props) {
             <div className="hidden tablet:block">
               <Gallery />
             </div>
-          </GalleryProvider>
+          </TrackedGalleryProvider>
         ) : (
           <div className="flex min-h-[40vh] items-center justify-center border-t border-border font-serif text-lg italic text-text-muted">
             {t("galleryEmpty")}

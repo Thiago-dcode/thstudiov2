@@ -1,7 +1,10 @@
 "use client";
 
+import type { ModuleStatus } from "@repo/common-lib/types/module-status";
 import { artistPortfolioPath } from "@repo/common-lib/utils/artist-path";
 import { useTranslations } from "next-intl";
+import { requestMilestoneClaim } from "@/lib/analytics/milestones";
+import { trackEvent } from "@/lib/analytics/track";
 import { updatePortfolioStatusAction } from "@/modules/portfolios/server-actions/update-portfolio-status.action";
 import {
   type AtelierModuleItem,
@@ -16,6 +19,14 @@ type Props = {
   item: AtelierPortfolioItem;
   username: string;
   controls: SortableControls;
+};
+
+/** Hidden → live, confirmed by the API. The list data has no item count, so none is sent. */
+const onStatusUpdated = (status: ModuleStatus, previous: AtelierModuleItem) => {
+  if (status.is_active && !previous.is_active && !previous.is_blocked) {
+    trackEvent("portfolio_published", { publish_source: "toggle" });
+  }
+  requestMilestoneClaim();
 };
 
 export function PortfolioAtelierCard({ item, username, controls }: Props) {
@@ -33,6 +44,7 @@ export function PortfolioAtelierCard({ item, username, controls }: Props) {
       }}
       updateStatus={updatePortfolioStatusAction}
       controls={controls}
+      onStatusUpdated={onStatusUpdated}
     />
   );
 }

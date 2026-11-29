@@ -33,6 +33,8 @@ import {
 } from '@repo/common-lib/constants/cache';
 import { GlobalProcessor } from 'src/common/processors/global.processor';
 import { UserBenefitService } from '../user-benefit/user-benefit.service';
+import { UserMilestonesService } from '../user-milestones/user-milestones.service';
+import type { MilestoneBillingCycle } from '@repo/common-lib/types/user-milestone';
 
 type EventLog = {
   info: (message: string, extra?: Record<string, unknown>) => void;
@@ -64,6 +66,7 @@ export class WebhookProcessor extends GlobalProcessor {
     private readonly helpers: Helpers,
     private readonly requestService: RequestService,
     @InjectQueue(PLAN_SUBSCRIPTIONS_QUEUE) private readonly subscriptionQueue: Queue,
+    private readonly userMilestonesService: UserMilestonesService,
   ) {
     super();
     // Keeps the operation the module-provided logger used to carry.
@@ -326,6 +329,19 @@ export class WebhookProcessor extends GlobalProcessor {
         });
       }
 
+    }
+    // Once per Stripe subscription: renewals, trial→active, cancel_at changes and plan changes
+    // (which update the same subscription's item) are later `updated` events for the same id and
+    // record nothing. Never rejects, so the duplicate cancellation below always runs.
+    if (is_active) {
+      await this.userMilestonesService.recordSubscriptionStarted(user.id, {
+        stripeSubscriptionId,
+        plan_id: planPrice.plan?.unique_identifier ?? 'unknown',
+        // Optional chaining: building the params must not throw outside the recorder's own catch.
+        billing_cycle: planPrice.billing_type?.toLowerCase() as MilestoneBillingCycle,
+        value: planPrice.price,
+        is_trial: is_trialing,
+      });
     }
     if (is_active || is_trialing) {
       const existingSubscriptions = await stripe.subscriptions.list({

@@ -38,6 +38,7 @@ export type PlanPriceWithPlanSchema = PlanPriceSchema & {
   p_is_active: boolean;
   // Non-colliding fields (no prefix)
   name: string;
+  unique_identifier: string | null;
   short_description: string;
   base_price: number;
   is_free: boolean;

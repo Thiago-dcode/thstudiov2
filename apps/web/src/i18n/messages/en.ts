@@ -424,10 +424,16 @@ const messages = {
           "A collection is a specific project or event grouped together — for example, “Maria & João Wedding 2024” would hold all the delivered photos from that single shoot. While a <a href='#what-is-a-portfolio'>portfolio</a> is your curated best-of across many projects, a collection is how you organize the work from one job, session, or body of work.",
       },
       {
+        id: "portfolio-vs-collection",
+        question: "Portfolio vs collection: what's the difference?",
+        answer:
+          "Think of it as <strong>your best work</strong> versus <strong>one story</strong>.<ul><li><strong>A <a href='#what-is-a-portfolio'>portfolio</a> is a curated selection by specialty</strong>, such as “Wedding Photography” or “Landscape”. It gathers your strongest pieces from many shoots, and it's what a client looks at to decide whether to hire you. You choose its layout (masonry, uniform or columns).</li><li><strong>A <a href='#what-is-a-collection'>collection</a> is one project, shoot or series</strong>, such as “Maria & João Wedding 2024” or “Iceland, winter 2025”. It keeps the work from that single job together, in order.</li></ul>The two work together: you can add a whole collection to a portfolio, so a strong project sits inside your best-of without uploading it twice. A simple rule: if it answers “what do you do?”, make a portfolio; if it answers “what happened on this shoot?”, make a collection.",
+      },
+      {
         id: "create-account",
         question: "How can I create an account?",
         answer:
-          "Getting started takes just a minute. Head to the <a href='/auth/register'>sign-up page</a>, create your free account, and set up your profile. You can build your first portfolio in minutes — no coding, hosting, or web design skills required. If registrations are temporarily closed, you can <a href='#wait-list-how-it-works'>join the waitlist</a> and we'll let you know the moment your spot opens.",
+          "Getting started takes just a minute. Head to the <a href='/auth/register'>sign-up page</a>, create your free account, and set up your profile. You can build your first portfolio in minutes — no coding, hosting, or web design skills required.",
       },
       {
         id: "wait-list-how-it-works",
@@ -1877,10 +1883,14 @@ const messages = {
       editMedia: "Edit media",
       editAboutPage: "Edit about page",
     },
+    pieceCount: "{count, plural, one {# piece} other {# pieces}}",
+    showMore: "Show more",
+    showLess: "Show less",
     portfolios: {
       metaDescriptionDetailed:
         "Portfolios by {name}, {profession} in {location} — curated bodies of their best work on A11STUDIO.",
       listTitle: "Portfolios by {name}",
+      listIntro: "Here are the portfolios by {name}.",
       fromCollection: "{title} (Collection: {collection})",
       pageTitle: "Portfolios",
       metaDescription:
@@ -1892,6 +1902,7 @@ const messages = {
       metaDescriptionDetailed:
         "Collections by {name}, {profession} in {location} — projects, trips and series on A11STUDIO.",
       listTitle: "Collections by {name}",
+      listIntro: "Here are the collections by {name}.",
       pageTitle: "Collections",
       metaDescription:
         "Browse {name}'s collections on A11STUDIO — curated sets of their work.",
@@ -1902,6 +1913,7 @@ const messages = {
       metaDescriptionDetailed:
         "Services offered by {name}, {profession} in {location}. See what's included and get in touch on A11STUDIO.",
       listTitle: "Services by {name}",
+      listIntro: "Here are the services offered by {name}.",
       pageTitle: "Services",
       metaDescription:
         "Explore the services offered by {name} on A11STUDIO and get in touch to collaborate.",

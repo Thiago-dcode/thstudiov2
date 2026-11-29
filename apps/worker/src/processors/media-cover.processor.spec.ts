@@ -113,6 +113,7 @@ describe('MediaProcessor video cover', () => {
                     findFreePlan: jest.fn().mockResolvedValue({ name: 'Free' }),
                 } as any,
                 buildLogger(),
+                { record: jest.fn().mockResolvedValue(false) } as any,
             );
 
             await processor.processMedia();
@@ -194,6 +195,7 @@ describe('MediaProcessor video cover', () => {
                 {} as any,
                 {} as any,
                 buildLogger(),
+                { record: jest.fn().mockResolvedValue(false) } as any,
             );
             return { processor, storageService, compressService, mediaRepository };
         };
@@ -344,6 +346,7 @@ describe('MediaProcessor.deleteReplacedObject', () => {
             {} as any,
             {} as any,
             (() => log) as any,
+            { record: jest.fn().mockResolvedValue(false) } as any,
         );
         await processor.deleteReplacedObject();
         return storageService;

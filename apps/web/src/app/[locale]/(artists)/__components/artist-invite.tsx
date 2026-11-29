@@ -3,7 +3,7 @@
 import { BrandLogo } from "@repo/ui/components/custom/brand-logo";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
-import type { InvitePlacement } from "@/lib/analytics/track";
+import type { InvitePlacement } from "@/lib/analytics/events";
 import { RegistrationCtaButton } from "@/lib/components/registration-cta-button";
 import { useAppStatus } from "@/lib/providers/app-status.provider";
 import { useSession } from "@/lib/providers/session.provider";

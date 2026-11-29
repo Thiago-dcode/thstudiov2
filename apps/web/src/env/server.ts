@@ -28,6 +28,16 @@ export interface ServerEnv {
   CONSENT_PREVIEW: number;
   /** Cloudflare Turnstile site key (public). Read whenever set. See the getter. */
   TURNSTILE_SITE_KEY: string;
+  /**
+   * HMAC key for the GA4 User-ID (`lib/analytics/user-id.ts`). Unset = no User-ID is sent.
+   * Production: 32 random bytes, hex (`openssl rand -hex 32`). Rotating it splits every user in GA.
+   */
+  ANALYTICS_USER_ID_KEY?: string;
+  /**
+   * 1 = log GA hits as `[analytics] …` in the browser console instead of sending them. Local only:
+   * ignored on the canonical origin and whenever a GA id is in use (`isAnalyticsDebugEnabled`).
+   */
+  ANALYTICS_DEBUG: number;
 }
 
 const isBuildPhase = () => process.env.NEXT_PHASE === "phase-production-build";
@@ -104,6 +114,12 @@ export const serverEnv: ServerEnv = {
     if (value) return value;
     if (process.env.NODE_ENV !== "production") return TURNSTILE_TEST_SITE_KEY;
     return required(name);
+  },
+  get ANALYTICS_USER_ID_KEY() {
+    return optional("ANALYTICS_USER_ID_KEY");
+  },
+  get ANALYTICS_DEBUG() {
+    return integer("ANALYTICS_DEBUG", 0);
   },
 };
 

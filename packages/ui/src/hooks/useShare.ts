@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 type ShareData = {
     title?: string
@@ -10,11 +10,24 @@ type ShareData = {
 
 type ShareStatus = 'idle' | 'shared' | 'copied'
 
-export const useShare = (options?: { fallbackCopy?: boolean }) => {
+export type ShareMethod = 'native' | 'copy'
+
+export const useShare = (options?: {
+    fallbackCopy?: boolean
+    /** Called only after a share actually happened: the native sheet completed or the copy landed. */
+    onShared?: (method: ShareMethod) => void
+}) => {
     const [status, setStatus] = useState<ShareStatus>('idle')
     const [supported] = useState(
         () => typeof navigator !== 'undefined' && !!navigator.share && !!navigator.canShare,
     )
+    // A ref, so a new callback identity doesn't recreate `share`. Synced after render (never during
+    // it); a share only happens on a later user action, so the ref is always current by then.
+    const onShared = options?.onShared
+    const onSharedRef = useRef(onShared)
+    useEffect(() => {
+        onSharedRef.current = onShared
+    }, [onShared])
 
     const resetAfterDelay = useCallback(() => {
         setTimeout(() => setStatus('idle'), 2000)
@@ -26,6 +39,7 @@ export const useShare = (options?: { fallbackCopy?: boolean }) => {
                 await navigator.share(data)
                 setStatus('shared')
                 resetAfterDelay()
+                onSharedRef.current?.('native')
             } catch {
                 // User dismissed the dialog or share failed
             }
@@ -36,6 +50,7 @@ export const useShare = (options?: { fallbackCopy?: boolean }) => {
             await navigator.clipboard.writeText(data.url)
             setStatus('copied')
             resetAfterDelay()
+            onSharedRef.current?.('copy')
         }
     }, [options?.fallbackCopy, resetAfterDelay])
 

@@ -53,6 +53,8 @@ type GalleryContextType = {
     removeCurrentItem: () => void
     next: () => void
     prev: () => void
+    /** After a successful copy or completed native share of an item's link. */
+    onShared?: (method: 'native' | 'copy') => void
 }
 
 const GalleryContext = createContext<GalleryContextType>({
@@ -71,11 +73,14 @@ export const GalleryProvider = ({
     defaultCurrentItem,
     items: initialItems = [],
     labels = DEFAULT_LABELS,
+    onShared,
 }: {
     children: ReactNode
     defaultCurrentItem?:number,
     items?: GalleryItem[]
     labels?: GalleryLabels
+    /** Optional: told after a successful copy or native share (the app reports it). */
+    onShared?: (method: 'native' | 'copy') => void
 }) => {
     const [items] = useState<GalleryItem[]>(initialItems)
     const [currentItem, setCurrentItem] = useState<number | undefined>(defaultCurrentItem);
@@ -111,6 +116,7 @@ export const GalleryProvider = ({
                 removeCurrentItem,
                 next,
                 prev,
+                onShared,
             }}
         >
             {children}

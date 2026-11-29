@@ -183,7 +183,7 @@ describe('worker logging', () => {
       const { QueueHelper } = require('@repo/backend-lib/utils') as typeof import('@repo/backend-lib/utils');
       const purge = jest.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob').mockResolvedValue(undefined as never);
       const logFor = jest.fn((operation: string) => workerLogger('media', fakeJob(), { operation }));
-      const processor = new MediaProcessor(fakeJob(), {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, logFor);
+      const processor = new MediaProcessor(fakeJob(), {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, logFor, { record: jest.fn().mockResolvedValue(false) } as any);
 
       await (processor as any).requestEdgePurge(7, logFor('create'));
 

@@ -100,6 +100,7 @@ const build = (opts: { featured: boolean; deleteRejects?: boolean; statusWrite?:
     {} as never,
     layoutService as never,
     {} as never,
+    { recordFirstPortfolioPublished: jest.fn().mockResolvedValue(false) } as never,
   );
   return { service, repository, helpers, emitter, lines, order, layoutService };
 };

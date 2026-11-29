@@ -14,6 +14,7 @@ import type {
   ActionReturn,
   ReturnError,
 } from "@repo/common-lib/types/response";
+import type { MilestoneMediaType } from "@repo/common-lib/types/user-milestone";
 import { MediaHelper } from "@repo/common-lib/utils/media";
 import { useTranslations } from "next-intl";
 import {
@@ -26,13 +27,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { trackEvent } from "@/lib/analytics/track";
+import type { AiMetadataTrigger } from "@/lib/analytics/events";
+import { requestMilestoneClaim } from "@/lib/analytics/milestones";
+import { trackOnce } from "@/lib/analytics/track";
 import { setClientTranslator } from "@/lib/i18n/client-translator";
 import { generateManyMediaMetadataAction } from "@/modules/ai/actions/generate-many-media-metadata.action";
 import { generateMediaMetadataAction } from "@/modules/ai/actions/generate-media-metadata.action";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
 import { useSubscribeToUserNotification } from "@/modules/user-notifications/hooks/useSubscribeToUserNotification";
-import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
 import { createMediaApi, updateMediaApi } from "../api/media-api.client";
 import { deleteManyMediaAction } from "../server-actions/delete-many-media.action";
 import { deleteMediaAction } from "../server-actions/delete-media.action";
@@ -42,6 +44,20 @@ import {
   MEDIA_UPLOAD_CONCURRENCY,
   runWithConcurrency,
 } from "../utils/media-upload-concurrency";
+
+// ============================================================================
+// Analytics helpers
+// ============================================================================
+
+/** `seo_generated_at` as a comparable string (JSON payloads carry it as a string, types as a Date). */
+const seoStamp = (media: Media): string | null => {
+  const value = media.seo_generated_at;
+  if (!value) return null;
+  return value instanceof Date ? value.toISOString() : String(value);
+};
+
+const analyticsMediaType = (media: Media): MilestoneMediaType =>
+  (media.media_type ?? "IMAGE").toLowerCase() as MilestoneMediaType;
 
 // ============================================================================
 // Types
@@ -153,8 +169,16 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
     return nextUniqueId.current;
   }, []);
   const inFlightUploads = useRef(new Set<number>());
-  const firstArtworkTrackedRef = useRef(false);
-  const { metrics } = useUserMetrics();
+  /**
+   * AI metadata this tab asked for, by media id, with the `seo_generated_at` it had at request
+   * time: `ai_metadata_generated` fires only for these, and only for a fresh stamp.
+   */
+  const aiRequestsRef = useRef(
+    new Map<
+      number,
+      { trigger: AiMetadataTrigger; seoAtRequest: string | null }
+    >(),
+  );
 
   // `media-api.client.ts` validates uploads before sending them, but its signatures are fixed
   // by this provider and it cannot call a hook — so it reads the translator from here.
@@ -450,14 +474,11 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
             id: result.data.id,
             progress: undefined,
           });
-          // Only the very first accepted upload of the account (metrics say zero media so far),
-          // and once per session: the metrics snapshot can lag behind a just-finished upload.
-          if (
-            !firstArtworkTrackedRef.current &&
-            metrics?.extra_data?.media_count === 0
-          ) {
-            firstArtworkTrackedRef.current = true;
-            trackEvent("first_artwork_uploaded");
+          if (media.input.generate_metadata) {
+            aiRequestsRef.current.set(result.data.id, {
+              trigger: "upload",
+              seoAtRequest: seoStamp(result.data),
+            });
           }
         }
       }
@@ -520,6 +541,10 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
       error: undefined,
       data: undefined,
       previewUrl: media.thumbnail || undefined,
+    });
+    aiRequestsRef.current.set(media.id, {
+      trigger: "single",
+      seoAtRequest: seoStamp(media),
     });
 
     try {
@@ -1082,6 +1107,12 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
       }));
 
     generateManySeoRef.current = items.map((item) => item.id);
+    for (const item of items) {
+      aiRequestsRef.current.set(item.id, {
+        trigger: "bulk",
+        seoAtRequest: seoStamp(item),
+      });
+    }
     setMediaUploads((prev) => {
       const next = [...prev];
       for (const item of items) {
@@ -1171,11 +1202,50 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
     });
   };
 
+  /**
+   * `artwork_uploaded`: only in the tab that started this create, once the worker reports it
+   * COMPLETED (processed and moderated), once per media. The account's first one is the server's
+   * `first_artwork_uploaded` milestone, so this asks the reporter to claim it.
+   */
+  const trackUploadCompleted = (payload: Media) => {
+    if (payload.status !== "COMPLETED") return;
+    const upload = mediaUploadsRef.current.find(
+      (m) => m.action === "create" && m.id === payload.id,
+    );
+    if (!upload) return;
+    trackOnce(`artwork_uploaded:${payload.id}`, "artwork_uploaded", {
+      media_type: analyticsMediaType(payload),
+      ai_metadata_requested: !!upload.input.generate_metadata,
+    });
+    requestMilestoneClaim();
+  };
+
+  /** `ai_metadata_generated`: only for metadata this tab requested, and only for a fresh stamp. */
+  const trackMetadataGenerated = (payload: Media) => {
+    const request = aiRequestsRef.current.get(payload.id);
+    const stamp = seoStamp(payload);
+    if (!request || payload.status !== "COMPLETED" || !stamp) return;
+    if (stamp === request.seoAtRequest) return;
+    aiRequestsRef.current.delete(payload.id);
+    trackOnce(
+      `ai_metadata_generated:${payload.id}:${stamp}`,
+      "ai_metadata_generated",
+      { media_type: analyticsMediaType(payload), trigger: request.trigger },
+    );
+  };
+
   useSubscribeToUserNotification({
     callbackId: "media-provider",
-    createUpdateMediaCallback: syncUploadFromMedia,
-    generateMetadataMediaCallback: syncUploadFromMedia,
+    createUpdateMediaCallback: (payload) => {
+      syncUploadFromMedia(payload);
+      trackUploadCompleted(payload);
+    },
+    generateMetadataMediaCallback: (payload) => {
+      syncUploadFromMedia(payload);
+      trackMetadataGenerated(payload);
+    },
     failedGenerateMediaMetadataCallback: (payload) => {
+      aiRequestsRef.current.delete(payload.id);
       updateUploadById(payload.id, {
         pending: false,
         data: undefined,

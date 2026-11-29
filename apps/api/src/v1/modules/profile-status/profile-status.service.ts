@@ -12,12 +12,14 @@ import { DbUniqueViolationException } from '@repo/database/exceptions';
 import { Helpers } from 'src/common/services/helpers.service';
 import { UpdateProfileStatusEvent } from './events/update-profile-status.event';
 import { ProfileStatusRepository } from './profile-status.repository';
+import { UserMilestonesService } from '../user-milestones/user-milestones.service';
 
 @Injectable()
 export class ProfileStatusService {
   constructor(
     private readonly profileStatusRepository: ProfileStatusRepository,
     private readonly helpers: Helpers,
+    private readonly userMilestonesService: UserMilestonesService,
   ) { }
 
   async findOneByUserId(userId: number): Promise<ProfileStatus> {
@@ -80,7 +82,11 @@ export class ProfileStatusService {
     }
     if (!Object.keys(patch).length) return;
     await this.findOneByUserId(userId);
-    await this.update(userId, patch);
+    const status = await this.update(userId, patch);
+    // The row as written decides it. Never rejects; `backfillAll` doesn't come through here.
+    if (PROFILE_STATUS_FLAGS.every((flag) => status[flag] === true)) {
+      await this.userMilestonesService.recordProfileCompleted(userId);
+    }
   }
 
   @OnEvent(UPDATE_PROFILE_STATUS_EVENT)

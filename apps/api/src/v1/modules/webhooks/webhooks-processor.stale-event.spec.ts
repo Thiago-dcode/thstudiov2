@@ -40,6 +40,7 @@ const build = () => {
     { deleteCached: jest.fn(), deleteManyCached: jest.fn() } as unknown as Helpers,
     { log: () => logger, traceCarrier: () => ({ service: 'api' }) } as never,
     { add: jest.fn() } as unknown as Queue,
+    { recordSubscriptionStarted: jest.fn().mockResolvedValue(false) } as never,
   );
   const log = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn(), with: () => log };
   const handle = (sub: unknown) =>

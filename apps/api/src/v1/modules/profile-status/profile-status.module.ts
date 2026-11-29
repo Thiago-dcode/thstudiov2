@@ -5,10 +5,12 @@ import { ProfileStatusProcessor } from './profile-status.processor';
 import { ProfileStatusRepository } from './profile-status.repository';
 import { ProfileStatusService } from './profile-status.service';
 import { ProfileStatusTask } from './profile-status.task';
+import { UserMilestonesModule } from '../user-milestones/user-milestones.module';
 
 @Module({
   imports: [
     BullModule.registerQueue({ name: PROFILE_STATUS_QUEUE }),
+    UserMilestonesModule,
   ],
   providers: [
     ProfileStatusRepository,

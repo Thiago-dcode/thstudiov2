@@ -96,6 +96,8 @@ export default async function UpdateSubscriptionPage() {
           successUrl={`${subscriptionBaseUrl}/success`}
           cancelUrl={`${subscriptionBaseUrl}/failed`}
           benefit={benefit.data || undefined}
+          analyticsSurface="settings"
+          currentPlan={activePlan?.data?.unique_identifier ?? "none"}
           onFreeComponent={
             <Button variant="outline" asChild className="w-full">
               <Link href="/atelier/settings">{t("cancel")}</Link>

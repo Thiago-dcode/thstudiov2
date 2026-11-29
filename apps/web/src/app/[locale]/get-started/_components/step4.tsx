@@ -37,6 +37,11 @@ export default async function Step4() {
     });
     redirect("/get-started");
   }
+  // The subscription's plan carries no `unique_identifier`: read it from the plan list.
+  const currentPlan =
+    plans.data?.find(
+      (plan) => plan.id === activeSubscription.data?.plan_price.plan.id,
+    )?.unique_identifier ?? "none";
 
   return (
     <PlanSubscriptionList
@@ -45,6 +50,8 @@ export default async function Step4() {
       successUrl={`${config.app_url}/get-started/success`}
       cancelUrl={`${config.app_url}/get-started/failed`}
       benefit={benefit.data || undefined}
+      analyticsSurface="onboarding"
+      currentPlan={currentPlan}
       onFreeComponent={
         <ContainerFormFunnel>
           <ButtonFinishFunnel

@@ -6,6 +6,8 @@ export type FullPlanPrice = PlanPrice & {
   plan: {
     id: number;
     name: string;
+    /** Stable internal key (`free`, `plus`, `pro`); `null` only for a plan not seeded with one. */
+    unique_identifier: string | null;
     short_description: string;
     base_price: number;
     is_active: boolean;

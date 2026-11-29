@@ -72,6 +72,7 @@ const build = (opts: { planPrice?: unknown; user?: unknown } = {}) => {
     { deleteCached: jest.fn(), deleteManyCached: jest.fn().mockResolvedValue(undefined) } as any,
     { log: () => logger, traceCarrier: () => ({ service: 'api' }) } as any,
     subscriptionQueue as unknown as Queue,
+    { recordSubscriptionStarted: jest.fn().mockResolvedValue(false) } as any,
   );
   return { processor, lines, planSubscriptionService, subscriptionQueue };
 };
