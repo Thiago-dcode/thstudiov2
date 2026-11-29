@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 type ShareData = {
     title?: string
@@ -21,9 +21,13 @@ export const useShare = (options?: {
     const [supported] = useState(
         () => typeof navigator !== 'undefined' && !!navigator.share && !!navigator.canShare,
     )
-    // A ref, so a new callback identity doesn't recreate `share`.
-    const onSharedRef = useRef(options?.onShared)
-    onSharedRef.current = options?.onShared
+    // A ref, so a new callback identity doesn't recreate `share`. Synced after render (never during
+    // it); a share only happens on a later user action, so the ref is always current by then.
+    const onShared = options?.onShared
+    const onSharedRef = useRef(onShared)
+    useEffect(() => {
+        onSharedRef.current = onShared
+    }, [onShared])
 
     const resetAfterDelay = useCallback(() => {
         setTimeout(() => setStatus('idle'), 2000)
