@@ -77,6 +77,7 @@ const simulate = (triggers: Trigger[], { purgeTakesMs = 0 } = {}) => {
     consoleRequestService(logger as never),
     ledger as never,
     queue as never,
+    { deleteCached: async () => undefined } as never,
   );
 
   // One job per trigger: every trigger in these scenarios is more than the debounce window apart

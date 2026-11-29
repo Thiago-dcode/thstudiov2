@@ -11,7 +11,9 @@ export const EDGE_PURGE_CALLS_PER_WINDOW = 4;
 export const EDGE_PURGE_WINDOW_MS = 60_000;
 
 const CALLS_KEY = 'edge-purge:cf-calls';
-const lastPurgedKey = (userId: number) => `edge-purge:last-purged:${userId}`;
+/** A user id for an artist's pages, or `homepage`. User keys are unchanged by the latter. */
+export type EdgePurgeScope = number | 'homepage';
+const lastPurgedKey = (scope: EdgePurgeScope) => `edge-purge:last-purged:${scope}`;
 
 /**
  * Older stamps are never consulted: a job queued before them is already past the edge TTL and
@@ -59,26 +61,26 @@ return 1
 export type SlotResult = { ok: true } | { ok: false; retryInMs: number };
 
 /**
- * The edge purge's shared state in Redis: when each artist was last purged, and the Cloudflare
- * calls made in the current window. Both fail open (no skip, no limit) when Redis cannot be reached;
+ * The edge purge's shared state in Redis: when each artist (and the homepage) was last purged, and
+ * the Cloudflare calls made in the current window. Both fail open (no skip, no limit) when Redis cannot be reached;
  * the BullMQ worker that runs the job needs that same Redis, so this is the rare case.
  */
 @Injectable()
 export class EdgePurgeLedger {
-  /** Epoch ms at which the last successful purge of this artist started, or null. */
-  async lastPurgedAt(userId: number): Promise<number | null> {
+  /** Epoch ms at which the last successful purge of this artist (or the homepage) started, or null. */
+  async lastPurgedAt(scope: EdgePurgeScope): Promise<number | null> {
     const client = await getLockClient();
     if (!client) return null;
-    const value = await client.get(lastPurgedKey(userId));
+    const value = await client.get(lastPurgedKey(scope));
     const at = value === null ? NaN : Number(value);
     return Number.isFinite(at) ? at : null;
   }
 
-  async markPurged(userId: number, startedAt: number): Promise<void> {
+  async markPurged(scope: EdgePurgeScope, startedAt: number): Promise<void> {
     const client = await getLockClient();
     if (!client) return;
     await client.eval(MARK_PURGED_SCRIPT, {
-      keys: [lastPurgedKey(userId)],
+      keys: [lastPurgedKey(scope)],
       arguments: [String(startedAt), String(LAST_PURGED_TTL_MS)],
     });
   }

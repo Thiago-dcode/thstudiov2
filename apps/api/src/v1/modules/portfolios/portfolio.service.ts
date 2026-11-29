@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { MAX_HIGHLIGHT_PORTFOLIOS } from "@repo/common-lib/constants/highlights";
 import type { HighlightCount } from "@repo/common-lib/types/general";
-import type { FullPortfolio } from "@repo/common-lib/types/portfolio";
+import type { FullPortfolio, Portfolio } from "@repo/common-lib/types/portfolio";
 import { Helpers } from "src/common/services/helpers.service";
 import { CreatePortfolioRequest } from "./requests/create-portfolio.request";
 import { UpdatePortfolioRequest } from "./requests/update-portfolio.request";
@@ -13,13 +13,15 @@ import { EventEmitter2 } from "@nestjs/event-emitter";
 import { MAX_PORTFOLIO_ITEMS } from "@repo/common-lib/constants/limits";
 import {
   ARTIST_PUBLIC_PAGES_CHANGED_EVENT,
+  HOMEPAGE_CHANGED_EVENT,
   UPDATE_PROFILE_STATUS_EVENT,
 } from "@repo/common-lib/constants/events";
-import { CACHE_KEY_PORTFOLIO_SEO } from "@repo/common-lib/constants/cache";
+import { CACHE_KEY_FEATURED_PORTFOLIO, CACHE_KEY_PORTFOLIO_SEO } from "@repo/common-lib/constants/cache";
 import { QueueHelper, SINGLE_ENTITY_METADATA_DEBOUNCE_MS } from "@repo/backend-lib/utils";
 import { TABLES_ENUM } from "@repo/common-lib/constants/enums";
 import { UpdateProfileStatusEvent } from "../profile-status/events/update-profile-status.event";
 import { ArtistPublicPagesChangedEvent } from "../edge-cache/events/artist-public-pages-changed.event";
+import { HomepageChangedEvent } from "../edge-cache/events/homepage-changed.event";
 import { AiService } from "@repo/backend-lib/services/ai-service";
 import { MediaModerationException } from "src/common/exceptions/media-moderation-exception";
 import { ApiException } from "src/common/exceptions/api-exception";
@@ -58,14 +60,14 @@ export const portfolioCacheKeys = {
   highlightCount: (userId: number) => `portfolio-highlight-count-${userId}`,
 };
 
-/** Not user-scoped: one featured portfolio is shown to everyone. */
-export const FEATURED_PORTFOLIO_CACHE_KEY = 'portfolio-featured';
+type FeaturedInvalidationTrigger = 'update' | 'status' | 'delete';
 
 @Injectable()
 export class PortfolioService {
   private readonly logger: ApiLogger;
   private readonly reorderLog: ApiLogger;
   private readonly statusLog: ApiLogger;
+  private readonly featuredLog: ApiLogger;
 
   constructor(
     private readonly portfolioRepository: PortfolioRepository,
@@ -81,6 +83,7 @@ export class PortfolioService {
     this.logger = this.requestService.log('portfolios');
     this.reorderLog = this.requestService.log('portfolios', { operation: 'portfolio-reorder' });
     this.statusLog = this.requestService.log('portfolios', { operation: 'portfolio-status-update' });
+    this.featuredLog = this.requestService.log('portfolios', { operation: 'featured-portfolio-invalidate' });
   }
 
   /**
@@ -109,14 +112,15 @@ export class PortfolioService {
    * Rendered on every landing page view and identical for every visitor, but was re-querying the
    * database and re-resolving every media URL each time.
    *
-   * The TTL is the only invalidation: nothing in the API writes `portfolios.is_featured`, so there
-   * is no request to hang a `deleteCached` off — the flag is flipped directly in the database. Half
-   * an hour is the resulting worst-case delay before a newly featured portfolio appears; to publish
-   * sooner, drop the `portfolio-featured` key from Redis.
+   * Edits, toggles and deletes of the featured portfolio drop the entry in the request (see
+   * `invalidateFeaturedIfAffected`), and the homepage purge job drops it again. The TTL is only the
+   * fallback, and the one path left for the flag itself: nothing in the API writes
+   * `portfolios.is_featured` (it is flipped in the database), so after such a flip drop the
+   * `portfolio-featured` key from Redis by hand to publish sooner than half an hour.
    */
   async findFeatured(): Promise<FullPortfolio | null> {
     return this.helpers.cacheRemember(
-      FEATURED_PORTFOLIO_CACHE_KEY,
+      CACHE_KEY_FEATURED_PORTFOLIO,
       async () => {
         const portfolio = await this.portfolioRepository.getFeatured();
         if (!portfolio) return null;
@@ -445,6 +449,7 @@ export class PortfolioService {
       CACHE_KEY_PORTFOLIO_SEO(portfolio.user_id, portfolio.slug),
       { appended_language: true },
     );
+    await this.invalidateFeaturedIfAffected(portfolio, 'update');
     this.eventEmitter.emit(
       ARTIST_PUBLIC_PAGES_CHANGED_EVENT,
       new ArtistPublicPagesChangedEvent(portfolio.user_id),
@@ -508,6 +513,7 @@ export class PortfolioService {
             { appended_language: true },
           );
         }
+        await this.invalidateFeaturedIfAffected(current, 'status');
         this.eventEmitter.emit(
           ARTIST_PUBLIC_PAGES_CHANGED_EVENT,
           new ArtistPublicPagesChangedEvent(userId),
@@ -538,6 +544,7 @@ export class PortfolioService {
       portfolio.thumbnail ? this.helpers.deleteAsset(portfolio.thumbnail) : undefined,
       this.portfolioRepository.delete(id),
     ]);
+    await this.invalidateFeaturedIfAffected(portfolio, 'delete');
     await this.invalidateHighlightCountCache(portfolio.user_id);
     await QueueHelper.createComputeUserMetricsJob(portfolio.user_id, this.requestService.traceCarrier());
     const stillHasPortfolio = await this.portfolioRepository.exists({
@@ -555,4 +562,29 @@ export class PortfolioService {
     );
   }
 
+  /**
+   * Called after a write to `portfolio` (its pre-write row: the API never writes `is_featured`, so
+   * that is also its current flag). Only the featured portfolio drops the landing's cached entry and
+   * purges the homepage; any other portfolio is a no-op with no line. Never throws: the write has
+   * already happened, and a failed drop is covered by the purge job's second drop and the TTL, so
+   * the event is emitted either way.
+   */
+  private async invalidateFeaturedIfAffected(
+    portfolio: Pick<Portfolio, 'id' | 'user_id' | 'is_featured'>,
+    trigger: FeaturedInvalidationTrigger,
+  ): Promise<void> {
+    if (!portfolio.is_featured) return;
+    const ids = { portfolio_id: portfolio.id, user_id: portfolio.user_id, trigger };
+    try {
+      await this.helpers.deleteCached(CACHE_KEY_FEATURED_PORTFOLIO);
+      this.featuredLog.info('Featured portfolio cache invalidated', ids);
+    } catch (error) {
+      this.featuredLog.error('Featured portfolio cache invalidation failed', {
+        ...ids,
+        step: 'redis-delete',
+        error_name: error instanceof Error ? error.name : 'UnknownError',
+      });
+    }
+    this.eventEmitter.emit(HOMEPAGE_CHANGED_EVENT, new HomepageChangedEvent(portfolio.id));
+  }
 }

@@ -76,6 +76,13 @@ export const CACHE_KEY_ROLES_ALL = 'roles_all' as const;
 export const CACHE_KEY_ROLE_BY_NAME = (name: string) =>
   `role_name_${name}` as const;
 
+// Portfolios
+/**
+ * The landing's featured portfolio: one shared entry, no language suffix. Dropped by PortfolioService
+ * writes of the featured portfolio and again by the homepage purge job.
+ */
+export const CACHE_KEY_FEATURED_PORTFOLIO = 'portfolio-featured' as const;
+
 // Layouts
 export const CACHE_KEY_LAYOUTS_ALL = 'layouts_all' as const;
 export const CACHE_KEY_LAYOUT_BY_NAME = (name: string) =>
