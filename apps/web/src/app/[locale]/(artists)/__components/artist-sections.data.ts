@@ -8,13 +8,11 @@ export const getArtistHighlights = async (username: string) => {
   const [portfolios, collections, services] = await Promise.all([
     userPortfolioService.getAllByUsername(username, {
       paginated: true,
-      is_highlight: true,
       is_active: true,
       blocked: false,
       per_page: 15,
     }),
     userCollectionService.getAllByUsername(username, {
-      is_highlight: true,
       is_active: true,
       paginated: true,
       blocked: false,
@@ -24,7 +22,6 @@ export const getArtistHighlights = async (username: string) => {
       paginated: true,
       is_active: true,
       blocked: false,
-      is_highlight: true,
       per_page: 15,
     }),
   ]);
