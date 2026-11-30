@@ -1,8 +1,10 @@
 "use client";
 
-import { MAX_HIGHLIGHT_PORTFOLIOS } from "@repo/common-lib/constants/highlights";
+import type { ModuleStatus } from "@repo/common-lib/types/module-status";
+import { artistPortfolioPath } from "@repo/common-lib/utils/artist-path";
 import { useTranslations } from "next-intl";
-import { artistPortfolioPath } from "@/lib/public-paths";
+import { requestMilestoneClaim } from "@/lib/analytics/milestones";
+import { trackEvent } from "@/lib/analytics/track";
 import { updatePortfolioStatusAction } from "@/modules/portfolios/server-actions/update-portfolio-status.action";
 import {
   type AtelierModuleItem,
@@ -16,16 +18,18 @@ export type AtelierPortfolioItem = AtelierModuleItem & { slug: string };
 type Props = {
   item: AtelierPortfolioItem;
   username: string;
-  highlightLimitReached: boolean;
   controls: SortableControls;
 };
 
-export function PortfolioAtelierCard({
-  item,
-  username,
-  highlightLimitReached,
-  controls,
-}: Props) {
+/** Hidden → live, confirmed by the API. The list data has no item count, so none is sent. */
+const onStatusUpdated = (status: ModuleStatus, previous: AtelierModuleItem) => {
+  if (status.is_active && !previous.is_active && !previous.is_blocked) {
+    trackEvent("portfolio_published", { publish_source: "toggle" });
+  }
+  requestMilestoneClaim();
+};
+
+export function PortfolioAtelierCard({ item, username, controls }: Props) {
   const tForm = useTranslations("atelier.portfolios.form");
 
   return (
@@ -35,16 +39,12 @@ export function PortfolioAtelierCard({
       editHref={`/atelier/portfolios/edit/${item.slug}`}
       viewHref={artistPortfolioPath(username, item.slug)}
       labels={{
-        showOnProfile: tForm("showOnProfile"),
-        showOnProfileInfo: tForm("showOnProfileInfo", {
-          limit: MAX_HIGHLIGHT_PORTFOLIOS,
-        }),
         active: tForm("active"),
         activeInfo: tForm("activeInfo"),
       }}
-      highlightLimitReached={highlightLimitReached}
       updateStatus={updatePortfolioStatusAction}
       controls={controls}
+      onStatusUpdated={onStatusUpdated}
     />
   );
 }

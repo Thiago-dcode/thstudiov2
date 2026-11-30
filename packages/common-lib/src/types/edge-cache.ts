@@ -6,3 +6,8 @@ export type PurgeArtistEdgeCacheJobInput = {
    */
   usernames?: string[];
 };
+
+/** The homepage purge always covers the same 3 URLs; the id is only there for the logs. */
+export type PurgeHomepageEdgeCacheJobInput = {
+  portfolio_id?: number;
+};

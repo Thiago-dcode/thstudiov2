@@ -6,6 +6,7 @@ import {
     EDGE_CACHE_QUEUE,
     EMAIL_PREFERENCES_QUEUE,
     JOB_PURGE_ARTIST_EDGE_CACHE,
+    JOB_PURGE_HOMEPAGE_EDGE_CACHE,
     JOB_COMPUTE_USER_METRICS,
     JOB_DATABASE_BACKUP,
     JOB_DELETE_USER_ACCOUNT,
@@ -64,7 +65,7 @@ import { CreateUserNotificationInput } from '@repo/common-lib/types/user-notific
 import { UpdateProfileStatusJobInput } from '@repo/common-lib/types/profile-status';
 import { MailJob } from '@repo/common-lib/types/mail';
 import { AccountDeletionJobInput } from '@repo/common-lib/types/user';
-import { PurgeArtistEdgeCacheJobInput } from '@repo/common-lib/types/edge-cache';
+import { PurgeArtistEdgeCacheJobInput, PurgeHomepageEdgeCacheJobInput } from '@repo/common-lib/types/edge-cache';
 import { EDGE_PURGE_DEBOUNCE_MS } from '@repo/common-lib/constants/edge-cache';
 import {
     DeleteReplacedMediaObjectJobInput,
@@ -624,6 +625,35 @@ export class QueueHelper {
                 delay: EDGE_PURGE_DEBOUNCE_MS,
                 deduplication: {
                     id: `edge-purge-artist-${dto.user_id}`,
+                    ttl: EDGE_PURGE_DEBOUNCE_MS,
+                    extend: true,
+                    replace: true,
+                },
+                priority: 10,
+                removeOnComplete: true,
+                removeOnFail: true,
+                // 20 s, 40 s, 80 s: the last retry still lands inside the edge TTL.
+                attempts: 4,
+                backoff: { type: 'exponential', delay: 20_000 },
+            }, log);
+        } finally {
+            await queue.close();
+        }
+    }
+
+    /**
+     * Purges the homepage's edge-cached HTML (exact URLs, never a prefix), under ONE global debounce:
+     * every trigger within `EDGE_PURGE_DEBOUNCE_MS` of the last collapses into a single job. Same
+     * unique-jobId + dedup-key design as `createPurgeArtistEdgeCacheJob`, for the same reason.
+     */
+    static async createPurgeHomepageEdgeCacheJob(dto: PurgeHomepageEdgeCacheJobInput, log: LogTraceCarrier = {}) {
+        const queue = QueueHelper.createQueue(EDGE_CACHE_QUEUE);
+        try {
+            await enqueueJob(queue, JOB_PURGE_HOMEPAGE_EDGE_CACHE, dto, {
+                jobId: `edge-purge-homepage-${uniqueJobSuffix()}`,
+                delay: EDGE_PURGE_DEBOUNCE_MS,
+                deduplication: {
+                    id: 'edge-purge-homepage',
                     ttl: EDGE_PURGE_DEBOUNCE_MS,
                     extend: true,
                     replace: true,

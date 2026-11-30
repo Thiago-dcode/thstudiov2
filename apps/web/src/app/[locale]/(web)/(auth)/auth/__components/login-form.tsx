@@ -7,6 +7,7 @@ import {
 import { Errors } from "@repo/ui/components/custom/errors";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
+import { trackEvent } from "@/lib/analytics/track";
 import FormComponent from "@/lib/components/form-component";
 import { getHomePath } from "@/modules/auth/auth.utils";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
@@ -34,6 +35,7 @@ export const LoginForm = ({
           router.push("/auth/2fa");
           return;
         }
+        trackEvent("login", { method: "email" });
         await deleteRedirectTo();
         const destination = redirectTo
           ? resolveRedirectToTarget(redirectTo)

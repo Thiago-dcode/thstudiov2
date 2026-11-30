@@ -1,9 +1,11 @@
 // ==================== CACHE KEYS ====================
 // Plans
-export const CACHE_KEY_PLANS = 'plans' as const;
-export const CACHE_KEY_FREE_PLAN = 'free-plan' as const;
-export const CACHE_KEY_ACTIVE_PLAN = (userId: number | string) => `active_plan_${userId}` as const;
-export const CACHE_KEY_ACTIVE_PLANS_BASE = 'active-plans-base' as const;
+// `v2`: plans gained `unique_identifier` and prices gained `is_active` (2026-11-26). Old-shape
+// entries would read as "no purchasable price", so a versioned prefix retires them all at once.
+export const CACHE_KEY_PLANS = 'plans_v2' as const;
+export const CACHE_KEY_FREE_PLAN = 'free-plan_v2' as const;
+export const CACHE_KEY_ACTIVE_PLAN = (userId: number | string) => `active_plan_v2_${userId}` as const;
+export const CACHE_KEY_ACTIVE_PLANS_BASE = 'active-plans-base_v2' as const;
 
 // Subscriptions
 export const CACHE_KEY_ACTIVE_SUBSCRIPTION = (userId: number | string) => `active_subscription_${userId}` as const;
@@ -23,11 +25,13 @@ export const CACHE_KEY_ACTIVE_CATEGORIES = 'active_categories' as const;
 /** Per-entity SEO metadata cache (language is appended per request via `append_language`). */
 // `v2`: the payload gained `title`/`description` and a share-ready-aware `noindex` (2026-09-27).
 // A versioned prefix retires every old-shape entry at once instead of serving it for the TTL.
-export const CACHE_KEY_PORTFOLIO_SEO = (userId: number, slug: string) => `seo_v2_portfolio_${userId}_${slug}` as const;
-export const CACHE_KEY_COLLECTION_SEO = (userId: number, slug: string) => `seo_v2_collection_${userId}_${slug}` as const;
-export const CACHE_KEY_SERVICE_SEO = (userId: number, slug: string) => `seo_v2_service_${userId}_${slug}` as const;
-// Media is `v3`: `noindex` can be `'follow'` (public but no text to show), 2026-11-24.
-export const CACHE_KEY_MEDIA_SEO = (publicId: string) => `seo_v3_media_${publicId}` as const;
+// `v3`: `canonical_path` moved from `/artists/{u}/…` to the root `/{u}/…` (artist-root-urls).
+export const CACHE_KEY_PORTFOLIO_SEO = (userId: number, slug: string) => `seo_v3_portfolio_${userId}_${slug}` as const;
+export const CACHE_KEY_COLLECTION_SEO = (userId: number, slug: string) => `seo_v3_collection_${userId}_${slug}` as const;
+export const CACHE_KEY_SERVICE_SEO = (userId: number, slug: string) => `seo_v3_service_${userId}_${slug}` as const;
+// Media `v3`: `noindex` can be `'follow'` (public but no text to show), 2026-11-24.
+// Media `v4`: root `canonical_path` (`/{u}/media/{id}`), artist-root-urls.
+export const CACHE_KEY_MEDIA_SEO = (publicId: string) => `seo_v4_media_${publicId}` as const;
 /** SEO metadata is served to crawlers and changes rarely — cache a full day. */
 export const SEO_METADATA_CACHE_TTL = 1000 * 60 * 60 * 24;
 /**
@@ -71,6 +75,13 @@ export const USER_NOTIFICATION_PAYLOAD_CACHE_TTL = 1000 * 60 * 60 * 24 * 7;
 export const CACHE_KEY_ROLES_ALL = 'roles_all' as const;
 export const CACHE_KEY_ROLE_BY_NAME = (name: string) =>
   `role_name_${name}` as const;
+
+// Portfolios
+/**
+ * The landing's featured portfolio: one shared entry, no language suffix. Dropped by PortfolioService
+ * writes of the featured portfolio and again by the homepage purge job.
+ */
+export const CACHE_KEY_FEATURED_PORTFOLIO = 'portfolio-featured' as const;
 
 // Layouts
 export const CACHE_KEY_LAYOUTS_ALL = 'layouts_all' as const;

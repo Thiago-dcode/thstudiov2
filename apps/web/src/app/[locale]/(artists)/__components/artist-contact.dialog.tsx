@@ -14,6 +14,7 @@ import { toast } from "@repo/ui/sonner";
 import { Check, Mail } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import type { ContactSurface } from "@/lib/analytics/events";
 import { trackEvent } from "@/lib/analytics/track";
 import FormComponent from "@/lib/components/form-component";
 import { FormPrivacyNotice } from "@/lib/components/form-privacy-notice";
@@ -25,8 +26,14 @@ import { ArtistInvite } from "./artist-invite";
 
 export const ArtistContactDialog = ({
   children,
+  surface,
+  defaultSubject,
 }: {
   children?: React.ReactNode;
+  /** Where the dialog opens from; sent with the contact analytics events. */
+  surface: ContactSurface;
+  /** Prefills the subject field (still editable); the form remounts on each open. */
+  defaultSubject?: string;
 }) => {
   const t = useTranslations("artists.contactDialog");
   const [mounted, setMounted] = useState(false);
@@ -51,7 +58,7 @@ export const ArtistContactDialog = ({
       action: createUserContactAction,
       afterAction: async (result) => {
         if (result.data) {
-          trackEvent("artist_contact_sent");
+          trackEvent("artist_contact_sent", { surface });
           setSent(true);
           reset();
         } else if (result.errors) {
@@ -76,7 +83,8 @@ export const ArtistContactDialog = ({
       open={open}
       onOpenChange={(v) => {
         setOpen(v);
-        if (v && !isSelfContact) trackEvent("artist_contact_opened");
+        if (v && !isSelfContact)
+          trackEvent("artist_contact_opened", { surface });
         if (!v) {
           reset();
           setSent(false);
@@ -151,6 +159,7 @@ export const ArtistContactDialog = ({
                 id="contact-subject"
                 name="subject"
                 placeholder={t("form.subjectPlaceholder")}
+                defaultValue={defaultSubject}
                 required
                 error={inputErrors?.subject}
               />

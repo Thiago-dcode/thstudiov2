@@ -1,6 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import { Helpers } from "src/common/services/helpers.service";
-import { FullCollection, Collection, CollectionIndexRequest } from "@repo/common-lib/types/collection";
+import {
+  FullCollection,
+  Collection,
+  CollectionIndexRequest,
+  PublicFullCollection,
+} from "@repo/common-lib/types/collection";
 import { EntitySeoMetadata } from "@repo/common-lib/types/ai";
 import type { MediaVisibility } from "@repo/common-lib/types/media";
 import {
@@ -11,6 +16,7 @@ import { UserRepository } from "../users/users.repository";
 import { CollectionRepository } from "../collections/collection.repository";
 import { PublicViewerService } from "src/common/services/public-viewer.service";
 import { PUBLIC_ENTITY_FILTERS, isHiddenFromPublic } from "src/common/utils/public-entity";
+import { artistCollectionPath } from "@repo/common-lib/utils/artist-path";
 
 @Injectable()
 export class UserCollectionService {
@@ -70,7 +76,7 @@ export class UserCollectionService {
           seo_title: meta.seo_title,
           seo_description: meta.seo_description,
           cover_path: meta.cover,
-          canonical_path: `/artists/${user.username}/collections/${slug}`,
+          canonical_path: artistCollectionPath(user.username, slug),
           noindex: !meta.is_public,
         };
       },
@@ -84,11 +90,18 @@ export class UserCollectionService {
     };
   }
 
-  async getByUsername(username: string, slug: string): Promise<FullCollection> {
+  /** The public collection page; with `withNeighbours`, plus its prev/next in the artist's public list. */
+  async getByUsername(
+    username: string,
+    slug: string,
+    { withNeighbours = false }: { withNeighbours?: boolean } = {},
+  ): Promise<FullCollection | PublicFullCollection> {
     const user = await this.userRepository.findByUsernameCompact(username);
     if (!user) return null;
 
-    return await this.getById(user.id, slug);
+    const collection = await this.getById(user.id, slug);
+    if (!collection || !withNeighbours) return collection;
+    return { ...collection, ...(await this.collectionRepository.getNeighbours(collection.id)) };
   }
 
   async getAllByUsername(

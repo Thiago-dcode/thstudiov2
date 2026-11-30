@@ -376,7 +376,7 @@ const messages = {
           {
             question: "Preciso de um site próprio ou saber design?",
             answer:
-              "Não. Seu portfólio fica em a11studio.com/artists/seu-usuario e você o monta enviando e organizando suas fotos, sem código, hospedagem ou templates.",
+              "Não. Seu portfólio fica em a11studio.com/seu-usuario e você o monta enviando e organizando suas fotos, sem código, hospedagem ou templates.",
           },
           {
             question: "Qual a diferença para postar no Instagram?",
@@ -428,10 +428,16 @@ const messages = {
           "Uma coleção é um projeto ou evento específico agrupado — por exemplo, “Casamento de Maria e João 2024” reuniria todas as fotos entregues daquele ensaio. Enquanto um <a href='#what-is-a-portfolio'>portfólio</a> é a sua seleção do melhor ao longo de vários projetos, uma coleção é a forma de organizar as peças de um único trabalho, sessão ou conjunto de obras.",
       },
       {
+        id: "portfolio-vs-collection",
+        question: "Portfólio ou coleção: qual é a diferença?",
+        answer:
+          "Pense nisso como <strong>o seu melhor trabalho</strong> versus <strong>uma única história</strong>.<ul><li><strong>Um <a href='#what-is-a-portfolio'>portfólio</a> é uma seleção por especialidade</strong>, como “Fotografia de casamento” ou “Paisagem”. Reúne as suas peças mais fortes de vários ensaios e é o que um cliente vê para decidir se o contrata. Você escolhe o layout (masonry, uniforme ou colunas).</li><li><strong>Uma <a href='#what-is-a-collection'>coleção</a> é um projeto, ensaio ou série</strong>, como “Casamento de Maria e João 2024” ou “Islândia, inverno 2025”. Mantém juntas, e em ordem, as peças desse único trabalho.</li></ul>Os dois se complementam: você pode adicionar uma coleção inteira a um portfólio, assim um bom projeto aparece na sua seleção sem precisar enviá-lo duas vezes. Uma regra simples: se responde a “o que você faz?”, crie um portfólio; se responde a “o que aconteceu neste ensaio?”, crie uma coleção.",
+      },
+      {
         id: "create-account",
         question: "Como posso criar uma conta?",
         answer:
-          "Começar leva só um minuto. Acesse a <a href='/auth/register'>página de cadastro</a>, crie sua conta gratuita e configure seu perfil. Você monta seu primeiro portfólio em minutos — sem precisar programar, hospedar ou ter habilidades de web design. Se os cadastros estiverem temporariamente fechados, você pode <a href='#wait-list-how-it-works'>entrar na lista de espera</a> e avisaremos assim que sua vaga abrir.",
+          "Começar leva só um minuto. Acesse a <a href='/auth/register'>página de cadastro</a>, crie sua conta gratuita e configure seu perfil. Você monta seu primeiro portfólio em minutos — sem precisar programar, hospedar ou ter habilidades de web design.",
       },
       {
         id: "wait-list-how-it-works",
@@ -473,7 +479,7 @@ const messages = {
         id: "is-free",
         question: "A A11STUDIO é gratuita?",
         answer:
-          "Sim, e você não precisa de cartão para começar. O plano gratuito inclui <strong>2 portfólios, 3 coleções, 2 serviços, 1 GB de armazenamento e 20 créditos de IA por mês</strong>: o suficiente para publicar um portfólio profissional completo. Os planos pagos, a partir de 9 € por mês, aumentam esses limites e adicionam compressão de imagens. Você só faz upgrade se precisar de mais espaço.",
+          "Sim, e você não precisa de cartão para começar. O plano gratuito inclui <strong>3 portfólios, 3 coleções, 3 serviços, 10 GB de armazenamento e 20 créditos de IA por mês</strong>: o suficiente para publicar um portfólio profissional completo. Os planos pagos começam em € 6 por mês (€ 5 por mês no plano anual), com IVA incluído, e trazem mais espaço, mais créditos de IA e compressão de imagens. Você só faz upgrade se precisar de mais espaço.",
       },
       {
         id: "vs-social-media-website-builder",
@@ -698,6 +704,15 @@ const messages = {
       "Usamos estes dados apenas para responder à sua solicitação. Mais informações na nossa <privacy>Política de privacidade</privacy>.",
     artistContact:
       "Seu nome, email e mensagem são enviados a este artista para que ele possa responder. Mais informações na nossa <privacy>Política de privacidade</privacy>.",
+  },
+  turnstile: {
+    label: "Verificação de segurança",
+    pending: "Fazendo uma verificação de segurança rápida…",
+    failed: "Não foi possível verificar você. Tente novamente.",
+    unavailable:
+      "Não conseguimos verificar você agora. Tente novamente em instantes.",
+    loadError:
+      "A verificação de segurança não carregou. Desative bloqueadores de conteúdo ou tente outro navegador e recarregue a página.",
   },
   report: {
     metadata: {
@@ -1098,7 +1113,7 @@ const messages = {
         description:
           "Termos e condições de uso da plataforma de portfólios A11STUDIO — contas, planos de assinatura, propriedade do conteúdo, uso aceitável e moderação.",
       },
-      updatedAt: "2026-10-14",
+      updatedAt: "2026-11-26",
       heading: "Termos de serviço",
       intro:
         "Estes termos regem o uso da plataforma A11STUDIO. Ao criar uma conta ou utilizar nossos serviços, você concorda em ficar vinculado a eles.",
@@ -1119,9 +1134,9 @@ const messages = {
       },
       plans: {
         title: "3. Planos de assinatura",
-        body: "O A11STUDIO oferece planos gratuitos e pagos. Cada plano define limites de armazenamento, envio de arquivos, portfólios, projetos, clientes, serviços e créditos de IA.",
+        body: "O A11STUDIO oferece planos gratuitos e pagos. Cada plano define limites de armazenamento, envio de arquivos, portfólios, coleções, serviços e créditos de IA.",
         billing:
-          "Os planos pagos são cobrados via <strong>Stripe</strong> ou <strong>PayPal</strong> de forma recorrente (mensal ou anual).",
+          "Os planos pagos são cobrados via <strong>Stripe</strong> de forma recorrente (mensal ou anual).",
         autoRenew:
           "As assinaturas são renovadas automaticamente, a menos que sejam canceladas antes da próxima data de cobrança.",
         manage:
@@ -1175,7 +1190,7 @@ const messages = {
         storage:
           "<strong>Armazenamento</strong> — tamanho total máximo de arquivos e limites diários de envio",
         content:
-          "<strong>Conteúdo</strong> — número máximo de portfólios, projetos, clientes e serviços",
+          "<strong>Conteúdo</strong> — número máximo de portfólios, coleções e serviços",
         aiCredits:
           "<strong>Créditos de IA</strong> — créditos limitados por ciclo de cobrança para os recursos com IA (geração de SEO, sugestões de conteúdo), renovados periodicamente",
         compression:
@@ -1220,7 +1235,7 @@ const messages = {
         description:
           "Como o A11STUDIO coleta, usa, armazena e protege seus dados pessoais: o que coletamos, com quem compartilhamos, por quanto tempo guardamos e quais direitos você tem.",
       },
-      updatedAt: "2026-10-14",
+      updatedAt: "2026-11-26",
       heading: "Política de privacidade",
       intro:
         "Esta política descreve como o A11STUDIO coleta, usa, armazena e protege suas informações quando você utiliza nossa plataforma. Temos compromisso com a transparência e com a proteção dos seus dados.",
@@ -1236,9 +1251,7 @@ const messages = {
         location:
           "<strong>Dados de localização</strong> — se você optar por adicionar um endereço ao seu perfil, armazenamos a informação necessária para exibir sua localização publicamente",
         content:
-          "<strong>Conteúdo que você cria</strong> — arquivos de mídia, portfólios, serviços, projetos e quaisquer descrições ou metadados associados que você fornecer na plataforma",
-        business:
-          "<strong>Dados de negócio</strong> — se você usar os recursos de gestão de clientes e projetos, armazenamos as informações de contato e de projeto que inserir",
+          "<strong>Conteúdo que você cria</strong> — arquivos de mídia, portfólios, coleções, serviços e quaisquer descrições ou metadados associados que você fornecer na plataforma",
         messages:
           "<strong>Mensagens</strong> — quando visitantes entram em contato com um artista pela plataforma, coletamos as informações incluídas no formulário de contato",
         security:
@@ -1275,7 +1288,7 @@ const messages = {
         title: "6. Compartilhamento de dados",
         body: "Não vendemos seus dados pessoais. Compartilhamos dados apenas com os seguintes serviços externos, na medida necessária para operar a plataforma:",
         payments:
-          "<strong>Stripe e PayPal</strong> — para o processamento de pagamentos e a gestão de assinaturas",
+          "<strong>Stripe</strong> — para o processamento de pagamentos e a gestão de assinaturas",
         ai: "<strong>OpenAI</strong> — para geração de conteúdo e moderação de mídia",
         email:
           "<strong>Resend</strong> — para os e-mails transacionais (verificação, recuperação de senha, notificações)",
@@ -1335,7 +1348,7 @@ const messages = {
         description:
           "Como o A11STUDIO usa cookies e tecnologias semelhantes. Cookies essenciais próprios, mais cookies de analytics opcionais que só são definidos se você os aceitar — nenhum de publicidade.",
       },
-      updatedAt: "2026-10-13",
+      updatedAt: "2026-11-26",
       heading: "Política de cookies",
       intro:
         "Esta política explica quais cookies a plataforma A11STUDIO utiliza, por que os usamos e como eles afetam sua experiência. Usamos os cookies necessários para o funcionamento da plataforma e cookies de analytics somente com o seu consentimento.",
@@ -1368,9 +1381,8 @@ const messages = {
       },
       thirdParty: {
         title: "4. Cookies de terceiros",
-        body: "Quando você interage com os provedores de pagamento durante o checkout, <strong>Stripe</strong> e <strong>PayPal</strong> podem definir seus próprios cookies no seu dispositivo. Eles são regidos pelas políticas de cookies e privacidade de cada provedor:",
+        body: "Quando você interage com nosso provedor de pagamento durante o checkout, a <strong>Stripe</strong> pode definir seus próprios cookies no seu dispositivo. Eles são regidos pelas políticas de cookies e privacidade da Stripe:",
         stripe: "Política de privacidade da Stripe",
-        paypal: "Política de privacidade do PayPal",
       },
       analytics: {
         title: "5. Cookies de analytics (opcionais)",
@@ -1546,7 +1558,7 @@ const messages = {
     steps: {
       username: {
         title: "Escolha seu nome de usuário",
-        subtitle: "É o seu link público: a11studio.com/artists/seu-usuario",
+        subtitle: "É o seu link público: a11studio.com/seu-usuario",
       },
       profile: {
         title: "Complete seu perfil",
@@ -1580,16 +1592,18 @@ const messages = {
     },
     price: {
       free: "Grátis",
-      from: "a partir de",
       perMonth: "/mês",
+      yearlyNote: "{monthly}/mês no plano anual",
+      monthsFree: "{months, plural, one {# mês grátis} other {# meses grátis}}",
+      savePercent: "economize {percent}%",
+      vatIncluded: "IVA incluído",
     },
     features: {
       unlimited: "Ilimitado",
       ofMediaStorage: "de armazenamento de mídia",
-      projects: "Projetos",
       portfolios: "Portfólios",
+      collections: "Coleções",
       services: "Serviços",
-      clients: "Clientes",
       mediaCompression: "Compressão de mídia",
       mediaCompressionTooltip:
         "Escolha o nível de compressão preferido ao enviar fotos. Equilibre qualidade de imagem e tamanho do arquivo para otimizar armazenamento e tempo de carregamento.",
@@ -1609,7 +1623,9 @@ const messages = {
     billingCycle: "Ciclo de cobrança",
     total: "Total",
     perMonth: "/mês",
-    billed: "cobrado {billingType}",
+    perYear: "/ano",
+    billedYearly: "{amount} cobrados por ano",
+    vatIncluded: "IVA incluído",
     paymentMethod: "Método de pagamento",
     completePayment: "Concluir pagamento",
     trustPaymentAlt: "pagamento seguro",
@@ -1797,10 +1813,12 @@ const messages = {
     },
     header: {
       atelier: "Atelier",
-      createYours: "Crie o seu",
       contact: "Contato",
       menu: "Menu",
+      signIn: "Entrar",
+      signUp: "Cadastre-se",
       nav: {
+        profile: "Perfil",
         portfolios: "Portfólios",
         collections: "Coleções",
         services: "Serviços",
@@ -1877,38 +1895,63 @@ const messages = {
       editMedia: "Editar mídia",
       editAboutPage: "Editar página Sobre",
     },
+    pieceCount: "{count, plural, one {# obra} other {# obras}}",
+    showMore: "Ver mais",
+    showLess: "Ver menos",
     portfolios: {
       metaDescriptionDetailed:
         "Portfólios de {name}, {profession} em {location}: o melhor do seu trabalho na A11STUDIO.",
       listTitle: "Portfólios de {name}",
+      listIntro: "Estes são os portfólios de {name}.",
       fromCollection: "{title} (Coleção: {collection})",
       pageTitle: "Portfólios",
       metaDescription:
         "Explore os portfólios de {name} na A11STUDIO — coleções selecionadas dos seus melhores trabalhos.",
       empty: "Ainda não há portfólios.",
       galleryEmpty: "Este portfólio está vazio no momento.",
+      neighboursNav: "Mais portfólios",
+      previous: "Portfólio anterior",
+      next: "Próximo portfólio",
+      previousShort: "Anterior",
+      nextShort: "Próximo",
     },
     collections: {
       metaDescriptionDetailed:
         "Coleções de {name}, {profession} em {location}: projetos, viagens e séries na A11STUDIO.",
       listTitle: "Coleções de {name}",
+      listIntro: "Estas são as coleções de {name}.",
       pageTitle: "Coleções",
       metaDescription:
         "Explore as coleções de {name} na A11STUDIO — conjuntos selecionados do seu trabalho.",
       empty: "Ainda não há coleções.",
       galleryEmpty: "Esta coleção está vazia no momento.",
+      neighboursNav: "Mais coleções",
+      previous: "Coleção anterior",
+      next: "Próxima coleção",
+      previousShort: "Anterior",
+      nextShort: "Próxima",
     },
     services: {
       metaDescriptionDetailed:
         "Serviços de {name}, {profession} em {location}. Veja o que está incluído e entre em contato na A11STUDIO.",
       listTitle: "Serviços de {name}",
+      listIntro: "Estes são os serviços oferecidos por {name}.",
       pageTitle: "Serviços",
       metaDescription:
         "Conheça os serviços oferecidos por {name} na A11STUDIO e entre em contato para colaborar.",
       empty: "Ainda não há serviços.",
       whatsIncluded: "O que está incluído",
       terms: "Termos",
-      relatedPortfolio: "Portfólio relacionado",
+      relatedWork: "Trabalho relacionado",
+      viewFullPortfolio: "Ver o portfólio completo",
+      neighboursNav: "Mais serviços",
+      previous: "Serviço anterior",
+      next: "Próximo serviço",
+      previousShort: "Anterior",
+      nextShort: "Próximo",
+      contactDetail: "Pergunte sobre este serviço",
+      contactList: "Pergunte sobre um serviço",
+      contactSubject: "Sobre: {title}",
     },
     about: {
       metaTitleNamed: "{title} — {name}",
@@ -1920,6 +1963,7 @@ const messages = {
       notShared: "Este artista ainda não compartilhou sua história.",
       heading: "Sobre",
       getInTouch: "Entrar em contato",
+      goToProfile: "Ir para o perfil",
     },
     media: {
       titleFallback: "Obra de {name}",
@@ -1996,6 +2040,7 @@ const messages = {
     user: {
       usernameAlphanumeric:
         "O nome de usuário deve ser alfanumérico e sem espaços",
+      usernameReserved: "Esse nome de usuário está reservado. Escolha outro.",
       passwordMustContainNumber: "A senha deve conter pelo menos um número",
       passwordNoSpaces: "A senha não pode conter espaços",
     },
@@ -2066,6 +2111,13 @@ const messages = {
         hint: "Arraste a alça para reordenar.",
         save: "Atualizar ordem",
         reset: "Redefinir",
+        autoOrder: "Ordenar automaticamente",
+        autoOrders: {
+          newest: "Mais recentes primeiro",
+          oldest: "Mais antigos primeiro",
+          recentlyUpdated: "Atualizados recentemente",
+          leastRecentlyUpdated: "Atualizados há mais tempo",
+        },
         savedToast: "Ordem atualizada",
         unsaved: "Você tem alterações de ordem não salvas",
         invalidOrder:
@@ -2137,10 +2189,8 @@ const messages = {
         noDataAvailable: "Nenhum dado disponível",
         media: "Mídia",
         storage: "Armazenamento",
-        clients: "Clientes",
         portfolios: "Portfólios",
         collections: "Coleções",
-        projects: "Projetos",
         services: "Serviços",
         aiCredits: "Créditos de IA",
         planSuffix: "Plano",
@@ -3153,6 +3203,7 @@ const messages = {
     unauthorized: "Não autorizado",
     titleAlreadyExists: "Você já tem um com este título. Tente outro.",
     usernameTaken: "Esse nome de usuário já está em uso. Tente outro.",
+    usernameReserved: "Esse nome de usuário está reservado. Escolha outro.",
     genericError: "Algo deu errado. Tente novamente mais tarde.",
     formDataRequired: "Os dados do formulário são obrigatórios",
     passwordRecoveryCooldown:

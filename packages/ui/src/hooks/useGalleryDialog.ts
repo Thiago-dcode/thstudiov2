@@ -5,8 +5,8 @@ import { useShare } from "./useShare"
 import { useGallery } from "../providers/gallery.provider"
 
 export const useGalleryDialog = () => {
-    const { items, labels, next, prev, removeCurrentItem, setCurrentItem, currentItem } = useGallery()
-    const { share, active: shareActive, supported: shareSupported } = useShare()
+    const { items, labels, next, prev, removeCurrentItem, setCurrentItem, currentItem, onShared } = useGallery()
+    const { share, active: shareActive, supported: shareSupported } = useShare({ onShared })
     const [copiedIndex, setCopiedIndex] = useState<number>()
     const isOpen = typeof currentItem !== "undefined"
     const currentItemData = isOpen ? items[currentItem] : undefined
@@ -18,8 +18,9 @@ export const useGalleryDialog = () => {
         navigator.clipboard.writeText(items[currentItem].shared).then(() => {
             setCopiedIndex(currentItem)
             setTimeout(() => setCopiedIndex(undefined), 2000)
+            onShared?.("copy")
         })
-    }, [currentItem, items])
+    }, [currentItem, items, onShared])
 
     useEffect(() => {
         if (!isOpen) return

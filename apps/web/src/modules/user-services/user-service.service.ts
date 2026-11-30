@@ -2,6 +2,7 @@ import type { EntitySeoMetadata } from "@repo/common-lib/types/ai";
 import type { ApiResponse } from "@repo/common-lib/types/response";
 import type {
   FullService,
+  PublicFullService,
   Service,
   ServiceIndexRequest,
 } from "@repo/common-lib/types/service";
@@ -29,6 +30,16 @@ class UserServiceService extends BaseService {
   ): Promise<ApiResponse<FullService | null>> {
     return await this.fetchApi.get({
       resource: `/${username}/services/${slug}`,
+    });
+  }
+
+  /** The public service page's read: the service plus its previous/next public neighbours. */
+  async getByUsernameWithNeighbours(
+    username: string,
+    slug: string,
+  ): Promise<ApiResponse<PublicFullService | null>> {
+    return await this.fetchApi.get({
+      resource: `/${username}/services/${slug}?neighbours=true`,
     });
   }
 

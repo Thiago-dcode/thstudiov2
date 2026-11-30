@@ -1,4 +1,5 @@
 "use client";
+import { artistPath } from "@repo/common-lib/utils/artist-path";
 
 import { Button } from "@repo/ui/components/shadcn/button";
 import { ArrowRight } from "lucide-react";
@@ -7,7 +8,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { RegistrationCtaButton } from "@/lib/components/registration-cta-button";
 import { SiteHeader, useSiteHeader } from "@/lib/components/site-header";
 import type { UserAuth } from "@/modules/auth/auth.types";
-import { WebHeaderArtistSearch } from "./web-header-artist-search";
+import { ArtistSearch } from "@/modules/users/components/artist-search";
 
 interface WebHeaderProps {
   session: UserAuth | null;
@@ -38,14 +39,14 @@ export const WebHeader = ({ session }: WebHeaderProps) => {
       <SiteHeader.Bar className="gap-3 tablet:gap-4">
         <SiteHeader.Logo />
 
-        <WebHeaderArtistSearch className="min-w-0 flex-1 max-w-lg" />
+        <ArtistSearch className="min-w-0 flex-1 max-w-lg" />
 
         <SiteHeader.Actions>
           {isAuthenticated ? (
             <>
               {session?.username && (
                 <Link
-                  href={`/artists/${session.username}`}
+                  href={artistPath(session.username)}
                   className="text-sm tracking-wider font-medium transition-colors text-text-muted hover:text-text"
                 >
                   {t("accessProfile")}
@@ -89,7 +90,7 @@ export const WebHeader = ({ session }: WebHeaderProps) => {
                       size="lg"
                       className="w-full justify-between"
                     >
-                      <Link href={`/artists/${session.username}`}>
+                      <Link href={artistPath(session.username)}>
                         {t("accessProfile")}
                         <ArrowRight className="size-3.5" />
                       </Link>

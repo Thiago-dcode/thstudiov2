@@ -22,6 +22,7 @@ import { AuthService } from './auth.service';
 import { UserService } from '../users/users.service';
 import { GoogleOauth2Service } from '@repo/backend-lib/services/googleapi-service';
 import { UserOauthProvidersService } from '../user-oauth-providers/user-oauth-providers.service';
+import { UserMilestonesService } from '../user-milestones/user-milestones.service';
 import { UserAuthDevicesService } from '../user-auth-devices/user-auth-devices.service';
 import { RequestService } from 'src/common/services/request.service';
 import { UserSessionsService } from '../user-sessions/user-sessions.service';
@@ -111,6 +112,7 @@ describe('AuthService', () => {
         { provide: UserService, useValue: userRepository },
         { provide: GoogleOauth2Service, useValue: googleOauth2Service },
         { provide: UserOauthProvidersService, useValue: userOauthProvidersService },
+        { provide: UserMilestonesService, useValue: { recordSignUp: jest.fn().mockResolvedValue(true) } },
         { provide: JwtService, useValue: { signAsync: jest.fn().mockResolvedValue('jwt-token') } },
         { provide: ConfigService, useValue: { get: jest.fn() } },
         { provide: UserAuthDevicesService, useValue: userAuthDevicesService },
@@ -343,6 +345,47 @@ describe('AuthService', () => {
       expect(userAuthDevicesService.update).toHaveBeenCalledWith(preValidatedDevice.id, { disabled: true });
       expect(result).toMatchObject({ token: null, need_twofa: true });
       expect(mailService.send).toHaveBeenCalled();
+    });
+  });
+
+  describe('finishCreateUserAccount: reserved usernames (AC-13)', () => {
+    // Private on purpose: no public caller passes an explicit `username` today (the register DTO
+    // strips it), so the guard is exercised directly.
+    const finish = (username: string, options: Record<string, unknown> = {}) =>
+      (service as unknown as {
+        finishCreateUserAccount: (input: Record<string, unknown>, options?: Record<string, unknown>) => Promise<unknown>;
+      }).finishCreateUserAccount({ email: 'ana@example.com', email_validated: false, username }, options);
+
+    it.each(['Atelier', 'youtube', '  FOR '])(
+      'AC-13: an explicit reserved username %p throws USERNAME_RESERVED before the user row is created',
+      async (username) => {
+        await expect(finish(username, { invitationLink })).rejects.toMatchObject({
+          API_ERROR_CODE: 'USERNAME_RESERVED',
+          status: 400,
+        });
+        expect(userRepository.create).not.toHaveBeenCalled();
+        expect(userRepository.generateUniqueUsername).not.toHaveBeenCalled();
+      },
+    );
+
+    it('AC-13: the claimed invitation use is released on that failure', async () => {
+      await expect(finish('Atelier', { invitationLink })).rejects.toMatchObject({ API_ERROR_CODE: 'USERNAME_RESERVED' });
+
+      expect(invitationLinkService.releaseUse).toHaveBeenCalledWith(invitationLink.id);
+    });
+
+    it('AC-13: a client-caused reserved name is not a critical alert', async () => {
+      await expect(finish('Atelier', { invitationLink })).rejects.toBeDefined();
+
+      expect(logService.critical).not.toHaveBeenCalled();
+    });
+
+    it('AC-13: an unreserved explicit username still creates the account', async () => {
+      await expect(finish('thsworld')).resolves.toBeDefined();
+
+      expect(userRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ username: 'thsworld', username_auto_generated: false }),
+      );
     });
   });
 

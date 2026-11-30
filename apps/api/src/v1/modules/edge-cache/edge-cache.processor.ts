@@ -1,10 +1,19 @@
 import { InjectQueue, Processor } from '@nestjs/bullmq';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { Job, Queue, Worker } from 'bullmq';
+import { CACHE_KEY_FEATURED_PORTFOLIO } from '@repo/common-lib/constants/cache';
 import { EDGE_HTML_MAX_STALE_MS } from '@repo/common-lib/constants/edge-cache';
-import { EDGE_CACHE_QUEUE, JOB_PURGE_ARTIST_EDGE_CACHE } from '@repo/common-lib/constants/queues';
-import { PurgeArtistEdgeCacheJobInput } from '@repo/common-lib/types/edge-cache';
+import {
+  EDGE_CACHE_QUEUE,
+  JOB_PURGE_ARTIST_EDGE_CACHE,
+  JOB_PURGE_HOMEPAGE_EDGE_CACHE,
+} from '@repo/common-lib/constants/queues';
+import type {
+  PurgeArtistEdgeCacheJobInput,
+  PurgeHomepageEdgeCacheJobInput,
+} from '@repo/common-lib/types/edge-cache';
 import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { Helpers } from 'src/common/services/helpers.service';
 import { UsernameHistoryRepository } from '../username-history/username-history.repository';
 import { UserRepository } from '../users/users.repository';
 import { EdgeCacheService } from './edge-cache.service';
@@ -15,6 +24,10 @@ import type { ApiLogger } from 'src/common/services/request.service';
 export type PurgeArtistEdgeCacheResult =
   | { purged: false; reason: string }
   | { purged: true; names: number; prefixes: number; requests: number };
+
+export type PurgeHomepageEdgeCacheResult =
+  | { purged: false; reason: string }
+  | { purged: true; files: number; requests: number };
 
 /**
  * One job at a time per replica. Deliberately no BullMQ `limiter`: it would count every job,
@@ -43,15 +56,20 @@ export class EdgeCacheProcessor extends GlobalProcessor {
     private readonly requestService: RequestService,
     private readonly ledger: EdgePurgeLedger,
     @InjectQueue(EDGE_CACHE_QUEUE) private readonly queue: Queue,
+    private readonly helpers: Helpers,
   ) {
     super();
     this.logger = this.requestService.log('edge-cache');
   }
 
-  async process(job: Job<PurgeArtistEdgeCacheJobInput>): Promise<unknown> {
+  async process(
+    job: Job<PurgeArtistEdgeCacheJobInput> | Job<PurgeHomepageEdgeCacheJobInput>,
+  ): Promise<unknown> {
     switch (job.name) {
       case JOB_PURGE_ARTIST_EDGE_CACHE:
-        return await this.purgeArtist(job);
+        return await this.purgeArtist(job as Job<PurgeArtistEdgeCacheJobInput>);
+      case JOB_PURGE_HOMEPAGE_EDGE_CACHE:
+        return await this.purgeHomepage(job as Job<PurgeHomepageEdgeCacheJobInput>);
       default:
         throw new Error(`Job name "${job.name}" not recognized`);
     }
@@ -130,6 +148,72 @@ export class EdgeCacheProcessor extends GlobalProcessor {
       cf_ray: cfRay,
     });
     return { purged: true, names: nameCount, prefixes: prefixCount, requests: chunks.length };
+  }
+
+  /**
+   * The homepage's 3 exact URLs (`buildHomepageUrls`), never a prefix and never `purgePrefixes`.
+   * Same stale / covered / slot steps as `purgeArtist`, under the ledger scope `homepage`.
+   */
+  private async purgeHomepage(
+    job: Job<PurgeHomepageEdgeCacheJobInput>,
+  ): Promise<PurgeHomepageEdgeCacheResult> {
+    // Per-call operation, as in `purgeArtist`. The portfolio id is on every line.
+    const extras = { portfolio_id: job.data?.portfolio_id, operation: 'homepage-purge' };
+    const log = {
+      info: (message: string, extra?: Record<string, unknown>) => this.logger.info(message, { ...extra, ...extras }),
+      error: (message: string, extra?: Record<string, unknown>) => this.logger.error(message, { ...extra, ...extras }),
+      success: (message: string, extra?: Record<string, unknown>) => this.logger.success(message, { ...extra, ...extras }),
+    };
+
+    // The delayed second drop, before the gate so it runs everywhere: a `findFeatured` miss that read
+    // the DB before the write can have re-filled the key after the request dropped it. Done before
+    // the Cloudflare call, so the render the purge triggers reads fresh data.
+    try {
+      await this.helpers.deleteCached(CACHE_KEY_FEATURED_PORTFOLIO);
+    } catch (error) {
+      log.error('Featured portfolio cache drop failed', {
+        step: 'redis-delete',
+        error_name: error instanceof Error ? error.name : 'UnknownError',
+      });
+    }
+
+    const target = this.edgeCacheService.purgeTarget();
+    if ('skip' in target) {
+      log.info('Homepage edge purge skipped', { reason: target.skip });
+      return { purged: false, reason: target.skip };
+    }
+
+    if (Date.now() - job.timestamp > EDGE_HTML_MAX_STALE_MS) {
+      log.info('Homepage edge purge skipped', { reason: 'stale' });
+      return { purged: false, reason: 'stale' };
+    }
+
+    const lastPurgedAt = await this.ledger.lastPurgedAt('homepage');
+    if (lastPurgedAt !== null && lastPurgedAt >= job.timestamp + EDGE_PURGE_COVER_SKEW_MS) {
+      log.info('Homepage edge purge skipped', { reason: 'covered' });
+      return { purged: false, reason: 'covered' };
+    }
+
+    // After the Redis drop: everything written before this instant is in what gets purged.
+    const startedAt = Date.now();
+    const slot = await this.ledger.takeSlots(1);
+    if ('retryInMs' in slot) {
+      log.info('Homepage edge purge deferred for a slot', { retry_in_s: Math.ceil(slot.retryInMs / 1000) });
+      await this.queue.rateLimit(slot.retryInMs);
+      throw Worker.RateLimitError();
+    }
+
+    const files = this.edgeCacheService.buildHomepageUrls(target.host);
+    // Throws on failure (retryable or not); the ledger is then not stamped, so a retry is not covered.
+    const call = await this.edgeCacheService.purgeFiles(target, files);
+    await this.ledger.markPurged('homepage', startedAt);
+    log.success('Homepage edge purge completed', {
+      files: files.length,
+      requests: 1,
+      duration_ms: Date.now() - startedAt,
+      cf_ray: call?.cf_ray ?? null,
+    });
+    return { purged: true, files: files.length, requests: 1 };
   }
 
   /**

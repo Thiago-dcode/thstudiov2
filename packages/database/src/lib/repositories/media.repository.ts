@@ -219,6 +219,16 @@ export class MediaRepository extends BaseRepository {
     await this.query().where('id', '=', id).delete();
   }
 
+  /** How many of the user's media are live artworks ({@link MediaHelper.isCompleted}: COMPLETED, not blocked). */
+  async countCompletedByUser(userId: number): Promise<number> {
+    return await this.query()
+      .where('user_id', '=', userId)
+      .where('status', '=', 'COMPLETED')
+      .where('completed_at', 'IS NOT', null)
+      .where('blocked_at', 'IS', null)
+      .count();
+  }
+
   /**
    * `undefined` when the read did not join locations (the key is absent), `null` when it did
    * and the media has no place — so a compact read never claims "no location" it did not check.
@@ -383,7 +393,7 @@ export class MediaRepository extends BaseRepository {
 
   /**
    * Public media for the sitemap, keyed by the PRIMARY media URL
-   * (`/artists/{username}/media/{public_id}`) — the URL the nested portfolio/collection views
+   * (`/{username}/media/{public_id}`) — the URL the nested portfolio/collection views
    * canonicalize to, so only the canonical form is ever submitted.
    */
   async getSitemapMedia(limit: number, offset: number): Promise<SitemapMediaRow[]> {

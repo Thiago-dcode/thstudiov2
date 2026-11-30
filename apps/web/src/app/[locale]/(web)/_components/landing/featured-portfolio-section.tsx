@@ -1,4 +1,8 @@
 import {
+  artistPath,
+  artistPortfolioPath,
+} from "@repo/common-lib/utils/artist-path";
+import {
   buildPortfolioItemsFromFullPortfolio,
   extractMediaFromPortfolioItems,
 } from "@repo/common-lib/utils/portfolio";
@@ -15,6 +19,7 @@ import { reportSectionError } from "./section-error";
 import {
   EDITORIAL_LINK_CLASS,
   editorialNumber,
+  LANDING_COLUMN_CLASS,
   type LandingSectionProps,
   WebSection,
 } from "./web-section";
@@ -51,7 +56,7 @@ export async function FeaturedPortfolioSection({
 
   const username = portfolio.artist.username;
   const portfolioHref = portfolio.slug
-    ? `/artists/${encodeURIComponent(username)}/portfolios/${encodeURIComponent(portfolio.slug)}`
+    ? artistPortfolioPath(username, portfolio.slug)
     : null;
   const layoutKey = portfolio.layout
     ? LAYOUT_KEYS[portfolio.layout.name]
@@ -64,13 +69,13 @@ export async function FeaturedPortfolioSection({
   return (
     <WebSection
       id={id}
-      className="overflow-hidden max-w-(--breakpoint-desktop) w-full max-h-[200svh] mx-auto"
+      className="overflow-hidden max-w-(--breakpoint-desktop-lg) w-full max-h-[200svh] mx-auto"
     >
-      <WebSection.Container className="pt-24">
+      <WebSection.Container className={`${LANDING_COLUMN_CLASS} pt-24`}>
         <div className="flex w-full flex-col gap-10 laptop:gap-14">
           {/* Same opening as the other homepage sections (hairline, label, serif headline), with the
               portfolio's credit set like a caption in the right column. */}
-          <header className="mx-3 flex flex-col gap-8 border-t border-border pt-6 tablet:mx-6 tablet:flex-row tablet:items-end tablet:justify-between laptop:pt-8">
+          <header className="flex flex-col gap-8 border-t border-border pt-6 tablet:flex-row tablet:items-end tablet:justify-between laptop:pt-8">
             <div className="flex max-w-4xl flex-col gap-6">
               <WebSection.Label
                 qualifier={index ? editorialNumber(index) : undefined}
@@ -82,13 +87,15 @@ export async function FeaturedPortfolioSection({
               </h2>
             </div>
             <div className="flex max-w-sm flex-col gap-3 tablet:items-end tablet:text-right">
-              <h3 className="line-clamp-2 font-serif! text-xl! font-normal! italic leading-snug!">
+              {/* line-clamp clips at the box edge: the padding (cancelled by the negative margin, so
+                  the text stays on the column line) gives the italic overhang and descenders room. */}
+              <h3 className="-me-[0.15em] line-clamp-2 pe-[0.15em] pb-[0.1em] font-serif! text-xl! font-normal! italic leading-snug!">
                 {portfolio.title}
               </h3>
               <p className="text-sm! text-text-muted">
                 {t("by")}{" "}
                 <Link
-                  href={`/artists/${encodeURIComponent(username)}`}
+                  href={artistPath(username)}
                   className="text-text underline decoration-border-em underline-offset-4 transition-colors hover:decoration-text"
                 >
                   @{username}

@@ -3,6 +3,7 @@ import { consoleRequestService } from 'src/common/testing/console-logger';
 import { QueueHelper } from '@repo/backend-lib/utils';
 import { EdgeCacheService, EdgePurgeTarget, MAX_PREFIXES_PER_REQUEST } from './edge-cache.service';
 import { ArtistPublicPagesChangedEvent } from './events/artist-public-pages-changed.event';
+import { HomepageChangedEvent } from './events/homepage-changed.event';
 
 /** Never a real token: the specs assert it never leaks into a message or a log line. */
 const TOKEN = 'cf-test-token-should-never-be-logged';
@@ -110,12 +111,49 @@ describe('EdgeCacheService', () => {
     });
   });
 
+  describe('buildPrefixes: root artist URLs and reserved names (AC-23)', () => {
+    it('AC-23: user ana purges the three root prefixes and no /artists/ prefix', () => {
+      const { chunks } = service.buildPrefixes('a11studio.com', ['ana']);
+
+      expect(chunks.flat()).toEqual(['a11studio.com/ana', 'a11studio.com/es/ana', 'a11studio.com/pt/ana']);
+      expect(chunks.flat().some((p) => p.includes('/artists'))).toBe(false);
+    });
+
+    it('AC-23: a reserved name (any casing) is dropped, counted in dropped and never sent', () => {
+      const { chunks, names, dropped } = service.buildPrefixes('a11studio.com', [
+        'atelier', 'Atelier', 'youtube', 'for', 'ana',
+      ]);
+
+      expect(chunks.flat()).toEqual(['a11studio.com/ana', 'a11studio.com/es/ana', 'a11studio.com/pt/ana']);
+      expect(names).toBe(1);
+      expect(dropped).toBe(4);
+    });
+
+    it('AC-23: an invalid name (too short, dotted, path-like) is dropped as well', () => {
+      const { chunks, dropped } = service.buildPrefixes('a11studio.com', ['ab', 'a.b', 'ana/x', '', 42, null]);
+
+      expect(chunks).toEqual([]);
+      expect(dropped).toBe(6);
+    });
+
+    it('AC-23: every reserved name in the map is dropped', () => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { RESERVED_USERNAMES } = require('@repo/common-lib/constants/reserved-usernames');
+      const reserved = Object.keys(RESERVED_USERNAMES);
+      const { chunks, names, dropped } = service.buildPrefixes('a11studio.com', reserved);
+
+      expect(chunks).toEqual([]);
+      expect(names).toBe(0);
+      expect(dropped).toBe(reserved.length);
+    });
+  });
+
   describe('buildPrefixes', () => {
     it('purges every locale with no scheme, no query and no trailing slash', () => {
       const { chunks, names, dropped } = service.buildPrefixes('a11studio.com', ['ana']);
 
       expect(chunks).toEqual([
-        ['a11studio.com/artists/ana', 'a11studio.com/es/artists/ana', 'a11studio.com/pt/artists/ana'],
+        ['a11studio.com/ana', 'a11studio.com/es/ana', 'a11studio.com/pt/ana'],
       ]);
       expect(names).toBe(1);
       expect(dropped).toBe(0);
@@ -129,12 +167,12 @@ describe('EdgeCacheService', () => {
 
       expect(names).toBe(2);
       expect(chunks.flat()).toEqual([
-        'a11studio.com/artists/ana',
-        'a11studio.com/es/artists/ana',
-        'a11studio.com/pt/artists/ana',
-        'a11studio.com/artists/bob_1-x',
-        'a11studio.com/es/artists/bob_1-x',
-        'a11studio.com/pt/artists/bob_1-x',
+        'a11studio.com/ana',
+        'a11studio.com/es/ana',
+        'a11studio.com/pt/ana',
+        'a11studio.com/bob_1-x',
+        'a11studio.com/es/bob_1-x',
+        'a11studio.com/pt/bob_1-x',
       ]);
     });
 
@@ -170,7 +208,7 @@ describe('EdgeCacheService', () => {
 
   describe('purgePrefixes', () => {
     const target: EdgePurgeTarget = { host: 'a11studio.com', zoneId: ZONE, token: TOKEN };
-    const prefixes = ['a11studio.com/artists/ana'];
+    const prefixes = ['a11studio.com/ana'];
 
     it('POSTs the prefixes to the zone purge endpoint with the bearer token', async () => {
       fetchMock.mockResolvedValue(jsonResponse(200, { success: true, errors: [] }));
@@ -275,6 +313,132 @@ describe('EdgeCacheService', () => {
       expect(messages).toHaveLength(4);
       expect(messages.join('\n')).not.toContain(TOKEN);
       expect(everythingLogged(logger)).not.toContain(TOKEN);
+    });
+  });
+
+  describe('buildHomepageUrls (AC-9)', () => {
+    it('AC-9: returns exactly the three exact URLs, in order', () => {
+      expect(service.buildHomepageUrls('a11studio.com')).toEqual([
+        'https://a11studio.com/',
+        'https://a11studio.com/es',
+        'https://a11studio.com/pt',
+      ]);
+    });
+
+    it('AC-9: every entry has a scheme and a path, none is a prefix or wildcard, and /en is never sent', () => {
+      const urls = service.buildHomepageUrls('a11studio.com');
+      expect(urls).toHaveLength(3);
+      for (const url of urls) {
+        expect(url.startsWith('https://a11studio.com/')).toBe(true);
+        expect(url.endsWith('/*')).toBe(false);
+        expect(new URL(url).host).toBe('a11studio.com');
+      }
+      expect(urls.some((u) => u.includes('/en'))).toBe(false);
+    });
+  });
+
+  describe('purgeFiles (AC-10)', () => {
+    const target: EdgePurgeTarget = { host: 'a11studio.com', zoneId: ZONE, token: TOKEN };
+    const files = ['https://a11studio.com/', 'https://a11studio.com/es', 'https://a11studio.com/pt'];
+
+    it('AC-10: POSTs {files} (no prefixes key) to the zone endpoint with the bearer token', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, { success: true, errors: [] }));
+
+      await expect(service.purgeFiles(target, files)).resolves.toEqual({
+        http_status: 200,
+        duration_ms: expect.any(Number),
+        cf_ray: null,
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0] as [string, { method: string; headers: Record<string, string>; body: string }];
+      expect(url).toBe(`https://api.cloudflare.com/client/v4/zones/${ZONE}/purge_cache`);
+      expect(init.method).toBe('POST');
+      expect(init.headers.Authorization).toBe(`Bearer ${TOKEN}`);
+      expect(JSON.parse(init.body)).toEqual({ files });
+      expect('prefixes' in JSON.parse(init.body)).toBe(false);
+    });
+
+    it('AC-10: purgePrefixes keeps its body shape {prefixes} with no files key', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, { success: true }));
+      await service.purgePrefixes(target, ['a11studio.com/ana']);
+      const body = JSON.parse((fetchMock.mock.calls[0][1] as { body: string }).body);
+      expect(body).toEqual({ prefixes: ['a11studio.com/ana'] });
+    });
+
+    it.each([429, 500, 502, 503])('AC-10: HTTP %i throws a retryable plain Error', async (status: number) => {
+      fetchMock.mockResolvedValue(jsonResponse(status, { success: false, errors: [{ code: 10000 }] }));
+      const error = await service.purgeFiles(target, files).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toBeInstanceOf(UnrecoverableError);
+      expect((error as Error).message).toContain(`HTTP ${status}`);
+    });
+
+    it('AC-10: a timeout and a network error are retryable, the cause is dropped', async () => {
+      fetchMock.mockRejectedValueOnce(Object.assign(new Error('aborted'), { name: 'TimeoutError' }));
+      const timeout = await service.purgeFiles(target, files).catch((e: unknown) => e);
+      expect(timeout).not.toBeInstanceOf(UnrecoverableError);
+      expect((timeout as Error).message).toContain('timed out');
+
+      fetchMock.mockRejectedValueOnce(new TypeError(`fetch failed Bearer ${TOKEN}`));
+      const network = await service.purgeFiles(target, files).catch((e: unknown) => e);
+      expect(network).not.toBeInstanceOf(UnrecoverableError);
+      expect((network as Error).message).not.toContain(TOKEN);
+    });
+
+    it.each([400, 401, 403])('AC-10: HTTP %i throws UnrecoverableError', async (status: number) => {
+      fetchMock.mockResolvedValue(jsonResponse(status, { success: false, errors: [{ code: 1012 }] }));
+      const error = await service.purgeFiles(target, files).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(UnrecoverableError);
+      expect((error as Error).message).toContain('1012');
+    });
+
+    it('AC-10: a 200 without success: true throws UnrecoverableError', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, { success: false }));
+      await expect(service.purgeFiles(target, files)).rejects.toBeInstanceOf(UnrecoverableError);
+    });
+
+    it('AC-10: the token never appears in an error or a log line', async () => {
+      const outcomes = [jsonResponse(429, {}), jsonResponse(500, {}), jsonResponse(401, {}), jsonResponse(200, { success: false })];
+      const messages: string[] = [];
+      for (const outcome of outcomes) {
+        fetchMock.mockResolvedValueOnce(outcome);
+        await service.purgeFiles(target, files).catch((e: Error) => messages.push(e.message));
+      }
+      expect(messages).toHaveLength(4);
+      expect(messages.join('\n')).not.toContain(TOKEN);
+      expect(everythingLogged(logger)).not.toContain(TOKEN);
+    });
+  });
+
+  describe('handleHomepageChanged (the listener, AC-7)', () => {
+    it('AC-7: enqueues the homepage purge with the portfolio id and the trace carrier', async () => {
+      const enqueue = jest.spyOn(QueueHelper, 'createPurgeHomepageEdgeCacheJob').mockResolvedValue(undefined);
+
+      await service.handleHomepageChanged(new HomepageChangedEvent(5));
+
+      expect(enqueue).toHaveBeenCalledTimes(1);
+      expect(enqueue).toHaveBeenCalledWith({ portfolio_id: 5 }, expect.objectContaining({ service: 'api' }));
+    });
+
+    it('AC-7: swallows an enqueue failure and logs one error line with step and error_name, no raw message', async () => {
+      jest
+        .spyOn(QueueHelper, 'createPurgeHomepageEdgeCacheJob')
+        .mockRejectedValue(Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:6379'), { name: 'ConnError' }));
+
+      await expect(service.handleHomepageChanged(new HomepageChangedEvent(5))).resolves.toBeUndefined();
+
+      expect(logger.error).toHaveBeenCalledTimes(1);
+      expect(logger.error).toHaveBeenCalledWith(
+        'Could not enqueue the homepage edge purge',
+        expect.objectContaining({
+          operation: 'homepage-purge',
+          step: 'enqueue',
+          portfolio_id: 5,
+          error_name: 'ConnError',
+        }),
+      );
+      expect(JSON.stringify(logger.error.mock.calls)).not.toContain('10.0.0.1');
     });
   });
 

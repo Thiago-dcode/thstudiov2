@@ -32,8 +32,10 @@ export const ORGANIZATION_SAME_AS: string[] = Object.values(SOCIAL);
 export const LANDING_REVALIDATE = 1800;
 
 /**
- * Cache config for a public landing-page fetch, tagged so it can be invalidated on demand later
- * (nothing calls `revalidateTag` for these yet — the time window is what keeps them fresh today).
+ * Cache config for a public landing-page fetch, tagged; the time window is what keeps it fresh.
+ * A `revalidateTag` would only reach one replica in prod (2 web replicas, no shared cache
+ * handler), so data that must change on write should not use `landingCache` (see
+ * `portfolioService.getFeatured`).
  *
  * Always `next.revalidate`, never `cache: "force-cache"`: with no revalidate Next resolves
  * force-cache to a one-year TTL. Never pass both — Next treats that as conflicting and silently

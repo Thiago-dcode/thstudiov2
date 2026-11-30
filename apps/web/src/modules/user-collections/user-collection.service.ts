@@ -3,6 +3,7 @@ import type {
   Collection,
   CollectionIndexRequest,
   FullCollection,
+  PublicFullCollection,
 } from "@repo/common-lib/types/collection";
 import type { ApiResponse } from "@repo/common-lib/types/response";
 import { queryParamBuilder } from "@repo/common-lib/utils/query-builder";
@@ -46,6 +47,22 @@ class UserCollectionService extends BaseService {
       resource: lang
         ? `/${username}/collections/${slug}?lan=${lang}`
         : `/${username}/collections/${slug}`,
+    });
+  }
+
+  /**
+   * The public collection page's read: the collection plus its previous/next public neighbours.
+   * Built by hand: `queryParamBuilder` sends `true` as `1`.
+   */
+  async getByUsernameWithNeighbours(
+    username: string,
+    slug: string,
+    lang?: string,
+  ): Promise<ApiResponse<PublicFullCollection | null>> {
+    return await this.fetchApi.get({
+      resource: lang
+        ? `/${username}/collections/${slug}?neighbours=true&lan=${lang}`
+        : `/${username}/collections/${slug}?neighbours=true`,
     });
   }
 

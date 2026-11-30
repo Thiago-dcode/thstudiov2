@@ -4,17 +4,27 @@ import { UnrecoverableError } from 'bullmq';
 import { QueueHelper } from '@repo/backend-lib/utils';
 import { getConfigValue } from '@repo/common-lib/config/utils';
 import { EDGE_PURGE_LOCALE_PREFIXES } from '@repo/common-lib/constants/edge-cache';
-import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT } from '@repo/common-lib/constants/events';
+import { artistPath } from '@repo/common-lib/utils/artist-path';
+import { isReservedUsername, USERNAME_ROUTE_PATTERN } from '@repo/common-lib/utils/username';
+import {
+  ARTIST_PUBLIC_PAGES_CHANGED_EVENT,
+  HOMEPAGE_CHANGED_EVENT,
+} from '@repo/common-lib/constants/events';
 import { canonicalProductionOrigin } from 'src/common/utils/canonical-origin';
 import { ArtistPublicPagesChangedEvent } from './events/artist-public-pages-changed.event';
+import { HomepageChangedEvent } from './events/homepage-changed.event';
 import { RequestService } from 'src/common/services/request.service';
 import type { ApiLogger } from 'src/common/services/request.service';
 
 /** Cloudflare's per-request cap on purge-by-prefix. */
 export const MAX_PREFIXES_PER_REQUEST = 100;
 
-/** The only usernames ever sent: what the web's edge-cache allowlist accepts. */
-const USERNAME_PATTERN = /^[a-z0-9_-]+$/;
+/**
+ * The only usernames ever sent: what the web's edge-cache allowlist accepts (a lowercase,
+ * username-shaped, non-reserved first segment). Names are lowercased before this check.
+ */
+const isPurgeableUsername = (name: string): boolean =>
+  name === name.toLowerCase() && USERNAME_ROUTE_PATTERN.test(name) && !isReservedUsername(name);
 
 const PURGE_TIMEOUT_MS = 10_000;
 
@@ -23,11 +33,15 @@ export type EdgePurgeSkip = { skip: string };
 
 type CloudflareResponse = { success?: boolean; errors?: { code?: number }[] };
 
+export type EdgePurgeCall = { http_status: number; duration_ms: number; cf_ray: string | null };
+
 /**
- * Edge purges of an artist's public pages. The listener only enqueues (debounced per artist, see
- * `QueueHelper.createPurgeArtistEdgeCacheJob`); `EdgeCacheProcessor` resolves the names and calls
- * the helpers below. Only the canonical production origin with both Cloudflare settings ever sends
- * a request; everywhere else the job completes with a skip log.
+ * Edge purges of an artist's public pages (by prefix) and of the homepage (by exact URL). The
+ * listeners only enqueue (debounced per artist, or globally for the homepage, see
+ * `QueueHelper.createPurgeArtistEdgeCacheJob` / `createPurgeHomepageEdgeCacheJob`);
+ * `EdgeCacheProcessor` resolves what to purge and calls the helpers below. Only the canonical
+ * production origin with both Cloudflare settings ever sends a request; everywhere else the job
+ * completes with a skip log.
  */
 @Injectable()
 export class EdgeCacheService {
@@ -56,6 +70,24 @@ export class EdgeCacheService {
     }
   }
 
+  /** Never throws, for the same reason as the artist listener. */
+  @OnEvent(HOMEPAGE_CHANGED_EVENT)
+  async handleHomepageChanged(event: HomepageChangedEvent): Promise<void> {
+    try {
+      await QueueHelper.createPurgeHomepageEdgeCacheJob(
+        { portfolio_id: event.portfolioId },
+        this.requestService.traceCarrier(),
+      );
+    } catch (error) {
+      this.logger.error('Could not enqueue the homepage edge purge', {
+        operation: 'homepage-purge',
+        step: 'enqueue',
+        portfolio_id: event.portfolioId,
+        error_name: error instanceof Error ? error.name : 'UnknownError',
+      });
+    }
+  }
+
   /** The gate. Fail-closed: anything but the canonical production origin with both settings skips. */
   purgeTarget(): EdgePurgeTarget | EdgePurgeSkip {
     const origin = canonicalProductionOrigin();
@@ -67,10 +99,11 @@ export class EdgeCacheService {
   }
 
   /**
-   * One prefix per name and locale (`a11studio.com[/es|/pt]/artists/{name}`): no scheme, no query
-   * and no trailing slash, so it covers the profile, every sub-page and every query-string variant.
-   * It also covers `/artists/{name}*` (`ana` purges `anabel`), which only costs a cache miss.
-   * Names are lowercased and deduplicated; one that is not a valid username is dropped, never sent.
+   * One prefix per name and locale (`a11studio.com[/es|/pt]/{name}`): no scheme, no query and no
+   * trailing slash, so it covers the profile, every sub-page and every query-string variant.
+   * It also covers `/{name}*` (`ana` purges `anabel`, and `leg` would also purge `/legal*`), which
+   * only costs a cache miss. Names are lowercased and deduplicated; one that is not a valid or is
+   * a reserved username is dropped (counted in `dropped`), never sent.
    */
   buildPrefixes(
     host: string,
@@ -80,11 +113,11 @@ export class EdgeCacheService {
     let dropped = 0;
     for (const raw of names) {
       const name = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-      if (USERNAME_PATTERN.test(name)) valid.add(name);
+      if (isPurgeableUsername(name)) valid.add(name);
       else dropped++;
     }
     const prefixes = [...valid].flatMap((name) =>
-      EDGE_PURGE_LOCALE_PREFIXES.map((locale) => `${host}${locale}/artists/${name}`),
+      EDGE_PURGE_LOCALE_PREFIXES.map((locale) => `${host}${locale}${artistPath(name)}`),
     );
     const chunks: string[][] = [];
     for (let i = 0; i < prefixes.length; i += MAX_PREFIXES_PER_REQUEST) {
@@ -94,15 +127,34 @@ export class EdgeCacheService {
   }
 
   /**
+   * The homepage's exact URLs, one per locale (`https://{host}/`, `/es`, `/pt`), for a purge by
+   * `files`. Never a prefix: `{host}/` as a prefix would purge the whole zone. Only covers the bare
+   * URLs; a query-string variant ages out with the edge TTL.
+   */
+  buildHomepageUrls(host: string): string[] {
+    return EDGE_PURGE_LOCALE_PREFIXES.map((locale) => `https://${host}${locale || '/'}`);
+  }
+
+  /** One purge-by-prefix request; see `callPurge` for the error semantics. */
+  async purgePrefixes(target: EdgePurgeTarget, prefixes: string[]): Promise<EdgePurgeCall> {
+    return this.callPurge(target, { prefixes });
+  }
+
+  /** One purge-by-URL request (exact cache keys); see `callPurge` for the error semantics. */
+  async purgeFiles(target: EdgePurgeTarget, files: string[]): Promise<EdgePurgeCall> {
+    return this.callPurge(target, { files });
+  }
+
+  /**
    * One purge request. Throws a plain `Error` on what may pass (429, 5xx, network error, timeout) so
    * BullMQ retries with backoff, and `UnrecoverableError` on what will not (any other 4xx, or a 2xx
    * without `success: true`), so a bad token or zone does not burn the shared rate budget. Errors
    * and logs carry the status and Cloudflare's error codes only: never the token or headers.
    */
-  async purgePrefixes(
+  private async callPurge(
     target: EdgePurgeTarget,
-    prefixes: string[],
-  ): Promise<{ http_status: number; duration_ms: number; cf_ray: string | null }> {
+    payload: { prefixes: string[] } | { files: string[] },
+  ): Promise<EdgePurgeCall> {
     const startedAt = Date.now();
     let res: Response;
     try {
@@ -114,7 +166,7 @@ export class EdgeCacheService {
             Authorization: `Bearer ${target.token}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ prefixes }),
+          body: JSON.stringify(payload),
           signal: AbortSignal.timeout(PURGE_TIMEOUT_MS),
         },
       );

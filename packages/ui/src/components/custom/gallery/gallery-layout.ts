@@ -74,11 +74,6 @@ export function showsItemTitles(layout: PortfolioLayout): boolean {
   return false;
 }
 
-/** Masonry needs a container-query wrapper for its square base cells. */
-export function needsMasonryWrapper(layout: PortfolioLayout): boolean {
-  return layout.name === "MASONRY";
-}
-
 /**
  * Resolve the effective column count for COLUMN_BASE, clamped to the
  * supported range. Falls back to the minimum (1) when config is null.

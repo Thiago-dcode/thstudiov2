@@ -7,6 +7,7 @@ import { AiModule } from '../ai/ai.module';
 import { CollectionModule } from '../collections/collection.module';
 import { LayoutModule } from '../layouts/layout.module';
 import { AuthCoreModule } from '../auth/auth-core.module';
+import { UserMilestonesModule } from '../user-milestones/user-milestones.module';
 
 @Module({
   controllers: [PortfolioController],
@@ -21,6 +22,7 @@ import { AuthCoreModule } from '../auth/auth-core.module';
     LayoutModule,
     // `PublicViewerService`, so owners still see their hidden portfolios.
     AuthCoreModule,
+    UserMilestonesModule,
   ],
   exports: [PortfolioService, PortfolioRepository],
 })

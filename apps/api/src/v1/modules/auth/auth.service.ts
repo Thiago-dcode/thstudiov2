@@ -37,6 +37,7 @@ import { TwoFAMail } from './mails/twofa-mail';
 import { Verify2faRequest } from './requests/verify-2fa.request';
 import { compareAsc } from 'date-fns/compareAsc';
 import { compare, hash } from '@repo/common-lib/utils/hash';
+import { isReservedUsername } from '@repo/common-lib/utils/username';
 import { PasswordRecoveryRequest } from './requests/password-recovery.request';
 import { PasswordRecoveryAttemptsService } from './password-recovery-attempts/password-recovery-attempts.service';
 import { PasswordRecoveryMail } from './mails/password-recovery-mail';
@@ -59,6 +60,7 @@ import { TWOFA_LOCK_TTL_MS, TWOFA_LOCK_WAIT_MS, withUserLock } from 'src/common/
 import { GoogleOauth2Service } from '@repo/backend-lib/services/googleapi-service'
 import { config } from '@repo/common-lib/config';
 import { UserOauthProvidersService } from '../user-oauth-providers/user-oauth-providers.service';
+import { UserMilestonesService } from '../user-milestones/user-milestones.service';
 import { EnumType } from '@repo/common-lib/constants/enums';
 @Injectable()
 export class AuthService {
@@ -82,6 +84,7 @@ export class AuthService {
     private readonly waitListService: WaitListService,
     private readonly googleOauth2Service: GoogleOauth2Service,
     private readonly userOauthProvidersService: UserOauthProvidersService,
+    private readonly userMilestonesService: UserMilestonesService,
   ) {
     this.logService = this.requestService.log('auth');
   }
@@ -177,6 +180,8 @@ export class AuthService {
         twofa_attempts: 0,
       });
       this.audit('info', 'register', 'Register 2FA skipped: wait-list validated device', undefined, user.id);
+      // Never rejects: a milestone must not cost the user their login.
+      await this.userMilestonesService.recordSignUp(user.id, 'email', 'pre-validated-device');
       return await this.handleLogin(validatedUser, 'pre_validated_device', device);
     } catch (error) {
       // The account exists either way; a failure here must not lose it, only cost a 2FA code.
@@ -311,6 +316,11 @@ export class AuthService {
         email_validated: true,
       }),
     ]);
+    // The first verified code is the signup (`user` is the pre-update row); a device login is not.
+    // Never rejects: a milestone must not cost the user their login.
+    if (!user.email_validated) {
+      await this.userMilestonesService.recordSignUp(user.id, 'email', 'verify-2fa');
+    }
 
     return await this.handleLogin(updatedUser, 'twofa', userAuthDevice);
   }
@@ -696,6 +706,8 @@ export class AuthService {
     try {
       const clientRole = await this.roleService.getByName(role);
       step = 'username';
+      // Inside the try so the claimed invitation use is released below.
+      if (username && isReservedUsername(username)) throw ApiException.usernameReserved();
       // Only a name that survives the username folding counts: `Иван` or a blank name would give
       // a meaningless `user…`, so the role prefix is used and the Name step may still replace it.
       const namePrefix = [overrides.name, overrides.surname].find((part) => UserService.usernameBase(part));
@@ -788,6 +800,11 @@ export class AuthService {
     if (step === 'role') {
       this.logService.critical('Account creation failed unexpectedly', { ...failure, ...fields });
       return new InternalServerErrorException('Something went wrong creating your account');
+    }
+    // The caller asked for a reserved name: the client's fault, and the exception filter already
+    // writes its 4xx `warn`. Not an admin alert.
+    if (error instanceof ApiException && error.API_ERROR_CODE === API_ERRORS.USERNAME_RESERVED) {
+      return error;
     }
     // A known failure (e.g. no free username after the retries): already shaped for the client.
     if (error instanceof HttpException && error.getStatus() < 500) {
@@ -1011,6 +1028,8 @@ export class AuthService {
 
       this.eventEmitter.emit(NEW_USER_EVENT, new NewUserEvent(linkedUser));
       alreadyExist = false;
+      // Never rejects: a milestone must not cost the sign-up.
+      await this.userMilestonesService.recordSignUp(linkedUser.id, provider, 'oauth-callback');
 
     }
     // Can't happen: a linked account 404s above when its user is gone, and sign-up assigns the new

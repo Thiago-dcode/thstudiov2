@@ -9,6 +9,7 @@ import {
   PortfolioWithArtistSchema,
   PortfolioWithArtistSchemaColumns,
   PortfolioSchema,
+  PortfolioSchemaColumns,
 } from '@repo/common-lib/schemas/portfolio';
 import {
   CreatePortfolioInput,
@@ -16,6 +17,8 @@ import {
   FullPortfolio,
   Portfolio,
   PortfolioIndexRequest,
+  PortfolioNeighbour,
+  PortfolioNeighbours,
 } from '@repo/common-lib/types/portfolio';
 import { EntitySeoFields, SeoTranslation } from '@repo/common-lib/types/ai';
 import type { MediaVisibility } from '@repo/common-lib/types/media';
@@ -24,6 +27,7 @@ import type { ModuleStatus, ModuleStatusInput } from '@repo/common-lib/types/mod
 import { PublicCompactUser } from '@repo/common-lib/types/user';
 import { DbException } from '@repo/database/exceptions';
 import { RequestService } from 'src/common/services/request.service';
+import { listedEntitySql } from 'src/common/utils/public-entity';
 import { MediaPortfolio } from '@repo/common-lib/types/media';
 import { CategoryBase } from '@repo/common-lib/types/category';
 import { PortfolioLayout } from '@repo/common-lib/types/layout';
@@ -85,7 +89,14 @@ export class PortfolioRepository extends BaseRepository {
   static readonly PUBLIC_PORTFOLIO_PREDICATE = `p.blocked_at IS NULL AND p.is_active = true AND p.is_indexable = true
     AND ${artistShareReadySql('p.user_id')}`;
 
-  private readonly COLUMNS: PortfolioWithArtistSchemaColumns[] = [
+  /**
+   * What `/{u}/portfolios` lists (alias `p`): active and not blocked, the visitor list filters.
+   * Counts the artist nav's section; not the SEO `PUBLIC_PORTFOLIO_PREDICATE` (no indexable or
+   * share-ready requirement).
+   */
+  static readonly LISTED_PORTFOLIO_PREDICATE = listedEntitySql('p');
+
+  private readonly BASE_COLUMNS: PortfolioSchemaColumns[] = [
     'portfolios.id',
     'portfolios.slug',
     'portfolios.title',
@@ -103,6 +114,15 @@ export class PortfolioRepository extends BaseRepository {
     'portfolios.user_id',
     'portfolios.created_at',
     'portfolios.updated_at',
+  ];
+  private readonly NEIGHBOUR_COLUMNS: PortfolioSchemaColumns[] = [
+    'portfolios.id',
+    'portfolios.slug',
+    'portfolios.title',
+    'portfolios.thumbnail',
+  ];
+  private readonly COLUMNS: PortfolioWithArtistSchemaColumns[] = [
+    ...this.BASE_COLUMNS,
     // user (artist) — only id collides
     'users.id as u_id',
     'users.email',
@@ -273,6 +293,50 @@ export class PortfolioRepository extends BaseRepository {
         image_paths: row.image_paths ?? [],
       }),
     );
+  }
+
+  /**
+   * The portfolios either side of `current` in its artist's public list (`getAllByUsername` with
+   * `PUBLIC_ENTITY_FILTERS`), which sorts `position ASC, id DESC`. `position` defaults to 999, so
+   * ties are common: `id` breaks them the same way the list does, or tied portfolios get skipped.
+   * `current` itself needn't be listed (an owner previewing an inactive one still gets neighbours).
+   */
+  async getNeighbours(current: Pick<PortfolioSchema, 'id' | 'user_id' | 'position'>): Promise<PortfolioNeighbours> {
+    const [next, prev] = await Promise.all([this.getNext(current), this.getPrev(current)]);
+    return { next: next ?? null, prev: prev ?? null };
+  }
+
+  private async getNext({ id, user_id, position }: Pick<PortfolioSchema, 'id' | 'user_id' | 'position'>) {
+    return this.listedNeighbourQuery(user_id)
+      .where('position', '>=', position)
+      .whereGroup([
+        ['position', '>', position, 'where'],
+        ['id', '<', id, 'orWhere'],
+      ])
+      .orderBy('position', 'ASC')
+      .orderBy('id', 'DESC')
+      .first<PortfolioNeighbour | undefined>();
+  }
+
+  private async getPrev({ id, user_id, position }: Pick<PortfolioSchema, 'id' | 'user_id' | 'position'>) {
+    return this.listedNeighbourQuery(user_id)
+      .where('position', '<=', position)
+      .whereGroup([
+        ['position', '<', position, 'where'],
+        ['id', '>', id, 'orWhere'],
+      ])
+      .orderBy('position', 'DESC')
+      .orderBy('id', 'ASC')
+      .first<PortfolioNeighbour | undefined>();
+  }
+
+  /** The `PUBLIC_ENTITY_FILTERS` pair (see `listedEntitySql`) for one artist's portfolios. */
+  private listedNeighbourQuery(userId: number) {
+    return this.query()
+      .select(this.NEIGHBOUR_COLUMNS)
+      .where('user_id', userId)
+      .where('is_active', true)
+      .where('blocked_at', null);
   }
 
   /** Count for `getSitemapPortfolios` (same predicate). */

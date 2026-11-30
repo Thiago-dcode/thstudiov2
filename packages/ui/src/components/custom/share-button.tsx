@@ -2,7 +2,7 @@
 
 import { Check, Share2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { useShare } from '../../hooks/useShare'
+import { type ShareMethod, useShare } from '../../hooks/useShare'
 
 export type ShareButtonProps = {
   url?: string
@@ -13,6 +13,8 @@ export type ShareButtonProps = {
   showLabel?: boolean
   ariaLabel?: string
   fallbackCopy?: boolean
+  /** After a completed native share or a successful copy (never on a dismissed sheet). */
+  onShared?: (method: ShareMethod) => void
 }
 
 export function ShareButton({
@@ -24,8 +26,9 @@ export function ShareButton({
   showLabel = false,
   ariaLabel,
   fallbackCopy = true,
+  onShared,
 }: ShareButtonProps) {
-  const { share, active } = useShare({ fallbackCopy })
+  const { share, active } = useShare({ fallbackCopy, onShared })
   const isShared = shared ?? active
 
   const handleClick = () => {

@@ -68,9 +68,16 @@ export default async function RegisterPage({
 
   return (
     <AuthCard title={t("title")}>
-      <Oauth2Strategy invitationLink={ref} invitationEmail={invitationEmail} />
+      <Oauth2Strategy
+        invitationLink={ref}
+        invitationEmail={invitationEmail}
+        intent="register"
+      />
       <AuthDivider />
-      <RegisterForm initialEmail={initialEmail}>
+      <RegisterForm
+        initialEmail={initialEmail}
+        turnstileSiteKey={serverEnv.TURNSTILE_SITE_KEY}
+      >
         {ref ? (
           <input hidden name="invitation_code" defaultValue={ref} />
         ) : null}

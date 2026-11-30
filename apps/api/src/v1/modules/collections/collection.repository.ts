@@ -20,6 +20,8 @@ import {
   CollectionMedia,
   FullCollectionMedia,
   FullPortfolioCollection,
+  CollectionNeighbour,
+  CollectionNeighbours,
 } from '@repo/common-lib/types/collection';
 import { EntitySeoFields, SeoTranslation } from '@repo/common-lib/types/ai';
 import type { SortModuleItem } from '@repo/common-lib/types/sort-module';
@@ -32,6 +34,8 @@ import { artistShareReadySql } from '@repo/common-lib/utils/artist-share-ready';
 import { sitemapImagePathSql } from '@repo/common-lib/utils/sitemap-image-sql';
 import { DbException } from '@repo/database/exceptions';
 import { RequestService } from 'src/common/services/request.service';
+import { listedEntitySql } from 'src/common/utils/public-entity';
+import { listNeighbourSql } from 'src/common/utils/list-neighbours';
 
 export type CollectionReadOptions = {
   /** Drop collections of banned, deactivated and pending-deletion accounts (visitor lists). */
@@ -46,6 +50,19 @@ export class CollectionRepository extends BaseRepository {
    */
   static readonly PUBLIC_COLLECTION_PREDICATE = `c.blocked_at IS NULL AND c.is_active = true AND c.is_indexable = true
     AND ${artistShareReadySql('c.user_id')}`;
+
+  /**
+   * What `/{u}/collections` lists (alias `c`): active, not blocked, and with at least one visible
+   * media, because `applyFilters` puts `whereMediaVisible` in `WHERE` over a LEFT JOIN, which drops
+   * a collection without one. Counts the artist nav's section; not the SEO
+   * `PUBLIC_COLLECTION_PREDICATE`. Must change together with `whereMediaVisible`.
+   */
+  static readonly LISTED_COLLECTION_PREDICATE = `${listedEntitySql('c')} AND EXISTS (
+    SELECT 1 FROM ${TABLES_ENUM.COLLECTION_MEDIA} lc_cm
+    INNER JOIN ${TABLES_ENUM.MEDIA} lc_m ON lc_m.id = lc_cm.media_id
+    WHERE lc_cm.collection_id = c.id AND lc_m.thumbnail IS NOT NULL
+      AND lc_m.blocked_at IS NULL AND lc_m.is_active = true
+  )`;
 
   private readonly BASE_COLUMNS: CollectionSchemaColumns[] = [
     'collections.id',
@@ -196,6 +213,28 @@ export class CollectionRepository extends BaseRepository {
       return base ? { ...this.formatBaseCollection(base), media: [] } : null;
     }
     return this.formatFullCollection(Array.isArray(result) ? result : [result]);
+  }
+
+  /**
+   * The collections either side of `currentId` in its artist's `/{u}/collections` list (see
+   * `listNeighbourSql`). Must change together with the single-artist unpaginated ORDER BY in
+   * `applyFilters` and with `LISTED_COLLECTION_PREDICATE`, or neighbours drift from the list.
+   */
+  async getNeighbours(currentId: number): Promise<CollectionNeighbours> {
+    const source = {
+      table: TABLES_ENUM.COLLECTIONS,
+      alias: 'c',
+      listedPredicate: CollectionRepository.LISTED_COLLECTION_PREDICATE,
+      columns: ['id', 'slug', 'title'],
+    };
+    const [next, prev] = await Promise.all(
+      (['next', 'prev'] as const).map(async (side) => {
+        const result = await Query.raw(listNeighbourSql(source, side), [currentId]);
+        const rows = Array.isArray(result) ? result[0] : result?.rows ?? [];
+        return ((Array.isArray(rows) ? rows : [])[0] as CollectionNeighbour | undefined) ?? null;
+      }),
+    );
+    return { next, prev };
   }
 
   /**
@@ -488,6 +527,8 @@ export class CollectionRepository extends BaseRepository {
    * `includeInactive` is only for the owner's editor: a save replaces the whole media list
    * (`attachMedia` removes what it isn't given), so an editor loaded without inactive media would
    * silently drop them from the collection on the next save.
+   *
+   * Must change together with `LISTED_COLLECTION_PREDICATE` (the nav's collection count).
    */
   private whereMediaVisible(
     query: QueryBuilder,
@@ -634,6 +675,7 @@ export class CollectionRepository extends BaseRepository {
     this.applyWhereFilters(query, filters, options);
 
     // Single-artist lists lead with the artist's own order, before pagination pushes `id DESC`.
+    // The unpaginated order (position, created_at DESC, id DESC) is mirrored by `getNeighbours`.
     if (filters.user_id) {
       query.orderBy('collections.position', 'ASC');
     }

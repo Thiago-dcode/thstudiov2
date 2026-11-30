@@ -2,13 +2,14 @@ import { getTranslations } from "next-intl/server";
 import { landingCache } from "@/lib/config";
 import { isDirectoryOpen } from "@/lib/directory-visibility";
 import usersService from "@/modules/users/users.service";
-import { ArtistProfileCard } from "../../[search]/_components/artist-profile-card";
+import { ArtistProfileCard } from "../directory/artist-profile-card";
 import { NextSectionArrow } from "./next-section-arrow";
 import { reportSectionError } from "./section-error";
 import {
   EDITORIAL_LINK_CLASS,
   editorialNumber,
   FULL_SCREEN_MIN_H,
+  LANDING_COLUMN_CLASS,
   type LandingSectionProps,
   WebSection,
 } from "./web-section";
@@ -33,7 +34,7 @@ export async function FeaturedArtistsSection({
       id={id}
       className={`flex ${FULL_SCREEN_MIN_H} flex-col justify-center`}
     >
-      <WebSection.Container className="max-w-6xl px-5 py-24 tablet:px-10">
+      <WebSection.Container className={`${LANDING_COLUMN_CLASS} py-24`}>
         <WebSection.EditorialHeader
           className="mb-16 laptop:mb-20"
           label={t("header.badge")}

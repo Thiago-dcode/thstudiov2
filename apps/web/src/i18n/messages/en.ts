@@ -372,7 +372,7 @@ const messages = {
           {
             question: "Do I need my own website or design skills?",
             answer:
-              "No. Your portfolio lives at a11studio.com/artists/your-username and you build it by uploading and arranging photos — no code, hosting or templates.",
+              "No. Your portfolio lives at a11studio.com/your-username and you build it by uploading and arranging photos — no code, hosting or templates.",
           },
           {
             question: "How is it different from posting on Instagram?",
@@ -424,10 +424,16 @@ const messages = {
           "A collection is a specific project or event grouped together — for example, “Maria & João Wedding 2024” would hold all the delivered photos from that single shoot. While a <a href='#what-is-a-portfolio'>portfolio</a> is your curated best-of across many projects, a collection is how you organize the work from one job, session, or body of work.",
       },
       {
+        id: "portfolio-vs-collection",
+        question: "Portfolio vs collection: what's the difference?",
+        answer:
+          "Think of it as <strong>your best work</strong> versus <strong>one story</strong>.<ul><li><strong>A <a href='#what-is-a-portfolio'>portfolio</a> is a curated selection by specialty</strong>, such as “Wedding Photography” or “Landscape”. It gathers your strongest pieces from many shoots, and it's what a client looks at to decide whether to hire you. You choose its layout (masonry, uniform or columns).</li><li><strong>A <a href='#what-is-a-collection'>collection</a> is one project, shoot or series</strong>, such as “Maria & João Wedding 2024” or “Iceland, winter 2025”. It keeps the work from that single job together, in order.</li></ul>The two work together: you can add a whole collection to a portfolio, so a strong project sits inside your best-of without uploading it twice. A simple rule: if it answers “what do you do?”, make a portfolio; if it answers “what happened on this shoot?”, make a collection.",
+      },
+      {
         id: "create-account",
         question: "How can I create an account?",
         answer:
-          "Getting started takes just a minute. Head to the <a href='/auth/register'>sign-up page</a>, create your free account, and set up your profile. You can build your first portfolio in minutes — no coding, hosting, or web design skills required. If registrations are temporarily closed, you can <a href='#wait-list-how-it-works'>join the waitlist</a> and we'll let you know the moment your spot opens.",
+          "Getting started takes just a minute. Head to the <a href='/auth/register'>sign-up page</a>, create your free account, and set up your profile. You can build your first portfolio in minutes — no coding, hosting, or web design skills required.",
       },
       {
         id: "wait-list-how-it-works",
@@ -469,7 +475,7 @@ const messages = {
         id: "is-free",
         question: "Is A11STUDIO free?",
         answer:
-          "Yes, and you don't need a card to start. The free plan includes <strong>2 portfolios, 3 collections, 2 services, 1 GB of storage and 20 AI credits a month</strong>: enough to publish a complete, professional portfolio. Paid plans, from €9 a month, raise those limits and add image compression. You only upgrade if you need more room.",
+          "Yes, and you don't need a card to start. The free plan includes <strong>3 portfolios, 3 collections, 3 services, 10 GB of storage and 20 AI credits a month</strong>: enough to publish a complete, professional portfolio. Paid plans start at €6 a month (€5 a month billed yearly), VAT included, and add more room, more AI credits and image compression. You only upgrade if you need more room.",
       },
       {
         id: "vs-social-media-website-builder",
@@ -694,6 +700,15 @@ const messages = {
       "We use these details only to answer your request. More in our <privacy>Privacy Policy</privacy>.",
     artistContact:
       "Your name, email and message are sent to this artist so they can reply to you. More in our <privacy>Privacy Policy</privacy>.",
+  },
+  turnstile: {
+    label: "Security check",
+    pending: "Running a quick security check…",
+    failed: "Verification failed, please try again.",
+    unavailable:
+      "We couldn't verify you right now. Please try again in a moment.",
+    loadError:
+      "The security check couldn't load. Turn off content blockers or try another browser, then reload the page.",
   },
   report: {
     metadata: {
@@ -1093,7 +1108,7 @@ const messages = {
         description:
           "The terms and conditions for using the A11STUDIO portfolio platform — accounts, subscription plans, content ownership, acceptable use and moderation.",
       },
-      updatedAt: "2026-10-14",
+      updatedAt: "2026-11-26",
       heading: "Terms of Service",
       intro:
         "These terms govern your use of the A11STUDIO platform. By creating an account or using our services, you agree to be bound by these terms.",
@@ -1113,9 +1128,9 @@ const messages = {
       },
       plans: {
         title: "3. Subscription Plans",
-        body: "A11STUDIO offers free and paid subscription plans. Each plan defines limits on storage, media uploads, portfolios, projects, clients, services, and AI credits.",
+        body: "A11STUDIO offers free and paid subscription plans. Each plan defines limits on storage, media uploads, portfolios, collections, services, and AI credits.",
         billing:
-          "Paid plans are billed through <strong>Stripe</strong> or <strong>PayPal</strong> on a recurring basis (monthly or annual).",
+          "Paid plans are billed through <strong>Stripe</strong> on a recurring basis (monthly or annual).",
         autoRenew:
           "Subscriptions auto-renew unless cancelled before the next billing date.",
         manage:
@@ -1169,7 +1184,7 @@ const messages = {
         storage:
           "<strong>Storage</strong> — maximum total media size and daily upload limits",
         content:
-          "<strong>Content</strong> — maximum number of portfolios, projects, clients, and services",
+          "<strong>Content</strong> — maximum number of portfolios, collections and services",
         aiCredits:
           "<strong>AI credits</strong> — limited credits per billing cycle for AI-assisted features (SEO generation, content suggestions), which reset periodically",
         compression:
@@ -1214,7 +1229,7 @@ const messages = {
         description:
           "How A11STUDIO collects, uses, stores and protects your personal data — what we collect, who we share it with, how long we keep it, and the rights you have.",
       },
-      updatedAt: "2026-10-14",
+      updatedAt: "2026-11-26",
       heading: "Privacy Policy",
       intro:
         "This policy describes how A11STUDIO collects, uses, stores, and protects your information when you use our platform. We are committed to transparency and to safeguarding your data.",
@@ -1230,9 +1245,7 @@ const messages = {
         location:
           "<strong>Location data</strong> — if you choose to add an address to your profile, we store the information necessary to display your location publicly",
         content:
-          "<strong>Content you create</strong> — media files, portfolios, services, projects, and any associated descriptions or metadata you provide through the platform",
-        business:
-          "<strong>Business data</strong> — if you use client and project management features, we store the relevant contact and project information you enter",
+          "<strong>Content you create</strong> — media files, portfolios, collections, services, and any associated descriptions or metadata you provide through the platform",
         messages:
           "<strong>Messages</strong> — when visitors contact an artist through the platform, we collect the information included in the contact form",
         security:
@@ -1268,7 +1281,7 @@ const messages = {
         title: "6. Data Sharing",
         body: "We do not sell your personal data. We share data only with the following third-party services as necessary to operate the platform:",
         payments:
-          "<strong>Stripe & PayPal</strong> — for payment processing and subscription management",
+          "<strong>Stripe</strong> — for payment processing and subscription management",
         ai: "<strong>OpenAI</strong> — for content generation and media moderation",
         email:
           "<strong>Resend</strong> — for transactional emails (verification, password recovery, notifications)",
@@ -1328,7 +1341,7 @@ const messages = {
         description:
           "How A11STUDIO uses cookies and similar technologies. Essential first-party cookies, plus optional analytics cookies that are only set if you accept them — no advertising cookies.",
       },
-      updatedAt: "2026-10-13",
+      updatedAt: "2026-11-26",
       heading: "Cookie Policy",
       intro:
         "This policy explains what cookies the A11STUDIO platform uses, why we use them, and how they affect your experience. We use cookies that are necessary for the platform to function, and analytics cookies only if you give your consent.",
@@ -1361,9 +1374,8 @@ const messages = {
       },
       thirdParty: {
         title: "4. Third-Party Cookies",
-        body: "When you interact with payment providers during checkout, <strong>Stripe</strong> and <strong>PayPal</strong> may set their own cookies on your device. These cookies are governed by the respective provider's cookie and privacy policies:",
+        body: "When you interact with our payment provider during checkout, <strong>Stripe</strong> may set its own cookies on your device. These cookies are governed by Stripe's cookie and privacy policies:",
         stripe: "Stripe Privacy Policy",
-        paypal: "PayPal Privacy Policy",
       },
       analytics: {
         title: "5. Analytics Cookies (Optional)",
@@ -1537,7 +1549,7 @@ const messages = {
     steps: {
       username: {
         title: "Choose your username",
-        subtitle: "It's your public link: a11studio.com/artists/your-username",
+        subtitle: "It's your public link: a11studio.com/your-username",
       },
       profile: {
         title: "Complete Your Profile",
@@ -1571,16 +1583,18 @@ const messages = {
     },
     price: {
       free: "Free",
-      from: "from",
       perMonth: "/month",
+      yearlyNote: "{monthly}/month billed yearly",
+      monthsFree: "{months, plural, one {# month free} other {# months free}}",
+      savePercent: "save {percent}%",
+      vatIncluded: "VAT included",
     },
     features: {
       unlimited: "Unlimited",
       ofMediaStorage: "of media storage",
-      projects: "Projects",
       portfolios: "Portfolios",
+      collections: "Collections",
       services: "Services",
-      clients: "Clients",
       mediaCompression: "Media compression",
       mediaCompressionTooltip:
         "Choose your preferred compression level when uploading photos. Balance between image quality and file size to optimize your storage and loading times.",
@@ -1600,7 +1614,9 @@ const messages = {
     billingCycle: "Billing Cycle",
     total: "Total",
     perMonth: "/month",
-    billed: "billed {billingType}",
+    perYear: "/year",
+    billedYearly: "{amount} billed yearly",
+    vatIncluded: "VAT included",
     paymentMethod: "Payment Method",
     completePayment: "Complete Payment",
     trustPaymentAlt: "Secure payment",
@@ -1787,10 +1803,12 @@ const messages = {
     },
     header: {
       atelier: "Atelier",
-      createYours: "Create yours",
       contact: "Contact",
       menu: "Menu",
+      signIn: "Sign in",
+      signUp: "Sign up",
       nav: {
+        profile: "Profile",
         portfolios: "Portfolios",
         collections: "Collections",
         services: "Services",
@@ -1865,38 +1883,63 @@ const messages = {
       editMedia: "Edit media",
       editAboutPage: "Edit about page",
     },
+    pieceCount: "{count, plural, one {# piece} other {# pieces}}",
+    showMore: "Show more",
+    showLess: "Show less",
     portfolios: {
       metaDescriptionDetailed:
         "Portfolios by {name}, {profession} in {location} — curated bodies of their best work on A11STUDIO.",
       listTitle: "Portfolios by {name}",
+      listIntro: "Here are the portfolios by {name}.",
       fromCollection: "{title} (Collection: {collection})",
       pageTitle: "Portfolios",
       metaDescription:
         "Browse {name}'s portfolios on A11STUDIO — curated collections of their best work.",
       empty: "No portfolios yet.",
       galleryEmpty: "This portfolio is currently empty.",
+      neighboursNav: "More portfolios",
+      previous: "Previous portfolio",
+      next: "Next portfolio",
+      previousShort: "Previous",
+      nextShort: "Next",
     },
     collections: {
       metaDescriptionDetailed:
         "Collections by {name}, {profession} in {location} — projects, trips and series on A11STUDIO.",
       listTitle: "Collections by {name}",
+      listIntro: "Here are the collections by {name}.",
       pageTitle: "Collections",
       metaDescription:
         "Browse {name}'s collections on A11STUDIO — curated sets of their work.",
       empty: "No collections yet.",
       galleryEmpty: "This collection is currently empty.",
+      neighboursNav: "More collections",
+      previous: "Previous collection",
+      next: "Next collection",
+      previousShort: "Previous",
+      nextShort: "Next",
     },
     services: {
       metaDescriptionDetailed:
         "Services offered by {name}, {profession} in {location}. See what's included and get in touch on A11STUDIO.",
       listTitle: "Services by {name}",
+      listIntro: "Here are the services offered by {name}.",
       pageTitle: "Services",
       metaDescription:
         "Explore the services offered by {name} on A11STUDIO and get in touch to collaborate.",
       empty: "No services yet.",
       whatsIncluded: "What's included",
       terms: "Terms",
-      relatedPortfolio: "Related portfolio",
+      relatedWork: "Related work",
+      viewFullPortfolio: "See the full portfolio",
+      neighboursNav: "More services",
+      previous: "Previous service",
+      next: "Next service",
+      previousShort: "Previous",
+      nextShort: "Next",
+      contactDetail: "Ask about this service",
+      contactList: "Ask about a service",
+      contactSubject: "About: {title}",
     },
     about: {
       metaTitleNamed: "{title} — {name}",
@@ -1908,6 +1951,7 @@ const messages = {
       notShared: "This artist hasn't shared their story yet.",
       heading: "About",
       getInTouch: "Get in touch",
+      goToProfile: "Go to profile",
     },
     media: {
       titleFallback: "Artwork by {name}",
@@ -1985,6 +2029,7 @@ const messages = {
     },
     user: {
       usernameAlphanumeric: "Username must be alphanumeric with no spaces",
+      usernameReserved: "That username is reserved. Choose another.",
       passwordMustContainNumber: "Password must contain at least one number",
       passwordNoSpaces: "Password cannot contain spaces",
     },
@@ -2055,6 +2100,13 @@ const messages = {
         hint: "Drag the handle to reorder.",
         save: "Update order",
         reset: "Reset",
+        autoOrder: "Auto-order",
+        autoOrders: {
+          newest: "Newest first",
+          oldest: "Oldest first",
+          recentlyUpdated: "Recently updated",
+          leastRecentlyUpdated: "Least recently updated",
+        },
         savedToast: "Order updated",
         unsaved: "You have unsaved order changes",
         invalidOrder:
@@ -2125,10 +2177,8 @@ const messages = {
         noDataAvailable: "No data available",
         media: "Media",
         storage: "Storage",
-        clients: "Clients",
         portfolios: "Portfolios",
         collections: "Collections",
-        projects: "Projects",
         services: "Services",
         aiCredits: "AI Credits",
         planSuffix: "Plan",
@@ -3133,6 +3183,7 @@ const messages = {
     unauthorized: "Unauthorized",
     titleAlreadyExists: "You already have one with this title. Try another.",
     usernameTaken: "That username is already taken. Try another.",
+    usernameReserved: "That username is reserved. Choose another.",
     genericError: "Something went wrong. Please try again later.",
     formDataRequired: "Form data is required",
     passwordRecoveryCooldown:

@@ -1,4 +1,4 @@
-import { ShareButton } from "@repo/ui/components/custom/share-button";
+import { artistPath } from "@repo/common-lib/utils/artist-path";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -12,6 +12,7 @@ import { ArrowLeft, ChevronRight } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import * as React from "react";
 import { Link } from "@/i18n/navigation";
+import { TrackedShareButton } from "@/lib/components/tracked-share-button";
 import { getArtistShareReady } from "@/modules/users/get-artist-share-ready";
 
 export type BreadcrumbEntry = {
@@ -39,7 +40,7 @@ export const ArtistBreadcrumb = async ({
   ]);
   const allItems: BreadcrumbEntry[] = [
     {
-      url: `/artists/${username}`,
+      url: artistPath(username),
       title: `@${username}`,
       isActive: items.length === 0,
     },
@@ -91,7 +92,11 @@ export const ArtistBreadcrumb = async ({
       </BreadcrumbList>
       {/* No share affordance until the profile is complete enough to represent the artist. */}
       {shareReady && (
-        <ShareButton title={`@${username}`} ariaLabel={t("shareProfile")} />
+        <TrackedShareButton
+          username={username}
+          title={`@${username}`}
+          ariaLabel={t("shareProfile")}
+        />
       )}
     </Breadcrumb>
   );

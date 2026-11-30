@@ -21,6 +21,7 @@ import { AuthService } from './auth.service';
 import { UserService } from '../users/users.service';
 import { GoogleOauth2Service } from '@repo/backend-lib/services/googleapi-service';
 import { UserOauthProvidersService } from '../user-oauth-providers/user-oauth-providers.service';
+import { UserMilestonesService } from '../user-milestones/user-milestones.service';
 import { UserAuthDevicesService } from '../user-auth-devices/user-auth-devices.service';
 import { RequestService } from 'src/common/services/request.service';
 import { UserSessionsService } from '../user-sessions/user-sessions.service';
@@ -65,6 +66,7 @@ const buildService = async () => {
       { provide: UserService, useValue: userRepository },
       { provide: GoogleOauth2Service, useValue: {} },
       { provide: UserOauthProvidersService, useValue: {} },
+      { provide: UserMilestonesService, useValue: { recordSignUp: jest.fn().mockResolvedValue(true) } },
       { provide: JwtService, useValue: { signAsync: jest.fn().mockResolvedValue(JWT) } },
       { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue(undefined) } },
       { provide: UserAuthDevicesService, useValue: devices },

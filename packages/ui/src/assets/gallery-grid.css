@@ -34,119 +34,77 @@
 }
 
 /* -------------------------------------------------------------------
-   2. Masonry Layout – span-based CSS Grid with dense auto-flow
+   2. Masonry Layout – justified rows
+   Every tile in a row shares one height and keeps its media's own
+   aspect ratio; each row stretches to the full width, so there are no
+   holes and no cropping. Each tile's flex basis and grow factor are
+   proportional to its ratio (--media-ratio, set inline per card as
+   "w / h"), so the spare width in a row is shared out without breaking
+   the shared height. --masonry-row is the target row height: rows end
+   up between it and roughly 1.4x it. It shrinks relative to the width
+   on bigger screens so wide screens fit more photos per row.
    ------------------------------------------------------------------- */
 
-/*
-  Container wrapper enables container queries so grid-auto-rows can
-  reference cqw (container query width) for perfectly square base cells.
-*/
-.layout-masonry-wrapper {
-  container-type: inline-size;
-}
-
 .layout-masonry {
-  display: grid;
-  /* mobile: 4 columns — spans 2 and 4 divide cleanly, no orphaned gaps */
-  grid-template-columns: repeat(4, 1fr);
-  /* cell height == column width → square base cell */
-  grid-auto-rows: calc((100cqw - 3 * var(--size-base)) / 4);
-  grid-auto-flow: dense;
+  --masonry-row: 8rem;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--size-base);
   margin: 0 auto;
 }
 
-/* ---------------------------------------------------------------
-   Mobile bucket spans (4-col grid)
-   ultra-wide: 4×2  wide: 4×2  square: 2×2  tall: 2×3  ultra-tall: 2×3
-   All spans are multiples of 2 or equal to 4 — no orphaned columns.
-   --------------------------------------------------------------- */
+/*
+  Filler that soaks up the spare width of the LAST row, so its photos keep the
+  target row height and their own shape instead of stretching across the whole
+  width (a lone last photo became a giant cropped banner). Full rows never see
+  it: it only shares a line with whatever ended up last.
+*/
+.layout-masonry::after {
+  content: "";
+  flex-grow: 1000000;
+  flex-basis: 0;
+}
 
-/* Default fallback – square */
 .layout-masonry .media-gallery-card {
-  grid-column: span 2;
-  grid-row: span 2;
-}
-
-.layout-masonry .media-gallery-card[data-ratio="ultra-wide"] {
-  grid-column: span 4;
-  grid-row: span 2;
-}
-
-.layout-masonry .media-gallery-card[data-ratio="wide"] {
-  grid-column: span 4;
-  grid-row: span 2;
-}
-
-.layout-masonry .media-gallery-card[data-ratio="square"] {
-  grid-column: span 2;
-  grid-row: span 2;
-}
-
-.layout-masonry .media-gallery-card[data-ratio="tall"] {
-  grid-column: span 2;
-  grid-row: span 3;
-}
-
-.layout-masonry .media-gallery-card[data-ratio="ultra-tall"] {
-  grid-column: span 2;
-  grid-row: span 3;
+  flex-grow: calc(var(--media-ratio, 1) * 100);
+  flex-shrink: 1;
+  flex-basis: calc(var(--masonry-row) * var(--media-ratio, 1));
+  min-width: 0;
+  max-width: 100%;
+  aspect-ratio: var(--media-ratio, 1);
+  /*
+    Safety cap: a lone wide photo on a narrow phone row can still stretch
+    a lot; past this height the media is cropped instead of growing.
+  */
+  max-height: calc(var(--masonry-row) * 1.75);
 }
 
 @media (min-width: 768px) {
   .layout-masonry {
-    /* tablet: 6 columns — spans 2, 4, 6 all divide cleanly */
-    grid-template-columns: repeat(6, 1fr);
-    grid-auto-rows: calc((100cqw - 5 * var(--size-sm)) / 6);
+    --masonry-row: 11rem;
     gap: var(--size-sm);
-  }
-
-  /* ---------------------------------------------------------------
-     Tablet bucket spans (6-col grid)
-     ultra-wide: 6×2  wide: 4×2  square: 2×2  tall: 2×3  ultra-tall: 2×4
-     All spans are multiples of 2 — no orphaned columns.
-     --------------------------------------------------------------- */
-
-  .layout-masonry .media-gallery-card {
-    grid-column: span 2;
-    grid-row: span 2;
-  }
-
-  .layout-masonry .media-gallery-card[data-ratio="ultra-wide"] {
-    grid-column: span 6;
-    grid-row: span 3;
-  }
-
-  .layout-masonry .media-gallery-card[data-ratio="wide"] {
-    grid-column: span 4;
-    grid-row: span 3;
-  }
-
-  .layout-masonry .media-gallery-card[data-ratio="square"] {
-    grid-column: span 3;
-    grid-row: span 3;
-  }
-
-  .layout-masonry .media-gallery-card[data-ratio="tall"] {
-    grid-column: span 2;
-    grid-row: span 3;
-  }
-
-  .layout-masonry .media-gallery-card[data-ratio="ultra-tall"] {
-    grid-column: span 2;
-    grid-row: span 4;
   }
 }
 
 @media (min-width: 1280px) {
   .layout-masonry {
-    /* laptop+: 8 columns — spans 2, 4, 6 all divide cleanly */
-    grid-template-columns: repeat(8, 1fr);
-    grid-auto-rows: calc((100cqw - 7 * var(--size-sm)) / 8);
+    --masonry-row: 13rem;
   }
 }
 
-/* Frame fills the grid cell fully; image covers via object-fit */
+@media (min-width: 1920px) {
+  .layout-masonry {
+    --masonry-row: 15rem;
+  }
+}
+
+@media (min-width: 2560px) {
+  .layout-masonry {
+    --masonry-row: 17rem;
+  }
+}
+
+/* Frame fills the tile fully; image covers via object-fit */
 .layout-masonry .media-gallery-card__frame {
   width: 100%;
   height: 100%;

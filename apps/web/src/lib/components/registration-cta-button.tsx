@@ -15,7 +15,8 @@ import { ArrowRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 import { Link } from "@/i18n/navigation";
-import { type InvitePlacement, trackEvent } from "@/lib/analytics/track";
+import type { InvitePlacement } from "@/lib/analytics/events";
+import { trackEvent } from "@/lib/analytics/track";
 import { FormPrivacyNotice } from "@/lib/components/form-privacy-notice";
 import { useAppStatus } from "@/lib/providers/app-status.provider";
 import { useSession } from "@/lib/providers/session.provider";
@@ -38,7 +39,7 @@ type RegistrationCtaButtonProps = {
    * accent button would compete with the page's own content (an artist's portfolio). */
   variant?: "accent" | "outline" | "link";
   /** Set on an artist's pages: every activation (navigating or opening the wait-list dialog) is
-   * sent as `artist_invite_clicked` with this placement. A plain value, not a callback, so server
+   * sent as `artist_invite_clicked` with this placement as its `surface` param (GA4 "UI surface"). A plain value, not a callback, so server
    * components (the footer) can pass it too. */
   invitePlacement?: InvitePlacement;
 };
@@ -54,7 +55,7 @@ export function RegistrationCtaButton({
 }: RegistrationCtaButtonProps) {
   const onActivate = () => {
     if (invitePlacement) {
-      trackEvent("artist_invite_clicked", { placement: invitePlacement });
+      trackEvent("artist_invite_clicked", { surface: invitePlacement });
     }
   };
   const { session } = useSession();
@@ -80,7 +81,7 @@ export function RegistrationCtaButton({
 
   if (session) {
     return (
-      <Button asChild size={size} className={cn(className)}>
+      <Button asChild variant={variant} size={size} className={cn(className)}>
         <Link href="/atelier" onClick={onNavigate}>
           {tWebHeader("goToAtelier")}
           <ArrowRight className={iconClassName} />

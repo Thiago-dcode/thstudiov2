@@ -3,6 +3,7 @@
 import { cn } from "@repo/ui/lib/utils";
 import { Check, Copy } from "lucide-react";
 import { useId, useState } from "react";
+import { trackEvent } from "@/lib/analytics/track";
 
 type CopyFieldProps = {
   label: string;
@@ -11,6 +12,8 @@ type CopyFieldProps = {
   copiedLabel: string;
   /** Monospace for code snippets. */
   mono?: boolean;
+  /** Share-kit copies report `portfolio_link_copied`. Plain data, so a server parent can pass it. */
+  analytics?: { content_type: "profile" | "badge" };
 };
 
 /**
@@ -23,6 +26,7 @@ export function CopyField({
   copyLabel,
   copiedLabel,
   mono = false,
+  analytics,
 }: CopyFieldProps) {
   const id = useId();
   const [copied, setCopied] = useState(false);
@@ -30,6 +34,13 @@ export function CopyField({
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value);
+      if (analytics) {
+        trackEvent("portfolio_link_copied", {
+          surface: "share_kit",
+          method: "copy",
+          content_type: analytics.content_type,
+        });
+      }
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {

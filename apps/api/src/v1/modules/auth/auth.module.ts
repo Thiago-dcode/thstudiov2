@@ -16,6 +16,7 @@ import { WaitListModule } from '../wait-list/wait-list.module';
 import { EmailPreferencesModule } from '../email-preferences/email-preferences.module';
 import { AuthCoreModule } from './auth-core.module';
 import { UserOauthProvidersModule } from '../user-oauth-providers/user-oauth-providers.module';
+import { UserMilestonesModule } from '../user-milestones/user-milestones.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { UserOauthProvidersModule } from '../user-oauth-providers/user-oauth-pro
     WaitListModule,
     EmailPreferencesModule,
     UserOauthProvidersModule,
+    UserMilestonesModule,
     UserModule,
   ],
   controllers: [AuthController],

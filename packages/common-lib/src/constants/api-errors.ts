@@ -28,6 +28,8 @@ export const API_ERRORS = {
 
   // USERS - a username someone else holds (live or reserved for their redirects)
   USERNAME_TAKEN: 'USERNAME_TAKEN',
+  // USERS - a name in `RESERVED_USERNAMES` (routes, brands, future pages); nobody may hold it
+  USERNAME_RESERVED: 'USERNAME_RESERVED',
 
   // REGISTRATION - invitation and wait-list gate (`resolveInvitationCodeBeforeRegister`)
   REGISTRATION_CLOSED: 'REGISTRATION_CLOSED',
@@ -36,6 +38,10 @@ export const API_ERRORS = {
   REGISTRATION_INVITATION_EXPIRED: 'REGISTRATION_INVITATION_EXPIRED',
   REGISTRATION_INVITATION_USED: 'REGISTRATION_INVITATION_USED',
   REGISTRATION_EMAIL_RESERVED: 'REGISTRATION_EMAIL_RESERVED',
+
+  // BOT PROTECTION - Cloudflare Turnstile (`TurnstileService`)
+  TURNSTILE_FAILED: 'TURNSTILE_FAILED',
+  TURNSTILE_UNAVAILABLE: 'TURNSTILE_UNAVAILABLE',
 } as const;
 
 export type ApiErrorKey = keyof typeof API_ERRORS;
