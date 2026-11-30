@@ -10,13 +10,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
+import { ArtistNeighboursNav } from "@/app/[locale]/(artists)/__components/artist-neighbours-nav";
 import { localePrefix, urlLocaleToLanguageCode } from "@/i18n/routing";
 import { TrackedGalleryProvider } from "@/lib/components/tracked-gallery-provider";
 import Web from "@/lib/components/web-page.component";
 import { config } from "@/lib/config";
 import { getGalleryLabels } from "@/lib/gallery-labels";
 import { buildSeoMetadata } from "@/lib/seo/build-metadata";
-import { isMissingResponse, redirectToCurrentUsername } from "@/lib/seo/core";
+import { isMissingResponse, resolveUsername } from "@/lib/seo/core";
 import {
   artistDisplayName,
   buildCollectionJsonLd,
@@ -25,7 +26,6 @@ import {
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import userCollectionService from "@/modules/user-collections/user-collection.service";
 import { getArtistProfile } from "@/modules/users/get-artist-share-ready";
-import usersService from "@/modules/users/users.service";
 
 type Props = {
   params: Promise<{ locale: string; username: string; slug: string }>;
@@ -37,12 +37,7 @@ export async function generateMetadata({
   searchParams,
 }: Props): Promise<Metadata> {
   const { locale, username, slug } = await params;
-  await redirectToCurrentUsername(
-    locale,
-    username,
-    `/collections/${slug}`,
-    searchParams,
-  );
+  await resolveUsername(locale, username, `/collections/${slug}`, searchParams);
   const response = await userCollectionService.getSeoMetadata(
     username,
     slug,
@@ -58,36 +53,27 @@ export async function generateMetadata({
 
 export default async function Page({ params, searchParams }: Props) {
   const { locale, username, slug } = await params;
-  // Repeated from `generateMetadata` on purpose: see `redirectToCurrentUsername`.
-  await redirectToCurrentUsername(
-    locale,
-    username,
-    `/collections/${slug}`,
-    searchParams,
-  );
-  const t = await getTranslations("artists.collections");
-  const tEdit = await getTranslations("artists.editAria");
-  const tArtists = await getTranslations("artists");
+  // Repeated from `generateMetadata` on purpose: see `resolveUsername`.
+  await resolveUsername(locale, username, `/collections/${slug}`, searchParams);
 
-  const [userExist, response, userAuth, profile, seo] = await Promise.all([
-    usersService.usernameExists(username),
-    userCollectionService.getByUsername(
-      username,
-      slug,
-      urlLocaleToLanguageCode(locale),
-    ),
-    userSession(),
-    getArtistProfile(username),
-    userCollectionService.getSeoMetadata(
-      username,
-      slug,
-      urlLocaleToLanguageCode(locale),
-    ),
-  ]);
-
-  if (!userExist.data) {
-    notFound();
-  }
+  const [t, tEdit, tArtists, response, userAuth, profile, seo] =
+    await Promise.all([
+      getTranslations("artists.collections"),
+      getTranslations("artists.editAria"),
+      getTranslations("artists"),
+      userCollectionService.getByUsernameWithNeighbours(
+        username,
+        slug,
+        urlLocaleToLanguageCode(locale),
+      ),
+      userSession(),
+      getArtistProfile(username),
+      userCollectionService.getSeoMetadata(
+        username,
+        slug,
+        urlLocaleToLanguageCode(locale),
+      ),
+    ]);
 
   const collection = response.data;
   if (!collection || collection.blocked_at) {
@@ -213,6 +199,20 @@ export default async function Page({ params, searchParams }: Props) {
           </div>
         )}
       </section>
+
+      <ArtistNeighboursNav
+        kind="collections"
+        username={username}
+        prev={collection.prev}
+        next={collection.next}
+        labels={{
+          nav: t("neighboursNav"),
+          previous: t("previous"),
+          next: t("next"),
+          previousShort: t("previousShort"),
+          nextShort: t("nextShort"),
+        }}
+      />
     </Web.Container>
   );
 }

@@ -59,16 +59,20 @@ export const localizedUrl = (locale: string, path: string): string =>
  * - A username its owner changed in the last `USERNAME_RESERVATION_DAYS` goes to the new one, so old
  *   links, bios and indexed URLs keep working. A live user always wins: the reservation lookup only
  *   runs once the name is known not to exist.
+ * - Anything else (unknown name, or the existence lookup failed) is a 404.
+ *
+ * It returns only for a live user whose URL is already canonical, so a page after it needs no
+ * `usernameExists` check of its own and can use the raw `username` param as the canonical one.
  *
  * Call it first in both `generateMetadata` and the page. Metadata resolves before the first byte,
- * so its redirect is a real 308 — but the page renders in parallel, and for a username with no live
- * owner the page's own `notFound()` wins unless the page redirects too. The fetches behind it are
- * memoized per request, so the second call costs nothing.
+ * so its redirect is a real 308 — but the page renders in parallel, and a page that skipped it would
+ * 404 a renamed username instead of redirecting. The fetches behind it are memoized per request, so
+ * the second call costs nothing.
  *
  * Next sends the 308 with `no-store`, so browsers never cache it — the name can belong to someone
  * else once the reservation ends.
  */
-export const redirectToCurrentUsername = async (
+export const resolveUsername = async (
   locale: string,
   username: string,
   subPath = "",
@@ -81,17 +85,20 @@ export const redirectToCurrentUsername = async (
   const target = async (name: string) =>
     `${prefix}${artistPath(name)}${subPath}${toQueryString(await searchParams)}`;
   const canonical = normalizeUsername(username);
-  // Resolve the final name first, so `/OLDNAME` is one hop rather than two.
-  let current = canonical;
-  // `false`, not falsy: an API error must fall through to the page's own handling, never redirect.
   const exists = await usersService.usernameExists(canonical);
+
+  if (exists.data === true) {
+    // A live user: only the casing can be off.
+    if (canonical !== username) permanentRedirect(await target(canonical));
+    return;
+  }
+  // `false`, not falsy: an API error must never reach the uncached reservation lookup. Matching on
+  // the lowercase name resolves `/OLDNAME` in one hop rather than two.
   if (exists.data === false) {
     const renamed = (await usersService.usernameRedirect(canonical)).data;
-    if (renamed) current = renamed.username;
+    if (renamed) permanentRedirect(await target(renamed.username));
   }
-  if (current !== username) {
-    permanentRedirect(await target(current));
-  }
+  notFound();
 };
 
 /**
@@ -100,7 +107,7 @@ export const redirectToCurrentUsername = async (
  * A segment that can't be an artist (`/artists/about`, `/artists/YouTube`) is a 404, never a hop
  * to the static route of the same name.
  *
- * No API call: an old username lands on `/{old}`, whose `redirectToCurrentUsername` takes it to
+ * No API call: an old username lands on `/{old}`, whose `resolveUsername` takes it to
  * the new one (two hops, accepted). Next sends the 308 with `no-store`.
  */
 export const redirectLegacyArtistPath = async (

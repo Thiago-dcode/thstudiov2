@@ -15,7 +15,7 @@ import { useSession } from "@/lib/providers/session.provider";
  * and the footer) is a quiet text link — never an accent button, never a popup — shown only to
  * signed-out visitors. This component covers the two moments the visitor has finished with the
  * work: after the content, and after they've sent the artist a message. Media detail views never
- * show it. Clicks are measured as `artist_invite_clicked` with the placement; no UTM tags, which on
+ * show it. Clicks are measured as `artist_invite_clicked` with the placement as its `surface` param; no UTM tags, which on
  * an internal link would restart the GA session and erase the visitor's real source.
  */
 export const ArtistInvite = ({

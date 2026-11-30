@@ -1897,6 +1897,11 @@ const messages = {
         "Browse {name}'s portfolios on A11STUDIO — curated collections of their best work.",
       empty: "No portfolios yet.",
       galleryEmpty: "This portfolio is currently empty.",
+      neighboursNav: "More portfolios",
+      previous: "Previous portfolio",
+      next: "Next portfolio",
+      previousShort: "Previous",
+      nextShort: "Next",
     },
     collections: {
       metaDescriptionDetailed:
@@ -1908,6 +1913,11 @@ const messages = {
         "Browse {name}'s collections on A11STUDIO — curated sets of their work.",
       empty: "No collections yet.",
       galleryEmpty: "This collection is currently empty.",
+      neighboursNav: "More collections",
+      previous: "Previous collection",
+      next: "Next collection",
+      previousShort: "Previous",
+      nextShort: "Next",
     },
     services: {
       metaDescriptionDetailed:
@@ -1920,7 +1930,16 @@ const messages = {
       empty: "No services yet.",
       whatsIncluded: "What's included",
       terms: "Terms",
-      relatedPortfolio: "Related portfolio",
+      relatedWork: "Related work",
+      viewFullPortfolio: "See the full portfolio",
+      neighboursNav: "More services",
+      previous: "Previous service",
+      next: "Next service",
+      previousShort: "Previous",
+      nextShort: "Next",
+      contactDetail: "Ask about this service",
+      contactList: "Ask about a service",
+      contactSubject: "About: {title}",
     },
     about: {
       metaTitleNamed: "{title} — {name}",

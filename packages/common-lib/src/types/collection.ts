@@ -22,6 +22,17 @@ export type FullCollection = CollectionSchema & {
   tags?: string[];
 };
 
+// The collection before/after one in its artist's public list, for prev/next links.
+export type CollectionNeighbour = Pick<CollectionSchema, 'id' | 'slug' | 'title'>;
+
+export type CollectionNeighbours = {
+  next: CollectionNeighbour | null;
+  prev: CollectionNeighbour | null;
+};
+
+// The public collection page: the full collection plus its neighbours in the artist's list.
+export type PublicFullCollection = FullCollection & CollectionNeighbours;
+
 // Collection attached to a portfolio via `portfolio_collection`.
 // `position` refers to the collection's position within the portfolio.
 /** `position` here is the portfolio pivot order, not `collections.position`. */

@@ -164,8 +164,8 @@ export class UserService extends BaseService {
   }
 
   /**
-   * Public + cached deliberately. Every artist sub-page calls this to decide whether to
-   * `notFound()`, and without `isPublic` the per-visitor `Authorization`/IP headers make
+   * Public + cached deliberately. `resolveUsername` calls this on every artist page view
+   * to decide whether to redirect or `notFound()`, and without `isPublic` the per-visitor `Authorization`/IP headers make
    * each visitor a separate Next data-cache entry — so every page view was a fresh origin
    * request for a boolean the API already caches for 7 days, and the API's throttle, not
    * its load, is what visitors hit first.

@@ -4,16 +4,12 @@ import {
 } from "@repo/common-lib/utils/artist-path";
 import { normalizeUsername } from "@repo/common-lib/utils/username";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
 import { buildArtistListMetadata } from "@/app/[locale]/(artists)/__components/artist-list-metadata";
 import { Link } from "@/i18n/navigation";
 import Web from "@/lib/components/web-page.component";
-import {
-  type PageSearchParams,
-  redirectToCurrentUsername,
-} from "@/lib/seo/core";
+import { type PageSearchParams, resolveUsername } from "@/lib/seo/core";
 import {
   artistDisplayName,
   buildArtistListJsonLd,
@@ -22,7 +18,6 @@ import {
 import { PortfolioCard } from "@/modules/portfolios/components/portfolio-card";
 import userPortfolioService from "@/modules/user-portfolios/user-portfolio.service";
 import { getArtistProfile } from "@/modules/users/get-artist-share-ready";
-import usersService from "@/modules/users/users.service";
 
 type Props = {
   params: Promise<{ locale: string; username: string }>;
@@ -37,12 +32,7 @@ export async function generateMetadata({
   searchParams,
 }: Props): Promise<Metadata> {
   const { locale, username: rawUsername } = await params;
-  await redirectToCurrentUsername(
-    locale,
-    rawUsername,
-    "/portfolios",
-    searchParams,
-  );
+  await resolveUsername(locale, rawUsername, "/portfolios", searchParams);
   const username = normalizeUsername(rawUsername);
   const { data: portfolios } = await userPortfolioService.getAllByUsername(
     username,
@@ -59,25 +49,15 @@ export async function generateMetadata({
 
 export default async function Page({ params, searchParams }: Props) {
   const { locale, username: rawUsername } = await params;
-  // Repeated from `generateMetadata` on purpose: see `redirectToCurrentUsername`.
-  await redirectToCurrentUsername(
-    locale,
-    rawUsername,
-    "/portfolios",
-    searchParams,
-  );
+  // Repeated from `generateMetadata` on purpose: see `resolveUsername`.
+  await resolveUsername(locale, rawUsername, "/portfolios", searchParams);
   const username = normalizeUsername(rawUsername);
-  const t = await getTranslations("artists.portfolios");
 
-  const [userExist, response, profile] = await Promise.all([
-    usersService.usernameExists(username),
+  const [t, response, profile] = await Promise.all([
+    getTranslations("artists.portfolios"),
     userPortfolioService.getAllByUsername(username, PUBLIC_FILTERS),
     getArtistProfile(username),
   ]);
-
-  if (!userExist.data) {
-    notFound();
-  }
 
   const portfolios = response.data || [];
   const name = profile ? artistDisplayName(profile) : `@${username}`;

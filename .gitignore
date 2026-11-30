@@ -116,3 +116,5 @@ apps/api/assets/
 *.tsbuildinfo
 
 sync-seed-assets.sh
+apps/web/src/lib/analytics/README.md
+apps/web/src/lib/analytics/README.md

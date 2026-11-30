@@ -154,6 +154,8 @@ describe('ServiceRepository columns and formatting', () => {
         p_title: 'P',
         p_is_featured: true,
         p_is_highlight: false,
+        p_is_active: true,
+        p_blocked_at: null,
       }),
       row({ position: 3, sf_id: 2, sf_title: 'f2', st_id: 1, st_title: 't1', p_id: 9 }),
     ]);
@@ -163,7 +165,15 @@ describe('ServiceRepository columns and formatting', () => {
       { id: 2, title: 'f2' },
     ]);
     expect(full.terms).toEqual([{ id: 1, title: 't1' }]);
-    expect(full.portfolio).toEqual({ id: 9, slug: 'p', title: 'P', is_featured: true, is_highlight: false });
+    expect(full.portfolio).toEqual({
+      id: 9,
+      slug: 'p',
+      title: 'P',
+      is_featured: true,
+      is_highlight: false,
+      is_active: true,
+      blocked_at: null,
+    });
   });
 });
 

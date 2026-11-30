@@ -21,7 +21,7 @@ import {
 import {
   isMissingResponse,
   type PageSearchParams,
-  redirectToCurrentUsername,
+  resolveUsername,
 } from "@/lib/seo/core";
 import {
   artistDisplayName,
@@ -45,7 +45,7 @@ export async function generateMetadata({
   searchParams,
 }: Props): Promise<Metadata> {
   const { locale, username: rawUsername } = await params;
-  await redirectToCurrentUsername(locale, rawUsername, "", searchParams);
+  await resolveUsername(locale, rawUsername, "", searchParams);
   const username = normalizeUsername(rawUsername);
   const [response, t] = await Promise.all([
     getArtistProfileResponse(username),
@@ -111,8 +111,8 @@ export async function generateMetadata({
 
 const ArtistHomePage = async ({ params, searchParams }: Props) => {
   const { locale, username: rawUsername } = await params;
-  // Repeated from `generateMetadata` on purpose: see `redirectToCurrentUsername`.
-  await redirectToCurrentUsername(locale, rawUsername, "", searchParams);
+  // Repeated from `generateMetadata` on purpose: see `resolveUsername`.
+  await resolveUsername(locale, rawUsername, "", searchParams);
   const username = normalizeUsername(rawUsername);
   const [{ data: profile }, { data: services }, t] = await Promise.all([
     getArtistProfileResponse(username),
@@ -230,7 +230,7 @@ const ArtistHomePage = async ({ params, searchParams }: Props) => {
           aria-label={t("connect")}
           className="-my-2 flex flex-wrap items-center justify-center gap-1 phone-lg:my-0 phone-lg:pt-1"
         >
-          <ArtistContactDialog>
+          <ArtistContactDialog surface="profile">
             <button
               type="button"
               aria-label={t("emailLabel", { name: heading })}

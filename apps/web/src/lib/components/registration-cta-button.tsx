@@ -39,7 +39,7 @@ type RegistrationCtaButtonProps = {
    * accent button would compete with the page's own content (an artist's portfolio). */
   variant?: "accent" | "outline" | "link";
   /** Set on an artist's pages: every activation (navigating or opening the wait-list dialog) is
-   * sent as `artist_invite_clicked` with this placement. A plain value, not a callback, so server
+   * sent as `artist_invite_clicked` with this placement as its `surface` param (GA4 "UI surface"). A plain value, not a callback, so server
    * components (the footer) can pass it too. */
   invitePlacement?: InvitePlacement;
 };
@@ -55,7 +55,7 @@ export function RegistrationCtaButton({
 }: RegistrationCtaButtonProps) {
   const onActivate = () => {
     if (invitePlacement) {
-      trackEvent("artist_invite_clicked", { placement: invitePlacement });
+      trackEvent("artist_invite_clicked", { surface: invitePlacement });
     }
   };
   const { session } = useSession();

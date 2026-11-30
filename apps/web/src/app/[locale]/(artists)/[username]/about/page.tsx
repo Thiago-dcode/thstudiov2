@@ -7,19 +7,20 @@ import {
   EditorialLabel,
   editorialHeadlineClass,
 } from "@repo/ui/components/custom/editorial";
-import { ArrowRight, Mail, Pencil } from "lucide-react";
+import { ArrowRight, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
 import { ArtistContactDialog } from "@/app/[locale]/(artists)/__components/artist-contact.dialog";
+import { ArtistContactTrigger } from "@/app/[locale]/(artists)/__components/artist-contact-trigger";
 import { Link } from "@/i18n/navigation";
 import Web from "@/lib/components/web-page.component";
 import {
   isMissingResponse,
   type PageSearchParams,
-  redirectToCurrentUsername,
+  resolveUsername,
 } from "@/lib/seo/core";
 import {
   artistDisplayName,
@@ -30,7 +31,6 @@ import { buildStaticPageMetadata } from "@/lib/seo/static-metadata";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import userAboutPageService from "@/modules/user-about-page/user-about-page.service";
 import { getArtistProfileResponse } from "@/modules/users/get-artist-share-ready";
-import usersService from "@/modules/users/users.service";
 
 type Props = {
   params: Promise<{ locale: string; username: string }>;
@@ -42,7 +42,7 @@ export async function generateMetadata({
   searchParams,
 }: Props): Promise<Metadata> {
   const { locale, username: rawUsername } = await params;
-  await redirectToCurrentUsername(locale, rawUsername, "/about", searchParams);
+  await resolveUsername(locale, rawUsername, "/about", searchParams);
   const username = normalizeUsername(rawUsername);
   const [response, { data: aboutPage }, t] = await Promise.all([
     getArtistProfileResponse(username),
@@ -81,23 +81,18 @@ export async function generateMetadata({
 
 export default async function AboutPage({ params, searchParams }: Props) {
   const { locale, username: rawUsername } = await params;
-  // Repeated from `generateMetadata` on purpose: see `redirectToCurrentUsername`.
-  await redirectToCurrentUsername(locale, rawUsername, "/about", searchParams);
+  // Repeated from `generateMetadata` on purpose: see `resolveUsername`.
+  await resolveUsername(locale, rawUsername, "/about", searchParams);
   const username = normalizeUsername(rawUsername);
-  const t = await getTranslations("artists.about");
-  const tEdit = await getTranslations("artists.editAria");
 
-  const [user, { data: aboutPage }, userAuth, { data: profile }] =
+  const [t, tEdit, { data: aboutPage }, userAuth, { data: profile }] =
     await Promise.all([
-      usersService.usernameExists(username),
+      getTranslations("artists.about"),
+      getTranslations("artists.editAria"),
       userAboutPageService.getByUsername(username),
       userSession(),
       getArtistProfileResponse(username),
     ]);
-
-  if (!user.data) {
-    notFound();
-  }
   const canEdit = userAuth?.username === username;
 
   if (!aboutPage) {
@@ -182,14 +177,8 @@ export default async function AboutPage({ params, searchParams }: Props) {
 
               {/* After the story, the two next steps: a message, or the work itself. */}
               <div className="flex flex-col items-start gap-1 pt-4 border-t border-border/40">
-                <ArtistContactDialog>
-                  <button
-                    type="button"
-                    className="group inline-flex min-h-11 items-center gap-3 text-xs uppercase tracking-[0.24em] text-text-muted transition-colors duration-300 hover:text-text"
-                  >
-                    <Mail className="size-4 transition-transform duration-300 group-hover:-translate-y-px" />
-                    <span>{t("getInTouch")}</span>
-                  </button>
+                <ArtistContactDialog surface="about">
+                  <ArtistContactTrigger label={t("getInTouch")} />
                 </ArtistContactDialog>
                 <Link
                   href={artistPath(username)}

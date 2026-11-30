@@ -13,6 +13,7 @@ import { Public } from 'src/common/decorators/public.decorator';
 import { IsUserAuthPipe } from 'src/pipes/is-user-auth.pipe';
 import { UserCollectionService } from './user-collection.service';
 import { IndexUserCollectionRequest } from './requests/index-user-collection.request';
+import { NeighboursRequest } from 'src/common/requests/neighbours.request';
 
 // Class-level, unlike `UserController`: every route here is a public artist read,
 // so there are no account endpoints that need to stay on the stricter global
@@ -60,8 +61,11 @@ export class UserCollectionController {
   async getByUsername(
     @Param('username') username: string,
     @Param('slug') slug: string,
+    @Query() query: NeighboursRequest,
   ) {
-    return await this.userCollectionService.getByUsername(username, slug);
+    return await this.userCollectionService.getByUsername(username, slug, {
+      withNeighbours: query.neighbours === true,
+    });
   }
 
   @Public()

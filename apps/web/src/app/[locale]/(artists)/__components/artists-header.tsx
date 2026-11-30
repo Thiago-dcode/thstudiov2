@@ -166,7 +166,7 @@ export const ArtistsHeader = () => {
                       {item.label}
                     </Link>
                   ))}
-                  <ArtistContactDialog>
+                  <ArtistContactDialog surface="header_menu">
                     <button
                       type="button"
                       className={cn(

@@ -20,7 +20,7 @@ export default async function Layout({ children, params }: Props) {
   const { username } = await params;
   // Every unknown single-segment URL lands under this layout (`/for`, `/youtube`, scanner junk). A
   // segment that can't be an artist skips the lookup entirely, so it costs no API request; the
-  // pages' `redirectToCurrentUsername` turns it into the 404.
+  // pages' `resolveUsername` turns it into the 404.
   const isArtistSegment = isArtistRouteSegment(username);
   // The same `cache()`d lookup `generateMetadata` and the pages make, so no extra request. Never
   // `notFound()` here: the pages own that, and a renamed username must still reach their redirect.
