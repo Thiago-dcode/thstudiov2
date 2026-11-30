@@ -12,7 +12,7 @@ import { buildSeoMetadata } from "@/lib/seo/build-metadata";
 import {
   isMissingResponse,
   type PageSearchParams,
-  redirectToCurrentUsername,
+  resolveUsername,
 } from "@/lib/seo/core";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import mediaService from "@/modules/media/media.service";
@@ -28,12 +28,7 @@ export async function generateMetadata({
   searchParams,
 }: Props): Promise<Metadata> {
   const { locale, username, public_id } = await params;
-  await redirectToCurrentUsername(
-    locale,
-    username,
-    `/media/${public_id}`,
-    searchParams,
-  );
+  await resolveUsername(locale, username, `/media/${public_id}`, searchParams);
   const [response, t] = await Promise.all([
     mediaService.getSeoMetadata(public_id, urlLocaleToLanguageCode(locale)),
     getTranslations("artists.media"),
@@ -62,13 +57,8 @@ export async function generateMetadata({
 
 export default async function MediaPage({ params, searchParams }: Props) {
   const { locale, username, public_id } = await params;
-  // Repeated from `generateMetadata` on purpose: see `redirectToCurrentUsername`.
-  await redirectToCurrentUsername(
-    locale,
-    username,
-    `/media/${public_id}`,
-    searchParams,
-  );
+  // Repeated from `generateMetadata` on purpose: see `resolveUsername`.
+  await resolveUsername(locale, username, `/media/${public_id}`, searchParams);
 
   const [user, { data: media }, session] = await Promise.all([
     usersService.getCompact(username),

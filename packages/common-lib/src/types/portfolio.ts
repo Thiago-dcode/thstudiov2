@@ -23,6 +23,17 @@ export type FullPortfolio = Portfolio & {
   layout?: PortfolioLayout;
 };
 
+// The portfolio before/after one in its artist's public list, for prev/next links.
+export type PortfolioNeighbour = Pick<PortfolioSchema, "id" | "slug" | "title" | "thumbnail">;
+
+export type PortfolioNeighbours = {
+  next: PortfolioNeighbour | null;
+  prev: PortfolioNeighbour | null;
+};
+
+// The public portfolio page: the full portfolio plus its neighbours in the artist's list.
+export type PublicFullPortfolio = FullPortfolio & PortfolioNeighbours;
+
 // Request type for listing portfolios
 export type PortfolioIndexRequest = OffsetPaginationRequest & {
   user_id?: number;

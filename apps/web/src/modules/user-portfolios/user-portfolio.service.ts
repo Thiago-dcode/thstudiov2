@@ -3,6 +3,7 @@ import type {
   FullPortfolio,
   Portfolio,
   PortfolioIndexRequest,
+  PublicFullPortfolio,
 } from "@repo/common-lib/types/portfolio";
 import type { ApiResponse } from "@repo/common-lib/types/response";
 import { queryParamBuilder } from "@repo/common-lib/utils/query-builder";
@@ -20,6 +21,16 @@ class UserPortfolioService extends BaseService {
   ): Promise<ApiResponse<FullPortfolio | null>> {
     return await this.fetchApi.get({
       resource: `/${username}/portfolios/${slug}`,
+    });
+  }
+
+  /** The public portfolio page's read: the portfolio plus its previous/next public neighbours. */
+  async getByUsernameWithNeighbours(
+    username: string,
+    slug: string,
+  ): Promise<ApiResponse<PublicFullPortfolio | null>> {
+    return await this.fetchApi.get({
+      resource: `/${username}/portfolios/${slug}?neighbours=true`,
     });
   }
 

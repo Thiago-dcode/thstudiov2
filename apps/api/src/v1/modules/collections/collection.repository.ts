@@ -20,6 +20,8 @@ import {
   CollectionMedia,
   FullCollectionMedia,
   FullPortfolioCollection,
+  CollectionNeighbour,
+  CollectionNeighbours,
 } from '@repo/common-lib/types/collection';
 import { EntitySeoFields, SeoTranslation } from '@repo/common-lib/types/ai';
 import type { SortModuleItem } from '@repo/common-lib/types/sort-module';
@@ -33,6 +35,7 @@ import { sitemapImagePathSql } from '@repo/common-lib/utils/sitemap-image-sql';
 import { DbException } from '@repo/database/exceptions';
 import { RequestService } from 'src/common/services/request.service';
 import { listedEntitySql } from 'src/common/utils/public-entity';
+import { listNeighbourSql } from 'src/common/utils/list-neighbours';
 
 export type CollectionReadOptions = {
   /** Drop collections of banned, deactivated and pending-deletion accounts (visitor lists). */
@@ -210,6 +213,28 @@ export class CollectionRepository extends BaseRepository {
       return base ? { ...this.formatBaseCollection(base), media: [] } : null;
     }
     return this.formatFullCollection(Array.isArray(result) ? result : [result]);
+  }
+
+  /**
+   * The collections either side of `currentId` in its artist's `/{u}/collections` list (see
+   * `listNeighbourSql`). Must change together with the single-artist unpaginated ORDER BY in
+   * `applyFilters` and with `LISTED_COLLECTION_PREDICATE`, or neighbours drift from the list.
+   */
+  async getNeighbours(currentId: number): Promise<CollectionNeighbours> {
+    const source = {
+      table: TABLES_ENUM.COLLECTIONS,
+      alias: 'c',
+      listedPredicate: CollectionRepository.LISTED_COLLECTION_PREDICATE,
+      columns: ['id', 'slug', 'title'],
+    };
+    const [next, prev] = await Promise.all(
+      (['next', 'prev'] as const).map(async (side) => {
+        const result = await Query.raw(listNeighbourSql(source, side), [currentId]);
+        const rows = Array.isArray(result) ? result[0] : result?.rows ?? [];
+        return ((Array.isArray(rows) ? rows : [])[0] as CollectionNeighbour | undefined) ?? null;
+      }),
+    );
+    return { next, prev };
   }
 
   /**
@@ -650,6 +675,7 @@ export class CollectionRepository extends BaseRepository {
     this.applyWhereFilters(query, filters, options);
 
     // Single-artist lists lead with the artist's own order, before pagination pushes `id DESC`.
+    // The unpaginated order (position, created_at DESC, id DESC) is mirrored by `getNeighbours`.
     if (filters.user_id) {
       query.orderBy('collections.position', 'ASC');
     }

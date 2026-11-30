@@ -16,6 +16,8 @@ import {
   FullService,
   Service,
   ServiceIndexRequest,
+  ServiceNeighbour,
+  ServiceNeighbours,
 } from '@repo/common-lib/types/service';
 import { EntitySeoFields, SeoTranslation } from '@repo/common-lib/types/ai';
 import type { SortModuleItem } from '@repo/common-lib/types/sort-module';
@@ -27,6 +29,7 @@ import { artistShareReadySql } from '@repo/common-lib/utils/artist-share-ready';
 import { DbException } from '@repo/database/exceptions';
 import { RequestService } from 'src/common/services/request.service';
 import { listedEntitySql } from 'src/common/utils/public-entity';
+import { listNeighbourSql } from 'src/common/utils/list-neighbours';
 
 @Injectable()
 export class ServiceRepository extends BaseRepository {
@@ -78,6 +81,8 @@ export class ServiceRepository extends BaseRepository {
     'portfolios.slug as p_slug',
     'portfolios.is_featured as p_is_featured',
     'portfolios.is_highlight as p_is_highlight',
+    'portfolios.is_active as p_is_active',
+    'portfolios.blocked_at as p_blocked_at',
   ];
 
   constructor(private readonly requestService: RequestService) {
@@ -150,6 +155,28 @@ export class ServiceRepository extends BaseRepository {
 
     if (!result || (Array.isArray(result) && result.length === 0)) return null;
     return this.formatFullService(Array.isArray(result) ? result : [result]);
+  }
+
+  /**
+   * The services either side of `currentId` in its artist's `/{u}/services` list (see
+   * `listNeighbourSql`), with unsigned thumbnail paths. Must change together with the single-artist
+   * unpaginated ORDER BY in `applyFilters` and with `LISTED_SERVICE_PREDICATE`.
+   */
+  async getNeighbours(currentId: number): Promise<ServiceNeighbours> {
+    const source = {
+      table: TABLES_ENUM.SERVICES,
+      alias: 's',
+      listedPredicate: ServiceRepository.LISTED_SERVICE_PREDICATE,
+      columns: ['id', 'slug', 'title', 'thumbnail'],
+    };
+    const [next, prev] = await Promise.all(
+      (['next', 'prev'] as const).map(async (side) => {
+        const result = await Query.raw(listNeighbourSql(source, side), [currentId]);
+        const rows = Array.isArray(result) ? result[0] : result?.rows ?? [];
+        return ((Array.isArray(rows) ? rows : [])[0] as ServiceNeighbour | undefined) ?? null;
+      }),
+    );
+    return { next, prev };
   }
 
   /** Services with no SEO yet, or content newer than last SEO generation. */
@@ -397,7 +424,8 @@ export class ServiceRepository extends BaseRepository {
     // One artist's list honours the order they chose. Positions are per artist, so a list across
     // artists would interleave everyone's #1 and keeps its created_at order. This sits before
     // pagination (which pushes id DESC). `services.position` is qualified: FULL_COLUMNS joins
-    // portfolios, which has a position column too.
+    // portfolios, which has a position column too. The unpaginated order (position, created_at
+    // DESC, id DESC) is mirrored by `getNeighbours`.
     if (filters.user_id) {
       query.orderBy('services.position', 'ASC');
     }
@@ -464,6 +492,8 @@ export class ServiceRepository extends BaseRepository {
           title: row.p_title,
           is_featured: row.p_is_featured,
           is_highlight: row.p_is_highlight,
+          is_active: row.p_is_active,
+          blocked_at: row.p_blocked_at ?? null,
         }
       }
     }

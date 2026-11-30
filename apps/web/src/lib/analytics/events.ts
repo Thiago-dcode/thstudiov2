@@ -24,6 +24,15 @@ export type InvitePlacement =
   | "contact_success"
   | "footer";
 
+/** Where on an artist's pages the contact dialog was opened from (`artist_contact_*`). */
+export type ContactSurface =
+  | "profile"
+  | "header_menu"
+  | "about"
+  | "empty_state"
+  | "service_list"
+  | "service_detail";
+
 export type AuthMethod = "email" | "google";
 export type ShareMethod = "copy" | "native";
 export type AiMetadataTrigger = "upload" | "single" | "bulk";
@@ -79,9 +88,9 @@ export type AnalyticsEvents = {
   subscription_started: Milestone<MilestoneParams["subscription_started"]>;
   waitlist_opened: Record<string, never>;
   waitlist_joined: { already_exists: boolean };
-  artist_invite_clicked: { placement: InvitePlacement };
-  artist_contact_opened: Record<string, never>;
-  artist_contact_sent: Record<string, never>;
+  artist_invite_clicked: { surface: InvitePlacement };
+  artist_contact_opened: { surface: ContactSurface };
+  artist_contact_sent: { surface: ContactSurface };
 };
 
 export type AnalyticsEventName = keyof AnalyticsEvents;

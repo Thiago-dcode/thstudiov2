@@ -214,7 +214,7 @@ function MobileMenu({
   return (
     <Drawer open={drawerOpen} onOpenChange={setDrawerOpen} direction="right">
       <DrawerTrigger asChild>
-        <MenuButton className={triggerClassName} />
+        <MenuButton className={cn("cursor-pointer", triggerClassName)} />
       </DrawerTrigger>
 
       <DrawerContent
