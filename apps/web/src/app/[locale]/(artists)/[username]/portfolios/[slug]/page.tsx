@@ -134,7 +134,7 @@ export default async function Page({ params, searchParams }: Props) {
         align="start"
         aside={tArtists("pieceCount", { count: mediaItems.length })}
         title={portfolio.title}
-        description={portfolio.description || undefined}
+        richDescription={portfolio.description || undefined}
       >
         {canEdit && (
           <Web.EditLink

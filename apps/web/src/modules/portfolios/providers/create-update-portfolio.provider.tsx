@@ -5,6 +5,7 @@ import {
   MAX_PORTFOLIO_ITEMS,
   MAX_STYLES_PORTFOLIO,
 } from "@repo/common-lib/constants/limits";
+import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import type { CategoryBase } from "@repo/common-lib/types/category";
 import type { CollectionPortfolio } from "@repo/common-lib/types/collection";
 import type { PortfolioLayoutInput } from "@repo/common-lib/types/layout";
@@ -23,6 +24,7 @@ import {
   countPortfolioItemSlot,
   countPortfolioItemSlots,
 } from "@repo/common-lib/utils/portfolio";
+import { toRichTextHtml } from "@repo/common-lib/utils/rich-text";
 import { toast } from "@repo/ui/sonner";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -443,9 +445,17 @@ export const PortfolioProvider = ({
     const initial = initialPortfolioInput.current;
 
     if (portfolioInput.title !== currentPortfolio.title) return true;
+    // Same normalisation the editor loads with, so a legacy plain-text
+    // description that hasn't been touched doesn't count as a change.
     if (
-      (portfolioInput.description ?? "") !==
-      (currentPortfolio.description ?? "")
+      toRichTextHtml(
+        portfolioInput.description,
+        PORTFOLIO_DESCRIPTION_ALLOWED_TAGS,
+      ) !==
+      toRichTextHtml(
+        currentPortfolio.description,
+        PORTFOLIO_DESCRIPTION_ALLOWED_TAGS,
+      )
     )
       return true;
     if (

@@ -34,7 +34,7 @@ export const LinkButton = ({
   active: boolean;
   href: string | undefined;
 }) => {
-  const t = useTranslations("atelier.journal.editor.link");
+  const t = useTranslations("richTextEditor.link");
   const inputId = useId();
   const errorId = useId();
   const [open, setOpen] = useState(false);

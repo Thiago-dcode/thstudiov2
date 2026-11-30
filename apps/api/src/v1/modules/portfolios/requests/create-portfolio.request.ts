@@ -1,11 +1,13 @@
 import { IsNotEmpty, IsOptional, IsString, IsArray, ValidateNested, ArrayMaxSize } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { MAX_CATEGORIES_PORTFOLIO } from '@repo/common-lib/constants/limits';
+import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from '@repo/common-lib/constants/rich-text';
 import { IsUserAuth } from 'src/common/validators/is-user-auth.validtor';
 import { ModelExist } from 'src/common/validators/model-exist.validtor';
 import { ModelArrayExist } from 'src/common/validators/model-array-exist.validtor';
 import { ToBoolean } from 'src/common/decorators/to-boolean.decorator';
 import { ToInt } from 'src/common/decorators/to-int.decorator';
+import { SanitizeRichText } from 'src/common/decorators/sanitize-rich-text.decorator';
 import {
   PortfolioLayoutInput,
   TransformPortfolioLayout,
@@ -42,6 +44,7 @@ export class CreatePortfolioRequest {
 
   @IsString()
   @IsOptional()
+  @SanitizeRichText(PORTFOLIO_DESCRIPTION_ALLOWED_TAGS)
   description?: string;
 
   @ModelExist('users')

@@ -84,6 +84,7 @@ export type EntitySeoMetadata = {
      * page title degraded to the username.
      */
     title: string | null;
+    /** Always plain text (portfolio descriptions are stored as HTML and flattened with `htmlToText`). */
     description: string | null;
     seo_title: string | null;
     seo_description: string | null;

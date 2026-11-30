@@ -1,4 +1,5 @@
 import { PLATFORM_CURRENCY } from "@repo/common-lib/constants/limits";
+import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import type { FullCollection } from "@repo/common-lib/types/collection";
 import type {
   MediaPortfolio,
@@ -16,6 +17,7 @@ import {
   artistPortfolioPath,
   artistServicePath,
 } from "@repo/common-lib/utils/artist-path";
+import { htmlToText } from "@repo/common-lib/utils/rich-text";
 import { collapseWhitespace } from "@repo/common-lib/utils/seo-text";
 import { serverEnv } from "@/env/server";
 import { ORGANIZATION_SAME_AS } from "@/lib/config";
@@ -643,7 +645,13 @@ export function buildPortfolioJsonLd(
       name: portfolio.title,
       description: entityDescription(
         locale,
-        portfolio.description,
+        // Stored as rich-text HTML (or legacy plain text); JSON-LD wants plain text.
+        portfolio.description
+          ? htmlToText(
+              portfolio.description,
+              PORTFOLIO_DESCRIPTION_ALLOWED_TAGS,
+            )
+          : portfolio.description,
         localizedSeoDescription,
       ),
       author: personRef(artist, locale),

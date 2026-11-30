@@ -3,7 +3,7 @@
 import { EDITORIAL_LINK_CLASS } from "@repo/ui/components/custom/editorial";
 import { cn } from "@repo/ui/lib/utils";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 /**
  * A long standfirst (portfolio / collection / media description) clamped to a few lines on
@@ -11,16 +11,21 @@ import { useEffect, useId, useRef, useState } from "react";
  * text is always in the HTML (the clamp is CSS), so crawlers and screen readers get all of it.
  * From md up it is never clamped and the toggle is hidden. The toggle only renders when the
  * clamped text actually overflows.
+ *
+ * `as="div"` wraps block content (a server-rendered `RichText` with paragraphs and lists); the
+ * line clamp sits on the same root, so it counts lines across those blocks.
  */
 export function ExpandableStandfirst({
   children,
   className,
+  as: Tag = "p",
 }: {
-  children: string;
+  children: ReactNode;
   className?: string;
+  as?: "p" | "div";
 }) {
   const t = useTranslations("artists");
-  const ref = useRef<HTMLParagraphElement>(null);
+  const ref = useRef<HTMLParagraphElement & HTMLDivElement>(null);
   const id = useId();
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
@@ -40,7 +45,7 @@ export function ExpandableStandfirst({
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <p
+      <Tag
         ref={ref}
         id={id}
         className={cn(
@@ -49,7 +54,7 @@ export function ExpandableStandfirst({
         )}
       >
         {children}
-      </p>
+      </Tag>
       {overflows || expanded ? (
         <button
           type="button"
