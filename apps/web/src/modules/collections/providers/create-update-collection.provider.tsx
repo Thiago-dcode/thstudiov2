@@ -1,6 +1,7 @@
 "use client";
 
 import { MAX_COLLECTION_ITEMS } from "@repo/common-lib/constants/limits";
+import { COLLECTION_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import type {
   CollectionInput,
   CreateCollectionPayload,
@@ -8,6 +9,7 @@ import type {
   FullCollectionMedia,
 } from "@repo/common-lib/types/collection";
 import type { Media } from "@repo/common-lib/types/media";
+import { toRichTextHtml } from "@repo/common-lib/utils/rich-text";
 import { toast } from "@repo/ui/sonner";
 import { useTranslations } from "next-intl";
 import {
@@ -206,9 +208,17 @@ export const CollectionProvider = ({
   const hasFormChanged = useMemo(() => {
     if (!currentCollection) return false;
     if (collectionInput.title !== currentCollection.title) return true;
+    // Same normalisation the editor loads with, so a legacy plain-text
+    // description that hasn't been touched doesn't count as a change.
     if (
-      (collectionInput.description ?? "") !==
-      (currentCollection.description ?? "")
+      toRichTextHtml(
+        collectionInput.description,
+        COLLECTION_DESCRIPTION_ALLOWED_TAGS,
+      ) !==
+      toRichTextHtml(
+        currentCollection.description,
+        COLLECTION_DESCRIPTION_ALLOWED_TAGS,
+      )
     )
       return true;
     if (collectionInput.is_highlight !== currentCollection.is_highlight)

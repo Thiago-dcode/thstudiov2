@@ -1,4 +1,4 @@
-import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
+import { RICH_TEXT_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import {
   EDITORIAL_LABEL_CLASS,
   EDITORIAL_STANDFIRST_CLASS,
@@ -51,8 +51,8 @@ const Header = ({
   title: string;
   description?: string;
   /**
-   * Stored portfolio description (sanitized HTML, or legacy plain text). Rendered as rich text in
-   * place of `description`, in either alignment.
+   * Stored portfolio/collection description (sanitized HTML, or legacy plain text). Rendered as rich
+   * text in place of `description`, in either alignment.
    */
   richDescription?: string;
   /** Small uppercase metadata line above the title (`ARTISTS / LISBON`). */
@@ -84,7 +84,7 @@ const Header = ({
             // that sanitizes to nothing leaves no empty wrapper.
             <RichText
               html={richDescription}
-              allowedTags={PORTFOLIO_DESCRIPTION_ALLOWED_TAGS}
+              allowedTags={RICH_TEXT_DESCRIPTION_ALLOWED_TAGS}
               wrap={(content) => (
                 <ExpandableStandfirst
                   as="div"
@@ -136,7 +136,7 @@ const Header = ({
         // sanitized result is empty.
         <RichText
           html={richDescription}
-          allowedTags={PORTFOLIO_DESCRIPTION_ALLOWED_TAGS}
+          allowedTags={RICH_TEXT_DESCRIPTION_ALLOWED_TAGS}
           className={cn(
             EDITORIAL_STANDFIRST_CLASS,
             "max-w-3xl text-pretty md:text-xl!",

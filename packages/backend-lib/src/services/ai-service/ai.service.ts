@@ -23,7 +23,7 @@ import { UserProfile } from '@repo/common-lib/types/user';
 import { mediaArtistNotesBlock } from './media-artist-notes';
 import { truncateSeoText } from '@repo/common-lib/utils/seo-text';
 import { htmlToText } from '@repo/common-lib/utils/rich-text';
-import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from '@repo/common-lib/constants/rich-text';
+import { COLLECTION_DESCRIPTION_ALLOWED_TAGS, PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from '@repo/common-lib/constants/rich-text';
 import { contentModerationFormat, entityMetadataFormat, mediaMetadataFormat } from './ai-response-schemas';
 
 /**
@@ -508,7 +508,8 @@ ${categoryLines.join(', AND\n')}.
     const context = {
       artist: artistIdentity(artist),
       title: collection.title,
-      description: collection.description ?? null,
+      // Stored as rich-text HTML; the model gets the text only.
+      description: collection.description ? htmlToText(collection.description, COLLECTION_DESCRIPTION_ALLOWED_TAGS) : null,
       media: collection.media.slice(0, ENTITY_MEDIA_CONTEXT_CAP).map(mediaSignals),
     };
 

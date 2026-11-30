@@ -1,5 +1,8 @@
 import { PLATFORM_CURRENCY } from "@repo/common-lib/constants/limits";
-import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
+import {
+  COLLECTION_DESCRIPTION_ALLOWED_TAGS,
+  PORTFOLIO_DESCRIPTION_ALLOWED_TAGS,
+} from "@repo/common-lib/constants/rich-text";
 import type { FullCollection } from "@repo/common-lib/types/collection";
 import type {
   MediaPortfolio,
@@ -690,7 +693,13 @@ export function buildCollectionJsonLd(
       name: collection.title,
       description: entityDescription(
         locale,
-        collection.description,
+        // Stored as rich-text HTML (or legacy plain text); JSON-LD wants plain text.
+        collection.description
+          ? htmlToText(
+              collection.description,
+              COLLECTION_DESCRIPTION_ALLOWED_TAGS,
+            )
+          : collection.description,
         localizedSeoDescription,
       ),
       author: personRef(artist, locale),

@@ -1,8 +1,10 @@
 import { IsNotEmpty, IsNumber, IsOptional, IsString, IsArray, ValidateNested, ArrayMaxSize } from 'class-validator';
 import { Type } from 'class-transformer';
 import { MAX_COLLECTION_ITEMS } from '@repo/common-lib/constants/limits';
+import { COLLECTION_DESCRIPTION_ALLOWED_TAGS } from '@repo/common-lib/constants/rich-text';
 import { ModelExist } from 'src/common/validators/model-exist.validtor';
 import { ToBoolean } from 'src/common/decorators/to-boolean.decorator';
+import { SanitizeRichText } from 'src/common/decorators/sanitize-rich-text.decorator';
 
 class CollectionMediaItem {
   @IsNotEmpty()
@@ -27,6 +29,7 @@ export class UpdateCollectionRequest {
 
   @IsOptional()
   @IsString()
+  @SanitizeRichText(COLLECTION_DESCRIPTION_ALLOWED_TAGS)
   description?: string;
 
   @IsOptional()
