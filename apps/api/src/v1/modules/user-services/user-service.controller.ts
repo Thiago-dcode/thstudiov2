@@ -12,6 +12,7 @@ import { PUBLIC_READ_THROTTLE } from 'src/common/utils/constants';
 import { Public } from 'src/common/decorators/public.decorator';
 import { UserServiceService } from './user-service.service';
 import { IndexUserServiceRequest } from './requests/index-service.request';
+import { NeighboursRequest } from 'src/common/requests/neighbours.request';
 
 // Class-level, unlike `UserController`: every route here is a public artist read,
 // so there are no account endpoints that need to stay on the stricter global
@@ -47,8 +48,11 @@ export class UserServiceController {
   async getByUsername(
     @Param('username') username: string,
     @Param('slug') slug: string,
+    @Query() query: NeighboursRequest,
   ) {
-    return await this.userServiceService.getByUsername(username, slug);
+    return await this.userServiceService.getByUsername(username, slug, {
+      withNeighbours: query.neighbours === true,
+    });
   }
 
   @Public()

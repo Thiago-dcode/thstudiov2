@@ -16,7 +16,7 @@ export const ArtistSectionsEmpty = async ({
         {t("title", { name: displayName })}
       </p>
       <p className="text-sm text-text-muted/70">{t("subtitle")}</p>
-      <ArtistContactDialog>
+      <ArtistContactDialog surface="empty_state">
         <button
           type="button"
           className="group inline-flex min-h-11 cursor-pointer items-center gap-2.5 border border-border/50 px-7 py-3 text-xs tracking-[0.15em] text-text-muted uppercase transition-all duration-300 hover:border-text/30 hover:text-text"

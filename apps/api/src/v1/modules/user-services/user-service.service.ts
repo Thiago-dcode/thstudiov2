@@ -1,6 +1,12 @@
 import { Injectable } from "@nestjs/common";
 import { Helpers } from "src/common/services/helpers.service";
-import { FullService, Service, ServiceIndexRequest } from "@repo/common-lib/types/service";
+import {
+  FullService,
+  PublicFullService,
+  Service,
+  ServiceIndexRequest,
+  ServiceNeighbour,
+} from "@repo/common-lib/types/service";
 import { EntitySeoMetadata } from "@repo/common-lib/types/ai";
 import {
   CACHE_KEY_SERVICE_SEO,
@@ -37,11 +43,29 @@ export class UserServiceService {
     return this.resolveFullService(userId, slug);
   }
 
-  async getByUsername(username: string, slug: string): Promise<FullService> {
+  /** The public service page; with `withNeighbours`, plus its prev/next in the artist's public list. */
+  async getByUsername(
+    username: string,
+    slug: string,
+    { withNeighbours = false }: { withNeighbours?: boolean } = {},
+  ): Promise<FullService | PublicFullService> {
     const user = await this.userRepository.findByUsernameCompact(username);
     if (!user) return null;
 
-    return this.resolveFullService(user.id, slug);
+    const service = await this.resolveFullService(user.id, slug);
+    if (!service || !withNeighbours) return service;
+
+    const { next, prev } = await this.serviceRepository.getNeighbours(service.id);
+    const [signedNext, signedPrev] = await Promise.all([next, prev].map((n) => this.signNeighbour(n)));
+    return { ...service, next: signedNext, prev: signedPrev };
+  }
+
+  private async signNeighbour(neighbour: ServiceNeighbour | null): Promise<ServiceNeighbour | null> {
+    if (!neighbour?.thumbnail) return neighbour;
+    return {
+      ...neighbour,
+      thumbnail: await this.helpers.getAsset(neighbour.thumbnail, { expireIn: CACHE_TTL_SECONDS }),
+    };
   }
 
   /** Lean, locale-resolved SEO for generateMetadata — no full-graph load. */
@@ -117,8 +141,13 @@ export class UserServiceService {
     const service = await this.serviceRepository.getBySlug(slug, userId);
     if (!service) return null;
     // Inactive and blocked services exist only for their owner and admins: a 404 for anyone else.
-    if (isHiddenFromPublic(service) && !(await this.publicViewer.canSeeHidden(service.user_id))) {
-      return null;
+    // The same rule applies to the linked portfolio, or its link would lead visitors to a 404.
+    const serviceHidden = isHiddenFromPublic(service);
+    const portfolioHidden = !!service.portfolio && isHiddenFromPublic(service.portfolio);
+    if (serviceHidden || portfolioHidden) {
+      const canSeeHidden = await this.publicViewer.canSeeHidden(service.user_id);
+      if (serviceHidden && !canSeeHidden) return null;
+      if (portfolioHidden && !canSeeHidden) service.portfolio = undefined;
     }
 
     if (service.thumbnail) {

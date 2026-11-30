@@ -67,6 +67,8 @@ export type ServiceFullSchema = ServiceSchema & {
    p_slug:string;                // COLLISION: slug
    p_is_featured?: boolean;
    p_is_highlight?: boolean;
+   p_is_active?: boolean;        // COLLISION: is_active
+   p_blocked_at?: Date | null;   // COLLISION: blocked_at
 };
 
 const tablesServiceFull = [

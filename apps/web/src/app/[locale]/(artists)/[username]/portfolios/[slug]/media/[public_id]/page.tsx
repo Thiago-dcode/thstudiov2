@@ -8,11 +8,10 @@ import { getTranslations } from "next-intl/server";
 import { MediaPageComponent } from "@/app/[locale]/(artists)/__components/media-page.component";
 import { urlLocaleToLanguageCode } from "@/i18n/routing";
 import { buildSeoMetadata } from "@/lib/seo/build-metadata";
-import { isMissingResponse, redirectToCurrentUsername } from "@/lib/seo/core";
+import { isMissingResponse, resolveUsername } from "@/lib/seo/core";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import mediaService from "@/modules/media/media.service";
 import userPortfolioService from "@/modules/user-portfolios/user-portfolio.service";
-import usersService from "@/modules/users/users.service";
 
 type Props = {
   params: Promise<{
@@ -31,7 +30,7 @@ export async function generateMetadata({
   searchParams,
 }: Props): Promise<Metadata> {
   const { locale, username, slug, public_id } = await params;
-  await redirectToCurrentUsername(
+  await resolveUsername(
     locale,
     username,
     `/portfolios/${slug}/media/${public_id}`,
@@ -55,24 +54,19 @@ export async function generateMetadata({
 
 export default async function MediaPage({ params, searchParams }: Props) {
   const { locale, username, slug, public_id } = await params;
-  // Repeated from `generateMetadata` on purpose: see `redirectToCurrentUsername`.
-  await redirectToCurrentUsername(
+  // Repeated from `generateMetadata` on purpose: see `resolveUsername`.
+  await resolveUsername(
     locale,
     username,
     `/portfolios/${slug}/media/${public_id}`,
     searchParams,
   );
-  const tPortfolios = await getTranslations("artists.portfolios");
 
-  const [user, portfolioResponse, session] = await Promise.all([
-    usersService.usernameExists(username),
+  const [tPortfolios, portfolioResponse, session] = await Promise.all([
+    getTranslations("artists.portfolios"),
     userPortfolioService.getByUsername(username, slug),
     userSession(),
   ]);
-
-  if (!user.data) {
-    notFound();
-  }
 
   const portfolio = portfolioResponse.data;
   if (!portfolio || portfolio.blocked_at) {

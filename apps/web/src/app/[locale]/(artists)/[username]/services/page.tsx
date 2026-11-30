@@ -7,12 +7,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
+import { ArtistContactDialog } from "@/app/[locale]/(artists)/__components/artist-contact.dialog";
+import { ArtistContactTrigger } from "@/app/[locale]/(artists)/__components/artist-contact-trigger";
 import { buildArtistListMetadata } from "@/app/[locale]/(artists)/__components/artist-list-metadata";
 import Web from "@/lib/components/web-page.component";
-import {
-  type PageSearchParams,
-  redirectToCurrentUsername,
-} from "@/lib/seo/core";
+import { type PageSearchParams, resolveUsername } from "@/lib/seo/core";
 import {
   artistDisplayName,
   buildArtistListJsonLd,
@@ -21,7 +20,6 @@ import {
 import { ServiceCard } from "@/modules/user-services/components/service-card";
 import userServiceService from "@/modules/user-services/user-service.service";
 import { getArtistProfile } from "@/modules/users/get-artist-share-ready";
-import usersService from "@/modules/users/users.service";
 
 type Props = {
   params: Promise<{ locale: string; username: string }>;
@@ -35,12 +33,7 @@ export async function generateMetadata({
   searchParams,
 }: Props): Promise<Metadata> {
   const { locale, username: rawUsername } = await params;
-  await redirectToCurrentUsername(
-    locale,
-    rawUsername,
-    "/services",
-    searchParams,
-  );
+  await resolveUsername(locale, rawUsername, "/services", searchParams);
   const username = normalizeUsername(rawUsername);
   const { data } = await userServiceService.getAllByUsername(
     username,
@@ -58,25 +51,15 @@ export async function generateMetadata({
 
 export default async function Page({ params, searchParams }: Props) {
   const { locale, username: rawUsername } = await params;
-  // Repeated from `generateMetadata` on purpose: see `redirectToCurrentUsername`.
-  await redirectToCurrentUsername(
-    locale,
-    rawUsername,
-    "/services",
-    searchParams,
-  );
+  // Repeated from `generateMetadata` on purpose: see `resolveUsername`.
+  await resolveUsername(locale, rawUsername, "/services", searchParams);
   const username = normalizeUsername(rawUsername);
-  const t = await getTranslations("artists.services");
 
-  const [userExist, response, profile] = await Promise.all([
-    usersService.usernameExists(username),
+  const [t, response, profile] = await Promise.all([
+    getTranslations("artists.services"),
     userServiceService.getAllByUsername(username, PUBLIC_FILTERS),
     getArtistProfile(username),
   ]);
-
-  if (!userExist.data) {
-    notFound();
-  }
 
   if (!response.data) {
     notFound();
@@ -132,6 +115,13 @@ export default async function Page({ params, searchParams }: Props) {
           {t("empty")}
         </div>
       )}
+
+      {/* After the list, the next step: one quiet way to ask about a service. */}
+      <div className="mt-16 border-t border-border pt-8 tablet:mt-24">
+        <ArtistContactDialog surface="service_list">
+          <ArtistContactTrigger label={t("contactList")} />
+        </ArtistContactDialog>
+      </div>
     </Web.Container>
   );
 }

@@ -1,7 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import { Helpers } from "src/common/services/helpers.service";
 
-import { FullPortfolio, Portfolio, PortfolioIndexRequest } from "@repo/common-lib/types/portfolio";
+import {
+  FullPortfolio,
+  Portfolio,
+  PortfolioIndexRequest,
+  PortfolioNeighbour,
+  PublicFullPortfolio,
+} from "@repo/common-lib/types/portfolio";
 import { EntitySeoMetadata } from "@repo/common-lib/types/ai";
 import type { MediaVisibility } from "@repo/common-lib/types/media";
 import {
@@ -52,10 +58,25 @@ export class UserPortfolioService {
         : portfolio.media,
     };
   }
-  async getByUsername(username: string, slug: string): Promise<FullPortfolio> {
+  /** The public portfolio page; with `withNeighbours`, plus its prev/next in the artist's public list. */
+  async getByUsername(
+    username: string,
+    slug: string,
+    { withNeighbours = false }: { withNeighbours?: boolean } = {},
+  ): Promise<FullPortfolio | PublicFullPortfolio> {
     const user = await this.userRepository.findByUsernameCompact(username);
     if (!user) return null;
-    return this.getFull(user.id, slug);
+    const portfolio = await this.getFull(user.id, slug);
+    if (!portfolio || !withNeighbours) return portfolio;
+
+    const { next, prev } = await this.portfolioRepository.getNeighbours(portfolio);
+    const [signedNext, signedPrev] = await Promise.all([next, prev].map((n) => this.signNeighbour(n)));
+    return { ...portfolio, next: signedNext, prev: signedPrev };
+  }
+
+  private async signNeighbour(neighbour: PortfolioNeighbour | null): Promise<PortfolioNeighbour | null> {
+    if (!neighbour?.thumbnail) return neighbour;
+    return { ...neighbour, thumbnail: await this.helpers.getAsset(neighbour.thumbnail) };
   }
 
   /** The owner's editor: includes media they switched off, so a save keeps them in the portfolio. */

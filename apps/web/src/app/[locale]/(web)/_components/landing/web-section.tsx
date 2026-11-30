@@ -21,7 +21,7 @@ export const FULL_SCREEN_H = "h-[calc(100svh-5rem)]";
  * `WebSection.Container`. Full-bleed sections (hero, value pillars) opt out on purpose.
  */
 export const LANDING_COLUMN_CLASS =
-  "max-w-(--breakpoint-desktop) px-5 tablet:px-10 laptop:px-12";
+  "max-w-(--breakpoint-desktop-lg) px-5 tablet:px-10 laptop:px-12";
 
 function Root({
   children,

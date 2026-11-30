@@ -16,8 +16,22 @@ export type FullService = Service & {
     slug:string,
     is_featured?: boolean,
     is_highlight?: boolean,
+    // Visibility, so public reads can drop a hidden portfolio (`isHiddenFromPublic`).
+    is_active?: boolean,
+    blocked_at?: Date | null,
   }
 };
+
+// The service before/after one in its artist's public list, for prev/next links.
+export type ServiceNeighbour = Pick<ServiceSchema, 'id' | 'slug' | 'title' | 'thumbnail'>;
+
+export type ServiceNeighbours = {
+  next: ServiceNeighbour | null;
+  prev: ServiceNeighbour | null;
+};
+
+// The public service page: the full service plus its neighbours in the artist's list.
+export type PublicFullService = FullService & ServiceNeighbours;
 
 // Request type for listing services
 export type ServiceIndexRequest = OffsetPaginationRequest & {
