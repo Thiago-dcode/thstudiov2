@@ -8,6 +8,8 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { COLLECTION_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
+import { DESCRIPTION_MAX_CHARS } from "@repo/common-lib/constants/validation";
 import type { FullCollection } from "@repo/common-lib/types/collection";
 import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
 import { Checkbox } from "@repo/ui/components/shadcn/checkbox";
@@ -21,6 +23,7 @@ import { type ReactNode, useEffect, useMemo } from "react";
 import { StickyFormFooter } from "@/app/[locale]/(atelier)/__components/sticky-form-footer";
 import { SubmitCollectionButton } from "@/app/[locale]/(atelier)/__components/submit-collection-button";
 import FormComponent from "@/lib/components/form-component";
+import { MenuBar } from "@/lib/components/rich-text-editor/menu-bar/menu-bar";
 import { SlugPreview } from "@/lib/components/slug-preview";
 import { useMainNav } from "@/lib/providers/main-nav.provider";
 import { useCollection } from "@/modules/collections/providers/create-update-collection.provider";
@@ -221,20 +224,27 @@ export const CreateOrUpdateCollection = ({
             )}
           </div>
 
-          <FormComponent.LabelTextarea
-            value={collectionInput.description || ""}
-            onChange={(e) => {
-              deleteInputErrorProperty("description");
-              handleSetFormData("description", e.target.value);
-            }}
-            error={inputErrors?.description}
-            rows={4}
-            label={t("form.descriptionLabel")}
+          {/* Reads as a plain textarea; "Aa" opens the formatting toolbar. */}
+          <FormComponent.RichTextEditor
             name="description"
-            id="description"
+            maxChars={DESCRIPTION_MAX_CHARS}
+            label={t("form.descriptionLabel")}
             placeholder={t("form.descriptionPlaceholder")}
+            error={inputErrors?.description}
+            preset="simple"
+            collapsibleToolbar
+            // Same padding and type as Textarea, about four rows tall.
+            contentClassName="min-h-24 px-3.5 py-3 text-base text-text outline-none sm:text-sm"
+            value={collectionInput.description ?? ""}
+            allowedTags={COLLECTION_DESCRIPTION_ALLOWED_TAGS}
+            onChange={(html) => {
+              deleteInputErrorProperty("description");
+              handleSetFormData("description", html);
+            }}
             disabled={isPending}
-          />
+          >
+            <MenuBar.SimpleStarter />
+          </FormComponent.RichTextEditor>
 
           <div className="flex items-center gap-2">
             <Checkbox

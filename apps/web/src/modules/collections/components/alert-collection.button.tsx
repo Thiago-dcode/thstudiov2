@@ -1,5 +1,7 @@
 "use client";
 
+import { COLLECTION_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
+import { htmlToText } from "@repo/common-lib/utils/rich-text";
 import { useTranslations } from "next-intl";
 import { AlertButton } from "@/lib/components/alert-button";
 import { useCollection } from "../providers/create-update-collection.provider";
@@ -19,7 +21,10 @@ export function AlertCollectionButton() {
     !!currentCollection ||
     !!(
       collectionInput.title ||
-      collectionInput.description ||
+      htmlToText(
+        collectionInput.description,
+        COLLECTION_DESCRIPTION_ALLOWED_TAGS,
+      ) ||
       mediaSelected.length
     );
 

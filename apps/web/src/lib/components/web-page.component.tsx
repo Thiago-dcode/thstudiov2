@@ -1,3 +1,4 @@
+import { RICH_TEXT_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import {
   EDITORIAL_LABEL_CLASS,
   EDITORIAL_STANDFIRST_CLASS,
@@ -9,6 +10,7 @@ import { Pencil } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 import { ExpandableStandfirst } from "./expandable-standfirst";
+import { RichText } from "./rich-text/rich-text";
 
 const Container = ({
   children,
@@ -39,6 +41,7 @@ const Container = ({
 const Header = ({
   title,
   description,
+  richDescription,
   label,
   qualifier,
   align = "center",
@@ -47,6 +50,11 @@ const Header = ({
 }: {
   title: string;
   description?: string;
+  /**
+   * Stored portfolio/collection description (sanitized HTML, or legacy plain text). Rendered as rich
+   * text in place of `description`, in either alignment.
+   */
+  richDescription?: string;
   /** Small uppercase metadata line above the title (`ARTISTS / LISBON`). */
   label?: ReactNode;
   /** The part after the slash in `label` (`PLACE / MADRID, SPAIN`). */
@@ -70,7 +78,26 @@ const Header = ({
           <h1 className={cn(editorialHeadlineClass("section"), "text-balance")}>
             {title}
           </h1>
-          {description && (
+          {richDescription ? (
+            // RichText sanitizes here, on the server, and only wraps a non-empty result in the
+            // client standfirst, so the sanitizer never reaches the client component and a row
+            // that sanitizes to nothing leaves no empty wrapper.
+            <RichText
+              html={richDescription}
+              allowedTags={RICH_TEXT_DESCRIPTION_ALLOWED_TAGS}
+              wrap={(content) => (
+                <ExpandableStandfirst
+                  as="div"
+                  className={cn(
+                    EDITORIAL_STANDFIRST_CLASS,
+                    "max-w-5xl text-pretty md:text-xl!",
+                  )}
+                >
+                  {content}
+                </ExpandableStandfirst>
+              )}
+            />
+          ) : description ? (
             <ExpandableStandfirst
               className={cn(
                 EDITORIAL_STANDFIRST_CLASS,
@@ -79,7 +106,7 @@ const Header = ({
             >
               {description}
             </ExpandableStandfirst>
-          )}
+          ) : null}
         </div>
         {/* Actions (e.g. EditLink) sit on the right with the metadata, out of the reading column. */}
         {aside || children ? (
@@ -104,7 +131,18 @@ const Header = ({
       <h1 className={cn(editorialHeadlineClass("section"), "text-balance")}>
         {title}
       </h1>
-      {description && (
+      {richDescription ? (
+        // Same column as the plain standfirst below; RichText renders nothing if the
+        // sanitized result is empty.
+        <RichText
+          html={richDescription}
+          allowedTags={RICH_TEXT_DESCRIPTION_ALLOWED_TAGS}
+          className={cn(
+            EDITORIAL_STANDFIRST_CLASS,
+            "max-w-3xl text-pretty md:text-xl!",
+          )}
+        />
+      ) : description ? (
         // Portfolio and collection descriptions run long: a wide column (~75 characters at
         // text-xl) so they read as a standfirst, not a narrow ribbon.
         <p
@@ -115,7 +153,7 @@ const Header = ({
         >
           {description}
         </p>
-      )}
+      ) : null}
       {children}
     </header>
   );

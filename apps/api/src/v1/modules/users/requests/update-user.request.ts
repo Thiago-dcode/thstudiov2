@@ -21,8 +21,7 @@ import {
   normalizeFacebookLink,
   normalizeInstagramLink,
   normalizePhone,
-  normalizeYoutubeLink,
-} from '@repo/common-lib/constants/validation';
+  normalizeYoutubeLink, PROFESSION_MAX_LENGTH, SHORT_BIOGRAPHY_MAX_LENGTH } from '@repo/common-lib/constants/validation';
 import { normalizeUsername } from '@repo/common-lib/utils/username';
 import { ToBoolean } from 'src/common/decorators/to-boolean.decorator';
 import { ToInt } from 'src/common/decorators/to-int.decorator';
@@ -75,7 +74,7 @@ export class UpdateUserRequest {
 
   @IsOptional()
   @IsString()
-  @MaxLength(120)
+  @MaxLength(PROFESSION_MAX_LENGTH)
   profession?: string;
 
   @IsOptional()
@@ -100,7 +99,7 @@ export class UpdateUserRequest {
 
   @IsOptional()
   @IsString()
-  @MaxLength(120)
+  @MaxLength(SHORT_BIOGRAPHY_MAX_LENGTH)
   short_biography?: string;
 
   @IsOptional()

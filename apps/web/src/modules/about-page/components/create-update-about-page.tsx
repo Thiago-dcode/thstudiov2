@@ -4,7 +4,13 @@ import {
   ALLOWED_IMAGE_FILE_TYPES,
   MAX_IMAGE_UPLOAD_BYTES,
 } from "@repo/common-lib/constants/limits";
+import { ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
+import {
+  ABOUT_PAGE_DESCRIPTION_MAX_CHARS,
+  ABOUT_PAGE_TITLE_MAX_LENGTH,
+} from "@repo/common-lib/constants/validation";
 import type { AboutPage } from "@repo/common-lib/types/about-page";
+import { toRichTextHtml } from "@repo/common-lib/utils/rich-text";
 import { Errors } from "@repo/ui/components/custom/errors";
 import { FileInput } from "@repo/ui/components/custom/file-input";
 import { Button } from "@repo/ui/components/shadcn/button";
@@ -26,6 +32,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import FormComponent from "@/lib/components/form-component";
+import { MenuBar } from "@/lib/components/rich-text-editor/menu-bar/menu-bar";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
 import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
 import {
@@ -139,21 +146,33 @@ export const CreateOrUpdateAboutPage = ({
               label={t("titleLabel")}
               required={!currentAboutPage}
               name="title"
+              maxChars={ABOUT_PAGE_TITLE_MAX_LENGTH}
               id="title"
               type="text"
               placeholder={t("titlePlaceholder")}
             />
-            <FormComponent.LabelTextarea
-              onChange={() => deleteInputErrorProperty("description")}
-              error={inputErrors?.description}
-              rows={8}
-              defaultValue={currentAboutPage?.description || undefined}
-              label={t("descriptionLabel")}
-              required={!currentAboutPage}
+            {/* Reads as a plain textarea; "Aa" opens the formatting toolbar. Uncontrolled: the
+                dialog unmounts on close, so reopening re-reads `currentAboutPage`. */}
+            <FormComponent.RichTextEditor
               name="description"
-              id="description"
+              maxChars={ABOUT_PAGE_DESCRIPTION_MAX_CHARS}
+              label={t("descriptionLabel")}
               placeholder={t("descriptionPlaceholder")}
-            />
+              error={inputErrors?.description}
+              required={!currentAboutPage}
+              preset="simple"
+              collapsibleToolbar
+              // Same padding and type as Textarea.
+              contentClassName="min-h-24 px-3.5 py-3 text-base text-text outline-none sm:text-sm"
+              allowedTags={ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS}
+              defaultValue={toRichTextHtml(
+                currentAboutPage?.description,
+                ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS,
+              )}
+              onChange={() => deleteInputErrorProperty("description")}
+            >
+              <MenuBar.SimpleStarter />
+            </FormComponent.RichTextEditor>
 
             {errors && errors.length > 0 && <Errors errors={errors} />}
             <div className="pt-4">

@@ -1,0 +1,104 @@
+/*
+ * Journal editor content. Uses the app's tokens from packages/ui globals.css.
+ * Selectors are scoped to `.tiptap` (the ProseMirror root) so they beat the
+ * unlayered global h1–h6 / p rules without needing `!`.
+ */
+
+/* Vertical rhythm: space between blocks, none before the first one. */
+.tiptap > * + * {
+  margin-top: 0.75em;
+}
+
+/* Headings: the global sizes (4xl/3xl/2xl) are page-title scale; step them
+   down so a heading inside an entry doesn't dwarf the body text. */
+.tiptap h1 {
+  font-size: var(--text-2xl);
+}
+
+.tiptap h2 {
+  font-size: var(--text-xl);
+}
+
+.tiptap h3 {
+  font-size: var(--text-lg);
+}
+
+.tiptap h1,
+.tiptap h2,
+.tiptap h3 {
+  color: var(--color-text);
+}
+
+.tiptap > :is(h1, h2, h3):not(:first-child) {
+  margin-top: 1.5em;
+}
+
+/* Placeholder (Placeholder extension) on the empty first paragraph. */
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--color-text-muted);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Tailwind preflight strips list markers; restore them inside the editor. */
+.tiptap ul,
+.tiptap ol {
+  padding-left: 1.5rem;
+}
+
+.tiptap ul {
+  list-style-type: disc;
+}
+
+.tiptap ol {
+  list-style-type: decimal;
+}
+
+.tiptap li::marker {
+  color: var(--color-text-muted);
+}
+
+.tiptap li > p {
+  margin: 0;
+}
+
+.tiptap li + li {
+  margin-top: 0.25em;
+}
+
+/* Links: underlined text colour, not accent (accent is rationed to CTAs). */
+.tiptap a {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-color: var(--color-border-em);
+  cursor: text;
+}
+
+.tiptap a:hover {
+  text-decoration-color: var(--color-text);
+}
+
+/* Highlights: a little horizontal breathing room, kept across line wraps. */
+.tiptap mark {
+  padding: 0 0.15em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/*
+ * Highlighted text stays dark on coloured highlights, even in dark mode.
+ * (The Highlight extension is configured not to write `color: inherit` inline.)
+ * A text colour still wins: it sits on its own <span> inside the mark.
+ */
+.tiptap mark[data-color] {
+  color: #111;
+}
+
+/* Black/White highlight: use the page background colour for the text so it
+   flips with the `.dark` class along with the highlight. */
+.tiptap mark[data-color="var(--color-text)"] {
+  color: var(--color-bg);
+}

@@ -1,9 +1,13 @@
 "use client";
+
 import {
   ALLOWED_IMAGE_FILE_TYPES,
   MAX_DISCIPLINES_PORTFOLIO,
   MAX_IMAGE_UPLOAD_BYTES,
 } from "@repo/common-lib/constants/limits";
+import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
+import { DESCRIPTION_MAX_CHARS } from "@repo/common-lib/constants/validation";
+import { htmlToText } from "@repo/common-lib/utils/rich-text";
 import { FileInput } from "@repo/ui/components/custom/file-input";
 import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
 import { Checkbox } from "@repo/ui/components/shadcn/checkbox";
@@ -16,6 +20,7 @@ import { usePreviewUrls } from "@repo/ui/hooks/usePreviewUrls";
 import { cn } from "@repo/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import FormComponent from "@/lib/components/form-component";
+import { MenuBar } from "@/lib/components/rich-text-editor/menu-bar/menu-bar";
 import { SlugPreview } from "@/lib/components/slug-preview";
 import CategoryCombobox from "@/modules/categories/components/category-combobox";
 
@@ -29,7 +34,6 @@ const MAX_CATEGORIES = MAX_DISCIPLINES_PORTFOLIO;
 const ThumbnailInput = () => {
   const t = useTranslations("atelier.portfolios.form");
   const { files } = useInputFile();
-
   const {
     portfolioInput,
     handleSetFormData,
@@ -38,6 +42,7 @@ const ThumbnailInput = () => {
     isPending,
     currentPortfolio,
   } = usePortfolio();
+
   const filesToPreview =
     files ??
     (portfolioInput.thumbnail instanceof File
@@ -55,7 +60,10 @@ const ThumbnailInput = () => {
 
   const thumbnailSrc = previewUrls[0] || currentPortfolio?.thumbnail;
   const previewTitle = portfolioInput.title?.trim() || t("titlePlaceholder");
-  const previewDescription = portfolioInput.description?.trim();
+  const previewDescription = htmlToText(
+    portfolioInput.description,
+    PORTFOLIO_DESCRIPTION_ALLOWED_TAGS,
+  );
 
   return (
     <div className="flex items-start gap-3 tablet:gap-4">
@@ -181,20 +189,27 @@ const FirstStepInputs = () => {
             )}
           </div>
 
-          <FormComponent.LabelTextarea
-            value={portfolioInput.description || ""}
-            onChange={(e) => {
-              deleteInputErrorProperty("description");
-              handleSetFormData("description", e.target.value);
-            }}
-            error={inputErrors?.description}
-            rows={6}
-            label={t("descriptionLabel")}
+          {/* Reads as a plain textarea; "Aa" opens the formatting toolbar. */}
+          <FormComponent.RichTextEditor
             name="description"
-            id="description"
+            label={t("descriptionLabel")}
             placeholder={t("descriptionPlaceholder")}
+            error={inputErrors?.description}
+            preset="simple"
+            maxChars={DESCRIPTION_MAX_CHARS}
+            collapsibleToolbar
+            // Same padding and type as Textarea, about six rows tall.
+            contentClassName="min-h-36 px-3.5 py-3 text-base text-text outline-none sm:text-sm"
+            value={portfolioInput.description ?? ""}
+            allowedTags={PORTFOLIO_DESCRIPTION_ALLOWED_TAGS}
+            onChange={(html) => {
+              deleteInputErrorProperty("description");
+              handleSetFormData("description", html);
+            }}
             disabled={isPending}
-          />
+          >
+            <MenuBar.SimpleStarter />
+          </FormComponent.RichTextEditor>
         </div>
       </div>
 

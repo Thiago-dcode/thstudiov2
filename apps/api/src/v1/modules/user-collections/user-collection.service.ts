@@ -7,6 +7,8 @@ import {
   PublicFullCollection,
 } from "@repo/common-lib/types/collection";
 import { EntitySeoMetadata } from "@repo/common-lib/types/ai";
+import { htmlToText } from "@repo/common-lib/utils/rich-text";
+import { COLLECTION_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import type { MediaVisibility } from "@repo/common-lib/types/media";
 import {
   CACHE_KEY_COLLECTION_SEO,
@@ -86,6 +88,11 @@ export class UserCollectionService {
     const { cover_path, ...rest } = cached;
     return {
       ...rest,
+      // Stored as rich-text HTML (or legacy plain text); metadata needs plain text. Flattened after the
+      // cache so entries cached before rich text existed come out the same way.
+      description: rest.description
+        ? htmlToText(rest.description, COLLECTION_DESCRIPTION_ALLOWED_TAGS) || null
+        : null,
       og_image: cover_path ? await this.helpers.getAsset(cover_path) : null,
     };
   }

@@ -1,4 +1,6 @@
+import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import type { Portfolio } from "@repo/common-lib/types/portfolio";
+import { htmlToText } from "@repo/common-lib/utils/rich-text";
 import { cn } from "@repo/ui/lib/utils";
 import NextImage from "next/image";
 import type { ReactNode } from "react";
@@ -156,7 +158,12 @@ function Item({
   className,
   blockedLabel,
 }: PortfolioCardItemProps) {
-  const { title, thumbnail, description } = portfolio;
+  const { title, thumbnail } = portfolio;
+  // Stored as rich-text HTML (or legacy plain text); cards show plain text.
+  const description = htmlToText(
+    portfolio.description,
+    PORTFOLIO_DESCRIPTION_ALLOWED_TAGS,
+  );
   const isBlocked = Boolean(portfolio.blocked_at && isAtelier);
 
   return (

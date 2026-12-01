@@ -147,7 +147,7 @@ export default async function Page({ params, searchParams }: Props) {
           count: collection.media?.length ?? 0,
         })}
         title={collection.title}
-        description={collection.description || undefined}
+        richDescription={collection.description || undefined}
       >
         {canEdit && (
           <Web.EditLink

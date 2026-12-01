@@ -5,7 +5,14 @@ import { useEffect, useState } from 'react'
 import { Sun, Moon } from 'lucide-react'
 import { cn } from '../../lib/utils'
 
-export function ThemeToggle({ className }: { className?: string }) {
+export function ThemeToggle({
+ className,
+ labels,
+}: {
+ className?: string
+ /** Translated aria-labels; English when omitted. */
+ labels?: { toLight: string; toDark: string }
+}) {
  const { resolvedTheme, setTheme } = useTheme()
  const [mounted, setMounted] = useState(false)
 
@@ -23,7 +30,11 @@ export function ThemeToggle({ className }: { className?: string }) {
  <button
  type="button"
  onClick={() => setTheme(isDark ? 'light' : 'dark')}
- aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+ aria-label={
+ isDark
+ ? (labels?.toLight ?? 'Switch to light mode')
+ : (labels?.toDark ?? 'Switch to dark mode')
+ }
  className={cn(
  'relative size-8 flex items-center justify-center',
  'text-text-muted hover:text-text transition-colors cursor-pointer',
