@@ -36,6 +36,8 @@ export const AdminPageTitle = async ({
         {publicHref && (
           <Link
             href={publicHref}
+            // New tab, so leaving the editor never discards unsaved changes.
+            target="_blank"
             rel="noopener noreferrer"
             aria-label={t("viewPublicPage")}
             className="shrink-0 text-text-muted hover:text-text transition-colors flex items-center gap-2"

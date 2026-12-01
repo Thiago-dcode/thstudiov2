@@ -2281,6 +2281,7 @@ const messages = {
         stepOf: "Step {current} of {total}",
         thumbnailHint: "Add a thumbnail image for your portfolio (required)",
         thumbnailAlt: "Thumbnail Preview",
+        changeThumbnail: "Change thumbnail",
         titleLabel: "Title",
         titlePlaceholder: "My Portfolio",
         titleInfo:
@@ -2289,7 +2290,7 @@ const messages = {
           "Choose carefully: your title becomes the link people use to find this portfolio, and that link won't change if you rename it later.",
         permalinkLabel: "Link:",
         permalinkFrozenNote:
-          "set when you created this portfolio, and it stays the same even if you change the title",
+          "Set when you created this portfolio. It stays the same even if you change the title.",
         descriptionLabel: "Description",
         descriptionPlaceholder: "Describe your portfolio...",
         categoriesLabel: "Categories",
@@ -2371,7 +2372,7 @@ const messages = {
           "Choose carefully: your title becomes the link people use to find this service, and that link won't change if you rename it later.",
         permalinkLabel: "Link:",
         permalinkFrozenNote:
-          "set when you created this service, and it stays the same even if you change the title",
+          "Set when you created this service. It stays the same even if you change the title.",
         descriptionLabel: "Description",
         descriptionPlaceholder: "Describe your service...",
         priceLabel: "Price",
@@ -2446,7 +2447,7 @@ const messages = {
           "Choose carefully: your title becomes the link people use to find this collection, and that link won't change if you rename it later.",
         permalinkLabel: "Link:",
         permalinkFrozenNote:
-          "set when you created this collection, and it stays the same even if you change the title",
+          "Set when you created this collection. It stays the same even if you change the title.",
         descriptionLabel: "Description",
         descriptionPlaceholder: "Describe your collection...",
         showOnProfile: "Show on profile page",
@@ -3035,6 +3036,15 @@ const messages = {
         "Share your background, artistic journey, and anything else you'd like your audience to know about you.",
       emptyStateDescription:
         "No about page created yet. Share your background and artistic journey.",
+      deleteAboutPage: {
+        ariaLabel: "Delete about page",
+        title: "Delete about page",
+        description:
+          "Your about page, its title, bio and photo, will be permanently deleted and removed from your public profile. This cannot be undone.",
+        cancel: "Cancel",
+        delete: "Delete",
+        successToast: "About page deleted",
+      },
       form: {
         createButton: "Create About Page",
         editButton: "Edit About Page",
@@ -3052,6 +3062,7 @@ const messages = {
         choosePhotoHint:
           "Choose a photo (preferably of yourself) to display on your about page.",
         photoAlt: "About photo",
+        changePhoto: "Change photo",
       },
     },
     settings: {

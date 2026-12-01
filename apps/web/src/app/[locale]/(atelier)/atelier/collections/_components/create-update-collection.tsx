@@ -11,6 +11,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { COLLECTION_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import { DESCRIPTION_MAX_CHARS } from "@repo/common-lib/constants/validation";
 import type { FullCollection } from "@repo/common-lib/types/collection";
+import { artistCollectionPath } from "@repo/common-lib/utils/artist-path";
 import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
 import { Checkbox } from "@repo/ui/components/shadcn/checkbox";
 import { Label } from "@repo/ui/components/shadcn/label";
@@ -23,6 +24,7 @@ import { type ReactNode, useEffect, useMemo } from "react";
 import { StickyFormFooter } from "@/app/[locale]/(atelier)/__components/sticky-form-footer";
 import { SubmitCollectionButton } from "@/app/[locale]/(atelier)/__components/submit-collection-button";
 import FormComponent from "@/lib/components/form-component";
+import { PermalinkInfo } from "@/lib/components/permalink-note";
 import { MenuBar } from "@/lib/components/rich-text-editor/menu-bar/menu-bar";
 import { SlugPreview } from "@/lib/components/slug-preview";
 import { useMainNav } from "@/lib/providers/main-nav.provider";
@@ -184,7 +186,8 @@ export const CreateOrUpdateCollection = ({
 
         {/* Text fields */}
         <div
-          className={`space-y-4 ${readOnly ? "pointer-events-none select-none opacity-90" : ""}`}
+          // Text fields read better at a line length; the media grid below keeps the full width.
+          className={`w-full max-w-3xl space-y-4 ${readOnly ? "pointer-events-none select-none opacity-90" : ""}`}
         >
           <div className="space-y-1">
             <FormComponent.LabelInput
@@ -197,7 +200,21 @@ export const CreateOrUpdateCollection = ({
               id="title"
               type="text"
               placeholder={t("form.titlePlaceholder")}
-              extraInfo={t("form.titleInfo")}
+              extraInfo={
+                defaultCollection?.slug ? (
+                  <PermalinkInfo
+                    info={t("form.titleInfo")}
+                    label={t("form.permalinkLabel")}
+                    href={artistCollectionPath(
+                      user.username,
+                      defaultCollection.slug,
+                    )}
+                    note={t("form.permalinkFrozenNote")}
+                  />
+                ) : (
+                  t("form.titleInfo")
+                )
+              }
               disabled={isPending}
             />
             {/* The title decides the permanent public address, so say so before they commit. */}
@@ -212,15 +229,6 @@ export const CreateOrUpdateCollection = ({
                   {t("form.titleAddressHint")}
                 </p>
               </>
-            )}
-            {defaultCollection?.slug && (
-              <p className="text-xs text-text-muted">
-                {t("form.permalinkLabel")}{" "}
-                <span className="font-mono">
-                  /{user.username}/collections/{defaultCollection.slug}
-                </span>{" "}
-                — {t("form.permalinkFrozenNote")}
-              </p>
             )}
           </div>
 
@@ -245,27 +253,6 @@ export const CreateOrUpdateCollection = ({
           >
             <MenuBar.SimpleStarter />
           </FormComponent.RichTextEditor>
-
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="collection-is-active"
-              checked={collectionInput.is_active ?? true}
-              onCheckedChange={(checked) => {
-                deleteInputErrorProperty("is_active");
-                handleSetFormData("is_active", checked === true);
-              }}
-              disabled={isPending}
-            />
-            <Label
-              htmlFor="collection-is-active"
-              className="text-sm font-normal cursor-pointer"
-            >
-              {t("form.active")}
-            </Label>
-            <InfoTooltip
-              content={<p className="text-sm">{t("form.activeInfo")}</p>}
-            />
-          </div>
         </div>
 
         {/* Media section */}
@@ -387,6 +374,30 @@ export const CreateOrUpdateCollection = ({
             </DndContext>
           )}
         </section>
+
+        {/* Publishing is the last decision, so it sits at the end of the form. */}
+        <div
+          className={`mt-8 flex items-center gap-2 ${readOnly ? "pointer-events-none select-none opacity-90" : ""}`}
+        >
+          <Checkbox
+            id="collection-is-active"
+            checked={collectionInput.is_active ?? true}
+            onCheckedChange={(checked) => {
+              deleteInputErrorProperty("is_active");
+              handleSetFormData("is_active", checked === true);
+            }}
+            disabled={isPending}
+          />
+          <Label
+            htmlFor="collection-is-active"
+            className="text-sm font-normal cursor-pointer"
+          >
+            {t("form.active")}
+          </Label>
+          <InfoTooltip
+            content={<p className="text-sm">{t("form.activeInfo")}</p>}
+          />
+        </div>
 
         {inputErrors && Object.keys(inputErrors).length > 0 && (
           <div className="mt-4 flex flex-wrap gap-2">

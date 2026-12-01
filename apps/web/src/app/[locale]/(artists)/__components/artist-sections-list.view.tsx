@@ -25,7 +25,11 @@ import {
   ServiceCard,
   ServiceCardRow,
 } from "@/modules/user-services/components/service-card";
-import { hasMoreThan, SECTION_GRID_CLASS } from "./artist-sections.constants";
+import {
+  hasMoreThan,
+  PORTFOLIO_GRID_CLASS,
+  SECTION_GRID_CLASS,
+} from "./artist-sections.constants";
 import type { ArtistSectionsViewProps } from "./artist-sections.data";
 
 type ListSection = {
@@ -35,6 +39,8 @@ type ListSection = {
   mobile: ReactNode;
   /** Grid content from 640px up. */
   desktop: ReactNode;
+  /** Grid for `desktop`; defaults to the shared section grid. */
+  gridClassName?: string;
   /** Set when the artist has more than the profile shows. */
   viewAll?: { href: string; ariaLabel: string };
 };
@@ -86,6 +92,7 @@ export const ArtistSectionsListView = async ({
         </div>
       ),
       desktop: portfolioCards,
+      gridClassName: PORTFOLIO_GRID_CLASS,
     });
   }
   if (collections.length) {
@@ -188,7 +195,9 @@ export const ArtistSectionsListView = async ({
                 </Link>
               )}
             </div>
-            <div className={SECTION_GRID_CLASS}>{section.desktop}</div>
+            <div className={section.gridClassName ?? SECTION_GRID_CLASS}>
+              {section.desktop}
+            </div>
           </section>
         ))}
       </div>

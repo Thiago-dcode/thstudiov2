@@ -113,4 +113,40 @@ export class AboutPageService {
     );
     return updated;
   }
+
+  public async delete(id: number) {
+    const log = this.requestService.log('users', { operation: 'about-page.delete' });
+    const aboutPage = await this.aboutPageRepository.getOneById(id);
+    if (!aboutPage) {
+      throw new NotFoundException();
+    }
+    if (aboutPage.user_id !== this.requestService.user.id) {
+      throw new UnauthorizedException();
+    }
+    // Row first: a failed photo delete then leaves an orphaned file, never a page pointing at a missing photo.
+    await this.aboutPageRepository.delete(id);
+    if (aboutPage.photo) {
+      try {
+        await this.helpers.deleteAsset(aboutPage.photo);
+      } catch (error) {
+        log.error('About page photo delete failed', {
+          about_page_id: id,
+          path: aboutPage.photo,
+          error,
+        });
+      }
+    }
+    log.info('About page deleted', {
+      about_page_id: id,
+      user_id: aboutPage.user_id,
+    });
+    this.eventEmitter.emit(
+      UPDATE_PROFILE_STATUS_EVENT,
+      new UpdateProfileStatusEvent(aboutPage.user_id, { has_about_page: false }),
+    );
+    this.eventEmitter.emit(
+      ARTIST_PUBLIC_PAGES_CHANGED_EVENT,
+      new ArtistPublicPagesChangedEvent(aboutPage.user_id),
+    );
+  }
 }

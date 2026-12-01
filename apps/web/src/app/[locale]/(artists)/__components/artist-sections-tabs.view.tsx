@@ -24,7 +24,11 @@ import { Link } from "@/i18n/navigation";
 import { CollectionCard } from "@/modules/collections/components/collection-card";
 import { PortfolioCard } from "@/modules/portfolios/components/portfolio-card";
 import { ServiceCard } from "@/modules/user-services/components/service-card";
-import { hasMoreThan, SECTION_GRID_CLASS } from "./artist-sections.constants";
+import {
+  hasMoreThan,
+  PORTFOLIO_GRID_CLASS,
+  SECTION_GRID_CLASS,
+} from "./artist-sections.constants";
 import type { ArtistSectionsViewProps } from "./artist-sections.data";
 
 type TabSection = {
@@ -61,7 +65,7 @@ export const ArtistSectionsTabsView = ({
           }
         : undefined,
       content: (
-        <div className={SECTION_GRID_CLASS}>
+        <div className={PORTFOLIO_GRID_CLASS}>
           {portfolios.map((portfolio) => (
             <Link
               key={portfolio.id}

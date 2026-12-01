@@ -29,6 +29,9 @@ class AboutPageService extends BaseService {
       body: data,
     });
   }
+  async delete(id: number): Promise<ApiResponse<void>> {
+    return await this.fetchApi.delete({ resource: `${id}` });
+  }
 }
 
 let AboutPageServiceInstance: AboutPageService | null = null;

@@ -53,7 +53,7 @@ const AdminLayout = async ({ children }: { children: ReactNode }) => {
         user={{ ...userAuth, funnel_step: funnelStep }}
         subscriptionPath="/atelier/settings/subscription"
       />
-      <MainNavProvider defaultShrinked>
+      <MainNavProvider>
         <UserMetricsProvider userId={userAuth.id}>
           <UserNotificationsProvider>
             <MediaProvider>

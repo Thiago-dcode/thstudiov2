@@ -2294,6 +2294,7 @@ const messages = {
         thumbnailHint:
           "Adicione uma imagem de miniatura para o seu portfólio (obrigatório)",
         thumbnailAlt: "Prévia da miniatura",
+        changeThumbnail: "Alterar miniatura",
         titleLabel: "Título",
         titlePlaceholder: "Meu portfólio",
         titleInfo:
@@ -2302,7 +2303,7 @@ const messages = {
           "Escolha com cuidado: seu título vira o link que as pessoas usam para encontrar este portfólio, e esse link não muda se você renomeá-lo depois.",
         permalinkLabel: "Link:",
         permalinkFrozenNote:
-          "definido quando você criou este portfólio, e continua o mesmo mesmo que você altere o título",
+          "Definido quando você criou este portfólio. Continua o mesmo mesmo que você altere o título.",
         descriptionLabel: "Descrição",
         descriptionPlaceholder: "Descreva seu portfólio...",
         categoriesLabel: "Categorias",
@@ -2384,7 +2385,7 @@ const messages = {
           "Escolha com cuidado: seu título vira o link que as pessoas usam para encontrar este serviço, e esse link não muda se você renomeá-lo depois.",
         permalinkLabel: "Link:",
         permalinkFrozenNote:
-          "definido quando você criou este serviço, e continua o mesmo mesmo que você altere o título",
+          "Definido quando você criou este serviço. Continua o mesmo mesmo que você altere o título.",
         descriptionLabel: "Descrição",
         descriptionPlaceholder: "Descreva seu serviço...",
         priceLabel: "Preço",
@@ -2459,7 +2460,7 @@ const messages = {
           "Escolha com cuidado: seu título vira o link que as pessoas usam para encontrar esta coleção, e esse link não muda se você renomeá-la depois.",
         permalinkLabel: "Link:",
         permalinkFrozenNote:
-          "definido quando você criou esta coleção, e continua o mesmo mesmo que você altere o título",
+          "Definido quando você criou esta coleção. Continua o mesmo mesmo que você altere o título.",
         descriptionLabel: "Descrição",
         descriptionPlaceholder: "Descreva sua coleção...",
         showOnProfile: "Mostrar na página de perfil",
@@ -3052,6 +3053,15 @@ const messages = {
         "Compartilhe sua trajetória, sua jornada artística e tudo mais que você gostaria que seu público soubesse sobre você.",
       emptyStateDescription:
         "Ainda não há uma página Sobre criada. Compartilhe sua trajetória e sua jornada artística.",
+      deleteAboutPage: {
+        ariaLabel: "Excluir página Sobre",
+        title: "Excluir página Sobre",
+        description:
+          "Sua página Sobre, com título, biografia e foto, será excluída permanentemente e removida do seu perfil público. Isso não pode ser desfeito.",
+        cancel: "Cancelar",
+        delete: "Excluir",
+        successToast: "Página Sobre excluída",
+      },
       form: {
         createButton: "Criar página Sobre",
         editButton: "Editar página Sobre",
@@ -3069,6 +3079,7 @@ const messages = {
         choosePhotoHint:
           "Escolha uma foto (preferencialmente sua) para exibir na sua página Sobre.",
         photoAlt: "Foto da página Sobre",
+        changePhoto: "Alterar foto",
       },
     },
     settings: {

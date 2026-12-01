@@ -45,6 +45,10 @@ export class AboutPageRepositoy extends BaseRepository {
       this.COLUMNS,
     );
   }
+  public async delete(id: number) {
+    return await this.query().where('id', '=', id).delete();
+  }
+
   public async updateAndGet(id: number, data: UpdateAboutPageInput) {
     const columns = Object.keys(data);
     const values = Object.values(data);
