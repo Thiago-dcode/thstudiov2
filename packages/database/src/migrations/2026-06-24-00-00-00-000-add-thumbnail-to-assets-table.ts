@@ -8,11 +8,11 @@ const up = async () => {
     'thumbnail',
     'VARCHAR(255)',
     { nullable: true },
-  );
+  ).run();
 };
 
 const down = async () => {
-  await Alter.table(ASSETS).dropColumnIfExists('thumbnail');
+  await Alter.table(ASSETS).dropColumnIfExists('thumbnail').run();
 };
 
 export { up, down };

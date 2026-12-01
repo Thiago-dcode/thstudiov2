@@ -2280,6 +2280,8 @@ const messages = {
         next: "Next",
         stepOf: "Step {current} of {total}",
         thumbnailHint: "Add a thumbnail image for your portfolio (required)",
+        thumbnailSizeHint:
+          "Recommended: 1200 × 800 px, landscape (3:2). Other sizes are cropped to fit.",
         thumbnailAlt: "Thumbnail Preview",
         changeThumbnail: "Change thumbnail",
         titleLabel: "Title",

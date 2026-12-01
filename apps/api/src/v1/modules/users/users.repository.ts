@@ -13,6 +13,8 @@ import {
   ProfileAddress,
   UserAccountStatus,
   ArtistPublicSections,
+  CompleteAccountInvitationState,
+  CompleteAccountInvitationStep,
 } from '@repo/common-lib/types/user';
 import {
   UserCoreRoleRow,
@@ -26,7 +28,7 @@ import {
   ArtistSearchRow,
   ArtistSearchSelectColumn,
 } from '@repo/common-lib/schemas/user';
-import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
+import { EnumType, TABLES_ENUM } from '@repo/common-lib/constants/enums';
 import { DEFAULT_LANGUAGE } from '@repo/common-lib/constants/language';
 import { SEO_REGENERATION_MIN_INTERVAL_DAYS } from '@repo/common-lib/constants/cache';
 import { Join } from '@repo/common-lib/types/database';
@@ -748,6 +750,215 @@ export class UserRepository extends BaseRepository {
          DELETE FROM ${TABLES_ENUM.USERS} WHERE id IN (SELECT id FROM target)
          RETURNING id`,
         force ? [id] : [id, graceDays],
+      ),
+    );
+    return rows.length > 0;
+  }
+
+  /*
+   * "Create your first portfolio" invitation drip. Same rule as account deletion: every window is
+   * computed on the database clock (`LOCALTIMESTAMP`, calendar days of the DB session), never on a
+   * JS `Date`. Step N (N = count + 1) is due once `started_at::date + STEP_DAYS[N - 1]` is today or
+   * earlier, and steps 2 and 3 also wait `MIN_GAP_DAYS` after the previous send. The task's query,
+   * the processor's state read and the claim all share the predicates below, so they can never
+   * disagree about who is eligible or due.
+   *
+   * The new columns stay out of every select list (`CORE_COLUMNS`, full/profile columns): they are
+   * drip state, never part of a `/users` response.
+   */
+
+  /** Only artists get the drip: staff seed accounts (`ADMIN`, `SUPPORT`) never do. */
+  private static readonly COMPLETE_ACCOUNT_INVITATION_ROLE: EnumType<'USER_ROLE'> = 'ARTIST';
+
+  /** Visible account, proven email (login needs it) and the artist role. `roleParam` is a placeholder. */
+  private static completeAccountInvitationAccountSql(alias: string, roleParam: string): string {
+    return `${visibleAccountSql(alias)}
+      AND ${alias}.email_validated = true
+      AND EXISTS (
+        SELECT 1 FROM ${TABLES_ENUM.ROLES} cai_r
+        WHERE cai_r.id = ${alias}.role_id AND cai_r.name::text = ${roleParam}
+      )`;
+  }
+
+  /** Any portfolio, active or not: the user has started, so the drip is not for them. */
+  private static completeAccountInvitationHasPortfolioSql(alias: string): string {
+    return `EXISTS (SELECT 1 FROM ${TABLES_ENUM.PORTFOLIOS} cai_p WHERE cai_p.user_id = ${alias}.id)`;
+  }
+
+  private static completeAccountInvitationHasCollectionSql(alias: string): string {
+    return `EXISTS (SELECT 1 FROM ${TABLES_ENUM.COLLECTIONS} cai_c WHERE cai_c.user_id = ${alias}.id)`;
+  }
+
+  /** Matched by email, as `EmailPreferencesService.getDeliveryStatus` does. */
+  private static completeAccountInvitationOptedOutSql(alias: string): string {
+    return `EXISTS (
+        SELECT 1 FROM ${TABLES_ENUM.EMAIL_PREFERENCES} cai_ep
+        WHERE cai_ep.email = ${alias}.email AND cai_ep.notifications = false
+      )`;
+  }
+
+  /** Who may get an invitation at all. Placeholders only, never input. */
+  private static completeAccountInvitationEligibleSql(alias: string, roleParam: string): string {
+    return `${UserRepository.completeAccountInvitationAccountSql(alias, roleParam)}
+      AND NOT ${UserRepository.completeAccountInvitationHasPortfolioSql(alias)}
+      AND NOT ${UserRepository.completeAccountInvitationHasCollectionSql(alias)}
+      AND NOT ${UserRepository.completeAccountInvitationOptedOutSql(alias)}`;
+  }
+
+  /**
+   * Whether the next step (`count + 1`) is due today. `count < 3` is spelled out so the partial
+   * index `idx_users_complete_account_invitation_pending` applies. Placeholders only, never input.
+   */
+  private static completeAccountInvitationDueSql(
+    alias: string,
+    d1: string,
+    d2: string,
+    d3: string,
+    gap: string,
+  ): string {
+    const count = `${alias}.complete_account_invitation_count`;
+    const startedDate = `${alias}.complete_account_invitation_started_at::date`;
+    return `${count} < 3
+      AND CASE ${count}
+        WHEN 0 THEN ${startedDate} <= LOCALTIMESTAMP::date - ${d1}::int
+        WHEN 1 THEN ${startedDate} <= LOCALTIMESTAMP::date - ${d2}::int
+        WHEN 2 THEN ${startedDate} <= LOCALTIMESTAMP::date - ${d3}::int
+        ELSE false
+      END
+      AND (${count} = 0 OR ${alias}.complete_account_invitation_sent_at::date <= LOCALTIMESTAMP::date - ${gap}::int)`;
+  }
+
+  /**
+   * Users whose next invitation is due, one row per user (only the next step, even when a later
+   * window has also passed), oldest sequences first.
+   */
+  async findDueForCompleteAccountInvitation(
+    stepDays: readonly [number, number, number],
+    minGapDays: number,
+    limit: number,
+  ): Promise<{ id: number; step: CompleteAccountInvitationStep }[]> {
+    const rows = UserRepository.rowsOf(
+      await Query.raw(
+        `SELECT u.id, u.complete_account_invitation_count AS count
+         FROM ${TABLES_ENUM.USERS} u
+         WHERE ${UserRepository.completeAccountInvitationEligibleSql('u', '$5')}
+           AND ${UserRepository.completeAccountInvitationDueSql('u', '$1', '$2', '$3', '$4')}
+         ORDER BY u.complete_account_invitation_started_at ASC, u.id ASC
+         LIMIT $6`,
+        [...stepDays, minGapDays, UserRepository.COMPLETE_ACCOUNT_INVITATION_ROLE, limit],
+      ),
+    );
+    return rows.map((row: { id: number; count: number }) => ({
+      id: Number(row.id),
+      step: (Number(row.count) + 1) as CompleteAccountInvitationStep,
+    }));
+  }
+
+  /** Where a user stands in the drip right now, each predicate piece on its own, by the database clock. */
+  async getCompleteAccountInvitationState(
+    id: number,
+    stepDays: readonly [number, number, number],
+    minGapDays: number,
+  ): Promise<CompleteAccountInvitationState | null> {
+    const rows = UserRepository.rowsOf(
+      await Query.raw(
+        `SELECT
+           u.complete_account_invitation_count AS count,
+           COALESCE(${UserRepository.completeAccountInvitationAccountSql('u', '$2')}, false) AS account_eligible,
+           ${UserRepository.completeAccountInvitationHasPortfolioSql('u')} AS has_portfolio,
+           ${UserRepository.completeAccountInvitationHasCollectionSql('u')} AS has_collection,
+           ${UserRepository.completeAccountInvitationOptedOutSql('u')} AS notifications_opted_out,
+           COALESCE(${UserRepository.completeAccountInvitationDueSql('u', '$3', '$4', '$5', '$6')}, false) AS due,
+           u.complete_account_invitation_sent_at::text AS previous_sent_at,
+           u.email,
+           u.name,
+           u.language
+         FROM ${TABLES_ENUM.USERS} u
+         WHERE u.id = $1`,
+        [id, UserRepository.COMPLETE_ACCOUNT_INVITATION_ROLE, ...stepDays, minGapDays],
+      ),
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      count: Number(row.count),
+      account_eligible: Boolean(row.account_eligible),
+      has_portfolio: Boolean(row.has_portfolio),
+      has_collection: Boolean(row.has_collection),
+      notifications_opted_out: Boolean(row.notifications_opted_out),
+      due: Boolean(row.due),
+      previous_sent_at: String(row.previous_sent_at),
+      email: row.email,
+      name: row.name ?? null,
+      language: row.language,
+    };
+  }
+
+  /**
+   * Claims `step` for this user in one conditional UPDATE: only when the previous step is the last
+   * one sent and the user is still eligible and due. Exactly one concurrent claimer wins; `false`
+   * means someone else did (or the user no longer qualifies). The `sent_at` checked by the due
+   * predicate is the pre-update value.
+   */
+  async claimCompleteAccountInvitationStep(
+    id: number,
+    step: CompleteAccountInvitationStep,
+    stepDays: readonly [number, number, number],
+    minGapDays: number,
+  ): Promise<boolean> {
+    const rows = UserRepository.rowsOf(
+      await Query.raw(
+        `UPDATE ${TABLES_ENUM.USERS} u
+         SET complete_account_invitation_count = u.complete_account_invitation_count + 1,
+             complete_account_invitation_sent_at = LOCALTIMESTAMP
+         WHERE u.id = $1
+           AND u.complete_account_invitation_count = $2::int - 1
+           AND ${UserRepository.completeAccountInvitationEligibleSql('u', '$7')}
+           AND ${UserRepository.completeAccountInvitationDueSql('u', '$3', '$4', '$5', '$6')}
+         RETURNING u.id`,
+        [id, step, ...stepDays, minGapDays, UserRepository.COMPLETE_ACCOUNT_INVITATION_ROLE],
+      ),
+    );
+    return rows.length > 0;
+  }
+
+  /**
+   * Undoes a claim whose mail could not be queued: `count` back to `step - 1` and `sent_at` to its
+   * exact previous value (`previousSentAt` is the `::text` read, cast back in SQL so no time zone is
+   * applied). Only while `count` still equals `step`.
+   */
+  async releaseCompleteAccountInvitationStep(
+    id: number,
+    step: CompleteAccountInvitationStep,
+    previousSentAt: string,
+  ): Promise<boolean> {
+    const rows = UserRepository.rowsOf(
+      await Query.raw(
+        `UPDATE ${TABLES_ENUM.USERS}
+         SET complete_account_invitation_count = $2::int - 1,
+             complete_account_invitation_sent_at = $3::timestamp
+         WHERE id = $1 AND complete_account_invitation_count = $2::int
+         RETURNING id`,
+        [id, step, previousSentAt],
+      ),
+    );
+    return rows.length > 0;
+  }
+
+  /**
+   * Non-prod test helper (TestController only): shifts the user's drip clock back by `days`, so their
+   * next step is due on the next run. Shifts `sent_at` too, so the minimum gap between steps is met.
+   * Eligibility (no portfolio/collection, opt-out, role...) is NOT bypassed.
+   */
+  async rewindCompleteAccountInvitationForTest(id: number, days: number): Promise<boolean> {
+    const rows = UserRepository.rowsOf(
+      await Query.raw(
+        `UPDATE ${TABLES_ENUM.USERS}
+         SET complete_account_invitation_started_at = complete_account_invitation_started_at - make_interval(days => $2::int),
+             complete_account_invitation_sent_at = complete_account_invitation_sent_at - make_interval(days => $2::int)
+         WHERE id = $1 AND complete_account_invitation_count < 3
+         RETURNING id`,
+        [id, days],
       ),
     );
     return rows.length > 0;

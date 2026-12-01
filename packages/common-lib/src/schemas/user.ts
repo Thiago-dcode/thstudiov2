@@ -47,6 +47,12 @@ export type UserSchema = {
   deletion_requested_at?: Date | null;
   /** When the "deleted in 2 days" warning email went out for the current deletion request. */
   deletion_warning_sent_at?: Date | null;
+  /** Start of the "create your first portfolio" invitation drip (DB default on insert, never updated). */
+  complete_account_invitation_started_at?: Date;
+  /** When the last invitation email was claimed (DB default on insert, then stamped on each send). */
+  complete_account_invitation_sent_at?: Date;
+  /** Invitation emails sent so far (0..3); the drip stops for good at `COMPLETE_ACCOUNT_INVITATION_STEP_DAYS.length`. */
+  complete_account_invitation_count?: number;
   created_at: Date;
   updated_at: Date;
 };

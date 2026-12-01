@@ -8,11 +8,11 @@ const up = async () => {
     'has_media',
     'BOOLEAN',
     { default: false },
-  );
+  ).run();
 };
 
 const down = async () => {
-  await Alter.table(PROFILE_STATUS).dropColumnIfExists('has_media');
+  await Alter.table(PROFILE_STATUS).dropColumnIfExists('has_media').run();
 };
 
 export { up, down };

@@ -8,11 +8,11 @@ const up = async () => {
   await Schema.createEnumIfNotExists('MEDIA_TYPE');
   await Alter.table(MEDIA).addColumnIfNotExists('media_type', 'MEDIA_TYPE', {
     default: 'IMAGE',
-  });
+  }).run();
 };
 
 const down = async () => {
-  await Alter.table(MEDIA).dropColumnIfExists('media_type');
+  await Alter.table(MEDIA).dropColumnIfExists('media_type').run();
   await Schema.dropEnumIfExists('MEDIA_TYPE');
 };
 

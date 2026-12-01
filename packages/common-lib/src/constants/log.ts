@@ -22,6 +22,7 @@ export const LOG_CHANNELS = [
     'benefits',
     'categories',
     'collections',
+    'complete-account-invitation',
     'content-reports',
     'edge-cache',
     'email-preferences',

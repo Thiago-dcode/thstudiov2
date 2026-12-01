@@ -1,4 +1,5 @@
 import { UserSchema, UserCoreSchema } from "../schemas/user";
+import { EnumType } from "../constants/enums";
 import { CategoryBase } from "./category";
 import { Role } from "./role";
 import { FullPlan } from "./plan";
@@ -90,7 +91,9 @@ export type UserProfile = Pick<UserSchema,
 
 export type CreateUserInput = Omit<
   UserSchema,
-  'id' | 'created_at' | 'updated_at' | 'is_featured' | 'seo_title' | 'seo_description' | 'seo_generated_at'
+  | 'id' | 'created_at' | 'updated_at' | 'is_featured' | 'seo_title' | 'seo_description' | 'seo_generated_at'
+  // Invitation drip state: set by DB defaults on insert and only written by the drip's own queries.
+  | 'complete_account_invitation_started_at' | 'complete_account_invitation_sent_at' | 'complete_account_invitation_count'
 >;
 export type UpdateUserInput = Partial<CreateUserInput>;
 export type UpdateUserInputWithAssets = Omit<UpdateUserInput, 'avatar' | 'banner'> & {
@@ -159,6 +162,30 @@ export type ArtistCard = {
 
 /** Payload of the account-deletion queue jobs (hard delete, "deleted in 2 days" warning). */
 export type AccountDeletionJobInput = { user_id: number };
+
+/** One email of the "create your first portfolio" invitation drip (days 1, 7 and 14). */
+export type CompleteAccountInvitationStep = 1 | 2 | 3;
+
+/** Payload of the complete-account-invitation queue job. */
+export type CompleteAccountInvitationJobInput = { user_id: number; step: CompleteAccountInvitationStep };
+
+/** Where a user stands in the invitation drip, by the database clock (`UserRepository.getCompleteAccountInvitationState`). */
+export type CompleteAccountInvitationState = {
+  /** Invitation emails sent so far. */
+  count: number;
+  /** ARTIST, email validated, not banned, active, no pending deletion. */
+  account_eligible: boolean;
+  has_portfolio: boolean;
+  has_collection: boolean;
+  notifications_opted_out: boolean;
+  /** The next step (`count + 1`) is due today, min gap included. */
+  due: boolean;
+  /** `complete_account_invitation_sent_at::text`, so a release restores it with no timezone drift. */
+  previous_sent_at: string;
+  email: string;
+  name: string | null;
+  language: EnumType<'LANGUAGE_CODE'>;
+};
 
 /** Body of `POST users/:id/deletion`. */
 export type RequestAccountDeletionInput = {

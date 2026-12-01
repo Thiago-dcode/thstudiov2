@@ -1,5 +1,5 @@
 import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
-import { Alter, Schema } from '../lib/facades';
+import { Alter } from '../lib/facades';
 
 const PLAN_PRICES = TABLES_ENUM.PLAN_PRICES;
 
@@ -11,14 +11,13 @@ const PLAN_PRICES = TABLES_ENUM.PLAN_PRICES;
  * billing period, or an amount that changed) is kept with `is_active = false` instead.
  */
 const up = async () => {
-  await Schema.raw(`
-    ALTER TABLE ${PLAN_PRICES}
-      ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true;
-  `);
+  await Alter.table(PLAN_PRICES)
+    .addColumnIfNotExists('is_active', 'BOOLEAN', { default: true })
+    .run();
 };
 
 const down = async () => {
-  await Alter.table(PLAN_PRICES).dropColumnIfExists('is_active');
+  await Alter.table(PLAN_PRICES).dropColumnIfExists('is_active').run();
 };
 
 export { up, down };

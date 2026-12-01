@@ -12,3 +12,11 @@ export class SchemaBuilderOperationNotAllowedException extends AlterBuilderExcep
     this.name = 'AlterBuilderOperationNotAllowedException';
   }
 }
+export class AlterBuilderNoActionsException extends AlterBuilderException {
+  constructor(tableName: string) {
+    super(
+      `No actions queued for ALTER TABLE ${tableName}: chain an action (e.g. addColumn) before run()`,
+    );
+    this.name = 'AlterBuilderNoActionsException';
+  }
+}

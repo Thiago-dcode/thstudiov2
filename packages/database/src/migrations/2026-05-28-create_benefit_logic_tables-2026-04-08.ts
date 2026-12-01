@@ -65,20 +65,23 @@ const up = async () => {
     }),
   ]);
 
-  await Alter.table(USERS).foreignKeyAdd('benefit_id', BENEFITS, 'id', {
-    onDelete: 'SET NULL',
-    nullable: true,
-  });
-
-  await Alter.table(USERS).foreignKeyAdd('invitation_link_id', INVITATION_LINKS, 'id', {
-    onDelete: 'SET NULL',
-    nullable: true,
-  });
+  await Alter.table(USERS)
+    .foreignKeyAdd('benefit_id', BENEFITS, 'id', {
+      onDelete: 'SET NULL',
+      nullable: true,
+    })
+    .foreignKeyAdd('invitation_link_id', INVITATION_LINKS, 'id', {
+      onDelete: 'SET NULL',
+      nullable: true,
+    })
+    .run();
 };
 
 const down = async () => {
-  await Alter.table(USERS).dropColumnIfExists('invitation_link_id');
-  await Alter.table(USERS).dropColumnIfExists('benefit_id');
+  await Alter.table(USERS)
+    .dropColumnIfExists('invitation_link_id')
+    .dropColumnIfExists('benefit_id')
+    .run();
 
   await Schema.table(INVITATION_LINKS).dropIfExists();
   await Schema.table(USER_BENEFITS).dropIfExists();

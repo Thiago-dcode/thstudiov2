@@ -2297,6 +2297,8 @@ const messages = {
         stepOf: "Paso {current} de {total}",
         thumbnailHint:
           "Añade una imagen de miniatura para tu portafolio (obligatorio)",
+        thumbnailSizeHint:
+          "Recomendado: 1200 × 800 px, horizontal (3:2). Otros tamaños se recortan para encajar.",
         thumbnailAlt: "Vista previa de la miniatura",
         changeThumbnail: "Cambiar miniatura",
         titleLabel: "Título",

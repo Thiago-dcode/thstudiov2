@@ -210,3 +210,12 @@ export const PERMANENT_BAN_THRESHOLD = 5;
 export const ACCOUNT_DELETION_GRACE_DAYS = 15;
 /** Days before the hard delete that the "your account will be deleted" warning email is sent. */
 export const ACCOUNT_DELETION_WARNING_DAYS_BEFORE = 2;
+
+/**
+ * "Create your first portfolio" invitation drip: day offsets from the sequence start
+ * (`users.complete_account_invitation_started_at`) at which each email becomes due. Its length is
+ * the maximum number of invitation emails a user ever gets.
+ */
+export const COMPLETE_ACCOUNT_INVITATION_STEP_DAYS = [1, 7, 14] as const;
+/** Minimum calendar days between two invitation emails, so a backlog never sends on consecutive days. */
+export const COMPLETE_ACCOUNT_INVITATION_MIN_GAP_DAYS = 3;

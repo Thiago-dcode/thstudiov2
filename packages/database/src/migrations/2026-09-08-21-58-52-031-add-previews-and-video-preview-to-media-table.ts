@@ -15,25 +15,21 @@ const MEDIA = TABLES_ENUM.MEDIA;
  * already short enough to be its own preview, so a row may share that value with `url`.
  */
 const up = async () => {
-  await Alter.table(MEDIA).addColumnIfNotExists('previews', 'JSONB', {
-    nullable: true,
-  });
-  await Alter.table(MEDIA).addColumnIfNotExists('previews_bytes', 'INTEGER', {
-    nullable: true,
-  });
-  await Alter.table(MEDIA).addColumnIfNotExists('video_preview', 'VARCHAR(255)', {
-    nullable: true,
-  });
-  await Alter.table(MEDIA).addColumnIfNotExists('video_preview_bytes', 'INTEGER', {
-    nullable: true,
-  });
+  await Alter.table(MEDIA)
+    .addColumnIfNotExists('previews', 'JSONB', { nullable: true })
+    .addColumnIfNotExists('previews_bytes', 'INTEGER', { nullable: true })
+    .addColumnIfNotExists('video_preview', 'VARCHAR(255)', { nullable: true })
+    .addColumnIfNotExists('video_preview_bytes', 'INTEGER', { nullable: true })
+    .run();
 };
 
 const down = async () => {
-  await Alter.table(MEDIA).dropColumnIfExists('video_preview_bytes');
-  await Alter.table(MEDIA).dropColumnIfExists('video_preview');
-  await Alter.table(MEDIA).dropColumnIfExists('previews_bytes');
-  await Alter.table(MEDIA).dropColumnIfExists('previews');
+  await Alter.table(MEDIA)
+    .dropColumnIfExists('video_preview_bytes')
+    .dropColumnIfExists('video_preview')
+    .dropColumnIfExists('previews_bytes')
+    .dropColumnIfExists('previews')
+    .run();
 };
 
 export { up, down };

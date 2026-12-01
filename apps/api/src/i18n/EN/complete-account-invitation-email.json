@@ -1,0 +1,28 @@
+{
+  "HI": "Hello",
+  "STEP_1": {
+    "SUBJECT": "Create your first portfolio in A11STUDIO",
+    "TITLE": "Create your first portfolio, and share your work with the world",
+    "INTRO": "Your atelier is ready. All it needs now is a first series of your art."
+  },
+  "STEP_2": {
+    "SUBJECT": "Start with a single series",
+    "TITLE": "A first portfolio can be small",
+    "INTRO": "You don't need your whole archive. Choose a handful of images you love, give them a title, and publish. You can refine it whenever you like."
+  },
+  "STEP_3": {
+    "SUBJECT": "A last note about your portfolio",
+    "TITLE": "A last note from us",
+    "INTRO": "Your space in A11STUDIO is still here, kept exactly as you left it, for whenever you are ready."
+  },
+  "BENEFITS_TITLE": "What A11STUDIO gives you",
+  "BENEFITS": [
+    "A page of your own, laid out so your art leads.",
+    "Series and collections published in minutes, with no code, hosting or upkeep.",
+    "A11STUDIO handles your search visibility for you, so you can focus on your art alone."
+  ],
+  "CTA_TEXT": "It takes a few minutes to begin.",
+  "CTA_BUTTON": "Create your first portfolio",
+  "NOT_NOW": "Not the right moment? That's fine. Your atelier will be here when you are.",
+  "LAST_NOTE": "This is our last email about your first portfolio. We won't write to you about it again."
+}

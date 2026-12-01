@@ -15,10 +15,9 @@ const CONSTRAINT = 'plans_unique_identifier_unique';
  * rows yet, so this is a no-op there and the seed writes the values.
  */
 const up = async () => {
-  await Schema.raw(`
-    ALTER TABLE ${PLANS}
-      ADD COLUMN IF NOT EXISTS unique_identifier VARCHAR(32) NULL;
-  `);
+  await Alter.table(PLANS)
+    .addColumnIfNotExists('unique_identifier', 'VARCHAR(32)', { nullable: true })
+    .run();
 
   await Schema.raw(`
     DO $$
@@ -43,7 +42,7 @@ const up = async () => {
 
 /** Dropping the column drops its unique constraint with it. */
 const down = async () => {
-  await Alter.table(PLANS).dropColumnIfExists('unique_identifier');
+  await Alter.table(PLANS).dropColumnIfExists('unique_identifier').run();
 };
 
 export { up, down };

@@ -78,16 +78,18 @@ const ThumbnailInput = () => {
         <div className="flex w-full flex-col gap-2 phone-lg:w-80">
           {/* Same footprint as the card beside it, so the dropzone reads as the thumbnail slot. */}
           <FileInput {...fileInputProps} className="aspect-[3/2]" />
-          <p className="text-xs text-text-muted">{t("thumbnailHint")}</p>
+          <p className="text-xs! text-text-muted">{t("thumbnailHint")}</p>
+          <p className="text-xs! text-text-muted">{t("thumbnailSizeHint")}</p>
           {inputErrors?.thumbnail && (
             <p className="text-sm text-error">{inputErrors.thumbnail}</p>
           )}
         </div>
       )}
-      {/* Mirrors PortfolioCard.Item so the artist sees exactly what the public grid will show. */}
-      <PortfolioCard className="relative w-full phone-lg:w-80">
-        {thumbnailSrc && (
-          // Once there is a thumbnail the dropzone collapses into a small icon on the image.
+      {/* Mirrors PortfolioCard.Item so the artist sees exactly what the public grid will show.
+          Only once there is a thumbnail: before that, the dropzone alone stands in for it. */}
+      {thumbnailSrc && (
+        <PortfolioCard className="relative w-full phone-lg:w-80">
+          {/* Once there is a thumbnail the dropzone collapses into a small icon on the image. */}
           <div className="absolute top-2 right-2 z-10 size-9">
             <FileInput
               {...fileInputProps}
@@ -97,26 +99,26 @@ const ThumbnailInput = () => {
               }
             />
           </div>
-        )}
-        <PortfolioCard.Image
-          src={thumbnailSrc}
-          alt={previewTitle}
-          sizes="(min-width: 640px) 320px, 100vw"
-        />
-        <PortfolioCard.Details>
-          <PortfolioCard.Title
-            className={cn(
-              "line-clamp-1",
-              !portfolioInput.title?.trim() && "text-text-muted",
-            )}
-          >
-            {previewTitle}
-          </PortfolioCard.Title>
-        </PortfolioCard.Details>
-        {thumbnailSrc && inputErrors?.thumbnail && (
-          <p className="text-sm text-error">{inputErrors.thumbnail}</p>
-        )}
-      </PortfolioCard>
+          <PortfolioCard.Image
+            src={thumbnailSrc}
+            alt={previewTitle}
+            sizes="(min-width: 640px) 320px, 100vw"
+          />
+          <PortfolioCard.Details>
+            <PortfolioCard.Title
+              className={cn(
+                "line-clamp-1",
+                !portfolioInput.title?.trim() && "text-text-muted",
+              )}
+            >
+              {previewTitle}
+            </PortfolioCard.Title>
+          </PortfolioCard.Details>
+          {inputErrors?.thumbnail && (
+            <p className="text-sm text-error">{inputErrors.thumbnail}</p>
+          )}
+        </PortfolioCard>
+      )}
     </div>
   );
 };

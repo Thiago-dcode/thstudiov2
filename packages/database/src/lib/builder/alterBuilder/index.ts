@@ -2,7 +2,26 @@ import BaseBuilder from '..';
 import { ColumnAttributesWithAfter, TableName ,ColumnAttributesWithForeignKey, ColumnDefinition} from '@repo/common-lib/types/database';
 import { getClientConfig } from '../../client';
 import { ColumnBuilder } from '../columnBuilder';
+import { AlterBuilderException, AlterBuilderNoActionsException } from './exceptions';
+
+/**
+ * Chainable `ALTER TABLE` builder. Action methods only queue SQL fragments; `run()` sends
+ * them as a single `ALTER TABLE <table> a1, a2, ...;` statement.
+ *
+ * ```ts
+ * await Alter.table('users')
+ *   .addColumnIfNotExists('deleted_at', 'TIMESTAMP', { nullable: true })
+ *   .dropColumnIfExists('legacy_flag')
+ *   .run();
+ * ```
+ *
+ * Nothing happens until `run()`: the builder is not thenable, so `await Alter.table(t).addColumn(...)`
+ * without `.run()` is a silent no-op. `columnExist()` is the exception, it queries immediately.
+ */
 class AlterBuilder extends BaseBuilder {
+  /** SQL fragments queued by the action methods, in call order */
+  private actions: string[] = [];
+
   public static table(tableName: TableName) {
     this.throwIfTableNotExists(tableName);
     return new AlterBuilder(tableName);
@@ -13,69 +32,127 @@ class AlterBuilder extends BaseBuilder {
   }
   /**
    * Add a column with a foreign key to the table
-   * @param column - The column to add the column to
-   * @param foreignTableName - The table to add the column to
-   * @param foreignColumnName - The column to add the column to
+   * @param column - The column to add
+   * @param foreignTableName - The referenced table
+   * @param foreignColumnName - The referenced column
    * @param options - The options for the column
    */
-  public async foreignKeyAdd(
+  public foreignKeyAdd(
     column: string,
     foreignTableName: TableName,
     foreignColumnName: string,
     options?: ColumnAttributesWithForeignKey,
   ) {
-    this.query = `ALTER TABLE ${this.tableName}
-ADD ${ColumnBuilder.foreignKey(column, foreignTableName, foreignColumnName, options)};`;
-    return await this.getDb().query(this.query);
+    return this.push(
+      `ADD COLUMN ${ColumnBuilder.foreignKey(column, foreignTableName, foreignColumnName, options)}`,
+    );
   }
 
-  public async dropForeignKey(constraintName: string) {
-    const clientType = getClientConfig();
-
-    if (clientType === 'mysql') {
-      this.query = `ALTER TABLE ${this.tableName} DROP FOREIGN KEY ${constraintName};`;
-    } else {
-      // PostgreSQL, SQL Server, etc.
-
-      this.query = `ALTER TABLE ${this.tableName} DROP CONSTRAINT ${constraintName};`;
-    }
-
-    return await this.getDb().query(this.query);
+  public dropForeignKey(constraintName: string) {
+    const name = ColumnBuilder.validateString(constraintName);
+    // PostgreSQL, SQL Server, etc. drop it as a plain constraint
+    return this.push(
+      getClientConfig() === 'mysql' ? `DROP FOREIGN KEY ${name}` : `DROP CONSTRAINT ${name}`,
+    );
   }
 
-  public async dropConstraint(constraintName: string) {
-    this.query = `ALTER TABLE ${this.tableName} DROP CONSTRAINT ${constraintName};`;
-    return await this.getDb().query(this.query);
+  public dropConstraint(constraintName: string) {
+    return this.push(`DROP CONSTRAINT ${ColumnBuilder.validateString(constraintName)}`);
   }
-  public async dropConstraintIfExists(constraintName: string) {
-    this.query = `ALTER TABLE ${this.tableName} DROP CONSTRAINT IF EXISTS ${constraintName};`;
-    return await this.getDb().query(this.query);
+  public dropConstraintIfExists(constraintName: string) {
+    return this.push(`DROP CONSTRAINT IF EXISTS ${ColumnBuilder.validateString(constraintName)}`);
   }
 
-  public async addColumn(columnName: string, columnDefinition: ColumnDefinition,options?: ColumnAttributesWithAfter) {
-    this.query = `ALTER TABLE ${this.tableName} ADD COLUMN ${columnName} ${columnDefinition}${options ? ' ' + ColumnBuilder.buildOptions(options) : ''};`;
-    return await this.getDb().query(this.query);
+  public addColumn(columnName: string, columnDefinition: ColumnDefinition,options?: ColumnAttributesWithAfter) {
+    return this.push(
+      `ADD COLUMN ${ColumnBuilder.validateString(columnName)} ${this.requireText(columnDefinition, 'Column definition')}${options ? ' ' + ColumnBuilder.buildOptions(options) : ''}`,
+    );
   }
-  public async addColumnIfNotExists(
+  public addColumnIfNotExists(
     columnName: string,
     columnDefinition: ColumnDefinition,
     options?: ColumnAttributesWithAfter,
   ) {
-    this.query = `ALTER TABLE ${this.tableName} ADD COLUMN IF NOT EXISTS ${columnName} ${columnDefinition}${options ? ' ' + ColumnBuilder.buildOptions(options) : ''};`;
-    return await this.getDb().query(this.query);
+    return this.push(
+      `ADD COLUMN IF NOT EXISTS ${ColumnBuilder.validateString(columnName)} ${this.requireText(columnDefinition, 'Column definition')}${options ? ' ' + ColumnBuilder.buildOptions(options) : ''}`,
+    );
   }
 
-  public async dropColumn(columnName: string) {
-    this.query = `ALTER TABLE ${this.tableName} DROP COLUMN ${columnName};`;
-    return await this.getDb().query(this.query);
+  public dropColumn(columnName: string) {
+    return this.push(`DROP COLUMN ${ColumnBuilder.validateString(columnName)}`);
   }
-  public async dropColumnIfExists(columnName: string) {
-    this.query = `ALTER TABLE ${this.tableName} DROP COLUMN IF EXISTS ${columnName};`;
-    return await this.getDb().query(this.query);
+  public dropColumnIfExists(columnName: string) {
+    return this.push(`DROP COLUMN IF EXISTS ${ColumnBuilder.validateString(columnName)}`);
+  }
+
+  /** Postgres only: `ALTER COLUMN c TYPE type[ USING expr]` */
+  public alterColumnType(columnName: string, type: ColumnDefinition, options?: { using?: string }) {
+    this.throwIfNotPostgres('alterColumnType');
+    const using = options?.using !== undefined ? ` USING ${this.requireText(options.using, 'USING expression')}` : '';
+    return this.push(
+      `ALTER COLUMN ${ColumnBuilder.validateString(columnName)} TYPE ${this.requireText(type, 'Column type')}${using}`,
+    );
+  }
+  /** Postgres only */
+  public setNotNull(columnName: string) {
+    this.throwIfNotPostgres('setNotNull');
+    return this.push(`ALTER COLUMN ${ColumnBuilder.validateString(columnName)} SET NOT NULL`);
+  }
+  /** Postgres only */
+  public dropNotNull(columnName: string) {
+    this.throwIfNotPostgres('dropNotNull');
+    return this.push(`ALTER COLUMN ${ColumnBuilder.validateString(columnName)} DROP NOT NULL`);
+  }
+
+  public addCheckConstraint(constraintName: string, expression: string) {
+    return this.push(
+      `ADD CONSTRAINT ${ColumnBuilder.validateString(constraintName)} CHECK (${this.requireText(expression, 'CHECK expression')})`,
+    );
+  }
+
+  /**
+   * The statement `run()` would send. No DB call, and the queue is kept.
+   * @throws {AlterBuilderNoActionsException} When no action was chained
+   */
+  public toSQL() {
+    if (this.actions.length === 0) {
+      throw new AlterBuilderNoActionsException(this.tableName);
+    }
+    return `ALTER TABLE ${this.tableName} ${this.actions.join(', ')};`;
+  }
+
+  /**
+   * Send every queued action as one ALTER TABLE. The queue is cleared before the query is
+   * awaited, so the builder is reusable whether the query resolves or rejects.
+   */
+  public async run() {
+    const sql = this.toSQL();
+    this.reset();
+    this.query = sql;
+    return await this.getDb().query(sql);
   }
 
   protected reset() {
+    this.actions = [];
     this.query = '';
+  }
+
+  private push(fragment: string) {
+    this.actions.push(fragment);
+    return this;
+  }
+
+  private requireText(value: unknown, label: string): string {
+    if (typeof value !== 'string' || !value.trim()) {
+      throw new AlterBuilderException(`${label} must be a non-empty string`);
+    }
+    return value;
+  }
+
+  private throwIfNotPostgres(action: string) {
+    if (getClientConfig() !== 'postgres') {
+      throw new AlterBuilderException(`${action} is only supported in Postgres`);
+    }
   }
 }
 
