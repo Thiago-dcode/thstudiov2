@@ -6,10 +6,10 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 /**
- * A long standfirst (portfolio / collection / media description) clamped to a few lines on
- * phones, where it pushed the gallery a full screen down, with a "Show more" toggle. The full
+ * A long standfirst (portfolio / collection / media description) clamped to a few lines, with
+ * a "Show more" toggle, so it never pushes the gallery a screen down. The full
  * text is always in the HTML (the clamp is CSS), so crawlers and screen readers get all of it.
- * From md up it is never clamped and the toggle is hidden. The toggle only renders when the
+ * The toggle only renders when the
  * clamped text actually overflows.
  *
  * `as="div"` wraps block content (a server-rendered `RichText` with paragraphs and lists); the
@@ -48,10 +48,7 @@ export function ExpandableStandfirst({
       <Tag
         ref={ref}
         id={id}
-        className={cn(
-          className,
-          !expanded && "line-clamp-5 md:line-clamp-none",
-        )}
+        className={cn(className, !expanded && "line-clamp-5")}
       >
         {children}
       </Tag>
@@ -61,7 +58,7 @@ export function ExpandableStandfirst({
           aria-expanded={expanded}
           aria-controls={id}
           onClick={() => setExpanded((v) => !v)}
-          className={cn(EDITORIAL_LINK_CLASS, "cursor-pointer md:hidden")}
+          className={cn(EDITORIAL_LINK_CLASS, "cursor-pointer")}
         >
           {expanded ? t("showLess") : t("showMore")}
         </button>

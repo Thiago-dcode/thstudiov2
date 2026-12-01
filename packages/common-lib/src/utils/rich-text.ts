@@ -64,6 +64,21 @@ export function toRichTextHtml(value: string | null | undefined, allowedTags: re
 }
 
 /**
+ * Dirty-check equality for rich-text fields: both sides go through {@link toRichTextHtml} (so an
+ * untouched legacy plain-text value is equal to its editor form) and self-closing void tags are
+ * normalised, because the stored sanitised value may hold `<br />` while the editor emits `<br>`.
+ */
+export function isSameRichText(
+  a: string | null | undefined,
+  b: string | null | undefined,
+  allowedTags: readonly string[],
+): boolean {
+  const normalize = (value: string | null | undefined) =>
+    toRichTextHtml(value, allowedTags).replace(/<(br|hr)\s*\/?>/gi, '<$1>');
+  return normalize(a) === normalize(b);
+}
+
+/**
  * HTML's block-level elements: their open/close tags separate words when flattened to text.
  *
  * Every tag body in this file is matched with `[^<>]*`, never `[^>]*`: with `[^>]*` each unclosed `<`
@@ -119,6 +134,21 @@ const decodeEntities = (text: string): string =>
  * Legacy plain text only has its whitespace collapsed (no entity decoding), so the function is
  * idempotent on plain text.
  */
+/**
+ * Visible characters and lines of stored (sanitized) rich-text HTML, counted the way the web
+ * editor's `TextLimit` counts them, so the API enforces exactly what the editor shows:
+ * - chars: the text with tags removed and entities decoded (block boundaries and line breaks add nothing);
+ * - lines: every paragraph, heading, list item and `<br>`, empty ones included.
+ */
+export function richTextStats(html: string | null | undefined): { chars: number; lines: number } {
+  if (!html) return { chars: 0, lines: 0 };
+  const text = html.replace(/<!--[\s\S]*?(-->|$)/g, '').replace(/<\/?[a-z!][^<>]*>/gi, '');
+  const blocks = html.match(/<(?:p|h[1-6]|br)\b[^<>]*>/gi)?.length ?? 0;
+  // Tiptap wraps list items in <p> (already counted); a bare <li> from another client counts itself.
+  const bareItems = html.match(/<li\b[^<>]*>(?!\s*<p\b)/gi)?.length ?? 0;
+  return { chars: decodeEntities(text).length, lines: blocks + bareItems };
+}
+
 export function htmlToText(value: string | null | undefined, allowedTags: readonly string[]): string {
   if (!value) return '';
   if (!isRichTextHtml(value, allowedTags)) return value.replace(/\s+/g, ' ').trim();

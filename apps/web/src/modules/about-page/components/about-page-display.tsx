@@ -1,5 +1,7 @@
+import { ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import type { AboutPage } from "@repo/common-lib/types/about-page";
 import { getTranslations } from "next-intl/server";
+import { RichText } from "@/lib/components/rich-text/rich-text";
 
 export const AboutPageDisplay = async ({
   aboutPage,
@@ -26,9 +28,11 @@ export const AboutPageDisplay = async ({
           {aboutPage.title && (
             <h2 className="text-2xl font-semibold">{aboutPage.title}</h2>
           )}
-          <p className="text-text-muted whitespace-pre-wrap leading-relaxed">
-            {aboutPage.description}
-          </p>
+          <RichText
+            html={aboutPage.description}
+            allowedTags={ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS}
+            className="text-text-muted leading-relaxed"
+          />
         </div>
       </div>
     </article>

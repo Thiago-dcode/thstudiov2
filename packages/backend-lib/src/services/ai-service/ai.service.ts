@@ -23,7 +23,7 @@ import { UserProfile } from '@repo/common-lib/types/user';
 import { mediaArtistNotesBlock } from './media-artist-notes';
 import { truncateSeoText } from '@repo/common-lib/utils/seo-text';
 import { htmlToText } from '@repo/common-lib/utils/rich-text';
-import { COLLECTION_DESCRIPTION_ALLOWED_TAGS, PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from '@repo/common-lib/constants/rich-text';
+import { COLLECTION_DESCRIPTION_ALLOWED_TAGS, PORTFOLIO_DESCRIPTION_ALLOWED_TAGS, SERVICE_DESCRIPTION_ALLOWED_TAGS } from '@repo/common-lib/constants/rich-text';
 import { contentModerationFormat, entityMetadataFormat, mediaMetadataFormat } from './ai-response-schemas';
 
 /**
@@ -535,7 +535,8 @@ ${categoryLines.join(', AND\n')}.
     const context = {
       artist,
       title: service.title,
-      description: service.description ?? null,
+      // Stored as rich-text HTML; the model gets the text only.
+      description: service.description ? htmlToText(service.description, SERVICE_DESCRIPTION_ALLOWED_TAGS) : null,
       price: service.show_price ? (service.price ?? null) : null,
       show_price: service.show_price,
       features: service.features.map((f) => f.title),

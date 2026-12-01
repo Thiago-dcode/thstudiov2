@@ -1,3 +1,5 @@
+import { DESCRIPTION_MAX_CHARS } from '@repo/common-lib/constants/validation';
+import { MaxRichText } from 'src/common/decorators/max-rich-text.decorator';
 import { IsNotEmpty, IsNumber, IsOptional, IsString, IsArray, ValidateNested, ArrayMaxSize } from 'class-validator';
 import { Type } from 'class-transformer';
 import { MAX_COLLECTION_ITEMS } from '@repo/common-lib/constants/limits';
@@ -30,6 +32,7 @@ export class UpdateCollectionRequest {
   @IsOptional()
   @IsString()
   @SanitizeRichText(COLLECTION_DESCRIPTION_ALLOWED_TAGS)
+  @MaxRichText(DESCRIPTION_MAX_CHARS)
   description?: string;
 
   @IsOptional()

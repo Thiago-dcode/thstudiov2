@@ -1,10 +1,12 @@
 "use client";
+
 import {
   ALLOWED_IMAGE_FILE_TYPES,
   MAX_DISCIPLINES_PORTFOLIO,
   MAX_IMAGE_UPLOAD_BYTES,
 } from "@repo/common-lib/constants/limits";
 import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
+import { DESCRIPTION_MAX_CHARS } from "@repo/common-lib/constants/validation";
 import { htmlToText } from "@repo/common-lib/utils/rich-text";
 import { FileInput } from "@repo/ui/components/custom/file-input";
 import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
@@ -194,6 +196,7 @@ const FirstStepInputs = () => {
             placeholder={t("descriptionPlaceholder")}
             error={inputErrors?.description}
             preset="simple"
+            maxChars={DESCRIPTION_MAX_CHARS}
             collapsibleToolbar
             // Same padding and type as Textarea, about six rows tall.
             contentClassName="min-h-36 px-3.5 py-3 text-base text-text outline-none sm:text-sm"

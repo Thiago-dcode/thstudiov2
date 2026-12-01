@@ -1,6 +1,8 @@
 "use client";
 
+import { SERVICE_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import type { FullService, Service } from "@repo/common-lib/types/service";
+import { htmlToText, isSameRichText } from "@repo/common-lib/utils/rich-text";
 import { toast } from "@repo/ui/sonner";
 import { useTranslations } from "next-intl";
 import {
@@ -176,7 +178,13 @@ export function CreateUpdateServiceProvider({
     const input = serviceInput.current;
 
     if (input.title !== currentService.title) return true;
-    if ((input.description ?? "") !== (currentService.description ?? "")) {
+    if (
+      !isSameRichText(
+        input.description,
+        currentService.description,
+        SERVICE_DESCRIPTION_ALLOWED_TAGS,
+      )
+    ) {
       return true;
     }
 
@@ -235,7 +243,7 @@ export function CreateUpdateServiceProvider({
     const input = serviceInput.current;
     const hasDraftContent =
       !!input.title.trim() ||
-      !!input.description.trim() ||
+      !!htmlToText(input.description, SERVICE_DESCRIPTION_ALLOWED_TAGS) ||
       !!input.price.trim() ||
       features.some((feature) => feature.trim()) ||
       terms.some((term) => term.trim()) ||

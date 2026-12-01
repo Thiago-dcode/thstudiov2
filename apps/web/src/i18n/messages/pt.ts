@@ -2059,6 +2059,7 @@ const messages = {
     },
   },
   fields: {
+    charCount: "{count} de {max} caracteres",
     title: "Título",
     name: "Nome",
     surname: "Sobrenome",

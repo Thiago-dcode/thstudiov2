@@ -1,3 +1,5 @@
+import { DESCRIPTION_MAX_CHARS } from '@repo/common-lib/constants/validation';
+import { MaxRichText } from 'src/common/decorators/max-rich-text.decorator';
 import { IsNotEmpty, IsOptional, IsString, IsArray, ValidateNested, ArrayMaxSize } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { MAX_CATEGORIES_PORTFOLIO } from '@repo/common-lib/constants/limits';
@@ -45,6 +47,7 @@ export class UpdatePortfolioRequest {
   @IsOptional()
   @IsString()
   @SanitizeRichText(PORTFOLIO_DESCRIPTION_ALLOWED_TAGS)
+  @MaxRichText(DESCRIPTION_MAX_CHARS)
   description?: string;
 
   @IsOptional()

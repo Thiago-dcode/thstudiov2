@@ -13,3 +13,9 @@ export const PORTFOLIO_DESCRIPTION_ALLOWED_TAGS = RICH_TEXT_DESCRIPTION_ALLOWED_
 
 /** Collection description allowlist (same tag set as every rich-text description). */
 export const COLLECTION_DESCRIPTION_ALLOWED_TAGS = RICH_TEXT_DESCRIPTION_ALLOWED_TAGS;
+
+/** Service description allowlist (same tag set as every rich-text description). */
+export const SERVICE_DESCRIPTION_ALLOWED_TAGS = RICH_TEXT_DESCRIPTION_ALLOWED_TAGS;
+
+/** About page description allowlist (same tag set as every rich-text description). */
+export const ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS = RICH_TEXT_DESCRIPTION_ALLOWED_TAGS;

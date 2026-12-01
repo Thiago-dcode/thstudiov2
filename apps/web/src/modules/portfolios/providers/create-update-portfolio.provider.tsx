@@ -24,7 +24,7 @@ import {
   countPortfolioItemSlot,
   countPortfolioItemSlots,
 } from "@repo/common-lib/utils/portfolio";
-import { toRichTextHtml } from "@repo/common-lib/utils/rich-text";
+import { isSameRichText } from "@repo/common-lib/utils/rich-text";
 import { toast } from "@repo/ui/sonner";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -448,11 +448,8 @@ export const PortfolioProvider = ({
     // Same normalisation the editor loads with, so a legacy plain-text
     // description that hasn't been touched doesn't count as a change.
     if (
-      toRichTextHtml(
+      !isSameRichText(
         portfolioInput.description,
-        PORTFOLIO_DESCRIPTION_ALLOWED_TAGS,
-      ) !==
-      toRichTextHtml(
         currentPortfolio.description,
         PORTFOLIO_DESCRIPTION_ALLOWED_TAGS,
       )

@@ -1,4 +1,9 @@
 "use client";
+
+import {
+  PROFESSION_MAX_LENGTH,
+  SHORT_BIOGRAPHY_MAX_LENGTH,
+} from "@repo/common-lib/constants/validation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import FormComponent from "@/lib/components/form-component";
@@ -71,6 +76,7 @@ export default function Step2() {
         type="text"
         id="profession"
         name="profession"
+        maxChars={PROFESSION_MAX_LENGTH}
         max={100}
         defaultValue={
           inputs?.profession || (user as any)?.profession || undefined
@@ -86,6 +92,7 @@ export default function Step2() {
         label={t("shortBio.label")}
         id="short_biography"
         name="short_biography"
+        maxChars={SHORT_BIOGRAPHY_MAX_LENGTH}
         defaultValue={
           inputs?.short_biography || (user as any)?.short_biography || undefined
         }

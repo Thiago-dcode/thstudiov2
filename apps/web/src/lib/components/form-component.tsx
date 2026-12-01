@@ -1,3 +1,4 @@
+import { DESCRIPTION_MAX_LINES } from "@repo/common-lib/constants/validation";
 import { toRichTextHtml } from "@repo/common-lib/utils/rich-text";
 import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
 import { Button, type ButtonProps } from "@repo/ui/components/shadcn/button";
@@ -14,15 +15,70 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { MenuBar } from "./rich-text-editor/menu-bar/menu-bar";
+import { countDocChars, TextLimit } from "./rich-text-editor/text-limit";
 import {
   type AppEditorPreset,
   type UseAppEditorOptions,
   useAppEditor,
 } from "./rich-text-editor/use-app-editor";
+
+/** Space-separated ids for aria-describedby, or undefined when none apply. */
+const joinIds = (...ids: (string | number | false | undefined)[]) =>
+  ids.filter(Boolean).join(" ") || undefined;
+
+/**
+ * Live character count for an Input/Textarea. Wraps the caller's `onChange`, and
+ * follows a controlled `value` when it is replaced from outside (reset, save).
+ */
+const useCharCount = <E extends HTMLInputElement | HTMLTextAreaElement>(
+  value: unknown,
+  defaultValue: unknown,
+  onChange?: React.ChangeEventHandler<E>,
+) => {
+  const [chars, setChars] = useState(
+    () => String(value ?? defaultValue ?? "").length,
+  );
+  useEffect(() => {
+    if (value !== undefined) setChars(String(value).length);
+  }, [value]);
+  const handleChange = (e: React.ChangeEvent<E>) => {
+    setChars(e.target.value.length);
+    onChange?.(e);
+  };
+  return { chars, handleChange };
+};
+
+/** "23/1000" under a field; turns red at the limit. Read with the field via aria-describedby. */
+const CharCount = ({
+  id,
+  count,
+  max,
+}: {
+  id: string;
+  count: number;
+  max: number;
+}) => {
+  const t = useTranslations("fields");
+  return (
+    <p
+      id={id}
+      className={cn(
+        "mt-1 text-right text-xs tabular-nums",
+        count >= max ? "text-red-500" : "text-text-muted",
+      )}
+    >
+      <span aria-hidden="true">
+        {count}/{max}
+      </span>
+      <span className="sr-only">{t("charCount", { count, max })}</span>
+    </p>
+  );
+};
 
 const Container = ({
   children,
@@ -123,6 +179,11 @@ const LabelInput = forwardRef<
     extraInfo?: string;
     containerClassName?: string;
     error?: string;
+    /**
+     * Shows a "23/100" counter and blocks typing past this many characters
+     * (the native `maxLength`, which also trims pastes).
+     */
+    maxChars?: number;
     /** Size/layout overrides only — do not pass border, bg, or focus color classes. */
   } & React.InputHTMLAttributes<HTMLInputElement>
 >(
@@ -135,13 +196,22 @@ const LabelInput = forwardRef<
       containerClassName,
       error,
       extraInfo,
+      maxChars,
       id,
+      onChange,
       ...inputProps
     },
     ref,
   ) => {
     const inputId = htmlFor || id;
     const errorId = useId();
+    const countId = useId();
+    const { chars, handleChange } = useCharCount(
+      inputProps.value,
+      inputProps.defaultValue,
+      onChange,
+    );
+    const describedBy = joinIds(error && errorId, maxChars && countId);
 
     return (
       <Field className={cn(containerClassName)}>
@@ -166,10 +236,15 @@ const LabelInput = forwardRef<
           ref={ref}
           id={inputId}
           aria-invalid={!!error}
-          aria-describedby={error ? errorId : undefined}
+          aria-describedby={describedBy}
           className={inputClassName}
+          onChange={handleChange}
+          maxLength={maxChars}
           {...inputProps}
         />
+        {maxChars !== undefined && (
+          <CharCount id={countId} count={chars} max={maxChars} />
+        )}
         {error && (
           <p id={errorId} className="text-xs text-red-500 mt-1">
             {error}
@@ -192,6 +267,11 @@ const LabelTextarea = forwardRef<
     containerClassName?: string;
     error?: string;
     extraInfo?: string;
+    /**
+     * Shows a "23/1000" counter and blocks typing past this many characters
+     * (the native `maxLength`, which also trims pastes).
+     */
+    maxChars?: number;
     /** Size/layout overrides only — do not pass border, bg, or focus color classes. */
   } & React.TextareaHTMLAttributes<HTMLTextAreaElement>
 >(
@@ -204,13 +284,22 @@ const LabelTextarea = forwardRef<
       containerClassName,
       error,
       extraInfo,
+      maxChars,
       id,
+      onChange,
       ...textareaProps
     },
     ref,
   ) => {
     const textareaId = htmlFor || id;
     const errorId = useId();
+    const countId = useId();
+    const { chars, handleChange } = useCharCount(
+      textareaProps.value,
+      textareaProps.defaultValue,
+      onChange,
+    );
+    const describedBy = joinIds(error && errorId, maxChars && countId);
 
     return (
       <Field
@@ -240,10 +329,15 @@ const LabelTextarea = forwardRef<
           ref={ref}
           id={textareaId}
           aria-invalid={!!error}
-          aria-describedby={error ? errorId : undefined}
+          aria-describedby={describedBy}
           className={textareaClassName}
+          onChange={handleChange}
+          maxLength={maxChars}
           {...textareaProps}
         />
+        {maxChars !== undefined && (
+          <CharCount id={countId} count={chars} max={maxChars} />
+        )}
         {error && (
           <p id={errorId} className="text-xs text-red-500 mt-1">
             {error}
@@ -290,9 +384,18 @@ const RichTextEditor = ({
   allowedTags,
   onChange,
   disabled = false,
+  maxChars,
+  maxLines = DESCRIPTION_MAX_LINES,
   children,
 }: {
   name: string;
+  /** Shows a "23/1000" counter and blocks edits past this many characters. */
+  maxChars?: number;
+  /**
+   * Blocks edits past this many lines (paragraphs, list items and line breaks,
+   * empty ones included), so a short text can't be stretched down the page.
+   */
+  maxLines?: number;
   /** Initial content (HTML or Tiptap JSON). Read once, on mount. */
   defaultValue?: UseAppEditorOptions["content"];
   placeholder?: string;
@@ -338,6 +441,22 @@ const RichTextEditor = ({
   const labelId = useId();
   const errorId = useId();
   const toolbarId = useId();
+  const countId = useId();
+  const [chars, setChars] = useState(0);
+  // Stable across renders so useEditor doesn't see new extensions every time.
+  const extensions = useMemo(
+    () => [
+      ...(editorOptions?.extensions ?? []),
+      TextLimit.configure({
+        maxChars: maxChars ?? Number.POSITIVE_INFINITY,
+        maxLines,
+      }),
+    ],
+    [editorOptions?.extensions, maxChars, maxLines],
+  );
+  const describedBy = [error && errorId, maxChars !== undefined && countId]
+    .filter(Boolean)
+    .join(" ");
   // A contenteditable can't be the target of <label htmlFor>, so wire the
   // label, error and required state onto it with ARIA instead. They go in the
   // editor options (not an effect) because useEditor re-applies its options
@@ -345,6 +464,7 @@ const RichTextEditor = ({
   // fallback; aria-labelledby takes precedence.
   const editor = useAppEditor({
     ...editorOptions,
+    extensions,
     preset,
     contentClassName,
     content: value !== undefined ? toEditorContent(value) : defaultValue,
@@ -354,7 +474,7 @@ const RichTextEditor = ({
       ...editorOptions?.attributes,
       "aria-labelledby": labelId,
       "aria-invalid": String(!!error),
-      ...(error && { "aria-describedby": errorId }),
+      ...(describedBy && { "aria-describedby": describedBy }),
       ...(required && { "aria-required": "true" }),
     },
   });
@@ -374,6 +494,8 @@ const RichTextEditor = ({
     const sync = () => {
       const html = editor.isEmpty ? "" : editor.getHTML();
       if (inputRef.current) inputRef.current.value = html;
+      // Same value → React skips the re-render, so this costs nothing per keystroke.
+      setChars(countDocChars(editor.state.doc));
       return html;
     };
     const handleUpdate = () => {
@@ -399,6 +521,7 @@ const RichTextEditor = ({
     if (inputRef.current) {
       inputRef.current.value = editor.isEmpty ? "" : editor.getHTML();
     }
+    setChars(countDocChars(editor.state.doc));
   }, [editor, value]);
 
   useEffect(() => {
@@ -448,7 +571,10 @@ const RichTextEditor = ({
             // Toolbar-height placeholder so the editor doesn't jump on mount.
             <div className="h-12 border-b border-border" />
           ))}
-        <EditorContent editor={editor} />
+        {/* Grows with the text up to a cap, then scrolls inside the field. */}
+        <div className="max-h-96 overflow-y-auto overscroll-contain">
+          <EditorContent editor={editor} />
+        </div>
         {children && collapsibleToolbar ? (
           <div className="flex items-center px-1.5 pb-1.5">
             <Button
@@ -470,6 +596,9 @@ const RichTextEditor = ({
         ) : null}
       </div>
 
+      {maxChars !== undefined && (
+        <CharCount id={countId} count={chars} max={maxChars} />
+      )}
       {error && (
         <p id={errorId} className="text-xs text-red-500 mt-1">
           {error}

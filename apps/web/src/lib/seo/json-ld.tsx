@@ -1,7 +1,9 @@
 import { PLATFORM_CURRENCY } from "@repo/common-lib/constants/limits";
 import {
+  ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS,
   COLLECTION_DESCRIPTION_ALLOWED_TAGS,
   PORTFOLIO_DESCRIPTION_ALLOWED_TAGS,
+  SERVICE_DESCRIPTION_ALLOWED_TAGS,
 } from "@repo/common-lib/constants/rich-text";
 import type { FullCollection } from "@repo/common-lib/types/collection";
 import type {
@@ -487,7 +489,11 @@ export function buildArtistAboutJsonLd(
       "@type": "ProfilePage",
       ...pageBase(locale, path),
       name: page.name,
-      description: text(page.description),
+      description: text(
+        page.description
+          ? htmlToText(page.description, ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS)
+          : page.description,
+      ),
       primaryImageOfPage: page.image
         ? { "@type": "ImageObject", contentUrl: page.image }
         : undefined,
@@ -751,7 +757,12 @@ export function buildServiceJsonLd(
       "@type": "Service",
       ...pageBase(locale, path),
       name: service.title,
-      description: text(service.description),
+      // Stored as rich-text HTML (or legacy plain text); JSON-LD wants plain text.
+      description: text(
+        service.description
+          ? htmlToText(service.description, SERVICE_DESCRIPTION_ALLOWED_TAGS)
+          : service.description,
+      ),
       image: service.thumbnail,
       serviceType: artist.discipline,
       provider: personRef(artist, locale),

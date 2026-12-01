@@ -9,6 +9,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { COLLECTION_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
+import { DESCRIPTION_MAX_CHARS } from "@repo/common-lib/constants/validation";
 import type { FullCollection } from "@repo/common-lib/types/collection";
 import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
 import { Checkbox } from "@repo/ui/components/shadcn/checkbox";
@@ -226,6 +227,7 @@ export const CreateOrUpdateCollection = ({
           {/* Reads as a plain textarea; "Aa" opens the formatting toolbar. */}
           <FormComponent.RichTextEditor
             name="description"
+            maxChars={DESCRIPTION_MAX_CHARS}
             label={t("form.descriptionLabel")}
             placeholder={t("form.descriptionPlaceholder")}
             error={inputErrors?.description}

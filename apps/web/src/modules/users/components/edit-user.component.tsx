@@ -4,6 +4,10 @@ import {
   MAX_CATEGORIES_USER,
   MAX_IMAGE_UPLOAD_BYTES,
 } from "@repo/common-lib/constants/limits";
+import {
+  PROFESSION_MAX_LENGTH,
+  SHORT_BIOGRAPHY_MAX_LENGTH,
+} from "@repo/common-lib/constants/validation";
 import type { CategoryBase } from "@repo/common-lib/types/category";
 import { Errors } from "@repo/ui/components/custom/errors";
 import { FileInput } from "@repo/ui/components/custom/file-input";
@@ -562,6 +566,7 @@ export const EditProfile = ({
         type="text"
         id="profession"
         name="profession"
+        maxChars={PROFESSION_MAX_LENGTH}
         defaultValue={user?.profession || undefined}
         placeholder={t("profile.profession.placeholder")}
         autoComplete="organization-title"
@@ -573,6 +578,7 @@ export const EditProfile = ({
         label={t("profile.shortBio.label")}
         id="short_biography"
         name="short_biography"
+        maxChars={SHORT_BIOGRAPHY_MAX_LENGTH}
         defaultValue={user?.short_biography || undefined}
         placeholder={t("profile.shortBio.placeholder")}
         rows={4}

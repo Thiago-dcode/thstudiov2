@@ -5,6 +5,8 @@ import {
   MAX_IMAGE_UPLOAD_BYTES,
   MAX_SERVICE_PRICE,
 } from "@repo/common-lib/constants/limits";
+import { SERVICE_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
+import { DESCRIPTION_MAX_CHARS } from "@repo/common-lib/constants/validation";
 import type { Portfolio } from "@repo/common-lib/types/portfolio";
 import type { FullService } from "@repo/common-lib/types/service";
 import { FileInput } from "@repo/ui/components/custom/file-input";
@@ -31,6 +33,7 @@ import { StickyFormFooter } from "@/app/[locale]/(atelier)/__components/sticky-f
 import { SubmitServiceButton } from "@/app/[locale]/(atelier)/__components/submit-service-button";
 import { DynamicListInput } from "@/lib/components/dynamic-list-input";
 import FormComponent from "@/lib/components/form-component";
+import { MenuBar } from "@/lib/components/rich-text-editor/menu-bar/menu-bar";
 import { SlugPreview } from "@/lib/components/slug-preview";
 import { useMainNav } from "@/lib/providers/main-nav.provider";
 import { useCreateUpdateService } from "@/modules/services/providers/create-update-service.provider";
@@ -152,20 +155,28 @@ export const CreateOrUpdateService = ({
               )}
             </div>
 
-            <FormComponent.LabelTextarea
-              onChange={(e) => {
-                serviceInput.current.description = e.target.value;
+            {/* Reads as a plain textarea; "Aa" opens the formatting toolbar. */}
+            <FormComponent.RichTextEditor
+              name="description"
+              maxChars={DESCRIPTION_MAX_CHARS}
+              label={t("descriptionLabel")}
+              placeholder={t("descriptionPlaceholder")}
+              error={inputErrors?.description}
+              preset="simple"
+              collapsibleToolbar
+              // Same padding and type as Textarea, about four rows tall.
+              contentClassName="min-h-24 px-3.5 py-3 text-base text-text outline-none sm:text-sm"
+              value={serviceInput.current.description ?? ""}
+              allowedTags={SERVICE_DESCRIPTION_ALLOWED_TAGS}
+              onChange={(html) => {
+                serviceInput.current.description = html;
                 notifyFormChange();
                 deleteInputErrorProperty("description");
               }}
-              defaultValue={serviceInput.current.description}
-              error={inputErrors?.description}
-              rows={4}
-              label={t("descriptionLabel")}
-              name="description"
-              id="description"
-              placeholder={t("descriptionPlaceholder")}
-            />
+              disabled={isPending}
+            >
+              <MenuBar.SimpleStarter />
+            </FormComponent.RichTextEditor>
             {portfolios.length > 0 && (
               <PortfolioSelect
                 portfolios={portfolios}
