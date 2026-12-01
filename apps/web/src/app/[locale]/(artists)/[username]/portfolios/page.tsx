@@ -95,7 +95,7 @@ export default async function Page({ params, searchParams }: Props) {
       />
 
       {portfolios.length > 0 ? (
-        <Web.List>
+        <Web.List columns="grid-cols-1 phone:grid-cols-2 tablet-lg:grid-cols-3 desktop:grid-cols-4 desktop-lg:grid-cols-5">
           {portfolios.map((portfolio) => (
             <Link
               className="block w-full min-w-0"

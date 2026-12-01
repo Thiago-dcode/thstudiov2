@@ -9,7 +9,7 @@ type PortfoliosGridProps = {
 
 export function PortfoliosGrid({ portfolios }: PortfoliosGridProps) {
   return (
-    <ul className="grid grid-cols-1 gap-3 phone:grid-cols-2 tablet:grid-cols-3 tablet:gap-4 tablet-lg:grid-cols-4 laptop:grid-cols-5 laptop:gap-5">
+    <ul className="grid grid-cols-1 gap-3 phone:grid-cols-2 tablet:gap-4 tablet-lg:grid-cols-3 laptop:gap-5 desktop:grid-cols-4">
       {portfolios.map((portfolio) => (
         <li
           key={portfolio.id}

@@ -1,4 +1,4 @@
-import { Body, Controller, Param, ParseIntPipe, Patch, Post, UseInterceptors, UploadedFile } from "@nestjs/common";
+import { Body, Controller, Delete, Param, ParseIntPipe, Patch, Post, UseInterceptors, UploadedFile } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { AboutPageService } from "./about-page.service";
 import { CreateAboutPageRequest } from "./requests/create-about-page.request";
@@ -25,6 +25,11 @@ export class AboutPageController {
                 request.photo = photo;
             }
             return await this.aboutPageService.update(id,request);
+        }
+
+        @Delete(':id')
+        public async delete(@Param('id', ParseIntPipe) id: number) {
+            return await this.aboutPageService.delete(id);
         }
 
         @Post()

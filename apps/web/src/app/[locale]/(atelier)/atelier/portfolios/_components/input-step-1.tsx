@@ -7,7 +7,7 @@ import {
 } from "@repo/common-lib/constants/limits";
 import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import { DESCRIPTION_MAX_CHARS } from "@repo/common-lib/constants/validation";
-import { htmlToText } from "@repo/common-lib/utils/rich-text";
+import { artistPortfolioPath } from "@repo/common-lib/utils/artist-path";
 import { FileInput } from "@repo/ui/components/custom/file-input";
 import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
 import { Checkbox } from "@repo/ui/components/shadcn/checkbox";
@@ -20,6 +20,7 @@ import { usePreviewUrls } from "@repo/ui/hooks/usePreviewUrls";
 import { cn } from "@repo/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import FormComponent from "@/lib/components/form-component";
+import { PermalinkInfo } from "@/lib/components/permalink-note";
 import { MenuBar } from "@/lib/components/rich-text-editor/menu-bar/menu-bar";
 import { SlugPreview } from "@/lib/components/slug-preview";
 import CategoryCombobox from "@/modules/categories/components/category-combobox";
@@ -60,38 +61,47 @@ const ThumbnailInput = () => {
 
   const thumbnailSrc = previewUrls[0] || currentPortfolio?.thumbnail;
   const previewTitle = portfolioInput.title?.trim() || t("titlePlaceholder");
-  const previewDescription = htmlToText(
-    portfolioInput.description,
-    PORTFOLIO_DESCRIPTION_ALLOWED_TAGS,
-  );
+
+  const fileInputProps = {
+    name: "thumbnail",
+    id: "thumbnail-input",
+    // The submit reads the file from the provider, not the native input, and the
+    // compact input remounts empty once a thumbnail exists, so only the empty slot is required.
+    required: !thumbnailSrc,
+    onChange: handleFileChange,
+    disabled: isPending,
+  };
 
   return (
-    <div className="flex items-start gap-3 tablet:gap-4">
-      <div className="flex min-w-0 max-w-48 flex-1 flex-col gap-2">
-        {/* Same footprint as the card beside it, so the dropzone reads as the thumbnail slot. */}
-        <FileInput
-          name="thumbnail"
-          id="thumbnail-input"
-          className="aspect-[1240/1667]"
-          required={!currentPortfolio?.thumbnail}
-          onChange={(e) => {
-            handleFileChange(e);
-          }}
-          disabled={isPending}
-        />
-        {!thumbnailSrc && (
+    <div className="flex flex-col gap-4 phone-lg:flex-row phone-lg:items-start">
+      {!thumbnailSrc && (
+        <div className="flex w-full flex-col gap-2 phone-lg:w-80">
+          {/* Same footprint as the card beside it, so the dropzone reads as the thumbnail slot. */}
+          <FileInput {...fileInputProps} className="aspect-[3/2]" />
           <p className="text-xs text-text-muted">{t("thumbnailHint")}</p>
-        )}
-        {inputErrors?.thumbnail && (
-          <p className="text-sm text-error">{inputErrors.thumbnail}</p>
-        )}
-      </div>
+          {inputErrors?.thumbnail && (
+            <p className="text-sm text-error">{inputErrors.thumbnail}</p>
+          )}
+        </div>
+      )}
       {/* Mirrors PortfolioCard.Item so the artist sees exactly what the public grid will show. */}
-      <PortfolioCard className="min-w-0 max-w-48 flex-1">
+      <PortfolioCard className="relative w-full phone-lg:w-80">
+        {thumbnailSrc && (
+          // Once there is a thumbnail the dropzone collapses into a small icon on the image.
+          <div className="absolute top-2 right-2 z-10 size-9">
+            <FileInput
+              {...fileInputProps}
+              className="size-9 min-h-0 gap-0 border border-solid border-fg-2 bg-bg/80 p-0 backdrop-blur-sm hover:bg-bg [&_svg]:size-4 [&_svg]:text-text"
+              labelContent={
+                <span className="sr-only">{t("changeThumbnail")}</span>
+              }
+            />
+          </div>
+        )}
         <PortfolioCard.Image
           src={thumbnailSrc}
           alt={previewTitle}
-          sizes="192px"
+          sizes="(min-width: 640px) 320px, 100vw"
         />
         <PortfolioCard.Details>
           <PortfolioCard.Title
@@ -102,12 +112,10 @@ const ThumbnailInput = () => {
           >
             {previewTitle}
           </PortfolioCard.Title>
-          {previewDescription ? (
-            <PortfolioCard.Description>
-              {previewDescription}
-            </PortfolioCard.Description>
-          ) : null}
         </PortfolioCard.Details>
+        {thumbnailSrc && inputErrors?.thumbnail && (
+          <p className="text-sm text-error">{inputErrors.thumbnail}</p>
+        )}
       </PortfolioCard>
     </div>
   );
@@ -135,11 +143,11 @@ const FirstStepInputs = () => {
   };
 
   return (
-    // Capped at the thumbnail slots (25rem) + gap + a 3xl text column, so wide screens don't stretch it.
-    <div className="flex w-full max-w-[74.5rem] flex-col gap-6">
-      <div className="flex flex-col gap-6 tablet:flex-row">
-        {/* Fits the two 12rem thumbnail slots plus their gap. */}
-        <div className="flex shrink-0 flex-col tablet:w-[25rem]">
+    // Capped so very wide screens don't stretch the fields.
+    <div className="flex w-full max-w-[96rem] flex-col gap-6">
+      {/* One column on every screen: thumbnail, then title, then description. */}
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col">
           <FileInputProvider
             allowedMimeTypes={ALLOWED_IMAGE_FILE_TYPES}
             maxFileSizeBytes={MAX_IMAGE_UPLOAD_BYTES}
@@ -162,7 +170,21 @@ const FirstStepInputs = () => {
               id="title"
               type="text"
               placeholder={t("titlePlaceholder")}
-              extraInfo={t("titleInfo")}
+              extraInfo={
+                currentPortfolio?.slug ? (
+                  <PermalinkInfo
+                    info={t("titleInfo")}
+                    label={t("permalinkLabel")}
+                    href={artistPortfolioPath(
+                      user.username,
+                      currentPortfolio.slug,
+                    )}
+                    note={t("permalinkFrozenNote")}
+                  />
+                ) : (
+                  t("titleInfo")
+                )
+              }
               disabled={isPending}
             />
             {/* The title decides the permanent public address, so say so before they commit. */}
@@ -177,15 +199,6 @@ const FirstStepInputs = () => {
                   {t("titleAddressHint")}
                 </p>
               </>
-            )}
-            {currentPortfolio?.slug && (
-              <p className="text-xs text-text-muted">
-                {t("permalinkLabel")}{" "}
-                <span className="font-mono">
-                  /{user.username}/portfolios/{currentPortfolio.slug}
-                </span>{" "}
-                — {t("permalinkFrozenNote")}
-              </p>
             )}
           </div>
 
@@ -214,7 +227,8 @@ const FirstStepInputs = () => {
       </div>
 
       <div className="flex flex-col gap-4">
-        <div className="space-y-2">
+        {/* A search box with up to three picks doesn't need the full form width. */}
+        <div className="w-full max-w-xl space-y-2">
           <div className="flex items-center gap-2">
             <Label className="text-sm font-medium">
               {t("categoriesLabel")}

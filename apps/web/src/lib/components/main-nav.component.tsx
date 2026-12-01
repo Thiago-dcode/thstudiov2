@@ -47,19 +47,25 @@ const routes: Route[] = [
     icon: <Box size={20} />,
   },
   {
-    nameKey: "collections",
-    url: "collections",
-    icon: <Library size={20} />,
-  },
-  {
     nameKey: "portfolios",
     url: "portfolios",
     icon: <LayoutDashboard size={20} />,
   },
   {
+    nameKey: "collections",
+    url: "collections",
+    icon: <Library size={20} />,
+  },
+
+  {
     nameKey: "services",
     url: "services",
     icon: <Briefcase size={20} />,
+  },
+  {
+    nameKey: "about",
+    url: "about",
+    icon: <BookUser size={20} />,
   },
   {
     nameKey: "misc",
@@ -76,11 +82,6 @@ const routes: Route[] = [
         icon: <Bell size={18} />,
       },
     ],
-  },
-  {
-    nameKey: "about",
-    url: "about",
-    icon: <BookUser size={20} />,
   },
   {
     nameKey: "settings",

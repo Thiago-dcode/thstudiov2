@@ -22,7 +22,7 @@ const STEP_HREFS: Record<ProfileStatusFlag, string> = {
   has_categories: "/atelier/home?tab=categories",
   has_media: "/atelier/media?open=1",
   has_portfolio: "/atelier/portfolios/create",
-  has_about_page: "/atelier/about?open=1",
+  has_about_page: "/atelier/about",
 };
 
 const STEP_LABEL_KEYS: Record<

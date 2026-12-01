@@ -1,12 +1,11 @@
-import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import type { Portfolio } from "@repo/common-lib/types/portfolio";
-import { htmlToText } from "@repo/common-lib/utils/rich-text";
 import { cn } from "@repo/ui/lib/utils";
 import NextImage from "next/image";
 import type { ReactNode } from "react";
 import { CardDescription, CardTitle } from "@/lib/components/card-text";
 
-const DEFAULT_SIZES = "(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw";
+const DEFAULT_SIZES =
+  "(min-width: 1536px) 25vw, (min-width: 1024px) 33vw, (min-width: 480px) 50vw, 100vw";
 
 type RootProps = {
   children: ReactNode;
@@ -48,7 +47,7 @@ function Image({
         className,
       )}
     >
-      <div className="relative aspect-[1240/1667] w-full overflow-hidden">
+      <div className="relative aspect-[3/2] w-full overflow-hidden">
         {hasThumbnail ? (
           <NextImage
             src={src!}
@@ -159,11 +158,6 @@ function Item({
   blockedLabel,
 }: PortfolioCardItemProps) {
   const { title, thumbnail } = portfolio;
-  // Stored as rich-text HTML (or legacy plain text); cards show plain text.
-  const description = htmlToText(
-    portfolio.description,
-    PORTFOLIO_DESCRIPTION_ALLOWED_TAGS,
-  );
   const isBlocked = Boolean(portfolio.blocked_at && isAtelier);
 
   return (
@@ -177,7 +171,6 @@ function Item({
       />
       <Details>
         <CardTitle className="line-clamp-1">{title}</CardTitle>
-        {description ? <CardDescription>{description}</CardDescription> : null}
       </Details>
     </Root>
   );
