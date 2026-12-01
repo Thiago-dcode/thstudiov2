@@ -68,6 +68,9 @@ export type AnalyticsEvents = {
   first_portfolio_published: Milestone<
     MilestoneParams["first_portfolio_published"]
   >;
+  first_collection_created: Milestone<
+    MilestoneParams["first_collection_created"]
+  >;
   portfolio_link_copied: {
     surface: "share_kit" | "artist_page" | "gallery";
     method: ShareMethod;

@@ -22,6 +22,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { requestMilestoneClaim } from "@/lib/analytics/milestones";
 import { toastErrorThrottled } from "@/lib/utils/throttled-toast";
 import type { UserAuth } from "@/modules/auth/auth.types";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
@@ -144,6 +145,7 @@ export const CollectionProvider = ({
           toast.error(error);
         }
       } else if (result.data) {
+        requestMilestoneClaim();
         clear();
         toast.success(
           currentCollection ? t("toastUpdated") : t("toastCreated"),
