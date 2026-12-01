@@ -1,0 +1,28 @@
+{
+  "HI": "Olá",
+  "STEP_1": {
+    "SUBJECT": "Crie seu primeiro portfólio na A11STUDIO",
+    "TITLE": "Crie seu primeiro portfólio e compartilhe seu trabalho com o mundo",
+    "INTRO": "Seu atelier está pronto. Só falta uma primeira série da sua arte."
+  },
+  "STEP_2": {
+    "SUBJECT": "Comece com uma única série",
+    "TITLE": "Um primeiro portfólio pode ser pequeno",
+    "INTRO": "Você não precisa do seu arquivo inteiro. Escolha algumas imagens de que você gosta, dê um título a elas e publique. Você pode aprimorá-lo quando quiser."
+  },
+  "STEP_3": {
+    "SUBJECT": "Uma última nota sobre o seu portfólio",
+    "TITLE": "Uma última nota",
+    "INTRO": "Seu espaço na A11STUDIO continua aqui, do jeito que você deixou, para quando você quiser começar."
+  },
+  "BENEFITS_TITLE": "O que a A11STUDIO oferece",
+  "BENEFITS": [
+    "Uma página só sua, pensada para que sua arte seja a protagonista.",
+    "Séries e coleções publicadas em minutos, sem código, hospedagem nem manutenção.",
+    "A A11STUDIO automatiza o posicionamento web por você, para que você se concentre só na sua arte."
+  ],
+  "CTA_TEXT": "Começar leva só alguns minutos.",
+  "CTA_BUTTON": "Crie seu primeiro portfólio",
+  "NOT_NOW": "Não é o momento? Tudo bem. Seu atelier vai estar aqui quando você quiser.",
+  "LAST_NOTE": "Este é o nosso último e-mail sobre o seu primeiro portfólio. Não voltaremos a escrever sobre isso."
+}

@@ -3,7 +3,7 @@ name: api-migration
 description: >-
   Create or alter TH Studio database tables/columns through dbcli. Use when adding
   a migration, creating a table, altering a column, or when the user mentions
-  dbcli, packages/database migrations, or Schema.table.
+  dbcli, packages/database migrations, Schema.table, or Alter.table.
 ---
 
 # API Recipe: Migration
@@ -29,6 +29,41 @@ Pattern: `packages/database/src/migrations/2026-05-29-19-25-26-383-create-wait-l
 - Safe `down` with `dropIfExists()`.
 
 A new table almost always needs the **schema/types** recipe next (DB contract). Stop after that unless the user also asked for a repository or HTTP layer.
+
+## Altering an existing table: `Alter`
+
+Use the chainable `Alter` builder (`import { Alter } from '../lib/facades'`) for column and constraint changes. Do **not** write `ALTER TABLE` by hand with `Schema.raw`. Actions only queue SQL. **`.run()` is required**: it sends everything as one `ALTER TABLE t a1, a2, ...;` statement, which Postgres applies atomically.
+
+```ts
+const up = async () => {
+  await Alter.table(TABLES_ENUM.USERS)
+    .addColumnIfNotExists('invited_at', 'TIMESTAMP', { default: 'LOCALTIMESTAMP' })
+    .addColumnIfNotExists('invite_count', 'SMALLINT', { default: 0 })
+    .run();
+};
+
+const down = async () => {
+  await Alter.table(TABLES_ENUM.USERS)
+    .dropColumnIfExists('invite_count')
+    .dropColumnIfExists('invited_at')
+    .run();
+};
+```
+
+Pattern: `packages/database/src/migrations/2026-12-01-14-14-32-675-add-complete-account-invitation-to-users.ts`
+
+- **Actions:**
+  - columns: `addColumn` / `addColumnIfNotExists` (type + `ColumnBuilder` options: `default`, `nullable`, `after`), `dropColumn` / `dropColumnIfExists`, `alterColumnType(col, type, { using? })`, `setNotNull` / `dropNotNull`
+  - constraints: `foreignKeyAdd`, `dropForeignKey`, `dropConstraint` / `dropConstraintIfExists`, `addCheckConstraint(name, expr)`
+- `alterColumnType`, `setNotNull` and `dropNotNull` are Postgres-only and throw on MySQL.
+- **Forgetting `.run()` is a silent no-op.** The builder is intentionally not thenable, so `await Alter.table(t).addColumn(...)` runs nothing. `alter-run-guard.test.ts` fails the suite on an unterminated chain.
+- `run()` with no actions throws `AlterBuilderNoActionsException`. The queue is cleared when `run()` starts, even if it fails, so never reuse a builder to retry.
+- Use `toSQL()` to inspect the statement without running it (tests, debugging).
+- `columnExist(col)` is not an action. It queries immediately, for conditional steps.
+- **Order:** Postgres runs the parts of one ALTER in its own fixed order, not text order. Only chain actions that don't depend on each other. When data must change in between (add column → backfill `UPDATE` → `SET NOT NULL`), use two `run()` calls around a raw `UPDATE`.
+- **Keep raw `Schema.raw` for anything else:** `UPDATE`/`DELETE` backfills, `CREATE/DROP INDEX`, `CREATE TYPE`, `DO` blocks (e.g. Postgres has no `ADD CONSTRAINT IF NOT EXISTS`).
+- **SQL functions as defaults:** a function used as a default must be listed in `SQL_FUNCTIONS` (`packages/common-lib/src/constants/database.ts`), or it gets quoted as a string literal.
+- **Tests:** add the new migration's exact `up()`/`down()` SQL to `packages/database/src/lib/__tests__/migrations.alter-sql.test.ts`.
 
 ## After implementing
 

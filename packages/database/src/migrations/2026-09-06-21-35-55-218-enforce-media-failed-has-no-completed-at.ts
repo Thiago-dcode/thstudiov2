@@ -1,5 +1,5 @@
 import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
-import { Schema } from '../lib/facades';
+import { Alter, Schema } from '../lib/facades';
 
 const MEDIA = TABLES_ENUM.MEDIA;
 const CONSTRAINT = 'media_failed_has_no_completed_at';
@@ -23,11 +23,9 @@ const up = async () => {
     WHERE status = 'FAILED' AND completed_at IS NOT NULL;
   `);
 
-  await Schema.raw(`
-    ALTER TABLE ${MEDIA}
-      ADD CONSTRAINT ${CONSTRAINT}
-      CHECK (status <> 'FAILED' OR completed_at IS NULL);
-  `);
+  await Alter.table(MEDIA)
+    .addCheckConstraint(CONSTRAINT, `status <> 'FAILED' OR completed_at IS NULL`)
+    .run();
 };
 
 /**
@@ -35,10 +33,7 @@ const up = async () => {
  * the attempt that produced them is long gone, so there is nothing to restore them from.
  */
 const down = async () => {
-  await Schema.raw(`
-    ALTER TABLE ${MEDIA}
-      DROP CONSTRAINT IF EXISTS ${CONSTRAINT};
-  `);
+  await Alter.table(MEDIA).dropConstraintIfExists(CONSTRAINT).run();
 };
 
 export { up, down };

@@ -13,6 +13,7 @@ export const DEFAULT_DATABASE_SETTINGS: DatabaseSettings = {
 export const SQL_FUNCTIONS = [
   'NOW()',
   'CURRENT_TIMESTAMP',
+  'LOCALTIMESTAMP',
   'CURRENT_DATE',
   'CURRENT_TIME',
   'CURRENT_USER',

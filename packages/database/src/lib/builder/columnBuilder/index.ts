@@ -19,7 +19,7 @@ export const DEFAULT_COLUMN_OPTIONS: ColumnAttributes = {
   primaryKey: false,
 };
 export class ColumnBuilder {
-  protected static validateString(columnName: any): string {
+  public static validateString(columnName: any): string {
     if (typeof columnName !== 'string') {
       throw new Error(`Column name must be a string, got ${typeof columnName}`);
     }

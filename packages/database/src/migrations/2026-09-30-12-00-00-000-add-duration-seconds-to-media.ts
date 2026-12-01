@@ -9,11 +9,11 @@ import { Alter } from '../lib/facades';
 const up = async () => {
   await Alter.table(TABLES_ENUM.MEDIA).addColumnIfNotExists('duration_seconds', 'INTEGER', {
     nullable: true,
-  });
+  }).run();
 };
 
 const down = async () => {
-  await Alter.table(TABLES_ENUM.MEDIA).dropColumnIfExists('duration_seconds');
+  await Alter.table(TABLES_ENUM.MEDIA).dropColumnIfExists('duration_seconds').run();
 };
 
 export { up, down };

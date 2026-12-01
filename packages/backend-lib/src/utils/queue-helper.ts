@@ -3,6 +3,7 @@ import {
     AI_MEDIA_QUEUE,
     AI_QUEUE,
     BACKUP_QUEUE,
+    COMPLETE_ACCOUNT_INVITATION_QUEUE,
     EDGE_CACHE_QUEUE,
     EMAIL_PREFERENCES_QUEUE,
     JOB_PURGE_ARTIST_EDGE_CACHE,
@@ -11,6 +12,7 @@ import {
     JOB_DATABASE_BACKUP,
     JOB_DELETE_USER_ACCOUNT,
     JOB_SEND_ACCOUNT_DELETION_WARNING,
+    JOB_SEND_COMPLETE_ACCOUNT_INVITATION,
     JOB_CREATE_OR_UPDATE_LOCATION,
     JOB_CREATE_OR_UPDATE_USER_NOTIFICATION,
     JOB_CREATE_STORAGE_REQUEST,
@@ -64,7 +66,7 @@ import { CreateOrUpdateEmailPreferencePayload } from '@repo/common-lib/types/ema
 import { CreateUserNotificationInput } from '@repo/common-lib/types/user-notification';
 import { UpdateProfileStatusJobInput } from '@repo/common-lib/types/profile-status';
 import { MailJob } from '@repo/common-lib/types/mail';
-import { AccountDeletionJobInput } from '@repo/common-lib/types/user';
+import { AccountDeletionJobInput, CompleteAccountInvitationJobInput } from '@repo/common-lib/types/user';
 import { PurgeArtistEdgeCacheJobInput, PurgeHomepageEdgeCacheJobInput } from '@repo/common-lib/types/edge-cache';
 import { EDGE_PURGE_DEBOUNCE_MS } from '@repo/common-lib/constants/edge-cache';
 import {
@@ -125,6 +127,27 @@ export class QueueHelper {
             dto,
             {
                 jobId: `account-deletion-warning-${dto.user_id}`,
+                priority: 10,
+                removeOnComplete: true,
+                removeOnFail: true,
+                attempts: 3,
+                backoff: { type: 'exponential', delay: 1000 },
+            },
+            log,
+        );
+    }
+
+    /**
+     * One "create your first portfolio" invitation email. Deterministic per user and step; the
+     * processor's conditional claim on `complete_account_invitation_count` is what keeps a later
+     * re-enqueue (or an overlapping run) from sending it twice.
+     */
+    static async createCompleteAccountInvitationJob(dto: CompleteAccountInvitationJobInput, log: LogTraceCarrier = {}) {
+        await enqueueJob(QueueHelper.createQueue(COMPLETE_ACCOUNT_INVITATION_QUEUE),
+            JOB_SEND_COMPLETE_ACCOUNT_INVITATION,
+            dto,
+            {
+                jobId: `complete-account-invitation-${dto.user_id}-${dto.step}`,
                 priority: 10,
                 removeOnComplete: true,
                 removeOnFail: true,

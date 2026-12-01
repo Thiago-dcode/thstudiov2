@@ -16,10 +16,11 @@ import { MailService } from '@repo/backend-lib/services/mail-service';
 import { ViewService } from '@repo/backend-lib/services/view-service';
 import { DEFAULT_LANGUAGE } from '@repo/common-lib/constants/language';
 import { buildRedirectToUrl } from '@repo/common-lib/constants/redirect-to';
-import { CompactUser, User } from '@repo/common-lib/types/user';
+import { CompactUser, CompleteAccountInvitationStep, User } from '@repo/common-lib/types/user';
 import { I18nService } from 'nestjs-i18n';
-import { AdminGuard } from 'src/common/guards/admin.guard';
 import { ProdGuard } from 'src/common/guards/prod.guard';
+import { LocalOnlyGuard } from 'src/common/guards/local-only.guard';
+import { Public } from 'src/common/decorators/public.decorator';
 import { viewPath } from 'src/common/utils';
 import { PasswordRecoveryMail } from 'src/v1/modules/auth/mails/password-recovery-mail';
 import { TwoFAMail, TwoFAMailUser } from 'src/v1/modules/auth/mails/twofa-mail';
@@ -35,6 +36,13 @@ import { WaitListValidatedMail } from 'src/v1/modules/wait-list/mails/wait-list-
 import { WaitListFollowUpMail } from 'src/v1/modules/wait-list/mails/wait-list-follow-up.mail';
 import { SubscriptionChangedMail } from 'src/v1/modules/plan-subscriptions/mails/subscription-changed.mail';
 import { UserAiCreditsEndedMail } from 'src/v1/modules/user-extra-data/mails/user-metrics-ended';
+import {
+  COMPLETE_ACCOUNT_INVITATION_BENEFIT_COUNT,
+  CompleteAccountInvitationMail,
+  completeAccountInvitationCtaUrl,
+} from 'src/v1/modules/complete-account-invitation/mails/complete-account-invitation.mail';
+import { CompleteAccountInvitationTask } from 'src/v1/modules/complete-account-invitation/complete-account-invitation.task';
+import { COMPLETE_ACCOUNT_INVITATION_STEP_DAYS } from '@repo/common-lib/constants/limits';
 import {
   createMockNewContactInput,
   createMockPasswordRecoveryAttempt,
@@ -56,6 +64,7 @@ type PreviewLanguage = EnumType<'LANGUAGE_CODE'>;
  * - new-contact, notify-new-user, password-recovery, twofa
  * - wait-list-welcome, wait-list-invite, wait-list-reminder, wait-list-validated, wait-list-follow-up
  * - subscription-changed, user-ai-credits-ended, user-account-banned
+ * - complete-account-invitation (step=1|2|3, default 1)
  *
  * Request-scoped: `previewUser`/`lang` are resolved once per request in
  * `previewEmail()` and read by every handler, instead of being threaded
@@ -65,8 +74,13 @@ type PreviewLanguage = EnumType<'LANGUAGE_CODE'>;
 // on dev.a11studio.com. AdminGuard additionally requires an authenticated ADMIN, so
 // the email preview can no longer be used anonymously to read arbitrary users' data
 // or to send mail to them via `?send=1`.
+//
+// Now: `@Public()` so it opens in a browser on localhost without a Bearer token, but LocalOnlyGuard
+// rejects anything that isn't a direct loopback request (no proxy headers), and the whole module is
+// only loaded when not in production.
+@Public()
 @Controller({ path: 'test', scope: Scope.REQUEST })
-@UseGuards(ProdGuard, AdminGuard)
+@UseGuards(ProdGuard, LocalOnlyGuard)
 export class TestController {
   private previewUser!: User;
   private lang!: PreviewLanguage;
@@ -85,6 +99,8 @@ export class TestController {
     private readonly subscriptionChangedMail: SubscriptionChangedMail,
     private readonly userAiCreditsEndedMail: UserAiCreditsEndedMail,
     private readonly userAccountBannedMail: UserAccountBannedMail,
+    private readonly completeAccountInvitationMail: CompleteAccountInvitationMail,
+    private readonly completeAccountInvitationTask: CompleteAccountInvitationTask,
     private readonly userRepository: UserRepository,
     private readonly viewService: ViewService,
     private readonly i18nService: I18nService,
@@ -97,9 +113,34 @@ export class TestController {
   }
 
   /**
+   * Force a run of the "create your first portfolio" invitation cron now (bypasses the daily lock).
+   * Optional `userId`: first rewind that user's drip clock so their next step is due. The real
+   * eligibility rules still apply (no portfolio/collection, validated email, ARTIST, not opted out).
+   * Each call sends at most one step per user; call again to get the next one (max 3).
+   *
+   * GET /test/cron/complete-account-invitation
+   * GET /test/cron/complete-account-invitation?userId=42
+   */
+  @Get('cron/complete-account-invitation')
+  async forceCompleteAccountInvitation(@Query('userId') userId?: string) {
+    let rewound: boolean | undefined;
+    if (userId !== undefined) {
+      const id = Number(userId);
+      if (!Number.isInteger(id) || id <= 0) {
+        throw new BadRequestException('userId must be a positive integer');
+      }
+      const maxStepDay = COMPLETE_ACCOUNT_INVITATION_STEP_DAYS[COMPLETE_ACCOUNT_INVITATION_STEP_DAYS.length - 1];
+      rewound = await this.userRepository.rewindCompleteAccountInvitationForTest(id, maxStepDay);
+    }
+    const queued = await this.completeAccountInvitationTask.runNowForTest();
+    return { rewound, queued };
+  }
+
+  /**
    * Preview an email in the browser.
    * Optional query: lang=EN|ES (default: the previewed user's own language), send=1 to send + render (default: preview only).
-   * Variant query params: final=1 (wait-list-reminder), upgrade=1 (subscription-changed).
+   * Variant query params: final=1 (wait-list-reminder), upgrade=1 (subscription-changed),
+   * step=1|2|3 (complete-account-invitation, default 1).
    *
    * GET /test/view/email/:type/:userId?lang=es
    * GET /test/view/email/:type/:userId?lang=EN&send=1
@@ -114,6 +155,7 @@ export class TestController {
     @Query('send') send?: string,
     @Query('final') final?: string,
     @Query('upgrade') upgrade?: string,
+    @Query('step') step?: string,
   ) {
     const shouldSend = this.parseSendFlag(send);
     this.previewUser = await this.userRepository.findById(userId);
@@ -144,6 +186,8 @@ export class TestController {
         return this.handleUserAiCreditsEnded(shouldSend);
       case 'user-account-banned':
         return this.handleUserAccountBanned(shouldSend);
+      case 'complete-account-invitation':
+        return this.handleCompleteAccountInvitation(shouldSend, this.parseInvitationStep(step));
       default:
         throw new NotFoundException(`Unknown email type: ${type}`);
     }
@@ -197,6 +241,16 @@ export class TestController {
       return true;
     }
     throw new BadRequestException(`${name} must be 1 when provided`);
+  }
+
+  private parseInvitationStep(value?: string): CompleteAccountInvitationStep {
+    if (value === undefined) {
+      return 1;
+    }
+    if (value === '1' || value === '2' || value === '3') {
+      return Number(value) as CompleteAccountInvitationStep;
+    }
+    throw new BadRequestException('step must be 1, 2 or 3');
   }
 
   private appUrl(): string {
@@ -434,6 +488,36 @@ export class TestController {
       translatePath: 'account-banned',
       t,
       supportEmail: mailingContactEmail,
+      unsuscribeUrl: '',
+    });
+  }
+
+  private async handleCompleteAccountInvitation(shouldSend: boolean, step: CompleteAccountInvitationStep) {
+    const user = this.previewUser;
+    const t = this.createTranslator();
+    const ctaUrl = completeAccountInvitationCtaUrl(this.lang, step, this.appUrl());
+    const benefits = Array.from({ length: COMPLETE_ACCOUNT_INVITATION_BENEFIT_COUNT }, (_, index) =>
+      t(`complete-account-invitation-email.BENEFITS.${index}`),
+    );
+
+    if (shouldSend) {
+      await this.mailService.send(
+        this.completeAccountInvitationMail.setData(
+          { email: user.email, name: user.name ?? null, step, ctaUrl },
+          this.lang,
+        ),
+      );
+    }
+
+    return this.renderEmailPreview('emails/complete-account-invitation/invitation', {
+      greetingName: mailGreetingName(user),
+      step,
+      stepKey: `STEP_${step}`,
+      isFinal: step === 3,
+      benefits,
+      ctaUrl,
+      translatePath: 'complete-account-invitation-email',
+      t,
       unsuscribeUrl: '',
     });
   }

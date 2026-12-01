@@ -28,7 +28,7 @@ const up = async () => {
   ]);
   await Alter.table('categories').foreignKeyAdd('parent_id', 'categories', 'id', {
     nullable: true,
-  });
+  }).run();
 
   await Schema.table('user_categories').create([
     Column.id(),
@@ -100,7 +100,7 @@ const down = async () => {
   await Schema.table('portfolio_categories').dropIfExists();
   await Schema.table('user_categories').dropIfExists();
   await Schema.table('category_translations').dropIfExists();
-  await Alter.table('categories').dropConstraintIfExists('categories_parent_id_fkey');
+  await Alter.table('categories').dropConstraintIfExists('categories_parent_id_fkey').run();
   await Schema.table('categories').dropIfExists();
 };
 

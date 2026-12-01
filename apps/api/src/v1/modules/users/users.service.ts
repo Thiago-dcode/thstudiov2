@@ -1119,6 +1119,38 @@ export class UserService {
     return { deleted: true };
   }
 
+  /**
+   * Admin-only immediate hard delete (`DELETE /admin/users/:id`): {@link deleteAccount} with
+   * `forceDelete`, so the grace period and deletion request are skipped. Refuses the caller's own
+   * account and other admins' accounts: an admin is removed by demoting it first, never by a
+   * single request from a (possibly stolen) admin token.
+   */
+  async adminForceDeleteAccount(userId: number): Promise<{ deleted: true }> {
+    const actorId = this.requestService.user?.id;
+    const op = { operation: 'admin-force-delete', user_id: userId, actor_user_id: actorId };
+
+    if (actorId === userId) {
+      this.logService.warn('Admin force delete refused', { ...op, reason: 'self' });
+      throw new ConflictException('Admins cannot force-delete their own account');
+    }
+
+    // Throws 404 when the user does not exist.
+    const target = await this.userRepository.findById(userId);
+    if (target.role?.name === 'ADMIN') {
+      this.logService.warn('Admin force delete refused', { ...op, reason: 'target-is-admin' });
+      throw new ConflictException('Admin accounts cannot be force-deleted; demote the account first');
+    }
+
+    this.logService.info('Admin force delete requested', op);
+    const result = await this.deleteAccount(userId, true);
+    if (!result.deleted) {
+      // `not-found` or `changed-during-delete`: the row vanished between the lookup and the delete.
+      throw new NotFoundException('User not found');
+    }
+    this.logService.success('Admin force delete completed', op);
+    return { deleted: true };
+  }
+
   async getAccountStatus(userId: number): Promise<UserAccountStatus> {
     return await this.userRepository.getAccountStatus(userId);
   }

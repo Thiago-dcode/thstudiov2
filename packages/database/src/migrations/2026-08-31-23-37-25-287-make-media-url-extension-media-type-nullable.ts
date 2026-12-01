@@ -1,15 +1,14 @@
 import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
-import { Schema } from '../lib/facades';
+import { Alter, Schema } from '../lib/facades';
 
 const MEDIA = TABLES_ENUM.MEDIA;
 
 const up = async () => {
-  await Schema.raw(`
-    ALTER TABLE ${MEDIA}
-      ALTER COLUMN url DROP NOT NULL,
-      ALTER COLUMN extension DROP NOT NULL,
-      ALTER COLUMN media_type DROP NOT NULL;
-  `);
+  await Alter.table(MEDIA)
+    .dropNotNull('url')
+    .dropNotNull('extension')
+    .dropNotNull('media_type')
+    .run();
 };
 
 const down = async () => {
@@ -20,12 +19,11 @@ const down = async () => {
   await Schema.raw(
     `UPDATE ${MEDIA} SET media_type = 'IMAGE' WHERE media_type IS NULL`,
   );
-  await Schema.raw(`
-    ALTER TABLE ${MEDIA}
-      ALTER COLUMN url SET NOT NULL,
-      ALTER COLUMN extension SET NOT NULL,
-      ALTER COLUMN media_type SET NOT NULL;
-  `);
+  await Alter.table(MEDIA)
+    .setNotNull('url')
+    .setNotNull('extension')
+    .setNotNull('media_type')
+    .run();
 };
 
 export { up, down };

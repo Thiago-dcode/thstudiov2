@@ -89,17 +89,19 @@ export abstract class ApiMailService extends Mailable {
   }
 
   /**
-   * Company contact details rendered in every email footer, sourced entirely
-   * from env-backed config. The postal address is legally mandatory
-   * (CAN-SPAM / GDPR), so keep COMPANY_ADDRESS set in every deployed env.
+   * Company links rendered in every email footer, sourced from env-backed config.
+   *
+   * No postal address on purpose: Spanish/EU law (LSSI art. 10) requires the owner's identity,
+   * address and NIF on the website, not in each email, so the footer links to the legal notice
+   * (`/legal/notice`) instead. GDPR controller details live in the privacy policy. If we start
+   * sending commercial email to US recipients, CAN-SPAM requires a physical postal address in
+   * each one (a PO box or virtual mailbox is enough).
    */
   private getContactInfo(): {
-    address?: string;
     social: { instagram?: string };
   } {
     const app = getConfigValue('app');
     return {
-      address: app.address,
       social: {
         instagram: app.social?.instagram,
       },

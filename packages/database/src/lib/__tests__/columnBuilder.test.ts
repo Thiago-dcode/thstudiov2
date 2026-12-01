@@ -8,7 +8,7 @@ import {
   DEFAULT_COLUMN_OPTIONS,
 } from '../builder/columnBuilder';
 import { ColumnAttributes } from '@repo/common-lib/types/database';
-import { DEFAULT_DATABASE_SETTINGS } from '@repo/common-lib/constants/database';
+import { DEFAULT_DATABASE_SETTINGS, SQL_FUNCTIONS } from '@repo/common-lib/constants/database';
 jest.mock('../client', () => {
   const Client = (config: FullDatabaseConfig) => {
     return {
@@ -1287,6 +1287,46 @@ describe('ColumnBuilder', () => {
 
         // Assert
         expect(result).toBe('NOT NULL DEFAULT 42');
+      });
+
+      it('AC-17: SQL_FUNCTIONS includes LOCALTIMESTAMP', () => {
+        expect(SQL_FUNCTIONS).toContain('LOCALTIMESTAMP');
+      });
+
+      it('AC-17: LOCALTIMESTAMP default is emitted unquoted', () => {
+        expect(ColumnBuilder.buildOptions({ default: 'LOCALTIMESTAMP' })).toBe(
+          'NOT NULL DEFAULT LOCALTIMESTAMP',
+        );
+        expect(ColumnBuilder.buildOptions({ nullable: true, default: 'LOCALTIMESTAMP' })).toBe(
+          'NULL DEFAULT LOCALTIMESTAMP',
+        );
+      });
+
+      it('AC-17: only the exact LOCALTIMESTAMP token is treated as a function', () => {
+        // Near-misses stay string literals, so the whitelist is not a prefix/case-insensitive match.
+        expect(ColumnBuilder.buildOptions({ default: 'localtimestamp' })).toBe(
+          "NOT NULL DEFAULT 'localtimestamp'",
+        );
+        expect(ColumnBuilder.buildOptions({ default: 'LOCALTIMESTAMP; DROP TABLE users' })).toBe(
+          "NOT NULL DEFAULT 'LOCALTIMESTAMP; DROP TABLE users'",
+        );
+      });
+    });
+
+    describe('validateString (public, reused by AlterBuilder)', () => {
+      it('AC-11: is callable from outside the class and trims', () => {
+        expect(ColumnBuilder.validateString('  name  ')).toBe('name');
+      });
+
+      it.each([['', ''], ['whitespace', '   '], ['non-string', 5], ['too long', 'a'.repeat(256)]])(
+        'AC-11: rejects %s',
+        (_label, value) => {
+          expect(() => ColumnBuilder.validateString(value)).toThrow();
+        },
+      );
+
+      it('AC-11: accepts exactly 255 characters', () => {
+        expect(ColumnBuilder.validateString('a'.repeat(255))).toHaveLength(255);
       });
     });
 

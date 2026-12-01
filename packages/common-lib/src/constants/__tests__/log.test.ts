@@ -2,8 +2,8 @@ import { LOG_CHANNELS, LOG_CHANNEL_PATTERN } from '../log';
 import type { LogChannel } from '../../types/log';
 
 describe('LOG_CHANNELS', () => {
-  it('AC-12: has exactly 52 entries, sorted and unique', () => {
-    expect(LOG_CHANNELS).toHaveLength(52);
+  it('AC-12: has exactly 53 entries, sorted and unique', () => {
+    expect(LOG_CHANNELS).toHaveLength(53);
     expect(new Set(LOG_CHANNELS).size).toBe(LOG_CHANNELS.length);
     expect([...LOG_CHANNELS]).toEqual([...LOG_CHANNELS].sort());
   });
@@ -21,6 +21,10 @@ describe('LOG_CHANNELS', () => {
 
   it('AC-12: includes the api.* HTTP core channels', () => {
     expect(LOG_CHANNELS).toEqual(expect.arrayContaining(['api', 'api.access', 'api.bootstrap', 'api.error', 'queue', 'stripe', 'storage']));
+  });
+
+  it('AC-12: includes the complete-account-invitation drip channel', () => {
+    expect(LOG_CHANNELS).toContain('complete-account-invitation');
   });
 
   it('AC-12: channel typing rejects values outside the set at compile time', () => {

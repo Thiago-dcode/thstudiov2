@@ -1,5 +1,5 @@
 import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
-import { Schema } from '../lib/facades';
+import { Alter, Schema } from '../lib/facades';
 
 const USER_AUTH_DEVICES = TABLES_ENUM.USER_AUTH_DEVICES;
 
@@ -10,32 +10,29 @@ const USER_AUTH_DEVICES = TABLES_ENUM.USER_AUTH_DEVICES;
  * hold at most one pre-validated device.
  */
 const up = async () => {
-  await Schema.raw(`ALTER TABLE ${USER_AUTH_DEVICES} ALTER COLUMN user_id DROP NOT NULL`);
-  await Schema.raw(`ALTER TABLE ${USER_AUTH_DEVICES} ADD COLUMN IF NOT EXISTS email VARCHAR(255) NULL`);
+  await Alter.table(USER_AUTH_DEVICES)
+    .dropNotNull('user_id')
+    .addColumnIfNotExists('email', 'VARCHAR(255)', { nullable: true })
+    .run();
   await Schema.raw(`
     CREATE UNIQUE INDEX IF NOT EXISTS uq_user_auth_devices_email
     ON ${USER_AUTH_DEVICES} (email)
   `);
-  await Schema.raw(`
-    ALTER TABLE ${USER_AUTH_DEVICES}
-    DROP CONSTRAINT IF EXISTS chk_user_auth_devices_owner
-  `);
-  await Schema.raw(`
-    ALTER TABLE ${USER_AUTH_DEVICES}
-    ADD CONSTRAINT chk_user_auth_devices_owner CHECK (user_id IS NOT NULL OR email IS NOT NULL)
-  `);
+  await Alter.table(USER_AUTH_DEVICES)
+    .dropConstraintIfExists('chk_user_auth_devices_owner')
+    .addCheckConstraint('chk_user_auth_devices_owner', 'user_id IS NOT NULL OR email IS NOT NULL')
+    .run();
 };
 
 const down = async () => {
   // Unclaimed pre-validated devices have no user and cannot survive NOT NULL again.
   await Schema.raw(`DELETE FROM ${USER_AUTH_DEVICES} WHERE user_id IS NULL`);
-  await Schema.raw(`
-    ALTER TABLE ${USER_AUTH_DEVICES}
-    DROP CONSTRAINT IF EXISTS chk_user_auth_devices_owner
-  `);
+  await Alter.table(USER_AUTH_DEVICES).dropConstraintIfExists('chk_user_auth_devices_owner').run();
   await Schema.raw(`DROP INDEX IF EXISTS uq_user_auth_devices_email`);
-  await Schema.raw(`ALTER TABLE ${USER_AUTH_DEVICES} DROP COLUMN IF EXISTS email`);
-  await Schema.raw(`ALTER TABLE ${USER_AUTH_DEVICES} ALTER COLUMN user_id SET NOT NULL`);
+  await Alter.table(USER_AUTH_DEVICES)
+    .dropColumnIfExists('email')
+    .setNotNull('user_id')
+    .run();
 };
 
 export { up, down };

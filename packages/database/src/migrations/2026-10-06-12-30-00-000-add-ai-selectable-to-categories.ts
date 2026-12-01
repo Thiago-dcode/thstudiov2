@@ -14,11 +14,11 @@ const up = async () => {
     'ai_selectable',
     'BOOLEAN',
     { default: true },
-  );
+  ).run();
 };
 
 const down = async () => {
-  await Alter.table(TABLES_ENUM.CATEGORIES).dropColumnIfExists('ai_selectable');
+  await Alter.table(TABLES_ENUM.CATEGORIES).dropColumnIfExists('ai_selectable').run();
 };
 
 export { up, down };

@@ -9,6 +9,7 @@ export const REDIRECT_TO_TARGETS = {
   'subscriptions': 'atelier/settings/subscription',
   'get-started': 'get-started',
   'atelier': 'atelier',
+  'create-portfolio': 'atelier/portfolios/create',
 } as const;
 
 export type RedirectToKey = keyof typeof REDIRECT_TO_TARGETS;

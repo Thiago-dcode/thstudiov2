@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { AdminGuard } from 'src/common/guards/admin.guard';
 import { TestController } from './test.controller';
 import { NotifyNewUserMail } from 'src/v1/modules/users/mails/notify-new-user.mail';
 import { UserAccountBannedMail } from 'src/v1/modules/users/mails/user-account-banned.mail';
@@ -15,12 +14,13 @@ import { WaitListValidatedMail } from 'src/v1/modules/wait-list/mails/wait-list-
 import { WaitListFollowUpMail } from 'src/v1/modules/wait-list/mails/wait-list-follow-up.mail';
 import { SubscriptionChangedMail } from 'src/v1/modules/plan-subscriptions/mails/subscription-changed.mail';
 import { UserAiCreditsEndedMail } from 'src/v1/modules/user-extra-data/mails/user-metrics-ended';
+import { CompleteAccountInvitationMail } from 'src/v1/modules/complete-account-invitation/mails/complete-account-invitation.mail';
+import { CompleteAccountInvitationModule } from 'src/v1/modules/complete-account-invitation/complete-account-invitation.module';
 
 @Module({
-  imports: [EmailPreferencesModule, UserContactsModule],
+  imports: [EmailPreferencesModule, UserContactsModule, CompleteAccountInvitationModule],
   controllers: [TestController],
   providers: [
-    AdminGuard,
     NotifyNewUserMail,
     UserAccountBannedMail,
     UserAiCreditsEndedMail,
@@ -32,6 +32,7 @@ import { UserAiCreditsEndedMail } from 'src/v1/modules/user-extra-data/mails/use
     WaitListValidatedMail,
     WaitListFollowUpMail,
     SubscriptionChangedMail,
+    CompleteAccountInvitationMail,
     UserRepository,
   ],
 })

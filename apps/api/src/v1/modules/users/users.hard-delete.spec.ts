@@ -17,11 +17,12 @@ describe('UserService.deleteAccount', () => {
     hardDeleteById: jest.fn(),
   };
   const eventEmitter = { emit: jest.fn(), emitAsync: jest.fn() };
-  const logService = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+  const logService = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), success: jest.fn() };
   const helpers = { deleteManyCached: jest.fn() };
   const tempUploads = { deleteUser: jest.fn() };
   const usernameHistoryRepository = { findReservedByUser: jest.fn() };
   const storageService = { deleteDirectory: jest.fn() };
+  const requestService: { log: () => typeof logService; user?: { id: number } } = { log: () => logService };
 
   const user = {
     id: 7,
@@ -35,6 +36,7 @@ describe('UserService.deleteAccount', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    requestService.user = undefined;
     userRepository.getDeletionState.mockResolvedValue(state());
     userRepository.findById.mockResolvedValue(user);
     userRepository.hardDeleteById.mockResolvedValue(true);
@@ -47,7 +49,7 @@ describe('UserService.deleteAccount', () => {
       eventEmitter as never,
       {} as never, // mailService
       helpers as never,
-      { log: () => logService } as never, // requestService
+      requestService as never,
       {} as never, // notifyNewUserMail
       {} as never, // aiService
       {} as never, // profileStatusService
@@ -184,6 +186,51 @@ describe('UserService.deleteAccount', () => {
       userRepository.findById.mockResolvedValue({ ...user, public_id: 'x' });
 
       await expect(service.deleteAccount(7, true)).rejects.toThrow('unexpected public_id');
+    });
+  });
+
+  describe('adminForceDeleteAccount', () => {
+    beforeEach(() => {
+      requestService.user = { id: 1 };
+      userRepository.findById.mockResolvedValue({ ...user, role: { id: 2, name: 'USER' } });
+    });
+
+    it('force-deletes another non-admin account', async () => {
+      await expect(service.adminForceDeleteAccount(7)).resolves.toEqual({ deleted: true });
+      expect(userRepository.getDeletionState).not.toHaveBeenCalled();
+      expect(userRepository.hardDeleteById).toHaveBeenCalledWith(7, 15, { force: true });
+      expect(logService.info).toHaveBeenCalledWith(
+        'Admin force delete requested',
+        expect.objectContaining({ user_id: 7, actor_user_id: 1, operation: 'admin-force-delete' }),
+      );
+    });
+
+    it("refuses the admin's own account", async () => {
+      requestService.user = { id: 7 };
+
+      await expect(service.adminForceDeleteAccount(7)).rejects.toMatchObject({ status: 409 });
+      expect(userRepository.hardDeleteById).not.toHaveBeenCalled();
+    });
+
+    it('refuses another admin account', async () => {
+      userRepository.findById.mockResolvedValue({ ...user, role: { id: 1, name: 'ADMIN' } });
+
+      await expect(service.adminForceDeleteAccount(7)).rejects.toMatchObject({ status: 409 });
+      expect(eventEmitter.emitAsync).not.toHaveBeenCalled();
+      expect(userRepository.hardDeleteById).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 for a missing user', async () => {
+      userRepository.findById.mockRejectedValue(new HttpException('User not found with id 7', 404));
+
+      await expect(service.adminForceDeleteAccount(7)).rejects.toMatchObject({ status: 404 });
+      expect(userRepository.hardDeleteById).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 when the row vanished during the delete', async () => {
+      userRepository.hardDeleteById.mockResolvedValue(false);
+
+      await expect(service.adminForceDeleteAccount(7)).rejects.toMatchObject({ status: 404 });
     });
   });
 });

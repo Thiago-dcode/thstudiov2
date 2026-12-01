@@ -56,6 +56,7 @@ import { UserBenefitModule } from './v1/modules/user-benefit/user-benefit.module
 import { UserSubscriptionModule } from './v1/modules/user-subscription/user-subscription.module';
 import { PlanSubscriptionsProcessorModule } from './v1/modules/plan-subscriptions/plan-subscriptions-processor.module';
 import { AccountDeletionModule } from './v1/modules/account-deletion/account-deletion.module';
+import { CompleteAccountInvitationModule } from './v1/modules/complete-account-invitation/complete-account-invitation.module';
 import { ContentReportModule } from './v1/modules/content-reports/content-report.module';
 import { WaitListModule } from './v1/modules/wait-list/wait-list.module';
 import { UserMilestonesModule } from './v1/modules/user-milestones/user-milestones.module';
@@ -119,6 +120,8 @@ const ALL_APP_MODULES = [
   PlanSubscriptionsProcessorModule,
   /** Self-service account deletion: daily warning + hard-delete cron and its queue worker. */
   AccountDeletionModule,
+  /** "Create your first portfolio" invitation drip: daily cron (artists with no portfolio/collection) and its queue worker. */
+  CompleteAccountInvitationModule,
   /** Cloudflare purges of an artist's cached public pages when they change (queue worker). */
   EdgeCacheModule,
   /** Internal `GET /health` (main.ts), the queue-consumer watchdog and the stuck-job alert. No routes. */

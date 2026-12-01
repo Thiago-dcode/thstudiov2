@@ -1,5 +1,5 @@
 import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
-import { Schema } from '../lib/facades';
+import { Alter, Schema } from '../lib/facades';
 
 const MEDIA = TABLES_ENUM.MEDIA;
 const CONSTRAINT = 'media_completed_has_completed_at';
@@ -49,11 +49,9 @@ const up = async () => {
       AND completed_at IS NULL;
   `);
 
-  await Schema.raw(`
-    ALTER TABLE ${MEDIA}
-      ADD CONSTRAINT ${CONSTRAINT}
-      CHECK (status <> 'COMPLETED' OR completed_at IS NOT NULL);
-  `);
+  await Alter.table(MEDIA)
+    .addCheckConstraint(CONSTRAINT, `status <> 'COMPLETED' OR completed_at IS NOT NULL`)
+    .run();
 };
 
 /**
@@ -61,10 +59,7 @@ const up = async () => {
  * exists of when those rows finished, and re-nulling them would hide the media all over again.
  */
 const down = async () => {
-  await Schema.raw(`
-    ALTER TABLE ${MEDIA}
-      DROP CONSTRAINT IF EXISTS ${CONSTRAINT};
-  `);
+  await Alter.table(MEDIA).dropConstraintIfExists(CONSTRAINT).run();
 };
 
 export { up, down };

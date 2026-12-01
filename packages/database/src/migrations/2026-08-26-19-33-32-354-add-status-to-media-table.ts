@@ -6,27 +6,19 @@ const MEDIA = TABLES_ENUM.MEDIA;
 const up = async () => {
   await Schema.dropEnumIfExists('MEDIA_STATUS');
   await Schema.createEnumIfNotExists('MEDIA_STATUS');
-  await Alter.table(MEDIA).addColumnIfNotExists(
-    'status',
-    'MEDIA_STATUS',
-    { default: 'COMPLETED' },
-  );
-  await Alter.table(MEDIA).addColumnIfNotExists(
-    'completed_at',
-    'TIMESTAMP',
-    { nullable: true },
-  );
-  await Alter.table(MEDIA).addColumnIfNotExists(
-    'failed_reason',
-    'VARCHAR(255)',
-    { nullable: true },
-  );
+  await Alter.table(MEDIA)
+    .addColumnIfNotExists('status', 'MEDIA_STATUS', { default: 'COMPLETED' })
+    .addColumnIfNotExists('completed_at', 'TIMESTAMP', { nullable: true })
+    .addColumnIfNotExists('failed_reason', 'VARCHAR(255)', { nullable: true })
+    .run();
 };
 
 const down = async () => {
-  await Alter.table(MEDIA).dropColumnIfExists('failed_reason');
-  await Alter.table(MEDIA).dropColumnIfExists('completed_at');
-  await Alter.table(MEDIA).dropColumnIfExists('status');
+  await Alter.table(MEDIA)
+    .dropColumnIfExists('failed_reason')
+    .dropColumnIfExists('completed_at')
+    .dropColumnIfExists('status')
+    .run();
   await Schema.dropEnumIfExists('MEDIA_STATUS');
 };
 

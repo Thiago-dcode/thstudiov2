@@ -97,14 +97,14 @@ const mergeDuplicates = async () => {
  */
 const up = async () => {
   for (const table of HIERARCHY) {
-    await Alter.table(table).addColumnIfNotExists('slug', 'VARCHAR(255)', { nullable: true });
+    await Alter.table(table).addColumnIfNotExists('slug', 'VARCHAR(255)', { nullable: true }).run();
     await backfillSlugs(table);
   }
   await mergeDuplicates();
   for (const table of HIERARCHY) {
-    await Schema.raw(`ALTER TABLE ${table} ALTER COLUMN slug SET NOT NULL;`);
+    await Alter.table(table).setNotNull('slug').run();
   }
-  await Schema.raw(`ALTER TABLE ${CITIES} ALTER COLUMN state_id DROP NOT NULL;`);
+  await Alter.table(CITIES).dropNotNull('state_id').run();
 
   await Schema.table(COUNTRIES).createIndexIfNotExists('slug', {
     unique: true,
@@ -143,7 +143,7 @@ const up = async () => {
     await Alter.table(MEDIA).foreignKeyAdd('location_id', LOCATIONS, 'id', {
       onDelete: 'SET NULL',
       constraintName: 'fk_media_location_id',
-    });
+    }).run();
   }
   await Schema.table(MEDIA).createIndexIfNotExists('location_id');
 };
@@ -154,7 +154,7 @@ const up = async () => {
  */
 const down = async () => {
   await Schema.table(MEDIA).dropIndexIfExists('idx_media_location_id');
-  await Alter.table(MEDIA).dropColumnIfExists('location_id');
+  await Alter.table(MEDIA).dropColumnIfExists('location_id').run();
   await Schema.table(LOCATIONS).dropIfExists();
 
   await Schema.table(STATES).dropIndexIfExists('idx_states_slug');
@@ -163,7 +163,7 @@ const down = async () => {
   await Schema.table(STATES).dropIndexIfExists('uq_states_country_id_slug');
   await Schema.table(COUNTRIES).dropIndexIfExists('uq_countries_slug');
   for (const table of HIERARCHY) {
-    await Alter.table(table).dropColumnIfExists('slug');
+    await Alter.table(table).dropColumnIfExists('slug').run();
   }
 };
 

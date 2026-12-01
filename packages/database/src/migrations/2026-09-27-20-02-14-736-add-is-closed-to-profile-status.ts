@@ -8,7 +8,7 @@ const up = async () => {
     'is_closed',
     'BOOLEAN',
     { default: false },
-  );
+  ).run();
 
   // Seed: close every profile that is already 100% complete.
   await Schema.raw(`
@@ -26,7 +26,7 @@ const up = async () => {
 };
 
 const down = async () => {
-  await Alter.table(PROFILE_STATUS).dropColumnIfExists('is_closed');
+  await Alter.table(PROFILE_STATUS).dropColumnIfExists('is_closed').run();
 };
 
 export { up, down };

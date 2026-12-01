@@ -28,11 +28,12 @@
                         <%= globals.beautyUrl %>
                     </a>
                     <% const footerContact = (typeof companyInfo !== 'undefined' && companyInfo) || {}; %>
-                    <% if (footerContact.address) { %>
-                        <p class="e-text-muted" style="margin:10px 0 0 0; color:#8F8C84; font-size:11px; line-height:1.5; letter-spacing:0.3px;">
-                            <%= footerContact.address %>
-                        </p>
-                    <% } %>
+                    <%# Owner identity/address/NIF live on the legal notice page (LSSI art. 10), not in each email. %>
+                    <p style="margin:10px 0 0 0;">
+                        <a href="<%= globals.appUrl %>/legal/notice" class="e-text-muted" style="color:#8F8C84; text-decoration:none; font-size:11px; letter-spacing:0.3px;">
+                            <%= t('email.FOOTER.LEGAL_NOTICE') %>
+                        </a>
+                    </p>
                     <% if (footerContact.social && footerContact.social.instagram) { %>
                         <p style="margin:8px 0 0 0;">
                             <a href="<%= footerContact.social.instagram %>" class="e-text-muted" style="color:#46443F; text-decoration:none; font-size:11px; letter-spacing:0.3px;">
