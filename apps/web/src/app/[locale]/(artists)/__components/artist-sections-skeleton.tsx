@@ -1,6 +1,6 @@
 import { Skeleton } from "@repo/ui/components/shadcn/skeleton";
 import { cn } from "@repo/ui/lib/utils";
-import { SECTION_GRID_CLASS } from "./artist-sections.constants";
+import { PORTFOLIO_GRID_CLASS } from "./artist-sections.constants";
 
 const SectionHeaderSkeleton = () => (
   <div className="mb-6 flex items-center justify-between phone-lg:mb-8 tablet:mb-10">
@@ -30,7 +30,7 @@ const CardGridSkeleton = ({
 );
 
 const TAB_KEYS = ["t1", "t2", "t3"];
-const TAB_CARD_KEYS = ["c1", "c2", "c3", "c4", "c5"];
+const TAB_CARD_KEYS = ["c1", "c2", "c3", "c4"];
 
 /** Mirrors `ArtistSectionsTabsView`: a hairline tab bar, then the first tab's grid. */
 const TabsSkeleton = ({ className }: { className?: string }) => (
@@ -51,16 +51,16 @@ const TabsSkeleton = ({ className }: { className?: string }) => (
         </div>
       ))}
     </div>
-    <div className={SECTION_GRID_CLASS}>
+    <div className={PORTFOLIO_GRID_CLASS}>
       {TAB_CARD_KEYS.map((key, index) => (
         <Skeleton
           key={key}
-          // Match the grid's visible columns: 2 below tablet, 3 tablet, 4 tablet-lg, 5 laptop.
+          // Match the portfolio grid's visible columns: 1, 2 from phone, 3 tablet-lg, 4 desktop.
           className={cn(
-            "aspect-[1240/1667] w-full",
-            index >= 2 && "hidden tablet:block",
-            index >= 3 && "tablet:hidden tablet-lg:block",
-            index >= 4 && "tablet-lg:hidden laptop:block",
+            "aspect-[3/2] w-full",
+            index >= 1 && "hidden phone:block",
+            index >= 2 && "phone:hidden tablet-lg:block",
+            index >= 3 && "tablet-lg:hidden desktop:block",
           )}
         />
       ))}

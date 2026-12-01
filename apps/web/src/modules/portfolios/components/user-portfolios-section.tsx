@@ -31,7 +31,7 @@ export const UserPortfoliosSection = async ({
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 tablet:grid-cols-4 tablet:gap-5">
+    <div className="grid grid-cols-1 gap-4 phone:grid-cols-2 tablet:gap-5 tablet-lg:grid-cols-3">
       {response.data.map((portfolio) => (
         <Link
           key={portfolio.id}

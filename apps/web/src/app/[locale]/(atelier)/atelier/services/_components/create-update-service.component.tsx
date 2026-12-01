@@ -9,7 +9,9 @@ import { SERVICE_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/ric
 import { DESCRIPTION_MAX_CHARS } from "@repo/common-lib/constants/validation";
 import type { Portfolio } from "@repo/common-lib/types/portfolio";
 import type { FullService } from "@repo/common-lib/types/service";
+import { artistServicePath } from "@repo/common-lib/utils/artist-path";
 import { FileInput } from "@repo/ui/components/custom/file-input";
+import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
 import { Checkbox } from "@repo/ui/components/shadcn/checkbox";
 import {
   Combobox,
@@ -25,7 +27,6 @@ import {
   useInputFile,
 } from "@repo/ui/contexts/file.provider";
 import { usePreviewUrls } from "@repo/ui/hooks/usePreviewUrls";
-import { cn } from "@repo/ui/lib/utils";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef } from "react";
@@ -33,6 +34,7 @@ import { StickyFormFooter } from "@/app/[locale]/(atelier)/__components/sticky-f
 import { SubmitServiceButton } from "@/app/[locale]/(atelier)/__components/submit-service-button";
 import { DynamicListInput } from "@/lib/components/dynamic-list-input";
 import FormComponent from "@/lib/components/form-component";
+import { PermalinkInfo } from "@/lib/components/permalink-note";
 import { MenuBar } from "@/lib/components/rich-text-editor/menu-bar/menu-bar";
 import { SlugPreview } from "@/lib/components/slug-preview";
 import { useMainNav } from "@/lib/providers/main-nav.provider";
@@ -111,8 +113,20 @@ export const CreateOrUpdateService = ({
         )}
 
         <div
-          className={`grid grid-cols-1 md:grid-cols-2 gap-6 ${readOnly ? "pointer-events-none select-none opacity-90" : ""}`}
+          // One column on every screen, like the portfolio form: thumbnail, then title, then the rest.
+          className={`flex w-full max-w-[96rem] flex-col gap-6 ${readOnly ? "pointer-events-none select-none opacity-90" : ""}`}
         >
+          <FileInputProvider
+            allowedMimeTypes={ALLOWED_IMAGE_FILE_TYPES}
+            maxFileSizeBytes={MAX_IMAGE_UPLOAD_BYTES}
+          >
+            <ThumbnailInput
+              defaultUrl={defaultService?.thumbnail || undefined}
+              onFileChange={handleThumbnailChange}
+              error={inputErrors?.thumbnail}
+            />
+          </FileInputProvider>
+
           <div className="space-y-4">
             <div className="space-y-1">
               <FormComponent.LabelInput
@@ -129,7 +143,21 @@ export const CreateOrUpdateService = ({
                 id="title"
                 type="text"
                 placeholder={t("titlePlaceholder")}
-                extraInfo={t("titleInfo")}
+                extraInfo={
+                  currentService?.slug ? (
+                    <PermalinkInfo
+                      info={t("titleInfo")}
+                      label={t("permalinkLabel")}
+                      href={artistServicePath(
+                        user.username,
+                        currentService.slug,
+                      )}
+                      note={t("permalinkFrozenNote")}
+                    />
+                  ) : (
+                    t("titleInfo")
+                  )
+                }
               />
               {/* The title decides the permanent public address, so say so before they commit. */}
               {!isUpdate && (
@@ -143,15 +171,6 @@ export const CreateOrUpdateService = ({
                     {t("titleAddressHint")}
                   </p>
                 </>
-              )}
-              {currentService?.slug && (
-                <p className="text-xs text-text-muted">
-                  {t("permalinkLabel")}{" "}
-                  <span className="font-mono">
-                    /{user.username}/services/{currentService.slug}
-                  </span>{" "}
-                  — {t("permalinkFrozenNote")}
-                </p>
               )}
             </div>
 
@@ -254,38 +273,11 @@ export const CreateOrUpdateService = ({
                     {t("showPrice")}
                   </Label>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="is_active"
-                    defaultChecked={serviceInput.current.is_active}
-                    onCheckedChange={(checked) => {
-                      serviceInput.current.is_active = !!checked;
-                      notifyFormChange();
-                    }}
-                  />
-                  <Label
-                    htmlFor="is_active"
-                    className="text-xs text-text-muted cursor-pointer"
-                  >
-                    {t("active")}
-                  </Label>
-                </div>
               </div>
             </div>
           </div>
 
           <div className="space-y-4">
-            <FileInputProvider
-              allowedMimeTypes={ALLOWED_IMAGE_FILE_TYPES}
-              maxFileSizeBytes={MAX_IMAGE_UPLOAD_BYTES}
-            >
-              <ThumbnailInput
-                defaultUrl={defaultService?.thumbnail || undefined}
-                onFileChange={handleThumbnailChange}
-                error={inputErrors?.thumbnail}
-              />
-            </FileInputProvider>
-
             <DynamicListInput
               value={features}
               onChange={(value) => {
@@ -304,6 +296,27 @@ export const CreateOrUpdateService = ({
               }}
               label={t("termsLabel")}
               placeholder={t("termsPlaceholder")}
+            />
+          </div>
+
+          {/* Publishing is the last decision, so it sits at the end of the form. */}
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="is_active"
+              defaultChecked={serviceInput.current.is_active}
+              onCheckedChange={(checked) => {
+                serviceInput.current.is_active = !!checked;
+                notifyFormChange();
+              }}
+            />
+            <Label
+              htmlFor="is_active"
+              className="text-sm font-normal cursor-pointer"
+            >
+              {t("active")}
+            </Label>
+            <InfoTooltip
+              content={<p className="text-sm">{t("activeInfo")}</p>}
             />
           </div>
         </div>
@@ -345,8 +358,10 @@ const ThumbnailInput = ({
   error?: string;
 }) => {
   const t = useTranslations("atelier.services.form");
+  const tPortfolio = useTranslations("atelier.portfolios.form");
   const { files } = useInputFile();
   const { previewUrls } = usePreviewUrls({ defaultUrl, files });
+  const previewUrl = previewUrls?.[0];
   const onFileChangeRef = useRef(onFileChange);
   onFileChangeRef.current = onFileChange;
 
@@ -359,20 +374,40 @@ const ThumbnailInput = ({
       <Label className="block text-xs tracking-wide text-text-muted">
         {t("thumbnailLabel")}
       </Label>
-      <div className={cn("w-full flex flex-col gap-3")}>
-        {previewUrls?.length ? (
-          <div className="flex flex-col items-center gap-2">
-            <div className="relative aspect-video w-full max-w-[400px] overflow-hidden border-4 border-fg-2">
+      {/* Same slot as the portfolio form: 3:2, full width on phones, 320px from phone-lg. */}
+      <div className="relative w-full phone-lg:w-80">
+        {previewUrl ? (
+          <>
+            <div className="relative aspect-[3/2] w-full overflow-hidden bg-fg">
               <img
-                src={previewUrls[0]}
+                src={previewUrl}
                 alt={t("thumbnailAlt")}
-                className="w-full h-full object-cover"
+                className="h-full w-full object-cover"
               />
             </div>
-          </div>
-        ) : null}
-        <FileInput name="thumbnail" id="thumbnail-input" error={error} />
+            {/* Once there is a thumbnail the dropzone collapses into a small icon on the image. */}
+            <div className="absolute top-2 right-2 z-10 size-9">
+              <FileInput
+                name="thumbnail"
+                id="thumbnail-input"
+                className="size-9 min-h-0 gap-0 border border-solid border-fg-2 bg-bg/80 p-0 backdrop-blur-sm hover:bg-bg [&_svg]:size-4 [&_svg]:text-text"
+                labelContent={
+                  <span className="sr-only">
+                    {tPortfolio("changeThumbnail")}
+                  </span>
+                }
+              />
+            </div>
+          </>
+        ) : (
+          <FileInput
+            name="thumbnail"
+            id="thumbnail-input"
+            className="aspect-[3/2]"
+          />
+        )}
       </div>
+      {error && <p className="text-sm text-error">{error}</p>}
     </div>
   );
 };

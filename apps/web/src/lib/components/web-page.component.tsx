@@ -171,9 +171,21 @@ const EditLink = ({ href, label }: { href: string; label: string }) => {
   );
 };
 
-const List = ({ children }: { children: Iterable<ReactNode> }) => {
+const DEFAULT_LIST_COLUMNS =
+  "grid-cols-2 phone-lg:grid-cols-3 tablet-lg:grid-cols-4 desktop:grid-cols-5 desktop-lg:grid-cols-6 ultrawide:grid-cols-7";
+
+/** `columns` replaces the default column classes, e.g. for landscape cards that need fewer. */
+const List = ({
+  children,
+  columns = DEFAULT_LIST_COLUMNS,
+}: {
+  children: Iterable<ReactNode>;
+  columns?: string;
+}) => {
   return (
-    <section className="grid w-full grid-cols-2 gap-x-4 gap-y-8 phone-lg:grid-cols-3 tablet:gap-x-6 tablet:gap-y-10 tablet-lg:grid-cols-4 desktop:grid-cols-5 desktop-lg:grid-cols-6 ultrawide:grid-cols-7">
+    <section
+      className={`grid w-full gap-x-4 gap-y-8 tablet:gap-x-6 tablet:gap-y-10 ${columns}`}
+    >
       {Array.from(children)}
     </section>
   );

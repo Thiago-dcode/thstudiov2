@@ -13,23 +13,15 @@ import type { AboutPage } from "@repo/common-lib/types/about-page";
 import { toRichTextHtml } from "@repo/common-lib/utils/rich-text";
 import { Errors } from "@repo/ui/components/custom/errors";
 import { FileInput } from "@repo/ui/components/custom/file-input";
-import { Button } from "@repo/ui/components/shadcn/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from "@repo/ui/components/shadcn/dialog";
+import { Label } from "@repo/ui/components/shadcn/label";
 import {
   FileInputProvider,
   useInputFile,
 } from "@repo/ui/contexts/file.provider";
 import { usePreviewUrls } from "@repo/ui/hooks/usePreviewUrls";
 import { cn } from "@repo/ui/lib/utils";
-import { Pencil, Plus } from "lucide-react";
-import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { StickyFormFooter } from "@/app/[locale]/(atelier)/__components/sticky-form-footer";
 import { useRouter } from "@/i18n/navigation";
 import FormComponent from "@/lib/components/form-component";
 import { MenuBar } from "@/lib/components/rich-text-editor/menu-bar/menu-bar";
@@ -40,30 +32,21 @@ import {
   updateAboutPageAction,
 } from "../server-actions/create-update-about-page.action";
 
+/** Caps the form and its footer at the same width, so Save lines up with the fields. */
+const FORM_WIDTH_CLASS = "w-full max-w-5xl";
+
+/**
+ * The about page editor, inline on the atelier page: photo on the left, title and bio on the right
+ * (stacked on phones). Creates the page on first save, updates it afterwards.
+ */
 export const CreateOrUpdateAboutPage = ({
   currentAboutPage,
-  variant = "primary",
-  openFromQuery = false,
 }: {
   currentAboutPage?: AboutPage;
-  variant?:
-    | "primary"
-    | "outline"
-    | "default"
-    | "secondary"
-    | "ghost"
-    | "link"
-    | "base"
-    | "destructive";
-  /** When true, `?open=1` opens this dialog (and clears the query). */
-  openFromQuery?: boolean;
 }) => {
   const t = useTranslations("atelier.about.form");
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const openParam = searchParams.get("open");
   const { refresh: refreshMetrics } = useUserMetrics();
-  const [open, setOpen] = useState(false);
   const {
     handleSubmit,
     isPending,
@@ -72,7 +55,6 @@ export const CreateOrUpdateAboutPage = ({
     deleteInputErrorProperty,
     inputErrors,
     reset,
-    cleanErrors,
   } = useHandleAction({
     action: async (formData) => {
       if (!currentAboutPage) {
@@ -82,8 +64,7 @@ export const CreateOrUpdateAboutPage = ({
     },
     afterAction: async (result) => {
       if (result.data) {
-        setOpen(false);
-        // The page is a server component; without a refresh it keeps showing the old about page.
+        // The page is a server component; refresh so a first save switches the form to update mode.
         router.refresh();
         await refreshMetrics();
       }
@@ -93,147 +74,133 @@ export const CreateOrUpdateAboutPage = ({
     },
   });
 
-  useEffect(() => {
-    if (!openFromQuery || openParam !== "1") return;
-    setOpen(true);
-    router.replace("/atelier/about");
-  }, [openFromQuery, openParam, router]);
-
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(e) => {
-        if (isPending) return;
-        if (!e) cleanErrors();
-        setOpen(e);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant={variant as any} size="sm">
-          {!currentAboutPage ? (
-            <>
-              <Plus className="size-4" /> {t("createButton")}
-            </>
-          ) : (
-            <>
-              <Pencil className="size-4" /> {t("editButton")}
-            </>
-          )}
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-2xl">
-        <DialogTitle>
-          {!currentAboutPage ? t("createTitle") : t("updateTitle")}
-        </DialogTitle>
-        <FormComponent.Container className="">
-          <FormComponent.Form onSubmit={handleSubmit}>
-            <div className="space-y-1">
-              <FileInputProvider
-                allowedMimeTypes={ALLOWED_IMAGE_FILE_TYPES}
-                maxFileSizeBytes={MAX_IMAGE_UPLOAD_BYTES}
-              >
-                <PhotoInput
-                  defaultUrl={currentAboutPage?.photo || undefined}
-                  error={inputErrors?.photo}
-                  onChange={() => deleteInputErrorProperty("photo")}
-                />
-              </FileInputProvider>
-            </div>
-            <FormComponent.LabelInput
-              onChange={() => deleteInputErrorProperty("title")}
-              error={inputErrors?.title}
-              defaultValue={currentAboutPage?.title || undefined}
-              label={t("titleLabel")}
-              required={!currentAboutPage}
-              name="title"
-              maxChars={ABOUT_PAGE_TITLE_MAX_LENGTH}
-              id="title"
-              type="text"
-              placeholder={t("titlePlaceholder")}
-            />
-            {/* Reads as a plain textarea; "Aa" opens the formatting toolbar. Uncontrolled: the
-                dialog unmounts on close, so reopening re-reads `currentAboutPage`. */}
-            <FormComponent.RichTextEditor
-              name="description"
-              maxChars={ABOUT_PAGE_DESCRIPTION_MAX_CHARS}
-              label={t("descriptionLabel")}
-              placeholder={t("descriptionPlaceholder")}
-              error={inputErrors?.description}
-              required={!currentAboutPage}
-              preset="simple"
-              collapsibleToolbar
-              // Same padding and type as Textarea.
-              contentClassName="min-h-24 px-3.5 py-3 text-base text-text outline-none sm:text-sm"
-              allowedTags={ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS}
-              defaultValue={toRichTextHtml(
-                currentAboutPage?.description,
-                ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS,
-              )}
-              onChange={() => deleteInputErrorProperty("description")}
-            >
-              <MenuBar.SimpleStarter />
-            </FormComponent.RichTextEditor>
+    <FormComponent.Form onSubmit={handleSubmit} className="relative">
+      <div
+        className={cn(
+          FORM_WIDTH_CLASS,
+          "flex flex-col gap-8 tablet:flex-row tablet:items-start",
+        )}
+      >
+        <FileInputProvider
+          allowedMimeTypes={ALLOWED_IMAGE_FILE_TYPES}
+          maxFileSizeBytes={MAX_IMAGE_UPLOAD_BYTES}
+        >
+          <PhotoInput
+            defaultUrl={currentAboutPage?.photo || undefined}
+            error={inputErrors?.photo}
+            onChange={() => deleteInputErrorProperty("photo")}
+            disabled={isPending}
+          />
+        </FileInputProvider>
 
-            {errors && errors.length > 0 && <Errors errors={errors} />}
-            <div className="pt-4">
-              <FormComponent.SubmitButton
-                isPending={isPending}
-                success={success}
-              >
-                {!currentAboutPage ? t("createSubmit") : t("updateSubmit")}
-              </FormComponent.SubmitButton>
-            </div>
-          </FormComponent.Form>
-        </FormComponent.Container>
-      </DialogContent>
-    </Dialog>
+        <div className="flex min-w-0 flex-1 flex-col gap-5">
+          <FormComponent.LabelInput
+            onChange={() => deleteInputErrorProperty("title")}
+            error={inputErrors?.title}
+            defaultValue={currentAboutPage?.title || undefined}
+            label={t("titleLabel")}
+            required={!currentAboutPage}
+            name="title"
+            maxChars={ABOUT_PAGE_TITLE_MAX_LENGTH}
+            id="title"
+            type="text"
+            placeholder={t("titlePlaceholder")}
+            disabled={isPending}
+          />
+          {/* Reads as a plain textarea; "Aa" opens the formatting toolbar. */}
+          <FormComponent.RichTextEditor
+            name="description"
+            maxChars={ABOUT_PAGE_DESCRIPTION_MAX_CHARS}
+            label={t("descriptionLabel")}
+            placeholder={t("descriptionPlaceholder")}
+            error={inputErrors?.description}
+            required={!currentAboutPage}
+            preset="simple"
+            collapsibleToolbar
+            // Same padding and type as Textarea, about eight rows tall: a bio is the longest text here.
+            contentClassName="min-h-48 px-3.5 py-3 text-base text-text outline-none sm:text-sm"
+            allowedTags={ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS}
+            defaultValue={toRichTextHtml(
+              currentAboutPage?.description,
+              ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS,
+            )}
+            onChange={() => deleteInputErrorProperty("description")}
+            disabled={isPending}
+          >
+            <MenuBar.SimpleStarter />
+          </FormComponent.RichTextEditor>
+
+          {errors && errors.length > 0 && <Errors errors={errors} />}
+        </div>
+      </div>
+
+      <StickyFormFooter>
+        <div className={cn(FORM_WIDTH_CLASS, "flex justify-end")}>
+          <FormComponent.SubmitButton isPending={isPending} success={success}>
+            {!currentAboutPage ? t("createSubmit") : t("updateSubmit")}
+          </FormComponent.SubmitButton>
+        </div>
+      </StickyFormFooter>
+    </FormComponent.Form>
   );
 };
 
+/**
+ * A 3:4 portrait slot. Empty, the whole slot is the dropzone; with a photo, the same input shrinks
+ * to an icon on the image. It is one element either way, so the chosen file stays in the native
+ * input the form submits.
+ */
 const PhotoInput = ({
   defaultUrl,
   error,
   onChange,
+  disabled,
 }: {
   defaultUrl?: string;
   error?: string;
   onChange?: () => void;
+  disabled?: boolean;
 }) => {
   const t = useTranslations("atelier.about.form");
   const { files } = useInputFile();
-  const { previewUrls } = usePreviewUrls({
-    defaultUrl,
-    files,
-  });
+  const { previewUrls } = usePreviewUrls({ defaultUrl, files });
+  const previewUrl = previewUrls?.[0];
 
   return (
-    <div
-      className={cn("w-full mx-auto p-4 flex items-center gap-4", {
-        "flex-col": !previewUrls?.length,
-      })}
-    >
-      <div>
-        {previewUrls?.length ? (
-          <div className="mt-4 flex flex-col items-center gap-2">
-            <h3 className="text-sm font-medium">{t("photoPreview")}</h3>
-            <div className="relative aspect-3/4 max-h-[200px] max-w-[150px] sm:max-h-[500px] sm:max-w-[300px] overflow-hidden border-4 border-fg-2">
-              <img
-                src={previewUrls[0]}
-                alt={t("photoPreviewAlt")}
-                className="w-full h-full object-cover"
-              />
-            </div>
+    <div className="flex w-full shrink-0 flex-col gap-2 tablet:w-64">
+      <Label className="text-sm font-medium">{t("photoAlt")}</Label>
+      <div className="relative w-full">
+        {previewUrl ? (
+          <div className="relative aspect-3/4 w-full overflow-hidden bg-fg">
+            <img
+              src={previewUrl}
+              alt={t("photoPreviewAlt")}
+              className="h-full w-full object-cover"
+            />
           </div>
-        ) : (
-          <p className="text-sm text-text-muted ">{t("choosePhotoHint")}</p>
-        )}
+        ) : null}
+        <div className={cn(previewUrl && "absolute top-2 right-2 z-10 size-9")}>
+          <FileInput
+            name="photo"
+            id="photo-input"
+            onChange={onChange}
+            disabled={disabled}
+            className={
+              previewUrl
+                ? "size-9 min-h-0 gap-0 border border-solid border-fg-2 bg-bg/80 p-0 backdrop-blur-sm hover:bg-bg [&_svg]:size-4 [&_svg]:text-text"
+                : "aspect-3/4"
+            }
+            labelContent={
+              previewUrl ? (
+                <span className="sr-only">{t("changePhoto")}</span>
+              ) : undefined
+            }
+          />
+        </div>
       </div>
-      <FileInput
-        name="photo"
-        id="photo-input"
-        error={error}
-        onChange={onChange}
-      />
+      <p className="text-xs text-text-muted">{t("choosePhotoHint")}</p>
+      {error && <p className="text-sm text-error">{error}</p>}
     </div>
   );
 };

@@ -1,6 +1,15 @@
 "use client";
 
-import { createContext, type ReactElement, useContext, useState } from "react";
+import {
+  createContext,
+  type ReactElement,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import { readStorage, writeStorage } from "@/lib/utils/browser-storage";
+
+const SHRINKED_STORAGE_KEY = "main-nav-shrinked";
 
 type MainNavContextType = {
   shrinked: boolean;
@@ -29,9 +38,21 @@ export const MainNavProvider = ({
   children: ReactElement;
   defaultShrinked?: boolean;
 }) => {
-  const [shrinked, setShrinked] = useState<boolean>(defaultShrinked);
+  const [shrinked, setShrinkedState] = useState<boolean>(defaultShrinked);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const toggleShrinked = () => setShrinked((prev) => !prev);
+
+  // Restore the artist's last choice after mount: reading storage during render would
+  // make the server and client HTML disagree.
+  useEffect(() => {
+    const stored = readStorage("local", SHRINKED_STORAGE_KEY);
+    if (stored !== null) setShrinkedState(stored === "1");
+  }, []);
+
+  const setShrinked = (value: boolean) => {
+    setShrinkedState(value);
+    writeStorage("local", SHRINKED_STORAGE_KEY, value ? "1" : "0");
+  };
+  const toggleShrinked = () => setShrinked(!shrinked);
   const toggleMobile = () => setMobileOpen((prev) => !prev);
 
   return (

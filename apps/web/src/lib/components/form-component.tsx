@@ -176,7 +176,7 @@ const LabelInput = forwardRef<
     htmlFor?: string;
     labelClassName?: string;
     inputClassName?: string;
-    extraInfo?: string;
+    extraInfo?: ReactNode;
     containerClassName?: string;
     error?: string;
     /**
@@ -266,7 +266,7 @@ const LabelTextarea = forwardRef<
     textareaClassName?: string;
     containerClassName?: string;
     error?: string;
-    extraInfo?: string;
+    extraInfo?: ReactNode;
     /**
      * Shows a "23/1000" counter and blocks typing past this many characters
      * (the native `maxLength`, which also trims pastes).
@@ -408,7 +408,7 @@ const RichTextEditor = ({
   labelClassName?: string;
   containerClassName?: string;
   error?: string;
-  extraInfo?: string;
+  extraInfo?: ReactNode;
   required?: boolean;
   /** Which formatting the editor allows. Defaults to `full`. */
   preset?: AppEditorPreset;
@@ -572,7 +572,7 @@ const RichTextEditor = ({
             <div className="h-12 border-b border-border" />
           ))}
         {/* Grows with the text up to a cap, then scrolls inside the field. */}
-        <div className="max-h-96 overflow-y-auto overscroll-contain">
+        <div className="max-h-60 overflow-y-auto overscroll-contain">
           <EditorContent editor={editor} />
         </div>
         {children && collapsibleToolbar ? (

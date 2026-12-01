@@ -1,15 +1,12 @@
 import { artistAboutPath } from "@repo/common-lib/utils/artist-path";
-import { BookUser } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { Suspense } from "react";
-import { AboutPageDisplay } from "@/modules/about-page/components/about-page-display";
 import { CreateOrUpdateAboutPage } from "@/modules/about-page/components/create-update-about-page";
+import { DeleteAboutPageDialog } from "@/modules/about-page/components/delete-about-page-dialog";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import usersService from "@/modules/users/users.service";
 import {
   AdminPageContainer,
-  AdminPageEmptyState,
   AdminPageTitle,
 } from "../../__components/admin-page.component";
 
@@ -31,27 +28,16 @@ export default async function AboutPage() {
         info={t("pageInfo")}
         publicHref={publicHref}
       >
-        <Suspense fallback={null}>
-          <CreateOrUpdateAboutPage
-            variant="default"
-            currentAboutPage={aboutPage || undefined}
-            openFromQuery
-          />
-        </Suspense>
+        {aboutPage ? (
+          <DeleteAboutPageDialog aboutPageId={aboutPage.id} />
+        ) : null}
       </AdminPageTitle>
-      {aboutPage ? (
-        <AboutPageDisplay aboutPage={aboutPage} />
-      ) : (
-        <AdminPageEmptyState
-          icon={<BookUser />}
-          description={t("emptyStateDescription")}
-        >
-          <CreateOrUpdateAboutPage
-            currentAboutPage={aboutPage || undefined}
-            variant="primary"
-          />
-        </AdminPageEmptyState>
-      )}
+      {/* Edited in place: "View online" in the header shows the public result. Keyed on the
+          stored photo so a save clears the picked file; the text fields already hold what was saved. */}
+      <CreateOrUpdateAboutPage
+        key={aboutPage ? `${aboutPage.id}-${aboutPage.photo ?? ""}` : "new"}
+        currentAboutPage={aboutPage || undefined}
+      />
     </AdminPageContainer>
   );
 }
