@@ -1,8 +1,10 @@
 import { PLATFORM_CURRENCY_SYMBOL } from "@repo/common-lib/constants/limits";
+import { SERVICE_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import {
   artistListPath,
   artistServicePath,
 } from "@repo/common-lib/utils/artist-path";
+import { sanitizeRichText } from "@repo/common-lib/utils/sanitize-html";
 import {
   EDITORIAL_LABEL_CLASS,
   editorialHeadlineClass,
@@ -20,6 +22,7 @@ import { ArtistNeighboursNav } from "@/app/[locale]/(artists)/__components/artis
 import { ArtistRelatedWork } from "@/app/[locale]/(artists)/__components/artist-related-work";
 import { Link } from "@/i18n/navigation";
 import { urlLocaleToLanguageCode } from "@/i18n/routing";
+import { RichText } from "@/lib/components/rich-text/rich-text";
 import Web from "@/lib/components/web-page.component";
 import { buildSeoMetadata } from "@/lib/seo/build-metadata";
 import {
@@ -120,6 +123,11 @@ export default async function Page({ params, searchParams }: Props) {
     discipline: profile?.categories?.[0]?.name,
   };
   const hasDetails = service.features.length > 0 || service.terms.length > 0;
+  const descriptionHtml = sanitizeRichText(
+    service.description,
+    SERVICE_DESCRIPTION_ALLOWED_TAGS,
+  );
+  const hasDescription = Boolean(descriptionHtml);
   // By code point, so the cut never splits a surrogate pair (emoji).
   const contactSubject = t("contactSubject", {
     title: Array.from(service.title).slice(0, 200).join(""),
@@ -207,11 +215,13 @@ export default async function Page({ params, searchParams }: Props) {
 
           <div className="h-px bg-border/40" />
 
-          {service.description && (
+          {hasDescription && (
             <div className="py-8">
-              <p className="text-lg! leading-[1.75]! text-text-muted whitespace-pre-line md:text-xl! md:leading-[1.8]!">
-                {service.description}
-              </p>
+              <RichText
+                html={descriptionHtml}
+                allowedTags={SERVICE_DESCRIPTION_ALLOWED_TAGS}
+                className="text-lg! leading-[1.75]! text-text-muted md:text-xl! md:leading-[1.8]!"
+              />
             </div>
           )}
 
@@ -221,7 +231,7 @@ export default async function Page({ params, searchParams }: Props) {
           <div
             className={cn(
               "hidden tablet:block",
-              service.description ? "pb-8" : "pt-8 pb-8",
+              hasDescription ? "pb-8" : "pt-8 pb-8",
             )}
           >
             <ArtistContactDialog

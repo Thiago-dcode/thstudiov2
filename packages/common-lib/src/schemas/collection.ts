@@ -13,6 +13,10 @@ export type CollectionSchema = {
   seo_title?: string | null;
   seo_description?: string | null;
   seo_generated_at?: Date | null;
+  /**
+   * Sanitized HTML (COLLECTION_DESCRIPTION_ALLOWED_TAGS); rows written before 2026-11 may be legacy plain text.
+   * Read through toRichTextHtml / htmlToText.
+   */
   description?: string | null;
   blocked_at?: Date | null;
   position: number;

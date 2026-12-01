@@ -1,6 +1,7 @@
 "use client";
 import { artistPath } from "@repo/common-lib/utils/artist-path";
 
+import { ThemeToggle } from "@repo/ui/components/custom/theme-toggle";
 import { Button } from "@repo/ui/components/shadcn/button";
 import {
   ExternalLink,
@@ -69,6 +70,14 @@ export const TopNav = ({ username }: { username?: string }) => {
             </Button>
           </Link>
         )}
+        {/* Match the 18px icons used elsewhere in the top nav. */}
+        <ThemeToggle
+          className="[&_svg]:size-[18px]"
+          labels={{
+            toLight: t("themeLightAria"),
+            toDark: t("themeDarkAria"),
+          }}
+        />
         {username && (
           // Internal URL, so it must use the i18n Link (a plain <a> would drop the /es|/pt prefix
           // and force a full reload). Still opens in a new tab so the atelier stays put.

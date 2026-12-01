@@ -7,6 +7,10 @@ export type PortfolioSchema = {
   slug: string;
   title: string;
   thumbnail: string;
+  /**
+   * Sanitized HTML (PORTFOLIO_DESCRIPTION_ALLOWED_TAGS); rows written before 2026-11 may be legacy plain text.
+   * Read through toRichTextHtml / htmlToText.
+   */
   description?: string | null;
   is_featured: boolean;
   is_highlight: boolean;

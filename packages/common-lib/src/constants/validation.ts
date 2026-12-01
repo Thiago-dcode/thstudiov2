@@ -21,6 +21,24 @@ export const PHONE_MAX_LENGTH = 20;
 /** Max stored length for any social / website link. */
 export const LINK_MAX_LENGTH = 255;
 
+/** Max length of a user's profession (users.profession is varchar(150)). */
+export const PROFESSION_MAX_LENGTH = 150;
+
+/** Max length of a user's short biography. */
+export const SHORT_BIOGRAPHY_MAX_LENGTH = 120;
+
+/** Max visible characters of a portfolio / collection / service description (rich text). */
+export const DESCRIPTION_MAX_CHARS = 500;
+
+/** Max lines (paragraphs, list items, line breaks) of any rich-text description. */
+export const DESCRIPTION_MAX_LINES = 20;
+
+/** Max visible characters of the about page description (rich text). */
+export const ABOUT_PAGE_DESCRIPTION_MAX_CHARS = 2000;
+
+/** Max length of the about page title. */
+export const ABOUT_PAGE_TITLE_MAX_LENGTH = 255;
+
 /**
  * Instagram profile URL (after `normalizeInstagramLink`). `http`/`https`,
  * optional `www.`, `instagram.com`, then a handle (letters, numbers, `.`, `_`, `-`).

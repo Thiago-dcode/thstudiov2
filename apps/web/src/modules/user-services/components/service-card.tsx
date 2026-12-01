@@ -1,6 +1,8 @@
 import { PLATFORM_CURRENCY_SYMBOL } from "@repo/common-lib/constants/limits";
+import { SERVICE_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import type { Service } from "@repo/common-lib/types/service";
 import { artistServicePath } from "@repo/common-lib/utils/artist-path";
+import { htmlToText } from "@repo/common-lib/utils/rich-text";
 import { cn } from "@repo/ui/lib/utils";
 import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
@@ -186,7 +188,7 @@ export function ServiceCard({
       />
       <ServiceCardBody
         title={title}
-        description={description}
+        description={htmlToText(description, SERVICE_DESCRIPTION_ALLOWED_TAGS)}
         showPrice={show_price}
         price={price}
         variant="column"
@@ -222,7 +224,7 @@ export function ServiceCardRow({
       />
       <ServiceCardBody
         title={title}
-        description={description}
+        description={htmlToText(description, SERVICE_DESCRIPTION_ALLOWED_TAGS)}
         showPrice={show_price}
         price={price}
         variant="row"

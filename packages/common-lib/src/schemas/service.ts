@@ -6,6 +6,10 @@ export type ServiceSchema = {
   id: number;
   title: string;
   slug: string;
+  /**
+   * Sanitized HTML (SERVICE_DESCRIPTION_ALLOWED_TAGS); rows written before 2026-11 may be legacy plain text.
+   * Read through toRichTextHtml / htmlToText.
+   */
   description?: string | null;
   thumbnail?: string | null;
   price?: number | null;

@@ -1,7 +1,10 @@
+import { ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import {
   artistAboutPath,
   artistPath,
 } from "@repo/common-lib/utils/artist-path";
+import { htmlToText } from "@repo/common-lib/utils/rich-text";
+import { sanitizeRichText } from "@repo/common-lib/utils/sanitize-html";
 import { normalizeUsername } from "@repo/common-lib/utils/username";
 import {
   EditorialLabel,
@@ -16,6 +19,7 @@ import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-b
 import { ArtistContactDialog } from "@/app/[locale]/(artists)/__components/artist-contact.dialog";
 import { ArtistContactTrigger } from "@/app/[locale]/(artists)/__components/artist-contact-trigger";
 import { Link } from "@/i18n/navigation";
+import { RichText } from "@/lib/components/rich-text/rich-text";
 import Web from "@/lib/components/web-page.component";
 import {
   isMissingResponse,
@@ -71,7 +75,9 @@ export async function generateMetadata({
     path: artistAboutPath(profile.username),
     title,
     description:
-      aboutPage?.description?.trim() || t("metaDescription", { name }),
+      (aboutPage?.description
+        ? htmlToText(aboutPage.description, ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS)
+        : "") || t("metaDescription", { name }),
     locale,
     ogType: "profile",
     image: profile.is_share_ready ? aboutPage?.photo || profile.avatar : null,
@@ -108,6 +114,11 @@ export default async function AboutPage({ params, searchParams }: Props) {
   }
 
   const name = profile ? artistDisplayName(profile) : `@${username}`;
+  const descriptionHtml = sanitizeRichText(
+    aboutPage.description,
+    ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS,
+  );
+  const hasDescription = Boolean(descriptionHtml);
 
   return (
     <Web.Container className="">
@@ -169,10 +180,14 @@ export default async function AboutPage({ params, searchParams }: Props) {
                 </div>
               </div>
 
-              {aboutPage.description && (
-                <p className="max-w-[38rem] text-base leading-[1.8] text-text-muted whitespace-pre-line md:text-lg">
-                  {aboutPage.description}
-                </p>
+              {hasDescription && (
+                <div className="max-w-[38rem]">
+                  <RichText
+                    html={descriptionHtml}
+                    allowedTags={ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS}
+                    className="text-base leading-[1.8] text-text-muted md:text-lg"
+                  />
+                </div>
               )}
 
               {/* After the story, the two next steps: a message, or the work itself. */}

@@ -1,9 +1,13 @@
+import { DESCRIPTION_MAX_CHARS } from '@repo/common-lib/constants/validation';
+import { MaxRichText } from 'src/common/decorators/max-rich-text.decorator';
 import { IsNotEmpty, IsOptional, IsString, IsArray, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
+import { SERVICE_DESCRIPTION_ALLOWED_TAGS } from '@repo/common-lib/constants/rich-text';
 import { ModelExist } from 'src/common/validators/model-exist.validtor';
 import { ToBoolean } from 'src/common/decorators/to-boolean.decorator';
 import { ToInt } from 'src/common/decorators/to-int.decorator';
 import { ToPrice } from 'src/common/decorators/to-price.decorator';
+import { SanitizeRichText } from 'src/common/decorators/sanitize-rich-text.decorator';
 
 class ServiceFeatureItem {
   @IsNotEmpty()
@@ -27,6 +31,8 @@ export class UpdateServiceRequest {
 
   @IsOptional()
   @IsString()
+  @SanitizeRichText(SERVICE_DESCRIPTION_ALLOWED_TAGS)
+  @MaxRichText(DESCRIPTION_MAX_CHARS)
   description?: string;
 
   @IsOptional()

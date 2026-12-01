@@ -1,0 +1,86 @@
+/*
+ * Rendered rich text (RichText). Uses the app's tokens from packages/ui globals.css.
+ * Selectors are scoped to `.rich-text` so they beat the unlayered global `p` rule without `!`,
+ * and the type set on the wrapper (size, italic, colour, leading) flows down to every block.
+ */
+
+.rich-text p,
+.rich-text li {
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+/* Vertical rhythm: space between blocks, none before the first one. */
+.rich-text > * + * {
+  margin-top: 0.75em;
+}
+
+/* Tailwind preflight strips list markers; restore them. */
+.rich-text ul,
+.rich-text ol {
+  padding-left: 1.5em;
+}
+
+.rich-text ul {
+  list-style-type: disc;
+}
+
+.rich-text ol {
+  list-style-type: decimal;
+}
+
+.rich-text li::marker {
+  color: var(--color-text-muted);
+}
+
+.rich-text li > p {
+  margin: 0;
+}
+
+.rich-text li + li {
+  margin-top: 0.25em;
+}
+
+/* Emphasis inverts the surrounding style: the standfirst is already italic, so an
+   italic <em> would be invisible there. Upright text reads as emphasis inside it. */
+.rich-text em {
+  font-style: normal;
+}
+
+/*
+ * Highlight and quote, shared with the `simple` editor (`.rich-text-editable` on its writing
+ * area) so the field looks like the published page. The journal editor doesn't use these.
+ */
+
+/* One highlight colour, inverted: text-colour fill with page-colour text (black on white in
+   light, white on black in dark), like the journal's Black/White highlight. Both tokens flip
+   with `.dark`, so contrast stays maximal in either theme. Never accent. */
+.rich-text mark,
+.rich-text-editable mark {
+  background-color: var(--color-text);
+  color: var(--color-bg);
+  padding: 0 0.15em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Editorial quote: a hairline on the left and an indent, no box or fill. Type is inherited, so
+   it reads inside the italic standfirst. */
+.rich-text blockquote,
+.rich-text-editable blockquote {
+  border-left: 1px solid var(--color-border);
+  padding-left: 1em;
+}
+
+.rich-text blockquote > * + *,
+.rich-text-editable blockquote > * + * {
+  margin-top: 0.5em;
+}
+
+/* Quiet emphasis: a touch heavier and full text colour, never accent. */
+.rich-text strong {
+  font-weight: 600;
+  color: var(--color-text);
+}

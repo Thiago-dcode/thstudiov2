@@ -1,3 +1,7 @@
+import {
+  PROFESSION_MAX_LENGTH,
+  SHORT_BIOGRAPHY_MAX_LENGTH,
+} from "@repo/common-lib/constants/validation";
 import * as z from "zod";
 import {
   emailField,
@@ -35,7 +39,7 @@ export const createUserSchema = (t: Translator) =>
       .max(50, tooLongMessage(t, t("fields.password"))),
     profession: z
       .string()
-      .max(100, tooLongMessage(t, t("fields.profession")))
+      .max(PROFESSION_MAX_LENGTH, tooLongMessage(t, t("fields.profession")))
       .optional(),
     biography: z
       .string()
@@ -66,7 +70,7 @@ export const updateUserSchema = (t: Translator) =>
       surname: personNameField(t, 100, t("fields.surname")).optional(),
       profession: z
         .string()
-        .max(100, tooLongMessage(t, t("fields.profession")))
+        .max(PROFESSION_MAX_LENGTH, tooLongMessage(t, t("fields.profession")))
         .optional(),
       username: usernameField(t, { max: 20 }).optional(),
       password: z
@@ -76,7 +80,10 @@ export const updateUserSchema = (t: Translator) =>
         .optional(),
       short_biography: z
         .string()
-        .max(120, tooLongMessage(t, t("fields.shortBiography")))
+        .max(
+          SHORT_BIOGRAPHY_MAX_LENGTH,
+          tooLongMessage(t, t("fields.shortBiography")),
+        )
         .optional(),
       biography: z
         .string()

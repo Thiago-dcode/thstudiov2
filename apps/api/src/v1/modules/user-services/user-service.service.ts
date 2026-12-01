@@ -8,6 +8,8 @@ import {
   ServiceNeighbour,
 } from "@repo/common-lib/types/service";
 import { EntitySeoMetadata } from "@repo/common-lib/types/ai";
+import { htmlToText } from "@repo/common-lib/utils/rich-text";
+import { SERVICE_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
 import {
   CACHE_KEY_SERVICE_SEO,
   SEO_METADATA_CACHE_TTL,
@@ -95,6 +97,11 @@ export class UserServiceService {
     const { thumbnail_path, ...rest } = cached;
     return {
       ...rest,
+      // Stored as rich-text HTML (or legacy plain text); metadata needs plain text. Flattened after the
+      // cache so entries cached before rich text existed come out the same way.
+      description: rest.description
+        ? htmlToText(rest.description, SERVICE_DESCRIPTION_ALLOWED_TAGS) || null
+        : null,
       og_image: thumbnail_path ? await this.helpers.getAsset(thumbnail_path) : null,
     };
   }
