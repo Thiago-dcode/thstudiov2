@@ -32,6 +32,7 @@ import { PUBLIC_ENTITY_FILTERS } from "src/common/utils/public-entity";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT } from "@repo/common-lib/constants/events";
 import { ArtistPublicPagesChangedEvent } from "../edge-cache/events/artist-public-pages-changed.event";
+import { UserMilestonesService } from "../user-milestones/user-milestones.service";
 
 const COLLECTION_LABELS: SortableModuleLabels = {
   subject: 'Collection',
@@ -57,6 +58,7 @@ export class CollectionService {
     private readonly helper: Helpers,
     private readonly publicViewer: PublicViewerService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly userMilestonesService: UserMilestonesService,
   ) {
     this.reorderLog = this.requestService.log('collections', { operation: 'collection-reorder' });
     this.statusLog = this.requestService.log('collections', { operation: 'collection-status-update' });
@@ -218,6 +220,11 @@ export class CollectionService {
       ARTIST_PUBLIC_PAGES_CHANGED_EVENT,
       new ArtistPublicPagesChangedEvent(request.user_id),
     );
+    // The SQL listed predicate is the real gate; this only skips a query for a hidden collection.
+    // Never rejects.
+    if (collection.is_active) {
+      await this.userMilestonesService.recordFirstCollectionCreated(collection.user_id, collection.id, 'collection-create');
+    }
     return collection;
   }
 
@@ -271,6 +278,11 @@ export class CollectionService {
       ARTIST_PUBLIC_PAGES_CHANGED_EVENT,
       new ArtistPublicPagesChangedEvent(collection.user_id),
     );
+    // The SQL listed predicate is the real gate; this only skips a query for a hidden collection.
+    // Never rejects.
+    if (request.is_active ?? collection.is_active) {
+      await this.userMilestonesService.recordFirstCollectionCreated(collection.user_id, id, 'collection-update');
+    }
 
     return updated;
   }
@@ -305,7 +317,7 @@ export class CollectionService {
    */
   async updateStatus(id: number, request: UpdateModuleStatusRequest): Promise<ModuleStatus> {
     const userId = this.requestService.user.id;
-    return updateOwnedModuleStatus({
+    const status = await updateOwnedModuleStatus({
       labels: COLLECTION_LABELS,
       log: this.statusLog,
       userId,
@@ -331,6 +343,11 @@ export class CollectionService {
         );
       },
     });
+    // The SQL listed predicate is the real gate (a blocked collection records nothing). Never rejects.
+    if (status.is_active === true) {
+      await this.userMilestonesService.recordFirstCollectionCreated(userId, id, 'collection-status');
+    }
+    return status;
   }
 
   async delete(id: number) {

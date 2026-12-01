@@ -18,6 +18,7 @@ import { PublicViewerService } from 'src/common/services/public-viewer.service';
 import { CollectionRepository } from './collection.repository';
 import { CollectionService } from './collection.service';
 import { UserExtraDataService } from '../user-extra-data/user-extra-data.service';
+import { UserMilestonesService } from '../user-milestones/user-milestones.service';
 
 /**
  * Covers the invariants of title-derived, per-user-unique, creation-frozen slugs.
@@ -72,6 +73,10 @@ describe('CollectionService slug derivation', () => {
         },
         { provide: PublicViewerService, useValue: { canSeeHidden: jest.fn() } },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        {
+          provide: UserMilestonesService,
+          useValue: { recordFirstCollectionCreated: jest.fn().mockResolvedValue(false) },
+        },
       ],
     }).compile();
 
