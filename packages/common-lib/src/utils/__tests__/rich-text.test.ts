@@ -152,7 +152,9 @@ describe("htmlToText (AC-6)", () => {
 
 describe("adversarial input stays linear (review round 4)", () => {
   const MB = 1024 * 1024;
-  const BUDGET_MS = 200;
+  // Linear helpers take ~40 ms on 1 MB; the quadratic bugs this guards against take seconds.
+  // The budget leaves room for a loaded machine (parallel Jest workers, CI) without letting those through.
+  const BUDGET_MS = 500;
   const inputs: Array<[string, string]> = [
     ["unclosed <a after a real tag", "<p>" + "<a".repeat(MB / 2)],
     ["unclosed block tags", "<p>" + "<p ".repeat(MB / 3)],
@@ -164,10 +166,15 @@ describe("adversarial input stays linear (review round 4)", () => {
     ["whitespace runs", "\n" + " ".repeat(MB) + "x"],
   ];
 
+  /** Best of 3 runs: a GC pause or a busy core inflates one run, never a quadratic algorithm's best. */
   const timed = (fn: () => unknown) => {
-    const start = performance.now();
-    fn();
-    return performance.now() - start;
+    let best = Number.POSITIVE_INFINITY;
+    for (let run = 0; run < 3; run++) {
+      const start = performance.now();
+      fn();
+      best = Math.min(best, performance.now() - start);
+    }
+    return best;
   };
 
   it.each(inputs)("%s: every helper finishes within budget", (_label, input) => {
