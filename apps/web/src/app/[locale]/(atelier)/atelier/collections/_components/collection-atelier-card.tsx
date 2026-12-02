@@ -2,6 +2,7 @@
 
 import { artistCollectionPath } from "@repo/common-lib/utils/artist-path";
 import { useTranslations } from "next-intl";
+import { requestMilestoneClaim } from "@/lib/analytics/milestones";
 import { updateCollectionStatusAction } from "@/modules/collections/server-actions/update-collection-status.action";
 import {
   type AtelierModuleItem,
@@ -11,6 +12,9 @@ import type { SortableControls } from "../../../__components/sortable-module";
 
 /** `media` is pre-rendered on the server so `CollectionCover` stays out of the client bundle. */
 export type AtelierCollectionItem = AtelierModuleItem & { slug: string };
+
+/** The first listed collection is recorded server-side; the browser only asks to claim it. */
+const onStatusUpdated = () => requestMilestoneClaim();
 
 type Props = {
   item: AtelierCollectionItem;
@@ -33,6 +37,7 @@ export function CollectionAtelierCard({ item, username, controls }: Props) {
       }}
       updateStatus={updateCollectionStatusAction}
       controls={controls}
+      onStatusUpdated={onStatusUpdated}
     />
   );
 }

@@ -9,6 +9,7 @@ export type MilestoneParams = {
   profile_completed: Record<string, never>;
   first_artwork_uploaded: { media_type: MilestoneMediaType; artwork_count: number };
   first_portfolio_published: { artwork_count: number; hours_since_signup: number };
+  first_collection_created: { artwork_count: number; hours_since_signup: number };
   subscription_started: {
     plan_id: string;
     billing_cycle: MilestoneBillingCycle;

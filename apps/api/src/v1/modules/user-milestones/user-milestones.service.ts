@@ -22,11 +22,14 @@ export type MilestoneRecordStep =
   | 'portfolio-create'
   | 'portfolio-update'
   | 'portfolio-status'
+  | 'collection-create'
+  | 'collection-update'
+  | 'collection-status'
   | 'profile-status'
   | 'stripe-subscription';
 
 /** Pivot ids a record line carries next to `user_id`. Never params, emails or tokens. */
-type RecordPivots = { portfolio_id?: number; stripe_subscription_id?: string };
+type RecordPivots = { portfolio_id?: number; collection_id?: number; stripe_subscription_id?: string };
 
 export type SubscriptionStartedInput = Omit<
   MilestoneParams['subscription_started'],
@@ -36,7 +39,7 @@ export type SubscriptionStartedInput = Omit<
 /**
  * The api's only way to record funnel milestones and to claim them for GA.
  *
- * Every `record*` is optional to its caller (auth, portfolio save, profile status, the Stripe
+ * Every `record*` is optional to its caller (auth, portfolio save, collection save, profile status, the Stripe
  * webhook): it catches everything, logs a `warn`, and never rejects, so a milestone can't break
  * the operation it observes.
  */
@@ -70,6 +73,16 @@ export class UserMilestonesService {
   ): Promise<boolean> {
     return this.safely('first_portfolio_published', step, userId, { portfolio_id: portfolioId }, () =>
       this.userMilestonesRepository.recordFirstPortfolioPublished(userId, portfolioId),
+    );
+  }
+
+  recordFirstCollectionCreated(
+    userId: number,
+    collectionId: number,
+    step: Extract<MilestoneRecordStep, 'collection-create' | 'collection-update' | 'collection-status'>,
+  ): Promise<boolean> {
+    return this.safely('first_collection_created', step, userId, { collection_id: collectionId }, () =>
+      this.userMilestonesRepository.recordFirstCollectionCreated(userId, collectionId),
     );
   }
 

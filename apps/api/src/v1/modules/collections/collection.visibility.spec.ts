@@ -13,6 +13,8 @@ const build = (canSeeHidden: boolean) => {
     {} as UserExtraDataService,
     { getAsset: jest.fn() } as unknown as Helpers,
     { canSeeHidden: jest.fn().mockResolvedValue(canSeeHidden) } as unknown as PublicViewerService,
+    { emit: jest.fn() } as never,
+    { recordFirstCollectionCreated: jest.fn().mockResolvedValue(false) } as never,
   );
   return { service, collectionRepository };
 };

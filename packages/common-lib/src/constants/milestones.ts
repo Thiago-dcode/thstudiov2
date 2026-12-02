@@ -7,6 +7,7 @@ export const MILESTONE_NAMES = [
   'profile_completed',
   'first_artwork_uploaded',
   'first_portfolio_published',
+  'first_collection_created',
   'subscription_started',
 ] as const;
 

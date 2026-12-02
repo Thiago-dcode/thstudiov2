@@ -17,6 +17,7 @@ const build = () => {
   const repository = {
     record: jest.fn().mockResolvedValue(true),
     recordFirstPortfolioPublished: jest.fn().mockResolvedValue(true),
+    recordFirstCollectionCreated: jest.fn().mockResolvedValue(true),
     claim: jest.fn().mockResolvedValue([]),
   };
   const service = new UserMilestonesService(repository as never, consoleRequestService());
@@ -143,6 +144,74 @@ describe('UserMilestonesService', () => {
       expect(repository.recordFirstPortfolioPublished).toHaveBeenCalledWith(7, 55);
     });
 
+    it('AC-7: recordFirstCollectionCreated delegates to the gated INSERT...SELECT with (userId, collectionId)', async () => {
+      const { service, repository } = build();
+      await expect(service.recordFirstCollectionCreated(7, 55, 'collection-create')).resolves.toBe(true);
+      expect(repository.recordFirstCollectionCreated).toHaveBeenCalledWith(7, 55);
+    });
+
+    it('AC-9: a collection success line carries milestone, step and collection_id', async () => {
+      const { service, milestoneLines } = build();
+      await service.recordFirstCollectionCreated(7, 55, 'collection-create');
+      const found = milestoneLines();
+      expect(found).toHaveLength(1);
+      expect(found[0]).toMatchObject({
+        level: 'INFO',
+        message: 'Milestone recorded',
+        operation: 'milestone-record',
+        extraInfo: { user_id: 7, milestone: 'first_collection_created', step: 'collection-create', collection_id: 55 },
+      });
+    });
+
+    it('AC-9: a collection conflict (false) writes no line', async () => {
+      const { service, repository, milestoneLines } = build();
+      repository.recordFirstCollectionCreated.mockResolvedValue(false);
+      await expect(service.recordFirstCollectionCreated(7, 55, 'collection-update')).resolves.toBe(false);
+      expect(milestoneLines()).toHaveLength(0);
+    });
+
+    it('AC-8: the collection failure line has collection_id, step, error_name and no message', async () => {
+      const { service, repository, milestoneLines } = build();
+      repository.recordFirstCollectionCreated.mockRejectedValue(new RangeError(`oops ${SECRET_EMAIL} select 1`));
+      await expect(service.recordFirstCollectionCreated(7, 55, 'collection-status')).resolves.toBe(false);
+      const found = milestoneLines();
+      expect(found).toHaveLength(1);
+      expect(found[0]).toMatchObject({
+        level: 'WARN',
+        message: 'Milestone record failed',
+        channel: 'user-milestones',
+        operation: 'milestone-record',
+        extraInfo: {
+          user_id: 7,
+          milestone: 'first_collection_created',
+          step: 'collection-status',
+          collection_id: 55,
+          error_name: 'RangeError',
+        },
+      });
+      const dumped = JSON.stringify(found);
+      expect(dumped).not.toContain(SECRET_EMAIL);
+      expect(dumped).not.toContain('select 1');
+    });
+
+    it('AC-10: claim maps first_collection_created to its name with params', async () => {
+      const { service, repository, milestoneLines } = build();
+      const achieved = new Date('2026-12-01T10:00:00.000Z');
+      repository.claim.mockResolvedValue([
+        { key: 'first_collection_created', params: { artwork_count: 3, hours_since_signup: 4 }, achieved_at: achieved },
+      ]);
+      await expect(service.claim(7)).resolves.toEqual({
+        milestones: [
+          {
+            name: 'first_collection_created',
+            params: { artwork_count: 3, hours_since_signup: 4 },
+            achieved_at: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+      });
+      expect(milestoneLines()[0].extraInfo.milestones).toEqual(['first_collection_created']);
+    });
+
     it('AC-10: recordSubscriptionStarted keys by Stripe sub id and adds EUR + transaction_id', async () => {
       const { service, repository } = build();
       await service.recordSubscriptionStarted(7, {
@@ -196,6 +265,11 @@ describe('UserMilestonesService', () => {
         'recordFirstPortfolioPublished',
         (s: UserMilestonesService) => s.recordFirstPortfolioPublished(7, 3, 'portfolio-update'),
         'recordFirstPortfolioPublished',
+      ],
+      [
+        'recordFirstCollectionCreated',
+        (s: UserMilestonesService) => s.recordFirstCollectionCreated(7, 3, 'collection-update'),
+        'recordFirstCollectionCreated',
       ],
       [
         'recordSubscriptionStarted',

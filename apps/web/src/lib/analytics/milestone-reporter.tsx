@@ -35,6 +35,11 @@ const sendMilestone = (milestone: ClaimedMilestone) => {
         ...milestone.params,
         achieved_at,
       });
+    case "first_collection_created":
+      return trackEvent("first_collection_created", {
+        ...milestone.params,
+        achieved_at,
+      });
     case "subscription_started":
       return trackEvent("subscription_started", {
         ...milestone.params,
