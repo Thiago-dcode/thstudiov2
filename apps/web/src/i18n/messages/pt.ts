@@ -2486,8 +2486,88 @@ const messages = {
         untitled: "Sem título",
       },
     },
+    library: {
+      folders: "Pastas",
+      media: "Mídia",
+      emptyFolder: "Ainda não há mídia nesta pasta.",
+      mediaCount: "{count, plural, one {# item} other {# itens}}",
+      backToLibrary: "Biblioteca",
+      clearAllFilters: "Limpar todos os filtros",
+      filters: "Filtros",
+      openFilters: "Abrir filtros",
+      breadcrumbLabel: "Caminho da pasta",
+      moreFolders: "Mostrar pastas superiores",
+      selection: {
+        toolbar: "Seleção",
+        clear: "Limpar seleção",
+        count: "{count, plural, one {# selecionado} other {# selecionados}}",
+        selectPage: "Selecionar toda a página",
+      },
+      move: {
+        title: "Mover {count, plural, one {# item} other {# itens}}",
+        description: "Escolha a pasta para onde movê-los.",
+        search: "Buscar uma pasta",
+        destination: "Pasta de destino",
+        noMatch: "Nenhuma pasta corresponde a esse nome.",
+        current: "Atual",
+        cancel: "Cancelar",
+        submit: "Mover",
+        submitTo: "Mover para {folder}",
+        moved:
+          "{count, plural, one {# item movido} other {# itens movidos}} para {folder}",
+        tooMany: "Você pode mover até {max} itens por vez.",
+        expand: "Expandir {name}",
+        collapse: "Recolher {name}",
+        moreMatches:
+          "Mostrando as primeiras {count} correspondências. Digite mais para refinar.",
+      },
+      folderActions: "Ações de {name}",
+      renameFolder: {
+        open: "Renomear…",
+        title: "Renomear pasta",
+        description: "Escolha um novo nome para “{name}”.",
+        submit: "Salvar nome",
+      },
+      createFolder: {
+        open: "Nova pasta",
+        title: "Nova pasta",
+        descriptionRoot: "Ela será criada na sua biblioteca.",
+        description: "Ela será criada dentro de “{name}”.",
+        submit: "Criar pasta",
+      },
+      deleteFolder: {
+        open: "Excluir…",
+        openCurrent: "Excluir pasta",
+        title: "Excluir pasta",
+        description: "Você está prestes a excluir “{name}”.",
+        subfolders: "As pastas dentro dela também são excluídas.",
+        itemCount:
+          "{count, plural, =0 {Ela não tem nenhum item.} one {Ela tem # item, contando as subpastas.} other {Ela tem # itens, contando as subpastas.}}",
+        unknownCount:
+          "Não foi possível contar os itens, então pode haver algum.",
+        optionsLegend: "O que fazer com os itens?",
+        move: "Mover os itens para a Biblioteca",
+        moveHint: "Os itens são mantidos e aparecem na sua Biblioteca.",
+        delete: "Excluir os itens permanentemente",
+        deleteHint:
+          "Não é possível desfazer. Os itens também saem dos seus portfólios e coleções.",
+        phraseLabel: "Digite {phrase} para confirmar",
+        cancel: "Cancelar",
+        submit: "Excluir pasta",
+        checking: "Verificando a pasta…",
+        deleting: "Excluindo…",
+        deleted: "Pasta excluída",
+        moved:
+          "{count, plural, one {Pasta excluída. # item movido para a Biblioteca.} other {Pasta excluída. # itens movidos para a Biblioteca.}}",
+        queued:
+          "A exclusão continua em segundo plano. A pasta permanece na lista até terminar.",
+        incompleteFailed:
+          "A pasta foi mantida: não foi possível excluir {failed, plural, one {# item} other {# itens}} (excluídos: {deleted}). Confirme de novo para tentar outra vez.",
+        incompleteNewItems:
+          "A pasta foi mantida porque chegaram itens novos. Confirme de novo para tentar outra vez.",
+      },
+    },
     media: {
-      pageTitle: "Mídia",
       tabs: {
         overallInfo: "Informações gerais",
         seo: "SEO",
@@ -2570,6 +2650,10 @@ const messages = {
           "Onde foi feita ou fotografada. Ajuda as pessoas a encontrar sua obra pelo lugar.",
         settingsLocationSome: "{count}/{total} arquivos",
         globalLocationLabel: "Localização para todos os arquivos",
+        uploadingTo: "Enviando para {folder}",
+        folderLabel: "Pasta",
+        folderMixed: "Pastas diferentes",
+        globalFolderLabel: "Pasta para todos os arquivos",
         globalLocationHint: "Define o mesmo lugar em todos os arquivos.",
         globalLocationPerFileHint:
           "Um arquivo é de outro lugar? Clique nele na lista para definir a localização dele.",
@@ -2614,6 +2698,7 @@ const messages = {
         uploadInProgress: "Envio em andamento...",
       },
       card: {
+        selectMedia: "Selecionar {title}",
         deleteFailed: "Falha ao excluir a mídia",
         titleLabel: "Título",
         titlePlaceholder: "Digite o título",
@@ -2707,18 +2792,92 @@ const messages = {
         failed: "Falhou",
         failedAria: "Esta mídia falhou ao processar",
       },
+      batchEdit: {
+        title: "Editar mídias selecionadas",
+        description:
+          "Altere {count, plural, one {# item selecionado} other {# itens selecionados}}. Os campos em Manter não mudam.",
+        fields: {
+          title: "Título",
+          categories: "Categorias",
+          location: "Localização",
+          visibility: "Visibilidade",
+        },
+        modes: {
+          keep: "Manter",
+          set: "Definir",
+          remove: "Remover",
+          public: "Público",
+          private: "Privado",
+        },
+        titleInputLabel: "Novo título",
+        titlePlaceholder: "Título para todos os selecionados",
+        locationInputLabel: "Nova localização",
+        locationPlaceholder: "Busque uma cidade ou lugar…",
+        hints: {
+          titleSet: "Todos os itens selecionados recebem este título.",
+          titleRemove: "Os itens passam a mostrar o nome do arquivo.",
+          categoriesSet:
+            "Substitui as categorias de cada item, inclusive as da IA.",
+          categoriesRemove:
+            "Remove todas as categorias. A IA escolhe novas na próxima vez que você gerar metadados.",
+          locationSet: "É onde a obra foi feita.",
+          locationRemove: "Remove o lugar salvo.",
+          visibilityPublic: "Aparece nas suas páginas públicas.",
+          visibilityPrivate: "Oculto das suas páginas públicas.",
+        },
+        missing: {
+          title: "Digite um título ou escolha Remover.",
+          categories: "Escolha ao menos uma categoria ou escolha Remover.",
+          location: "Escolha um lugar da lista ou escolha Remover.",
+        },
+        summaryLabel: "Alterações a aplicar",
+        summary: {
+          titleSet:
+            'Título → "{value}" em {count, plural, one {# item} other {# itens}}',
+          titleRemoved:
+            "Título removido de {count, plural, one {# item} other {# itens}}",
+          categoriesSet:
+            "Categorias → {value} em {count, plural, one {# item} other {# itens}}",
+          categoriesRemoved:
+            "Categorias removidas de {count, plural, one {# item} other {# itens}}",
+          locationSet:
+            "Localização → {value} em {count, plural, one {# item} other {# itens}}",
+          locationRemoved:
+            "Localização removida de {count, plural, one {# item} other {# itens}}",
+          visibilityPublic:
+            "Visibilidade → Público em {count, plural, one {# item} other {# itens}}",
+          visibilityPrivate:
+            "Visibilidade → Privado em {count, plural, one {# item} other {# itens}}",
+        },
+        nothingYet: "Nada será alterado ainda",
+        draftConflict:
+          "{count, plural, one {# item tem} other {# itens têm}} edições não salvas nestes campos; ao aplicar, elas são substituídas.",
+        overLimit: "Limite: selecione até {max} itens (remova {excess}).",
+        busy: "Uma edição em lote anterior ainda está sendo salva.",
+        applyCount: "Aplicar a {count, plural, one {# item} other {# itens}}",
+        success:
+          "{count, plural, one {# item atualizado} other {# itens atualizados}}",
+        failed: "Não foi possível atualizar as mídias",
+      },
       grid: {
         processingTitle: "Processando",
         processingHint:
           "Estamos otimizando seus novos envios. Cada um entra na sua biblioteca quando estiver pronto — você pode sair desta página.",
         processingItem: "Processando…",
+        editCount: "Editar ({count})",
+        moveCount: "Mover ({count})",
         generateSeoCount: "Gerar metadados ({count})",
         generateSeoTitle: "Gerar metadados com IA",
         generateSeoDescription:
           "Gerar metadados com IA para {count} {count, plural, one {mídia selecionada} other {mídias selecionadas}}?",
         creditsAvailable: "Créditos disponíveis:",
         creditsNeeded: "Créditos necessários:",
-        overAiLimit: "Limite: selecione até {max} itens (remova {excess}).",
+        overAiLimit:
+          "Você selecionou {total}. Vamos gerar os primeiros {count}; execute novamente para {rest, plural, one {o # restante} other {os # restantes}}.",
+        aiBusy:
+          "Uma solicitação de metadados anterior ainda está sendo enviada.",
+        generateSeoConfirm:
+          "{count, plural, one {Gerar para # item} other {Gerar para # itens}}",
         insufficientCredits:
           "Créditos insuficientes. Você precisa de mais {needed} créditos.",
         deleteCount: "Excluir ({count})",
@@ -2737,37 +2896,10 @@ const messages = {
           "Não foi possível excluir {failed} de {total} mídias.",
         deleteSuccess:
           "{count, plural, one {# mídia excluída} other {# mídias excluídas}}.",
-        updateLocationCount: "Definir localização ({count})",
-        updateLocationTitle: "Definir localização",
-        updateLocationDescription:
-          "Salvar um lugar em {count} {count, plural, one {mídia selecionada} other {mídias selecionadas}}.",
-        updateLocationHint: "É onde a obra foi feita.",
-        overLocationLimit:
-          "Limite: selecione até {max} itens (remova {excess}).",
-        locationPlaceholder: "Busque uma cidade ou lugar…",
-        updateCategoriesCount: "Definir categorias ({count})",
-        updateCategoriesTitle: "Definir categorias",
-        updateCategoriesDescription:
-          "Aplicar as mesmas categorias a {count} {count, plural, one {mídia selecionada} other {mídias selecionadas}}.",
-        updateCategoriesReplaceLabel: "Substituir as categorias atuais",
-        updateCategoriesMergeHint:
-          "Desativado: elas são adicionadas ao lado das categorias que cada item já tem. Nenhum item passa de {max}, então quando ele está cheio o restante é ignorado.",
-        updateCategoriesReplaceHint:
-          "Ativado: as categorias atuais de cada item são removidas, inclusive as adicionadas pela IA, e só estas ficam. Recomendamos gerar os metadados novamente depois.",
-        updateCategoriesOverCap:
-          "{count, plural, one {# item passaria} other {# itens passariam}} de {max} categorias. Só as que couberem serão adicionadas.",
-        updateCategoriesMergeConfirm: "Adicionar categorias",
-        updateCategoriesReplaceConfirm: "Substituir categorias",
-        overCategoriesLimit:
-          "Limite: selecione até {max} itens (remova {excess}).",
         cancel: "Cancelar",
-        selectMedia: "Selecionar mídia",
         actions: "Ações",
-        cancelSelection: "Cancelar seleção",
         noMediaFiltered:
           "Nenhuma mídia encontrada. Tente outra combinação de filtros.",
-        noMediaEmpty:
-          "Nenhuma mídia enviada ainda. Comece adicionando sua primeira imagem.",
         updateItems:
           "Atualizar {count} {count, plural, one {item} other {itens}}",
         confirmUpdatesTitle: "Confirmar atualizações",
@@ -2778,7 +2910,6 @@ const messages = {
       search: {
         placeholder: "Buscar mídia…",
         clearSearch: "Limpar busca",
-        clearFilters: "Limpar filtros",
         shapeGroupLabel: "Formato",
         typeGroupLabel: "Tipo",
         sortLabel: "Ordenar por",
@@ -3009,7 +3140,7 @@ const messages = {
     nav: {
       dashboard: "Painel",
       home: "Início",
-      media: "Mídia",
+      library: "Biblioteca",
       collections: "Coleções",
       portfolios: "Portfólios",
       services: "Serviços",

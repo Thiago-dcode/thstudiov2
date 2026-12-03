@@ -20,7 +20,7 @@ const STEP_HREFS: Record<ProfileStatusFlag, string> = {
   has_avatar_field: "/atelier/home?tab=avatar",
   has_location: "/atelier/home?tab=address",
   has_categories: "/atelier/home?tab=categories",
-  has_media: "/atelier/media?open=1",
+  has_media: "/atelier/library?open=1",
   has_portfolio: "/atelier/portfolios/create",
   has_about_page: "/atelier/about",
 };

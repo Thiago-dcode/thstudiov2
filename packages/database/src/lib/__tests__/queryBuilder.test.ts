@@ -1065,6 +1065,17 @@ describe('QueryBuilder', () => {
       expect(queryBuilder['query']).toBe(`SELECT * FROM ${TABLE_NAME} \nOFFSET 5`);
     });
 
+    it('should build SELECT query with GROUP BY before ORDER BY', () => {
+      queryBuilder.rawSelect('folder_id, COUNT(*) AS n').groupBy('folder_id').orderBy('folder_id', 'ASC');
+      queryBuilder['buildSelectQuery']();
+
+      expect(queryBuilder['query']).toBe(
+        `SELECT folder_id, COUNT(*) AS n FROM ${TABLE_NAME} 
+GROUP BY ${TABLE_NAME}.folder_id 
+ORDER BY ${TABLE_NAME}.folder_id ASC`,
+      );
+    });
+
     it('should build SELECT query with ORDER BY clause', () => {
       // Arrange
       queryBuilder.orderBy('name', 'ASC');

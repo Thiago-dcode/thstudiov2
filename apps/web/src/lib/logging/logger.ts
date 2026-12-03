@@ -59,6 +59,11 @@ export function withLogTrace<T>(
   return traceStore.run({ traceId: randomUUID(), context }, fn);
 }
 
+/** The active server-side trace id, for trusted downstream requests made inside a traced flow. */
+export function getCurrentLogTraceId(): string | null {
+  return traceStore.getStore()?.traceId ?? null;
+}
+
 /** For `extraInfo`: the error's class name, never its message (it can carry user input). */
 export function errorName(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;

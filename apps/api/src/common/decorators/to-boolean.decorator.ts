@@ -14,8 +14,9 @@ export const ToBoolean = () =>
   applyDecorators(
     Transform(({ value }) => {
       if (value === undefined || value === null) return undefined;
-      if (value === true || value === 'true' || value == '1') return true;
-      if (value === false || value === 'false' || value == '0') return false;
+      // Strict on purpose: `==` would coerce an array (`?flag[]=1`) into a match.
+      if (value === true || value === 'true' || value === '1' || value === 1) return true;
+      if (value === false || value === 'false' || value === '0' || value === 0) return false;
       return undefined;
     }),
     IsBoolean(),

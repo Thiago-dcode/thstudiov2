@@ -46,6 +46,15 @@ export class MediaProcessor extends GlobalProcessor {
   private async handleUpdateMedia(input: UpdateMediaJobInput) {
     const log = this.requestService.log('media', { operation: JOB_UPDATE_MEDIA });
 
+    const current = await this.mediaRepository.findOneByColumn('id', input.media_id);
+    if (!current) {
+      log.info('Skipping media update: media is no longer live', {
+        media_id: input.media_id,
+        user_id: input.user_id,
+      });
+      return;
+    }
+
     try {
       const result = await this.mediaService.updateForUser(
         input.media_id,
@@ -59,7 +68,14 @@ export class MediaProcessor extends GlobalProcessor {
       // edit on a finished media) is COMPLETED, and for an edit on a failed or still-processing
       // one is the FAILED / UPLOADING it was before. `completed_at` itself is never touched on
       // this path, so an edit mid-processing leaves the upload's own verdict alone.
-      await this.mediaRepository.restoreStatus(input.media_id);
+      const restored = await this.mediaRepository.restoreStatus(input.media_id);
+      if (!restored) {
+        log.info('Skipping media update notification: media is no longer live', {
+          media_id: input.media_id,
+          user_id: input.user_id,
+        });
+        return result;
+      }
 
       await QueueHelper.createOrUpdateUserNotificationJob({
         type: 'CREATE_UPDATE_MEDIA',
@@ -77,19 +93,15 @@ export class MediaProcessor extends GlobalProcessor {
       // Same restore as the success path: the edit failing says nothing about whether the media
       // behind it is usable, so the row goes back exactly where it was rather than being
       // promoted to COMPLETED or demoted to FAILED by an unrelated job.
-      await this.mediaRepository.restoreStatus(input.media_id);
-
-      await QueueHelper.createOrUpdateUserNotificationJob({
-        type: 'CREATE_UPDATE_MEDIA',
-        user_id: input.user_id,
-        entity_id: input.media_id,
-        read_at: null,
-      }, this.requestService.traceCarrier());
-
-      log.error(
-        `Failed to update media [${input.media_id}] (user ${input.user_id}) - ${error instanceof Error ? error.message : 'Unknown error'}`,
-        error,
-      );
+      const restored = await this.mediaRepository.restoreStatus(input.media_id);
+      if (restored) {
+        await QueueHelper.createOrUpdateUserNotificationJob({
+          type: 'CREATE_UPDATE_MEDIA',
+          user_id: input.user_id,
+          entity_id: input.media_id,
+          read_at: null,
+        }, this.requestService.traceCarrier());
+      }
       throw error;
     }
   }

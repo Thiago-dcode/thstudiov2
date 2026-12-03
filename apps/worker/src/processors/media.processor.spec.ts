@@ -175,13 +175,10 @@ describe('MediaProcessor.processMedia', () => {
         // Leave the row and its files alone for the next attempt.
         expect(mediaRepository.updateById).not.toHaveBeenCalled();
         expect(storageService.delete).not.toHaveBeenCalled();
-        expect(log.warn).toHaveBeenCalledWith(
+        // The worker job runner owns retry telemetry; this processor only rethrows.
+        expect(log.warn).not.toHaveBeenCalledWith(
             'Media processing attempt failed; will retry',
-            expect.objectContaining({
-                media_id: media.id,
-                attempt: 1,
-                max_attempts: 3,
-            }),
+            expect.anything(),
         );
     });
 

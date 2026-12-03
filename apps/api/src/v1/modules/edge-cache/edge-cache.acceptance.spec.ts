@@ -267,7 +267,10 @@ describe('edge purge acceptance (service + processor together)', () => {
       jest.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
       const emitter = { emit: jest.fn() };
       const mediaService = { updateForUser: jest.fn() };
-      const mediaRepository = { restoreStatus: jest.fn().mockResolvedValue(undefined) };
+      const mediaRepository = {
+        findOneByColumn: jest.fn().mockResolvedValue({ id: 5 }),
+        restoreStatus: jest.fn().mockResolvedValue({ id: 5 }),
+      };
       const logger = buildLogger();
       const processor = new MediaProcessor(mediaService as never, mediaRepository as never, consoleRequestService(logger as never), emitter as never);
 

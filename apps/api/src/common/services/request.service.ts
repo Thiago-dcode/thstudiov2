@@ -30,8 +30,8 @@ export class RequestService {
    * `log()` read its id and request context per line, and `traceCarrier()` carries the id into
    * every job the request enqueues.
    */
-  async run(callback: (self: RequestService) => void): Promise<void> {
-    const requestId = await generateUUID();
+  async run(callback: (self: RequestService) => void, trustedRequestId?: string): Promise<void> {
+    const requestId = trustedRequestId ?? await generateUUID();
     this.storage.run(
       { requestId, user: null, language: null, user_agent: null, method: null, ip_address: null, path: null, pagination: null, unattributed_app_call: false, bearer_token: null },
       () => callback(this),

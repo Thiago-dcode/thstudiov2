@@ -270,9 +270,10 @@ export class PortfolioRepository extends BaseRepository {
            FROM (
              SELECT ${sitemapImagePathSql('m')} AS image
              FROM ${TABLES_ENUM.PORTFOLIO_MEDIA} pm
-             JOIN ${TABLES_ENUM.MEDIA} m ON m.id = pm.media_id
-             WHERE pm.portfolio_id = p.id
-               AND m.thumbnail IS NOT NULL AND m.blocked_at IS NULL AND m.is_active = true
+              JOIN ${TABLES_ENUM.MEDIA} m ON m.id = pm.media_id
+              WHERE pm.portfolio_id = p.id
+                AND m.thumbnail IS NOT NULL AND m.requested_to_delete_at IS NULL
+                AND m.blocked_at IS NULL AND m.is_active = true
              ORDER BY pm.position ASC
              LIMIT $3
            ) x
@@ -499,6 +500,7 @@ export class PortfolioRepository extends BaseRepository {
       .join('portfolios.id', TABLES_ENUM.LAYOUT_CONFIG, 'portfolio_id', 'LEFT')
       .join('layout_config.layout_id', TABLES_ENUM.LAYOUTS, 'id', 'LEFT')
       .where('media.thumbnail', 'IS NOT', null)
+      .where('media.requested_to_delete_at', 'IS', null)
       .where('media.blocked_at', null);
   }
 
@@ -658,20 +660,7 @@ export class PortfolioRepository extends BaseRepository {
     const attachPromises: Promise<unknown>[] = [];
 
     if (media) {
-      attachPromises.push(
-        this.attach('portfolio_media', {
-          modelCol: 'portfolio_id',
-          modelValue: portfolioId,
-          attachCol: 'media_id',
-          valuesToAttach: media.map(m => ({
-            value: m.id,
-            columns: {
-              'position': m.position,
-            },
-          })),
-          removePrevious: true,
-        })
-      );
+      attachPromises.push(this.attachPortfolioMedia(portfolioId, media));
     }
 
     if (collections) {
@@ -704,6 +693,26 @@ export class PortfolioRepository extends BaseRepository {
     }
 
     await Promise.all(attachPromises);
+  }
+
+  /** Replaces direct media relations without attaching an item tombstoned before the INSERT. */
+  private async attachPortfolioMedia(
+    portfolioId: number,
+    media: { id: number; position: number }[],
+  ): Promise<void> {
+    await Query.raw(
+      `DELETE FROM ${TABLES_ENUM.PORTFOLIO_MEDIA} WHERE portfolio_id = $1`,
+      [portfolioId],
+    );
+    if (!media.length) return;
+    await Query.raw(
+      `INSERT INTO ${TABLES_ENUM.PORTFOLIO_MEDIA} (portfolio_id, media_id, position)
+       SELECT $1, v.media_id, v.position
+       FROM unnest($2::int[], $3::int[]) AS v(media_id, position)
+       INNER JOIN ${TABLES_ENUM.MEDIA} m ON m.id = v.media_id
+       WHERE m.requested_to_delete_at IS NULL`,
+      [portfolioId, media.map((item) => item.id), media.map((item) => item.position)],
+    );
   }
   async delete(id: number) {
 

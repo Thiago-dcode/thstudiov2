@@ -143,6 +143,8 @@ export async function createMediaApi(
   }
   // A new media has no place to clear, so an unset one is simply not sent.
   if (!candidate.location) delete candidate.location;
+  // No folder picked: the API files the upload in the root.
+  if (!candidate.folder_public_id) delete candidate.folder_public_id;
 
   const { data, inputErrors } = validateWith(createMediaSchema, t, candidate);
   if (inputErrors) {

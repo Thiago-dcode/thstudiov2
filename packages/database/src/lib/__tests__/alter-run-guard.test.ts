@@ -1,7 +1,7 @@
 /**
  * AC-14: a forgotten `.run()` is a silent no-op (the builder is not thenable), so this guard
  * scans every `Alter.table(` / `AlterBuilder.table(` chain in migrations, scripts and seeds and
- * fails when a chain does not end in `.run()`, `.toSQL()` or `.columnExist(...)`.
+ * fails when a chain does not end in `.run()`, `.toSQL()` or `.columnExist(...)` (`.createIndex(...)` / `.dropIndex(...)` only straight on `Alter.table(x)`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -97,7 +97,14 @@ export const findChains = (source: string): Chain[] => {
 
 const TERMINAL = /\.\s*(?:run\s*\(\s*\)|toSQL\s*\(\s*\)|columnExist\s*\([\s\S]*\))\s*$/;
 
-export const isTerminated = (chain: string) => TERMINAL.test(chain.trim());
+/**
+ * `createIndex` / `dropIndex` run immediately and never flush the queue, so they only count as a
+ * terminal when called straight on `Alter.table(x)`: after queued actions they would silently
+ * drop those actions.
+ */
+const IMMEDIATE_ONLY = /^(?:Alter|AlterBuilder)\.table\([^()]*\)\s*\.\s*(?:createIndex|dropIndex)\s*\([\s\S]*\)$/;
+
+export const isTerminated = (chain: string) => TERMINAL.test(chain.trim()) || IMMEDIATE_ONLY.test(chain.trim());
 
 /** Chains in `source` that would silently do nothing. */
 export const unterminated = (source: string) => findChains(source).filter((c) => !isTerminated(c.text));
@@ -195,6 +202,16 @@ describe('AC-14: Alter run-guard', () => {
       expect(unterminated(src)).toEqual([]);
     });
 
+    it('AC-14: accepts createIndex/dropIndex called directly on Alter.table(x)', () => {
+      expect(unterminated(`await Alter.table(MEDIA).createIndex('folder_id', { unique: true });`)).toEqual([]);
+      expect(unterminated(`await Alter.table('media').dropIndex(['folder_id']);`)).toEqual([]);
+    });
+
+    it('AC-14: flags createIndex/dropIndex after queued actions (they would never run)', () => {
+      expect(unterminated(`await Alter.table(USERS).setNotNull('email').createIndex('email');`)).toHaveLength(1);
+      expect(unterminated(`await Alter.table(USERS).dropColumn('x').dropIndex('idx_x');`)).toHaveLength(1);
+    });
+
     it('AC-14: accepts toSQL()', () => {
       expect(unterminated(`const sql = Alter.table('users').dropColumn('x').toSQL();`)).toEqual([]);
     });
@@ -234,7 +251,7 @@ describe('AC-14: Alter run-guard', () => {
       expect(withChains.length).toBeGreaterThanOrEqual(27);
     });
 
-    it('AC-14: every Alter.table( chain ends in .run(), .toSQL() or .columnExist(', () => {
+    it('AC-14: every Alter.table( chain ends in .run(), .toSQL() or .columnExist( (or is a bare createIndex/dropIndex)', () => {
       const offenders = files.flatMap((f) =>
         unterminated(fs.readFileSync(f, 'utf8')).map(
           (c) => `${path.relative(SRC, f)}:${c.line}  ${c.text.replace(/\s+/g, ' ').slice(0, 120)}`,

@@ -276,8 +276,15 @@ describe('logging contract outside the api (source scan)', () => {
         'apps/web/src/app/api/oauth2/[provider]/callback/route.ts',
         'apps/web/src/lib/server-actions/module-actions.server.ts',
         'apps/web/src/modules/auth/server-actions/Oauth2Initiate.action.ts',
+        "apps/web/src/modules/media/server-actions/delete-many-media.action.ts",
+        "apps/web/src/modules/media/server-actions/delete-media.action.ts",
+        'apps/web/src/modules/user-folders/server-actions/delete-user-folder.action.ts',
       ]);
-      const route = read(join(ROOT, 'apps/web/src/app/api/oauth2/[provider]/callback/route.ts'));
+      // delete-folder AC-28: one web line per failed delete, under the action context
+      const deleteFolder = read(join(ROOT, 'apps/web/src/modules/user-folders/server-actions/delete-user-folder.action.ts'));
+      expect(deleteFolder).toMatch(/kind:\s*['"]action['"]/);
+      expect(deleteFolder).toMatch(/operation:\s*['"]user-folder-delete['"]/);
+      const route =read(join(ROOT, 'apps/web/src/app/api/oauth2/[provider]/callback/route.ts'));
       expect(route).toContain("/api/oauth2/[provider]/callback");
       expect(route).toMatch(/kind:\s*['"]route['"]/);
       const claimRoute = read(join(ROOT, 'apps/web/src/app/api/analytics/milestones/claim/route.ts'));

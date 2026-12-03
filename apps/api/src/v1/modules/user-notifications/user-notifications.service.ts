@@ -14,6 +14,7 @@ import type {
   UserNotificationRow,
 } from '@repo/common-lib/types/user-notification';
 import { Helpers } from 'src/common/services/helpers.service';
+import { withMediaNotificationSerialization } from 'src/common/utils/media-notification-serialization';
 import { MediaRepository } from '../media/media.repository';
 import { UserContactsRepository } from '../user-contacts/user-contacts.repository';
 import { IndexUserNotificationRequest } from './requests/index-user-notification.request';
@@ -40,6 +41,16 @@ const ENTITY_SOURCE: Record<
   DELETE_MEDIA: null,
 };
 
+const isMediaPayloadNotification = (
+  type: EnumType<'NOTIFICATION_TYPE'>,
+): type is
+  | 'CREATE_UPDATE_MEDIA'
+  | 'GENERATE_MEDIA_METADATA'
+  | 'FAILED_GENERATE_MEDIA_METADATA' =>
+  type === 'CREATE_UPDATE_MEDIA' ||
+  type === 'GENERATE_MEDIA_METADATA' ||
+  type === 'FAILED_GENERATE_MEDIA_METADATA';
+
 /**
  * A contact is the one entity that does not travel whole: its message body is the bulk of the
  * row and a card never shows it, so only the header goes into the payload.
@@ -64,6 +75,12 @@ export class UserNotificationsService {
 
   async create(data: CreateUserNotificationInput): Promise<UserNotificationRow> {
     return this.userNotificationsRepository.create(data);
+  }
+
+  /** Missing media and tombstones are both unavailable for update-notification delivery. */
+  async isMediaTombstoned(mediaId: number): Promise<boolean> {
+    const media = await this.mediaRepository.findDeletionRecordById(mediaId);
+    return !media || media.requested_to_delete_at != null;
   }
 
   async getAll(
@@ -137,6 +154,15 @@ export class UserNotificationsService {
   async getPayload(rows: UserNotificationRow[]): Promise<UserNotification[]> {
     if (!rows.length) return [];
 
+    if (rows.some((row) => isMediaPayloadNotification(row.type))) {
+      return withMediaNotificationSerialization(() => this.buildPayloads(rows));
+    }
+    return this.buildPayloads(rows);
+  }
+
+  private async buildPayloads(
+    rows: UserNotificationRow[],
+  ): Promise<UserNotification[]> {
     // Resolved at most once per call, and only if some row misses the cache: a fully cached page
     // reads no table at all.
     let sources: Promise<PayloadSources> | null = null;
@@ -161,9 +187,17 @@ export class UserNotificationsService {
         // the row we just read, which also repairs the `Date`s that JSON round-tripping flattened
         // into strings. A media payload keeps its own dates as strings, which is what a client
         // would have received anyway - responses and socket frames are JSON either way.
-        // Storage keys stay in the cache (signed URLs expire in ~1h; this key lives 7 days);
-        // thumbnail/url are signed on the way out, the same way `MediaService.getSeoMetadata` does.
+        // Check deletion state after the cache read and under the same serialization lock as
+        // marks. A stale payload must never mint a fresh signature after deletion.
         const notification = Object.assign(cached, row);
+        if (
+          isMediaPayloadNotification(notification.type) &&
+          (await this.isMediaTombstoned(notification.entity_id))
+        ) {
+          notification.payload = null;
+          await this.invalidatePayload(row.id);
+          return notification;
+        }
         await this.attachMediaAssets(notification);
         return notification;
       }),

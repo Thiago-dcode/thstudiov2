@@ -29,3 +29,10 @@ description: Backend rules for NestJS, Database, Queues (BullMQ), Security, and 
 - **Moderation**: Pre-publication requirement. Stored in `media_moderations`. Severity 0-10.
 - **Strikes**: Enforced via global guard. Block mutating requests if threshold (`STRIKES_TO_BAN`) is reached.
 - **Uploads**: Validated on backend (MIME type + Magic bytes). Metadata stripped.
+
+## Ownership, races, deletes
+
+- Ownership is checked at the request (pipe / DTO decorator) and again in the service: `api-http-endpoint`, `api-service`.
+- Nothing runs over a busy media (409); jobs re-read before commit: `api-service`, `api-queue-processor`.
+- Media delete is a mark; marked and non-public media are never loaded for users or visitors: `api-repository`.
+- Folder trees: no cycles, no root changes, no cross-user ids: `api-repository`.

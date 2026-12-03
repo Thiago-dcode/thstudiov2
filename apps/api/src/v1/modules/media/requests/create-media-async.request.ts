@@ -37,6 +37,15 @@ import { LocationInputRequest } from '../../locations/requests/location-input.re
  * upload and compressed it inside the request. It is gone — see the note on the controller.
  */
 export class CreateMediaAsyncRequest {
+  /**
+   * The user's folder to file the upload in, by its public UUID. Without one it goes into their
+   * root; a folder that isn't theirs (or no longer exists) also falls back to the root, so an
+   * already-uploaded file is never lost over it.
+   */
+  @IsOptional()
+  @IsUUID('4')
+  folder_public_id?: string;
+
   @IsString()
   @IsOptional()
   title?: string;

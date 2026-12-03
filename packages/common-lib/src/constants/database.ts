@@ -25,6 +25,8 @@ export const SQL_FUNCTIONS = [
   'RAND()',
   'UUID()',
   'UUID_SHORT()',
+  // Postgres 13+, no extension needed.
+  'gen_random_uuid()',
 ] as const;
 
 export const SQL_CLAUSES = {

@@ -1129,6 +1129,13 @@ export class MediaProcessor {
                 failed_reason: null,
             });
             completed = true;
+            if (!(await this.mediaRepository.findOneByColumn('id', media.id))) {
+                log.info('Skipping post-processing effects: media is no longer live', {
+                    media_id: media.id,
+                    user_id: media.user_id,
+                });
+                return;
+            }
             // Never throws.
             await this.recordFirstArtwork(completedMedia);
 
@@ -1138,6 +1145,14 @@ export class MediaProcessor {
             // work. Now every step up to the commit can be repeated safely.
             if (sourcePath !== mediaPath) {
                 await this.storageService.delete(sourcePath);
+            }
+
+            if (!(await this.mediaRepository.findOneByColumn('id', media.id))) {
+                log.info('Skipping media completion notification: media is no longer live', {
+                    media_id: media.id,
+                    user_id: media.user_id,
+                });
+                return;
             }
 
             // One job per DISTINCT object. `thumbnail` is `previews[0]` and an aliased
@@ -1220,17 +1235,16 @@ export class MediaProcessor {
         } catch (error) {
             const message =
                 error instanceof Error ? error.message : 'Media processing failed';
-            log.error(message, error);
 
             // This catch covers everything after the COMPLETED commit too - the follow-up queue
             // jobs and the metadata hand-off. Marking FAILED there would revert a good row, and
             // `deletePaths` would delete the media and thumbnail that are already serving.
             // Whatever broke here is bookkeeping; the upload itself succeeded.
             if (completed) {
-                log.error('Media processing failed after completion; leaving the media intact', {
+                log.error('Media processing follow-up failed after completion', {
                     media_id: media.id,
-                    public_id: media.public_id,
-                    failed_reason: message,
+                    user_id: media.user_id,
+                    error_name: error instanceof Error ? error.name : typeof error,
                 });
                 return;
             }
@@ -1279,13 +1293,6 @@ export class MediaProcessor {
             const attempt = (this.job.attemptsMade ?? 0) + 1;
             const isFinalAttempt = attempt >= maxAttempts;
             if (!isFinalAttempt) {
-                log.warn('Media processing attempt failed; will retry', {
-                    media_id: media.id,
-                    public_id: media.public_id,
-                    attempt,
-                    max_attempts: maxAttempts,
-                    failed_reason: message,
-                });
                 throw error;
             }
 

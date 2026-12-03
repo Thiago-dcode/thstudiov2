@@ -1496,4 +1496,83 @@ describe('AlterBuilder', () => {
       expect(b.toSQL()).toBe('ALTER TABLE media DROP COLUMN x;');
     });
   });
+
+  describe('indexes: indexName / createIndex / dropIndex', () => {
+    const run = (sql: string) => expect(mockClient.query).toHaveBeenLastCalledWith(sql);
+
+    it('generates idx_<table>_<cols> and uq_ for unique', () => {
+      const b = Alter.table('media');
+      expect(b.indexName('folder_id')).toBe('idx_media_folder_id');
+      expect(b.indexName(['user_id', 'folder_id'])).toBe('idx_media_user_id_folder_id');
+      expect(b.indexName('user_id', true)).toBe('uq_media_user_id');
+    });
+
+    it('shortens names past 63 chars deterministically with a hash suffix', () => {
+      const b = Alter.table('media');
+      const cols = ['a'.repeat(40), 'b'.repeat(40)];
+      const name = b.indexName(cols);
+      expect(name).toHaveLength(63);
+      expect(name).toBe(b.indexName(cols));
+      expect(name).not.toBe(b.indexName([cols[0]!, 'c'.repeat(40)]));
+    });
+
+    it('createIndex sends IF NOT EXISTS with the generated name, immediately', async () => {
+      await Alter.table('media').createIndex('folder_id');
+      run('CREATE INDEX IF NOT EXISTS idx_media_folder_id ON media (folder_id)');
+    });
+
+    it('createIndex accepts a custom name, unique, where and ifNotExists:false', async () => {
+      await Alter.table('user_folders').createIndex('user_id', {
+        name: 'uq_user_folders_user_root',
+        unique: true,
+        where: 'is_root',
+      });
+      run('CREATE UNIQUE INDEX IF NOT EXISTS uq_user_folders_user_root ON user_folders (user_id) WHERE is_root');
+
+      await Alter.table('media').createIndex(['user_id', 'folder_id'], { ifNotExists: false });
+      run('CREATE INDEX idx_media_user_id_folder_id ON media (user_id, folder_id)');
+    });
+
+    it('throws instead of silently skipping when ALTER actions are still queued', async () => {
+      const b = Alter.table('media').dropColumn('x');
+      await expect(b.createIndex('folder_id')).rejects.toBeInstanceOf(AlterBuilderException);
+      await expect(b.dropIndex('idx_x')).rejects.toBeInstanceOf(AlterBuilderException);
+      expect(mockClient.query).not.toHaveBeenCalled();
+      expect(b.toSQL()).toBe('ALTER TABLE media DROP COLUMN x;');
+      await b.run();
+      await b.createIndex('folder_id');
+      run('CREATE INDEX IF NOT EXISTS idx_media_folder_id ON media (folder_id)');
+    });
+
+    it('rejects a custom name longer than 63 chars', async () => {
+      await expect(Alter.table('media').createIndex('a', { name: 'x'.repeat(64) })).rejects.toBeInstanceOf(AlterBuilderException);
+      await expect(Alter.table('media').dropIndex('x'.repeat(64))).rejects.toBeInstanceOf(AlterBuilderException);
+    });
+
+    it('rejects non-identifier names/columns and an empty column list', async () => {
+      const b = Alter.table('media');
+      await expect(b.createIndex('a; DROP TABLE users')).rejects.toBeInstanceOf(AlterBuilderException);
+      await expect(b.createIndex('a', { name: 'x y' })).rejects.toBeInstanceOf(AlterBuilderException);
+      await expect(b.createIndex([])).rejects.toBeInstanceOf(AlterBuilderException);
+      await expect(b.createIndex('a', { where: '  ' })).rejects.toBeInstanceOf(AlterBuilderException);
+    });
+
+    it('dropIndex takes an exact name, or columns to regenerate it', async () => {
+      await Alter.table('media').dropIndex('idx_custom');
+      run('DROP INDEX IF EXISTS idx_custom');
+      await Alter.table('media').dropIndex(['folder_id']);
+      run('DROP INDEX IF EXISTS idx_media_folder_id');
+      await Alter.table('media').dropIndex(['user_id'], { unique: true });
+      run('DROP INDEX IF EXISTS uq_media_user_id');
+    });
+
+    it('MySQL: no IF NOT EXISTS, DROP INDEX ... ON table, and where is rejected', async () => {
+      const client = await useMysql();
+      await Alter.table('media').createIndex('folder_id');
+      expect(client.query).toHaveBeenLastCalledWith('CREATE INDEX idx_media_folder_id ON media (folder_id)');
+      await Alter.table('media').dropIndex('idx_media_folder_id');
+      expect(client.query).toHaveBeenLastCalledWith('DROP INDEX idx_media_folder_id ON media');
+      await expect(Alter.table('media').createIndex('a', { where: 'x' })).rejects.toBeInstanceOf(AlterBuilderException);
+    });
+  });
 });

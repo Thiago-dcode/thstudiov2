@@ -173,6 +173,12 @@ describe('ColumnBuilder', () => {
       expect(result).toBe('age INTEGER NULL');
     });
 
+    it('emits a gen_random_uuid() default unquoted (user_folders.public_id)', () => {
+      expect(
+        ColumnBuilder.string('public_id', 36, { nullable: false, unique: true, default: 'gen_random_uuid()' }),
+      ).toBe('public_id VARCHAR(36) NOT NULL DEFAULT gen_random_uuid() UNIQUE');
+    });
+
     it('should create integer column with unique option', () => {
       // Act
       const result = ColumnBuilder.integer('age', { unique: true });

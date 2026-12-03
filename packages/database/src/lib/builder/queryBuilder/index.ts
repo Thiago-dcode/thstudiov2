@@ -92,6 +92,7 @@ export class QueryBuilder extends BaseBuilder {
 
   /** Order by for the query */
   protected _orderBy: string = '';
+  protected _groupBy: string = '';
 
   /** Geo filter for radius-based queries */
   protected _geoFilter: {
@@ -137,6 +138,8 @@ export class QueryBuilder extends BaseBuilder {
   public async count(resetQuery = true): Promise<number> {
     const selectTemp = this._select;
     const orderByTemp = this._orderBy;
+    const groupByTemp = this._groupBy;
+    this._groupBy = '';
     this._select = `count(${this.tableName}.*)`;
     this._orderBy = '';
     this.buildSelectQuery();
@@ -146,6 +149,7 @@ export class QueryBuilder extends BaseBuilder {
       this.query = '';
       this._select = selectTemp;
       this._orderBy = orderByTemp;
+      this._groupBy = groupByTemp;
     }
     return parseInt(result.rows[0].count);
   }
@@ -592,6 +596,17 @@ export class QueryBuilder extends BaseBuilder {
     this._orderBy = 'RANDOM()';
   }
   /**
+   * `GROUP BY` the given columns, for aggregate selects (`rawSelect('folder_id, COUNT(*) AS n')`).
+   * Not meant for `count()`, which replaces the select with its own aggregate.
+   */
+  public groupBy(...columns: string[]) {
+    this.operationsChain.push('groupBy');
+    const terms = columns.map((column) => this.buildColumn(column));
+    this._groupBy = this._groupBy ? `${this._groupBy}, ${terms.join(', ')}` : terms.join(', ');
+    return this;
+  }
+
+  /**
    * @param options.nulls - Where NULLs go. Without it each database uses its own default
    *   (Postgres: last on ASC, first on DESC; MySQL: the opposite), so pass it whenever the column
    *   is nullable and the position matters. MySQL has no `NULLS FIRST/LAST`, so there it is
@@ -693,6 +708,9 @@ export class QueryBuilder extends BaseBuilder {
 
     this.query += this.buildWheresQuery(this.wheres);
     this.query += this.buildGeoFilterQuery();
+    if (this._groupBy) {
+      this.query += ` \nGROUP BY ${this._groupBy}`;
+    }
     if (this._orderBy) {
       this.query += ` \nORDER BY ${this._orderBy}`;
     }
@@ -993,6 +1011,7 @@ export class QueryBuilder extends BaseBuilder {
     this._limit = 0;
     this._offset = 0;
     this._orderBy = '';
+    this._groupBy = '';
     this._geoFilter = null;
   }
 
