@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, InternalServerErrorException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, Injectable, NotFoundException, UnauthorizedException, UnprocessableEntityException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MediaRepository } from './media.repository';
 import { CreateMediaAsyncRequest } from './requests/create-media-async.request';
@@ -22,24 +22,46 @@ import { IndexMediaRequest } from '../user-media/requests/index-media.request';
 import { Helpers } from 'src/common/services/helpers.service';
 import { UpdateProfileStatusEvent } from '../profile-status/events/update-profile-status.event';
 import { DeleteManyMediaRequest } from './requests/delete-many-media.request';
-import { UpdateMediaCategoriesRequest } from './requests/update-media-categories.request';
-import { UpdateMediaLocationsRequest } from './requests/update-media-locations.request';
+import { UpdateManyMediaRequest } from './requests/update-many-media.request';
 import { UpdateMediaRequest } from './requests/update-media.request';
 import { UpdateMediaThumbnailTimeRequest } from './requests/update-media-thumbnail-time.request';
 import { RequestService } from 'src/common/services/request.service';
 import { DEFAULT_COMPRESSION_LVL } from '@repo/common-lib/constants/enums';
-import { MAX_CATEGORIES_MEDIA } from '@repo/common-lib/constants/limits';
 import { MediaHelper } from '@repo/common-lib/utils/media';
 import type { LocationInput } from '@repo/common-lib/types/location';
 import { LocationService } from '../locations/location.service';
 import { TempUploadService } from 'src/common/services/temp-upload.service';
 import { ArtistPublicPagesChangedEvent } from '../edge-cache/events/artist-public-pages-changed.event';
 import type { ApiLogger } from 'src/common/services/request.service';
+import type { MediaDeleteCandidate, MediaDeletionRecord } from '@repo/database/repositories/media';
 import { artistMediaPath } from '@repo/common-lib/utils/artist-path';
+import { withMediaNotificationSerialization } from 'src/common/utils/media-notification-serialization';
+
+/** The 409 for an edit on a media a job is still working on (`MediaHelper.isLoading`). */
+const MEDIA_BUSY_MESSAGE = 'The media is being processed. Try again in a moment.';
+
+/** Whose media is being deleted; the public id names their storage folder. */
+type MediaOwner = { id: number; public_id: string };
+type PublicMediaDetailCandidate = MediaWithUser & {
+  requested_to_delete_at?: Date | null;
+  delete_tries?: number;
+};
+type MarkedMediaDeletion = MediaDeletionRecord & { newly_marked: boolean };
+type DeleteSideEffectStep = 'notification' | 'seo-cache' | 'edge-purge' | 'logical-metrics' | 'profile-status';
+type CleanupSideEffectStep = 'seo-cache' | 'logical-metrics' | 'edge-purge';
+const DELETE_SIDE_EFFECT_MESSAGES: Record<DeleteSideEffectStep, string> = {
+  notification: 'Media deletion notification queued',
+  'seo-cache': 'Media SEO cache invalidated',
+  'edge-purge': 'Artist edge purge emitted',
+  'logical-metrics': 'Logical media metrics refresh queued',
+  'profile-status': 'Profile media status refreshed',
+};
 
 @Injectable()
 export class MediaService {
   private readonly logger: ApiLogger;
+  private readonly deleteLog: ApiLogger;
+  private readonly cleanupLog: ApiLogger;
 
   constructor(
     private readonly mediaRepository: MediaRepository,
@@ -52,6 +74,8 @@ export class MediaService {
     private readonly tempUploads: TempUploadService,
   ) {
     this.logger = this.requestService.log('media');
+    this.deleteLog = this.requestService.log('media', { operation: 'media-delete-request' });
+    this.cleanupLog = this.requestService.log('media', { operation: 'media-delete-cleanup' });
   }
 
   /** The owner's public pages show this media (or its absence): purge their edge cache. */
@@ -107,7 +131,8 @@ export class MediaService {
   }
 
   public async findAll(
-    data: IndexMediaRequest & Pick<MediaIndexRequest, 'with_usage_counts' | 'with_categories'>,
+    data: IndexMediaRequest &
+      Pick<MediaIndexRequest, 'with_usage_counts' | 'with_categories' | 'folder_id' | 'with_unfiled'>,
     options: { maxRows?: number } = {},
   ) {
     const result = await this.mediaRepository.getAll(data, options);
@@ -125,11 +150,27 @@ export class MediaService {
     );
   }
   public async getOneByPublicId(publicId: string) {
-    const media = await this.mediaRepository.findOneByColumn('public_id', publicId);
+    const candidate = await this.mediaRepository.findOneByColumn('public_id', publicId) as
+      | PublicMediaDetailCandidate
+      | null;
 
     // Public read (PublicArtistGuard only vets the owner account): a blocked, switched-off or
-    // never-processed media is not public, so it must not hand out its signed asset URLs.
-    if (!media || media.blocked_at || !media.is_active || !media.completed_at) return null;
+    // never-processed or deletion-requested media is not public, so it must not hand out signed
+    // asset URLs. The repository filters tombstones in SQL; checking the internal projection here
+    // also prevents a stale/mocked row from reaching the signing calls.
+    if (
+      !candidate ||
+      candidate.requested_to_delete_at != null ||
+      candidate.blocked_at ||
+      !candidate.is_active ||
+      !candidate.completed_at
+    ) return null;
+
+    // Response types and serializers never expose tombstone internals, even if a repository
+    // adapter happened to attach them to its row projection.
+    const media = { ...candidate };
+    delete media.requested_to_delete_at;
+    delete media.delete_tries;
 
     const [thumbnail, url, tags, seo] = await Promise.all([
       this.helpers.getAsset(media.thumbnail),
@@ -157,8 +198,7 @@ export class MediaService {
     return media;
   }
   public async getAsset(id: number) {
-
-    const media = await this.mediaRepository.findById(id);
+    const media = await this.mediaRepository.findOneByColumn('id', id);
     if (!media) return null;
     const [thumbnail, url] = await Promise.all([
       this.helpers.getAsset(media.thumbnail),
@@ -416,6 +456,7 @@ export class MediaService {
     location,
     category_ids,
     thumbnail_time_seconds,
+    folder_public_id,
     ...data
   }: CreateMediaAsyncRequest) {
     const log = this.requestService.log('media', { operation: 'create' });
@@ -426,11 +467,18 @@ export class MediaService {
       content_type,
     });
 
-    const [user, mediaPublicId, locationId] = await Promise.all([
+    const [user, mediaPublicId, locationId, folderId] = await Promise.all([
       this.userService.findOne(data.user_id),
       generateUUID(),
       this.resolveLocationId(location),
+      this.mediaRepository.resolveUploadFolderId(data.user_id, folder_public_id),
     ]);
+    if (folder_public_id && folderId.fellBackToRoot) {
+      log.warn('Upload folder not found for this user, filed in the root', {
+        user_id: data.user_id,
+        folder_public_id,
+      });
+    }
 
     const mediaType = MediaHelper.getMediaTypeFromMimeType(content_type) ?? 'IMAGE';
     // Same slug the storage key will use, so `seo_filename` and the stored object stay aligned.
@@ -469,6 +517,7 @@ export class MediaService {
       completed_at: null,
       failed_reason: null,
       location_id: locationId,
+      folder_id: folderId.id,
       // A cover second only means something for a video; anything else would be a dead column.
       thumbnail_time_seconds: mediaType === 'VIDEO' ? thumbnail_time_seconds ?? null : null,
     };
@@ -542,28 +591,53 @@ export class MediaService {
   }
 
   public async delete(id: number): Promise<void> {
-    const media = await this.deleteOwned(id);
-    this.emitArtistPagesChanged(media.user_id);
+    const owner = this.requestService.user;
+    this.deleteLog.info('Media deletion started', {
+      user_id: owner.id,
+      media_count: 1,
+      mode: 'single',
+    });
+    let media: { media: MediaDeletionRecord; newly_marked: boolean } | null;
+    try {
+      media = await this.markOwnedForDeletion(id, owner);
+    } catch (error) {
+      if (!(error instanceof HttpException) || error.getStatus() >= 500) {
+        this.deleteLog.error('Media deletion mark failed', {
+          step: 'mark',
+          user_id: owner.id,
+          media_id: id,
+          error_name: error instanceof Error ? error.name : 'Unknown error',
+        });
+      }
+      throw error;
+    }
+    if (!media) {
+      throw new NotFoundException(`Media not found with id ${id}`);
+    }
+    await this.announceDeletionMarks(owner, [{ ...media.media, newly_marked: media.newly_marked }]);
+    this.deleteLog.success('Media deletion request completed', {
+      user_id: owner.id,
+      media_count: 1,
+      mode: 'single',
+    });
   }
 
-  /** {@link delete} without the edge purge, which {@link deleteMany} sends once for the batch. */
-  private async deleteOwned(id: number): Promise<Media> {
-    const media = await this.mediaRepository.findById(id);
-    if (media.user_id !== this.requestService.user.id) {
+  /**
+   * Atomically marks an owned media row. The record lookup deliberately includes existing
+   * tombstones so repeating a delete can safely retry its idempotent side effects.
+   */
+  private async markOwnedForDeletion(
+    id: number,
+    owner: MediaOwner,
+  ): Promise<{ media: MediaDeletionRecord; newly_marked: boolean } | null> {
+    const media = await this.mediaRepository.findDeletionRecordById(id);
+    if (!media) return null;
+    if (media.user_id !== owner.id) {
       throw new UnauthorizedException();
     }
-
-    await Promise.all([
-      this.storageService.deleteDirectory(`users/${this.requestService.user.public_id}/media/${media.public_id}`),
-      this.mediaRepository.deleteById(id),
-      // Otherwise the public media page keeps serving a deleted media's title/description/og_image
-      // for up to SEO_METADATA_CACHE_TTL (1 day) — `getSeoMetadata`'s own doc comment says this is
-      // "invalidated on media update", which delete forgot to do too.
-      this.invalidateSeoCache(media.public_id),
-    ])
-
-    await this.announceDeleted(media);
-    return media;
+    return withMediaNotificationSerialization(() =>
+      this.mediaRepository.markForDeletion(id),
+    );
   }
 
   /**
@@ -601,7 +675,201 @@ export class MediaService {
     return true;
   }
 
-  /** What follows a delete: the owner's open pages drop the media, and their counts catch up. */
+  /** Request-time effects after one or more rows have been tombstoned. All are repeat-safe. */
+  async announceDeletionMarks(
+    owner: MediaOwner,
+    media: MarkedMediaDeletion[],
+    mode?: 'folder',
+  ): Promise<void> {
+    if (mode === 'folder') {
+      this.deleteLog.info('Media deletion started', {
+        user_id: owner.id,
+        media_count: media.length,
+        mode,
+      });
+    }
+    for (const item of media) {
+      this.deleteLog.info(item.newly_marked ? 'Media marked for deletion' : 'Media deletion mark already present', {
+        step: 'mark',
+        user_id: owner.id,
+        media_id: item.id,
+        public_id: item.public_id,
+      });
+      await this.runDeleteSideEffect('notification', owner.id, item.id, async () => {
+        await QueueHelper.createOrUpdateUserNotificationJob({
+          type: 'DELETE_MEDIA',
+          user_id: owner.id,
+          entity_id: item.id,
+          read_at: null,
+        }, this.requestService.traceCarrier());
+      });
+      await this.runDeleteSideEffect('seo-cache', owner.id, item.id, async () => {
+        await this.invalidateSeoCache(item.public_id);
+      });
+    }
+
+    await this.runDeleteSideEffect('edge-purge', owner.id, undefined, async () => {
+      this.emitArtistPagesChanged(owner.id);
+    });
+    await this.runDeleteSideEffect('logical-metrics', owner.id, undefined, async () => {
+      await QueueHelper.createComputeUserMetricsJob(owner.id, this.requestService.traceCarrier());
+    });
+    await this.runDeleteSideEffect('profile-status', owner.id, undefined, async () => {
+      const stillHasMedia = await this.mediaRepository.hasLiveMedia(owner.id);
+      this.eventEmitter.emit(
+        UPDATE_PROFILE_STATUS_EVENT,
+        new UpdateProfileStatusEvent(owner.id, { has_media: stillHasMedia }),
+      );
+    });
+  }
+
+  private async runDeleteSideEffect(
+    step: DeleteSideEffectStep,
+    userId: number,
+    mediaId: number | undefined,
+    effect: () => Promise<void> | void,
+  ): Promise<void> {
+    try {
+      await effect();
+      const message = DELETE_SIDE_EFFECT_MESSAGES[step];
+      this.deleteLog.info(message, {
+        step,
+        user_id: userId,
+        ...(mediaId !== undefined && { media_id: mediaId }),
+      });
+    } catch (error) {
+      this.deleteLog.error('Media deletion side effect failed', {
+        step,
+        user_id: userId,
+        ...(mediaId !== undefined && { media_id: mediaId }),
+        error_name: error instanceof Error ? error.name : 'Unknown error',
+      });
+    }
+  }
+
+  /**
+   * Nightly hard delete: storage must report complete success before the conditional row delete.
+   * Each failure increments the counter atomically; exactly its transition to three alerts.
+   */
+  async hardDeleteTombstone(
+    media: MediaDeleteCandidate,
+  ): Promise<'deleted' | 'failed' | 'gone'> {
+    const log = this.cleanupLog;
+    let step: 'storage-delete' | 'delete-row' = 'storage-delete';
+    try {
+      const storageDeleted = await this.storageService.deleteDirectory(
+        `users/${media.user_public_id}/media/${media.public_id}`,
+      );
+      if (!storageDeleted) {
+        await this.recordDeleteAttemptFailure(media, step, 'StorageDeleteReturnedFalse');
+        return 'failed';
+      }
+      log.info('Media storage removed', {
+        step,
+        user_id: media.user_id,
+        media_id: media.id,
+      });
+
+      step = 'delete-row';
+      const rowRemoved = await this.mediaRepository.deleteTombstoneById(media.id);
+      if (!rowRemoved) return 'gone';
+      log.info('Media row removed', {
+        step,
+        user_id: media.user_id,
+        media_id: media.id,
+      });
+    } catch (error) {
+      await this.recordDeleteAttemptFailure(
+        media,
+        step,
+        error instanceof Error ? error.name : 'Unknown error',
+      );
+      return 'failed';
+    }
+
+    await this.runCleanupSideEffect('seo-cache', media, async () => {
+      await this.invalidateSeoCache(media.public_id);
+    });
+    await this.runCleanupSideEffect('logical-metrics', media, async () => {
+      await QueueHelper.createComputeUserMetricsJob(media.user_id, this.requestService.traceCarrier());
+    });
+    await this.runCleanupSideEffect('edge-purge', media, async () => {
+      this.emitArtistPagesChanged(media.user_id);
+    });
+    log.success('Media delete cleanup completed', {
+      step: 'final-cleanup',
+      user_id: media.user_id,
+      media_id: media.id,
+    });
+    return 'deleted';
+  }
+
+  private async recordDeleteAttemptFailure(
+    media: MediaDeleteCandidate,
+    failedStep: string,
+    errorName: string,
+  ): Promise<void> {
+    let attempts = media.delete_tries;
+    let thresholdReached: boolean;
+    try {
+      const result = await this.mediaRepository.incrementDeleteTries(media.id);
+      if (!result) return;
+      attempts = result.delete_tries;
+      thresholdReached = result.threshold_reached;
+    } catch (error) {
+      this.cleanupLog.error('Media delete cleanup failed', {
+        step: failedStep,
+        user_id: media.user_id,
+        media_id: media.id,
+        delete_tries: attempts,
+        error_name: errorName,
+        counter_update_failed: true,
+        counter_error_name: error instanceof Error ? error.name : 'Unknown error',
+      });
+      return;
+    }
+
+    this.cleanupLog.error('Media delete cleanup failed', {
+      step: failedStep,
+      user_id: media.user_id,
+      media_id: media.id,
+      delete_tries: attempts,
+      error_name: errorName,
+    });
+    if (thresholdReached) {
+      this.cleanupLog.critical('Media delete retry threshold reached', {
+        step: 'delete-retry-threshold',
+        user_id: media.user_id,
+        media_id: media.id,
+        delete_tries: attempts,
+        error_name: errorName,
+      });
+    }
+  }
+
+  private async runCleanupSideEffect(
+    step: CleanupSideEffectStep,
+    media: MediaDeleteCandidate,
+    effect: () => Promise<void> | void,
+  ): Promise<void> {
+    try {
+      await effect();
+      this.cleanupLog.info('Media delete final cleanup step completed', {
+        step,
+        user_id: media.user_id,
+        media_id: media.id,
+      });
+    } catch (error) {
+      this.cleanupLog.error('Media delete final cleanup step failed', {
+        step,
+        user_id: media.user_id,
+        media_id: media.id,
+        error_name: error instanceof Error ? error.name : 'Unknown error',
+      });
+    }
+  }
+
+  /** What follows a non-tombstone delete: the owner's open pages drop the media and counts catch up. */
   private async announceDeleted(media: Pick<Media, 'id' | 'user_id'>): Promise<void> {
     await QueueHelper.createOrUpdateUserNotificationJob({
       type: 'DELETE_MEDIA',
@@ -611,9 +879,7 @@ export class MediaService {
     }, this.requestService.traceCarrier());
 
     await QueueHelper.createComputeUserMetricsJob(media.user_id, this.requestService.traceCarrier());
-    const stillHasMedia = await this.mediaRepository.exists({
-      user_id: media.user_id,
-    });
+    const stillHasMedia = await this.mediaRepository.hasLiveMedia(media.user_id);
     this.eventEmitter.emit(
       UPDATE_PROFILE_STATUS_EVENT,
       new UpdateProfileStatusEvent(media.user_id, {
@@ -624,14 +890,13 @@ export class MediaService {
 
   /**
    * The batch form of {@link delete}: every id must exist and belong to the caller (checked up
-   * front, so a bad id deletes nothing), then each is deleted in turn through the single-item
-   * path. A delete that fails is reported and the rest still run.
+   * front, so a bad id deletes nothing), then they are deleted by {@link deleteManyForOwner}.
    */
   public async deleteMany(data: DeleteManyMediaRequest): Promise<DeleteManyMediaResult> {
     const userId = this.requestService.user.id;
     const ids = [...new Set(data.media)];
 
-    const existing = await this.mediaRepository.findManyByIds(ids);
+    const existing = await this.mediaRepository.findDeletionRecordsByIds(ids);
     if (existing.length !== ids.length) {
       throw new NotFoundException('One or more media were not found');
     }
@@ -639,26 +904,54 @@ export class MediaService {
       throw new UnauthorizedException();
     }
 
-    const log = this.requestService.log('media', { operation: 'delete' });
+    return this.deleteManyForOwner(this.requestService.user, ids);
+  }
+
+  /**
+   * Marks each of the owner's media in turn. A mark that fails is reported and the rest still run.
+   * Owner-wide logical metrics/profile and edge effects are coalesced once per request.
+   */
+  public async deleteManyForOwner(
+    owner: MediaOwner,
+    ids: number[],
+  ): Promise<DeleteManyMediaResult> {
     const deleted: number[] = [];
     const errors: DeleteManyMediaError[] = [];
+    const marked: MarkedMediaDeletion[] = [];
+    this.deleteLog.info('Media deletion started', {
+      user_id: owner.id,
+      media_count: ids.length,
+      mode: 'batch',
+    });
     for (const id of ids) {
       try {
-        await this.deleteOwned(id);
+        const result = await this.markOwnedForDeletion(id, owner);
+        if (!result) {
+          errors.push({ media_id: id, message: 'Media not found' });
+          continue;
+        }
+        marked.push({ ...result.media, newly_marked: result.newly_marked });
         deleted.push(id);
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Unknown error';
-        log.error(`Could not delete media [${id}] in batch: ${message}`, error);
+        this.deleteLog.error('Media deletion mark failed', {
+          step: 'mark',
+          user_id: owner.id,
+          media_id: id,
+          error_name: error instanceof Error ? error.name : 'Unknown error',
+        });
         errors.push({ media_id: id, message });
       }
     }
 
-    log.info(
-      `Delete media batch: user [${userId}] deleted ${deleted.length}, failed ${errors.length}`,
-      { user_id: userId, deleted, failed: errors.map((item) => item.media_id) },
-    );
-    // Every id belongs to the caller (checked above), so there is one owner to purge.
-    if (deleted.length) this.emitArtistPagesChanged(userId);
+    if (marked.length) await this.announceDeletionMarks(owner, marked);
+    this.deleteLog.success('Media deletion request completed', {
+      user_id: owner.id,
+      media_count: ids.length,
+      marked_count: deleted.length,
+      failed_count: errors.length,
+      mode: 'batch',
+    });
 
     return { deleted, errors };
   }
@@ -667,99 +960,155 @@ export class MediaService {
     id: number,
     data: UpdateMediaRequest & Pick<UpdateMediaInternalInput, 'seo_filename' | 'seo_generated_at'>,
   ) {
+    // Checked here, not in `updateForUser`: the update and AI jobs persist through it while the
+    // row is busy.
+    const media = await this.mediaRepository.findById(id);
+    if (media.user_id !== this.requestService.user.id) {
+      throw new UnauthorizedException();
+    }
+    if (MediaHelper.isLoading(media)) {
+      throw new ConflictException(MEDIA_BUSY_MESSAGE);
+    }
+
     const result = await this.updateForUser(id, this.requestService.user.id, data);
     this.emitArtistPagesChanged(this.requestService.user.id);
     return result;
   }
 
   /**
-   * The batch form of a location edit: the place is resolved once (the same find-or-create
-   * {@link resolveLocationId} uses for a single update), then written onto every listed media.
-   * Ownership and the blocked check match the single-item route; a place that cannot be resolved
-   * fails the request, because the location is the only thing this call is for.
+   * The batch form of an edit: the same title, categories, place and visibility written onto every
+   * listed media. An absent field is left alone; `title: ""`, `category_ids: []` and
+   * `location: null` remove it. Categories replace each media's, exactly like
+   * {@link replaceCategories} on a single edit.
+   *
+   * There is no transaction, so everything that can reject the request (ownership, the blocked
+   * and busy checks, the categories, resolving the place) runs before the first write.
    */
-  public async updateLocations(data: UpdateMediaLocationsRequest): Promise<Media[]> {
+  public async updateMany({ media, update }: UpdateManyMediaRequest): Promise<Media[]> {
     const userId = this.requestService.user.id;
-    const ids = [...new Set(data.media)];
+    const ids = [...new Set(media)];
+    // Key names only: the values (title, place) stay out of the logs.
+    const fields = Object.entries(update)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key);
+    if (!fields.length) {
+      throw new BadRequestException('Nothing to update');
+    }
+
+    const log = this.requestService.log('media', { operation: 'update-many' });
+    log.info('Batch media update started', { user_id: userId, media_count: ids.length, fields });
 
     const existing = await this.mediaRepository.findManyByIds(ids);
     if (existing.length !== ids.length) {
       throw new NotFoundException('One or more media were not found');
     }
-    if (existing.some((media) => media.user_id !== userId)) {
+    const foreignCount = existing.filter((item) => item.user_id !== userId).length;
+    if (foreignCount) {
+      log.critical('Batch media update on foreign media', {
+        user_id: userId,
+        foreign_count: foreignCount,
+      });
       throw new UnauthorizedException();
     }
-    if (existing.some((media) => media.blocked_at)) {
+    if (existing.some((item) => item.blocked_at)) {
       throw new UnauthorizedException('This content is blocked media');
     }
-
-    const locationId = await this.resolveLocationId(data.location);
-    if (typeof locationId !== 'number') {
-      throw new InternalServerErrorException('Could not resolve location');
+    if (existing.some((item) => MediaHelper.isLoading(item))) {
+      throw new ConflictException(MEDIA_BUSY_MESSAGE);
     }
 
-    await this.mediaRepository.updateLocationByIds(ids, userId, locationId);
-    await Promise.all(existing.map((media) => this.invalidateSeoCache(media.public_id)));
-    this.emitArtistPagesChanged(userId);
-
-    return this.signBatchResult(ids, await this.mediaRepository.findManyByIds(ids));
-  }
-
-  /**
-   * The batch form of a categories edit. `replace` swaps every category each media had for the
-   * picked ones, exactly like {@link replaceCategories} on a single edit (AI tags go too, and the
-   * next metadata run regenerates them). Without it the picks are added beside what each media
-   * already shows, its AI tags kept, and whatever would push a media past `MAX_CATEGORIES_MEDIA`
-   * is left off that media rather than failing the whole batch.
-   */
-  public async updateCategories(data: UpdateMediaCategoriesRequest): Promise<Media[]> {
-    const userId = this.requestService.user.id;
-    const ids = [...new Set(data.media)];
-
-    const existing = await this.mediaRepository.findManyByIds(ids);
-    if (existing.length !== ids.length) {
-      throw new NotFoundException('One or more media were not found');
-    }
-    if (existing.some((media) => media.user_id !== userId)) {
-      throw new UnauthorizedException();
-    }
-    if (existing.some((media) => media.blocked_at)) {
-      throw new UnauthorizedException('This content is blocked media');
-    }
+    const { title, category_ids, location, is_active } = update;
 
     // Checked once for the whole batch: a replace with nothing selectable would wipe every media.
-    const selectable = await this.mediaRepository.selectableCategoryIds(data.category_ids);
-    if (!selectable.length) {
-      throw new BadRequestException('None of the picked categories can be applied');
+    let selectable: number[] = [];
+    if (category_ids?.length) {
+      selectable = await this.mediaRepository.selectableCategoryIds(category_ids);
+      if (!selectable.length) {
+        throw new BadRequestException('None of the picked categories can be applied');
+      }
     }
 
-    const picked = data.replace
-      ? new Map<number, number[]>()
-      : await this.mediaRepository.pickedCategoryIdsByMediaIds(ids);
-
-    // One media at a time: each is a delete plus a handful of inserts, and a 100-media batch
-    // fired at once would take every connection in the pool.
-    for (const id of ids) {
-      const current = picked.get(id) ?? [];
-      const valuesToAttach = data.replace
-        ? selectable
-        : selectable
-          .filter((categoryId) => !current.includes(categoryId))
-          .slice(0, Math.max(0, MAX_CATEGORIES_MEDIA - current.length));
-      if (!valuesToAttach.length) continue;
-      await this.mediaRepository.attach('media_categories', {
-        modelCol: 'media_id',
-        modelValue: id,
-        attachCol: 'category_id',
-        valuesToAttach,
-        removePrevious: data.replace,
-      });
+    // Unlike a single edit, a place that cannot be resolved fails the request: nothing is lost by
+    // asking again, and the rest of the batch would otherwise land without it.
+    const locationId = await this.resolveLocationId(location);
+    if (location && typeof locationId !== 'number') {
+      throw new UnprocessableEntityException('Could not resolve location');
     }
-    await Promise.all(existing.map((media) => this.invalidateSeoCache(media.public_id)));
-    this.emitArtistPagesChanged(userId);
+
+    const rowFields: Parameters<MediaRepository['updateFieldsByIds']>[2] = {};
+    if (title !== undefined) rowFields.title = title.trim() || null;
+    if (locationId !== undefined) rowFields.location_id = locationId;
+    if (is_active !== undefined) rowFields.is_active = is_active;
+    // Set once something may have been written, so a failure after that point still purges.
+    let written = false;
+    try {
+      if (Object.keys(rowFields).length) {
+        await this.mediaRepository.updateFieldsByIds(ids, userId, rowFields);
+        written = true;
+      }
+
+      if (category_ids !== undefined) {
+        // One media at a time: each is a delete plus a handful of inserts, and a 100-media batch
+        // fired at once would take every connection in the pool.
+        for (const [done, id] of ids.entries()) {
+          // Before the call: a step that throws midway may already have deleted the old rows. The
+          // step starts with a read, so this can purge when nothing was written; that is harmless
+          // and cheaper than splitting the step to find out.
+          written = true;
+          try {
+            await this.replaceCategories(id, selectable);
+          } catch (error) {
+            log.error('Batch media update failed', {
+              step: 'replace-categories',
+              user_id: userId,
+              media_id: id,
+              done,
+              media_count: ids.length,
+              error_name: error instanceof Error ? error.name : 'Unknown error',
+            });
+            throw error;
+          }
+        }
+      }
+    } catch (error) {
+      // No transaction: the rows written so far stay written, so the cached SEO and the owner's
+      // public pages must not keep serving what they showed before. A purge problem here must not
+      // replace the error that is being reported.
+      if (written) await this.announceBatchUpdated(existing, userId, { strict: false });
+      throw error;
+    }
+
+    await this.announceBatchUpdated(existing, userId, { strict: true });
+    log.success('Batch media updated', {
+      user_id: userId,
+      media_count: ids.length,
+      fields,
+      categories_applied: selectable.length,
+    });
 
     // With `categories`: the card's saved state comes from this response, not a page reload.
     return this.signBatchResult(ids, await this.mediaRepository.findManyByIdsWithCategories(ids));
+  }
+
+  /**
+   * What follows a batch write: each media's cached SEO is dropped, and the owner's edge cache is
+   * purged once for the whole batch. The purge runs even when a cache delete throws (`finally`),
+   * or the edge would keep serving what the write just changed (a media turned private).
+   * `strict: false` swallows cache failures, for the path that is already reporting a different
+   * error; `strict: true` rethrows the first one after the purge was emitted.
+   */
+  private async announceBatchUpdated(
+    items: Pick<Media, 'public_id'>[],
+    userId: number,
+    { strict }: { strict: boolean },
+  ): Promise<void> {
+    const invalidations = items.map((item) => this.invalidateSeoCache(item.public_id));
+    try {
+      if (strict) await Promise.all(invalidations);
+      else await Promise.allSettled(invalidations);
+    } finally {
+      this.emitArtistPagesChanged(userId);
+    }
   }
 
   /** A batch edit's rows in the order they were asked for, with their assets signed. */
@@ -927,12 +1276,19 @@ export class MediaService {
       throw new UnauthorizedException();
     }
 
-    await this.mediaRepository.updateById(id, { status: 'UPDATING' });
+    // A conditional claim rather than a status check: a second job for a busy media would be
+    // dropped by its deterministic jobId, losing that edit.
+    if (!(await this.mediaRepository.claimForUpdate(id, userId))) {
+      throw new ConflictException(MEDIA_BUSY_MESSAGE);
+    }
 
     const updatingMedia: Media = { ...media, status: 'UPDATING' };
-    await this.notifyMediaUpdate(updatingMedia);
+    let step: 'notify' | 'enqueue' = 'notify';
 
     try {
+      await this.notifyMediaUpdate(updatingMedia);
+
+      step = 'enqueue';
       await QueueHelper.createUpdateMediaJob({
         media_id: id,
         user_id: userId,
@@ -949,14 +1305,41 @@ export class MediaService {
       const message = error instanceof Error ? error.message : String(error);
       const lower = message.toLowerCase();
       if (
+        step === 'enqueue' &&
         lower.includes('job') &&
         (lower.includes('already') || lower.includes('exists') || lower.includes('exist'))
       ) {
         this.logger.info(`Update media job already queued (skipped): media [${id}]`);
         return updatingMedia;
       }
+      await this.releaseUpdateClaim(id, userId, step, error);
       throw error;
     }
+  }
+
+  /**
+   * Hands a claimed row back when no job was queued to do it. Never throws, so the caller's error
+   * is the one that reaches the client.
+   */
+  private async releaseUpdateClaim(
+    id: number,
+    userId: number,
+    step: 'notify' | 'enqueue',
+    error: unknown,
+  ): Promise<void> {
+    let releaseErrorName: string | undefined;
+    try {
+      await this.mediaRepository.restoreStatus(id);
+    } catch (releaseError) {
+      releaseErrorName = releaseError instanceof Error ? releaseError.name : 'Unknown error';
+    }
+    this.requestService.log('media', { operation: 'update-async' }).error('Media update enqueue failed', {
+      step,
+      user_id: userId,
+      media_id: id,
+      error_name: error instanceof Error ? error.name : 'Unknown error',
+      ...(releaseErrorName && { release_error_name: releaseErrorName }),
+    });
   }
 
   /**
@@ -1093,6 +1476,9 @@ export class MediaService {
       { ttl: SEO_METADATA_CACHE_TTL, append_language: true },
     );
     if (!cached) return null;
+    // The cached payload may predate the request-time mark. Re-read deletion state on every hit
+    // and do so before signing the cached path for `og_image`.
+    if (await this.mediaRepository.isTombstonedByPublicId(publicId)) return null;
     const { thumbnail_path, ...rest } = cached;
     return {
       ...rest,

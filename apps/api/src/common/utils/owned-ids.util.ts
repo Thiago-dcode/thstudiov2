@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
 import type { TableName } from '@repo/common-lib/types/database';
 import { Query } from '@repo/database/facades';
 
@@ -18,10 +19,13 @@ export async function assertOwnedIds(
 ): Promise<void> {
   const unique = [...new Set(ids)];
   if (!unique.length) return;
-  const owned = await Query.table(table)
+  const query = Query.table(table)
     .whereIn('id', unique)
-    .where('user_id', '=', userId)
-    .count();
+    .where('user_id', '=', userId);
+  if (table === TABLES_ENUM.MEDIA) {
+    query.where('requested_to_delete_at', 'IS', null);
+  }
+  const owned = await query.count();
   if (owned !== unique.length) {
     throw new BadRequestException(`${label} not found`);
   }

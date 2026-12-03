@@ -287,7 +287,7 @@ const MediaDetails = ({
           {/* The drawer keeps its own open state, so it has to be told to close before the
               router takes the user away from it. */}
           <Button asChild variant="outline">
-            <Link href="/atelier/media" onClick={onNavigate}>
+            <Link href="/atelier/library" onClick={onNavigate}>
               {t("card.viewMedia")}
               <ArrowRight className="size-4" />
             </Link>

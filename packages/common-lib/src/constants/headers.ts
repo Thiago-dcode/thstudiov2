@@ -16,3 +16,5 @@ export const APP_API_KEY_HEADER = 'x-app-api-key' as const;
  * cookie ({@link USER_AUTH_COOKIE_NAME}), which travels in the `Cookie` header instead.
  */
 export const APP_TOKEN_HEADER = 'x-app-token' as const;
+/** Trusted web-to-api trace bridge; accepted only alongside a valid {@link APP_TOKEN_HEADER}. */
+export const LOG_TRACE_ID_HEADER = 'x-app-log-trace-id' as const;

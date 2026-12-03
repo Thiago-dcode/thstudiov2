@@ -89,9 +89,11 @@ describe('INDEXABLE_MEDIA_PREDICATE', () => {
     await repository.getSeoMetadataByPublicId('00000000-0000-0000-0000-000000000000');
 
     const [query] = sqlCalls();
+    expect(query).toContain('WHERE m.public_id = $2 AND m.requested_to_delete_at IS NULL');
     expect(query).toContain(
       `(${BaseMediaRepository.INDEXABLE_MEDIA_PREDICATE}) AS is_indexable`,
     );
+    expect(query).toContain('WHERE m.public_id = $2 AND m.requested_to_delete_at IS NULL');
     expect(query).toContain(
       `COALESCE(${BaseMediaRepository.nonBlankSql('mt.seo_title')}, m.seo_title)`,
     );

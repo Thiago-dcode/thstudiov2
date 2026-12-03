@@ -3,6 +3,7 @@ import { ENUMS, TABLES_ENUM } from '@repo/common-lib/constants/enums';
 import { DEFAULT_LANGUAGE } from '@repo/common-lib/constants/language';
 import type { CategoryBase } from '@repo/common-lib/types/category';
 import { DEFAULT_MEDIA_ORDER_BY } from '@repo/common-lib/constants/media';
+import { MediaHelper } from '@repo/common-lib/utils/media';
 import {
   MediaSchema,
   MediaWithUserSchema,
@@ -14,6 +15,7 @@ import {
 } from '@repo/common-lib/types/media';
 import { QueryBuilder } from '@repo/database/queryBuilder';
 import { Query } from '@repo/database/facades';
+import { rawRows } from '@repo/database/repositories/user-milestones';
 import { MediaRepository as BaseMediaRepository } from '@repo/database/repositories/media';
 import { RequestService } from 'src/common/services/request.service';
 
@@ -110,23 +112,42 @@ export class MediaRepository extends BaseMediaRepository {
     return results.map((result) => this.formatMediaWithUser(result));
   }
 
-  async applyFilters(
+  /**
+   * The conditions of a media list (search, owner, folder and the status/shape filters), without
+   * columns, ordering or paging. Shared by the list itself and by `countByFolders`, so a count
+   * always answers the same question the list does.
+   */
+  applyWhereFilters(
     filters: MediaIndexRequest,
     query: QueryBuilder,
     compact = true,
-  ): Promise<QueryBuilder> {
+  ): QueryBuilder {
+    query.where('media.requested_to_delete_at', 'IS', null);
     if (filters.search) {
       const term = `%${filters.search}%`;
+      query.join('folder_id','user_folders','id','LEFT');
       query.whereGroup([
         ['title', 'ILIKE', term, 'where'],
         ['seo_alt', 'ILIKE', term, 'orWhere'],
         ['seo_title', 'ILIKE', term, 'orWhere'],
         ['seo_description', 'ILIKE', term, 'orWhere'],
         ['seo_filename', 'ILIKE', term, 'orWhere'],
+        ['user_folders.name','ILIKE',term, 'orWhere']
       ]);
     }
     if (filters.user_id) {
       query.where('user_id', filters.user_id);
+    }
+    if (filters.folder_id) {
+      if (filters.with_unfiled) {
+        // The root also shows media that never got a folder (uploads from before folders, races).
+        query.whereGroup([
+          ['folder_id', '=', filters.folder_id, 'where'],
+          ['folder_id', 'IS', null, 'orWhere'],
+        ]);
+      } else {
+        query.where('folder_id', filters.folder_id);
+      }
     }
     if (!compact) {
       // Non-compact lists are the public ones (landing value pillars, the anonymous
@@ -137,13 +158,6 @@ export class MediaRepository extends BaseMediaRepository {
         .where('users.is_active', '=', true)
         .where('users.deletion_requested_at', 'IS', null);
     }
-    query.select([
-      ...(compact ? this.COLUMNS : this.COLUMNS_WITH_USER),
-      ...this.LOCATION_COLUMNS,
-      ...(filters.with_usage_counts ? MediaRepository.USAGE_COUNT_COLUMNS : []),
-      ...(filters.with_categories && compact ? [this.categoriesColumn()] : []),
-    ]);
-
     if (filters.shape) {
       query.where('shape', filters.shape);
     }
@@ -209,6 +223,22 @@ export class MediaRepository extends BaseMediaRepository {
     if (typeof filters.failed === 'boolean') {
       query.where('status', filters.failed ? '=' : '!=', 'FAILED');
     }
+    return query;
+  }
+
+  async applyFilters(
+    filters: MediaIndexRequest,
+    query: QueryBuilder,
+    compact = true,
+  ): Promise<QueryBuilder> {
+    this.applyWhereFilters(filters, query, compact);
+    query.select([
+      ...(compact ? this.COLUMNS : this.COLUMNS_WITH_USER),
+      ...this.LOCATION_COLUMNS,
+      ...(filters.with_usage_counts ? MediaRepository.USAGE_COUNT_COLUMNS : []),
+      ...(filters.with_categories && compact ? [this.categoriesColumn()] : []),
+    ]);
+
     // Before `handleOffsetPagination`, which appends the primary key as a tiebreaker: ordered
     // after it, the sort would only ever break ties between ids and never take effect.
     const orderBy = filters.order_by || DEFAULT_MEDIA_ORDER_BY;
@@ -227,11 +257,155 @@ export class MediaRepository extends BaseMediaRepository {
   }
 
   /**
+   * How many media each of the given folders holds, subfolders included at any depth, under the
+   * same filters as the list (`applyWhereFilters`). The owner, the folder and the paging of
+   * `filters` are not used: the counts are per folder, for `userId`'s media. Folders with no
+   * match are absent from the map.
+   */
+  async countByFolders(
+    userId: number,
+    folderIds: number[],
+    filters: MediaIndexRequest,
+  ): Promise<Map<number, number>> {
+    if (folderIds.length === 0) {
+      return new Map();
+    }
+
+    // Every folder under each requested one, itself included, tagged with the one it rolls up to.
+    // `depth < 64` mirrors the folder move guard, so a broken tree can never loop.
+    const tree = await Query.raw(
+      `WITH RECURSIVE tree AS (
+         SELECT id, id AS root_id, 0 AS depth
+         FROM ${TABLES_ENUM.USER_FOLDERS}
+         WHERE user_id = $1 AND id = ANY($2::int[])
+         UNION
+         SELECT f.id, t.root_id, t.depth + 1
+         FROM ${TABLES_ENUM.USER_FOLDERS} f
+         JOIN tree t ON f.folder_id = t.id
+         WHERE f.user_id = $1 AND t.depth < 64
+       )
+       SELECT id, root_id FROM tree`,
+      [userId, folderIds],
+    );
+    const rootOf = new Map(
+      rawRows<{ id: number | string; root_id: number | string }>(tree).map((row) => [
+        Number(row.id),
+        Number(row.root_id),
+      ]),
+    );
+    if (rootOf.size === 0) {
+      return new Map();
+    }
+
+    const query = this.query()
+      .rawSelect('media.folder_id, COUNT(*) AS media_count')
+      .whereIn('folder_id', [...rootOf.keys()])
+      .groupBy('folder_id');
+    this.applyWhereFilters({ ...filters, user_id: userId, folder_id: undefined }, query);
+
+    const rows = await query.get<{ folder_id: number | string; media_count: number | string }[]>();
+    const totals = new Map<number, number>();
+    for (const row of rows ?? []) {
+      const root = rootOf.get(Number(row.folder_id));
+      if (root !== undefined) {
+        totals.set(root, (totals.get(root) ?? 0) + Number(row.media_count));
+      }
+    }
+    return totals;
+  }
+
+  /**
+   * The folder an upload is filed in: the user's folder `publicId` when it is theirs, else their
+   * root, which is created here if they never opened the library (same no-op-on-conflict insert
+   * as `UserFoldersRepository.createRoot`, so concurrent uploads can't make two).
+   */
+  async resolveUploadFolderId(
+    userId: number,
+    publicId?: string,
+  ): Promise<{ id: number | null; fellBackToRoot: boolean }> {
+    if (publicId) {
+      const result = await Query.raw(
+        `SELECT id FROM ${TABLES_ENUM.USER_FOLDERS} WHERE user_id = $1 AND public_id = $2 LIMIT 1`,
+        [userId, publicId],
+      );
+      const row = rawRows<{ id: number }>(result)[0];
+      if (row) return { id: Number(row.id), fellBackToRoot: false };
+    }
+
+    // Insert (a no-op when it exists), then read in a separate statement: a single CTE can't see
+    // the row a concurrent upload just inserted, and would come back empty.
+    await Query.raw(
+      `INSERT INTO ${TABLES_ENUM.USER_FOLDERS} (name, is_root, user_id)
+       VALUES ('root', true, $1)
+       ON CONFLICT (user_id) WHERE is_root DO NOTHING`,
+      [userId],
+    );
+    const result = await Query.raw(
+      `SELECT id FROM ${TABLES_ENUM.USER_FOLDERS} WHERE user_id = $1 AND is_root LIMIT 1`,
+      [userId],
+    );
+    const root = rawRows<{ id: number }>(result)[0];
+    return { id: root ? Number(root.id) : null, fellBackToRoot: Boolean(publicId) };
+  }
+
+  /**
+   * Parks an idle media of the user's in UPDATING in one conditional statement, so of two
+   * concurrent edits only one wins. False when the row is busy (`MediaHelper.isLoading`),
+   * tombstoned or not theirs.
+   */
+  async claimForUpdate(id: number, userId: number): Promise<boolean> {
+    const busy = ENUMS.MEDIA_STATUS.filter((status) => MediaHelper.isLoading({ status }));
+    const result = await this.query()
+      .where('id', '=', id)
+      .where('user_id', '=', userId)
+      .where('requested_to_delete_at', 'IS', null)
+      .whereNotIn('status', busy)
+      .update(['status'], ['UPDATING']);
+    return Number(result?.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Moves the user's media among `mediaIds` into `folderId`. Ids that aren't the user's are
+   * skipped, not an error, so a stale selection can't touch someone else's media.
+   * @returns how many rows moved.
+   */
+  async moveToFolder(userId: number, mediaIds: number[], folderId: number): Promise<number> {
+    if (mediaIds.length === 0) {
+      return 0;
+    }
+
+    const result = await this.query()
+      .whereIn('id', mediaIds)
+      .where('user_id', userId)
+      .where('requested_to_delete_at', 'IS', null)
+      .update(['folder_id'], [folderId]);
+    return Number(result?.rowCount ?? 0);
+  }
+
+  /**
+   * Moves everything the user has in `folderIds` into `targetFolderId`, in one statement.
+   * @returns how many rows moved.
+   */
+  async moveFromFolders(userId: number, folderIds: number[], targetFolderId: number): Promise<number> {
+    if (folderIds.length === 0) {
+      return 0;
+    }
+
+    const result = await this.query()
+      .whereIn('folder_id', folderIds)
+      .where('user_id', userId)
+      .where('requested_to_delete_at', 'IS', null)
+      .update(['folder_id'], [targetFolderId]);
+    return Number(result?.rowCount ?? 0);
+  }
+
+  /**
    * A first upload that never finished: no `completed_at`, never marked FAILED, and untouched for
    * `$1` hours. Both timestamps must be old so an edit or a fresh retry pushes a row out of reach.
    * Read from the database clock, like the other cleanup windows.
    */
   private static readonly STALE_PROCESSING_SQL = `completed_at IS NULL
+         AND requested_to_delete_at IS NULL
          AND status <> 'FAILED'
          AND created_at < NOW() - make_interval(hours => $1::int)
          AND updated_at < NOW() - make_interval(hours => $1::int)`;
@@ -276,10 +450,14 @@ export class MediaRepository extends BaseMediaRepository {
 
   /** Ids of every category on the media — disciplines, styles and tags. */
   async categoryIdsByMediaId(mediaId: number): Promise<number[]> {
-    const rows = await Query.table(TABLES_ENUM.MEDIA_CATEGORIES)
-      .select(['category_id'])
-      .where('media_id', '=', mediaId)
-      .get<{ category_id: number }[]>();
+    const result = await Query.raw(
+      `SELECT mc.category_id
+       FROM ${TABLES_ENUM.MEDIA_CATEGORIES} mc
+       INNER JOIN ${TABLES_ENUM.MEDIA} m ON m.id = mc.media_id
+       WHERE mc.media_id = $1 AND m.requested_to_delete_at IS NULL`,
+      [mediaId],
+    );
+    const rows = rawRows<{ category_id: number }>(result);
     return rows.map((row) => row.category_id);
   }
 
@@ -309,39 +487,34 @@ export class MediaRepository extends BaseMediaRepository {
       .select(['media_type'])
       .where('user_id', '=', userId)
       .where('status', '=', 'GENERATING_METADATA')
+      .where('requested_to_delete_at', 'IS', null)
       .get<Pick<MediaSchema, 'media_type'>[]>();
   }
 
-  /**
-   * The categories each media shows as picked (active, not TAGS — what `categoriesColumn` lists),
-   * keyed by media id. Media with none are absent from the map.
-   */
-  async pickedCategoryIdsByMediaIds(mediaIds: number[]): Promise<Map<number, number[]>> {
-    const byMedia = new Map<number, number[]>();
-    if (!mediaIds.length) return byMedia;
-    const rows = await Query.table(TABLES_ENUM.MEDIA_CATEGORIES)
-      .select([
-        `${TABLES_ENUM.MEDIA_CATEGORIES}.media_id`,
-        `${TABLES_ENUM.MEDIA_CATEGORIES}.category_id`,
-      ])
-      .join('category_id', TABLES_ENUM.CATEGORIES, 'id')
-      .whereIn(`${TABLES_ENUM.MEDIA_CATEGORIES}.media_id`, mediaIds)
-      .where(`${TABLES_ENUM.CATEGORIES}.is_active`, '=', true)
-      .where(`${TABLES_ENUM.CATEGORIES}.type`, '!=', 'TAGS')
-      .get<{ media_id: number; category_id: number }[]>();
-    for (const row of rows) {
-      byMedia.set(row.media_id, [...(byMedia.get(row.media_id) ?? []), row.category_id]);
-    }
-    return byMedia;
+  async hasLiveMedia(userId: number): Promise<boolean> {
+    return this.query()
+      .where('user_id', '=', userId)
+      .where('requested_to_delete_at', 'IS', null)
+      .exists();
   }
 
-  /** {@link findManyByIds} plus each row's picked `categories`, for a batch category edit. */
+  /** Conditional reservation; a concurrent tombstone wins and cannot be status-restored. */
+  async reserveMetadataGeneration(mediaId: number): Promise<boolean> {
+    const result = await this.query()
+      .where('id', '=', mediaId)
+      .where('requested_to_delete_at', 'IS', null)
+      .update(['status'], ['GENERATING_METADATA']);
+    return Number(result?.rowCount ?? 0) > 0;
+  }
+
+  /** {@link findManyByIds} plus each row's picked `categories`, for a batch edit. */
   async findManyByIdsWithCategories(ids: number[]): Promise<Media[]> {
     if (!ids.length) return [];
     const results = await this.withLocation(
       this.query()
         .select([...this.COLUMNS, ...this.LOCATION_COLUMNS, this.categoriesColumn()])
-        .whereIn('media.id', ids),
+        .whereIn('media.id', ids)
+        .where('media.requested_to_delete_at', 'IS', null),
     ).get<(MediaSchema & MediaUsageCountRow)[]>();
     return results.map((result) => ({
       ...this.formatMedia(result),
@@ -350,19 +523,25 @@ export class MediaRepository extends BaseMediaRepository {
   }
 
   /**
-   * Sets `location_id` on the owner's rows in one write. Ids that are not theirs match nothing,
-   * so a caller that already checked ownership cannot spill the place onto someone else's media.
+   * Writes the same columns onto the owner's rows in one statement; `null` clears a column. Ids that
+   * are not theirs match nothing, so a caller that already checked ownership cannot spill the edit
+   * onto someone else's media.
    */
-  async updateLocationByIds(
+  async updateFieldsByIds(
     ids: number[],
     userId: number,
-    locationId: number,
+    fields: Partial<Pick<MediaSchema, 'title' | 'location_id' | 'is_active'>>,
   ): Promise<void> {
-    if (!ids.length) return;
+    const entries = Object.entries(fields).filter(([, value]) => value !== undefined);
+    if (!ids.length || !entries.length) return;
     await this.query()
       .whereIn('id', ids)
       .where('user_id', '=', userId)
-      .update(['location_id'], [locationId]);
+      .where('requested_to_delete_at', 'IS', null)
+      .update(
+        entries.map(([column]) => column),
+        entries.map(([, value]) => value),
+      );
   }
 
   /**
@@ -381,8 +560,8 @@ export class MediaRepository extends BaseMediaRepository {
        INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = m.user_id
        LEFT JOIN ${TABLES_ENUM.MEDIA_TRANSLATIONS} mt
          ON mt.media_id = m.id AND mt.language_code = $1
-       WHERE m.public_id = $2
-       LIMIT 1`,
+        WHERE m.public_id = $2 AND m.requested_to_delete_at IS NULL
+        LIMIT 1`,
       [lang, publicId],
     );
     const rows = Array.isArray(result) ? result[0] : result?.rows ?? [];
@@ -400,6 +579,14 @@ export class MediaRepository extends BaseMediaRepository {
     };
   }
 
+  /** Read the tombstone at the end of a cached metadata read, before signing its cached image. */
+  async isTombstonedByPublicId(publicId: string): Promise<boolean> {
+    return this.query()
+      .where('public_id', '=', publicId)
+      .where('requested_to_delete_at', 'IS NOT', null)
+      .exists();
+  }
+
   /**
    * The media's SEO fields in the request language (media_translations), or null when the request
    * is in the default language or that language has no row. The main row holds the English SEO,
@@ -412,6 +599,7 @@ export class MediaRepository extends BaseMediaRepository {
       `SELECT seo_title, seo_description, seo_alt
        FROM ${TABLES_ENUM.MEDIA_TRANSLATIONS}
        WHERE media_id = $1 AND language_code = $2
+         AND EXISTS (SELECT 1 FROM ${TABLES_ENUM.MEDIA} m WHERE m.id = $1 AND m.requested_to_delete_at IS NULL)
        LIMIT 1`,
       [mediaId, lang],
     );
@@ -437,6 +625,7 @@ export class MediaRepository extends BaseMediaRepository {
        LEFT JOIN ${TABLES_ENUM.CATEGORY_TRANSLATIONS} ct
          ON ct.category_id = c.id AND ct.language_code = $1
        WHERE mc.media_id = $2
+         AND EXISTS (SELECT 1 FROM ${TABLES_ENUM.MEDIA} m WHERE m.id = $2 AND m.requested_to_delete_at IS NULL)
        ORDER BY (c.type = 'TAGS'), c.id`,
       [lang, mediaId],
     );

@@ -2,7 +2,7 @@
 name: web-builder
 description: Implements the web-builder section of a plan.md (apps/web, packages/ui, packages/frontend-lib) and runs the web gates. Used by /orchestrate after the planner.
 tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write, Skill
-model: inherit
+model: sonnet
 color: cyan
 skills:
   - tech-stack

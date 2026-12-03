@@ -1,4 +1,5 @@
 import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
+import { cn } from "@repo/ui/lib/utils";
 import { ExternalLink } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -20,6 +21,8 @@ type AdminPageTitleProps = {
   title: string;
   publicHref?: string;
   info?: string;
+  /** Sits right beside the title (e.g. a "new folder" icon); `children` go to the far side. */
+  titleAction?: ReactNode;
   children?: ReactNode;
 };
 
@@ -27,6 +30,7 @@ export const AdminPageTitle = async ({
   title,
   publicHref,
   info,
+  titleAction,
   children,
 }: AdminPageTitleProps) => {
   const t = await getTranslations("atelier.common");
@@ -45,12 +49,27 @@ export const AdminPageTitle = async ({
             {t("viewOnline")} <ExternalLink className="size-4" />
           </Link>
         )}
-        <div className="flex items-center  gap-4 min-w-0">
-          <h1 className="self-start text-xl! sm:text-2xl! font-semibold line-clamp-2">
+        <div
+          className={cn(
+            "flex items-center gap-4 min-w-0",
+            titleAction && "w-full tablet:w-auto",
+          )}
+        >
+          <h1
+            className={cn(
+              "text-xl! sm:text-2xl! font-semibold line-clamp-2",
+              // Beside an action the row centres both; alone (or with the info icon) it stays on top.
+              !titleAction && "self-start",
+            )}
+          >
             {title}
           </h1>
 
           {info && <InfoTooltip content={info} />}
+          {/* Pushed to the right edge on phones, where the title row spans the width. */}
+          <span className="ml-auto flex items-center tablet:ml-0">
+            {titleAction}
+          </span>
         </div>
       </div>
       {children && (

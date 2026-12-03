@@ -2,7 +2,7 @@
 name: test-writer
 description: Writes and runs tests that prove each acceptance criterion in a plan.md, treating the implementation as a black box. Never edits source files. Used by /orchestrate after the builders.
 tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write, Skill
-model: sonnet
+model: inherit
 color: yellow
 skills:
   - tech-stack

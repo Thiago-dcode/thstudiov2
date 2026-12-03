@@ -48,7 +48,7 @@ export class UserExtraDataProcessor extends GlobalProcessor {
     try {
       log.info(`Starting metrics update for user ${userId}`);
 
-      const [extraData, [media]] = await Promise.all([
+      const [extraData, [media, media_count]] = await Promise.all([
         this.userExtraDataRepository.findOrCreateByUserId(userId),
         Promise.all([
           Query.table('media')
@@ -62,6 +62,11 @@ export class UserExtraDataProcessor extends GlobalProcessor {
             .where('user_id', userId)
             .softDeletes(true)
             .get<MediaStorageRow[]>(),
+          Query.table('media')
+            .where('user_id', userId)
+            .where('requested_to_delete_at', 'IS', null)
+            .softDeletes(true)
+            .count(),
           this.cacheManager.del(CACHE_KEY_USER_EXTRA_DATA(userId)),
         ]),
       ]);
@@ -74,8 +79,6 @@ export class UserExtraDataProcessor extends GlobalProcessor {
         totalBytes > 0
           ? Math.round((totalBytes / (1024 * 1024)) * 100) / 100
           : 0;
-      const media_count = media.length;
-
       const [projects_count, portfolios_count, collections_count, services_count, clients_count, creditConsumingUsageRows, account_strikes] =
         await Promise.all([
           Query.table('projects')

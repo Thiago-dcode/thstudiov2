@@ -190,7 +190,8 @@ export class AiMediaService {
         `ai-credits:${request.user_id}`,
         AI_CREDIT_LOCK_TTL_MS,
         async () => {
-          const media = await this.mediaRepository.findById(request.media_id);
+          const media = await this.mediaRepository.findOneByColumn('id', request.media_id);
+          if (!media) return false;
           // Reserved credits include this row when it is already queued, so it is left out of
           // the sum rather than charged twice.
           const cost = AiCreditsHelper.metadataCreditCost(media?.media_type);
@@ -207,10 +208,7 @@ export class AiMediaService {
             return false;
           }
 
-          await this.mediaRepository.updateById(request.media_id, {
-            status: 'GENERATING_METADATA',
-          });
-          return true;
+          return this.mediaRepository.reserveMetadataGeneration(request.media_id);
         },
         { waitMs: AI_CREDIT_LOCK_WAIT_MS },
       );

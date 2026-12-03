@@ -20,8 +20,7 @@ import { MediaService } from './media.service';
 import { CreateMediaAsyncRequest } from './requests/create-media-async.request';
 import { CreateMediaUploadUrlRequest } from './requests/create-media-upload-url.request';
 import { DeleteManyMediaRequest } from './requests/delete-many-media.request';
-import { UpdateMediaCategoriesRequest } from './requests/update-media-categories.request';
-import { UpdateMediaLocationsRequest } from './requests/update-media-locations.request';
+import { UpdateManyMediaRequest } from './requests/update-many-media.request';
 import { UpdateMediaRequest } from './requests/update-media.request';
 import { UpdateMediaThumbnailTimeRequest } from './requests/update-media-thumbnail-time.request';
 import { PUBLIC_UNPAGINATED_MAX_ROWS } from 'src/common/utils/public-entity';
@@ -94,18 +93,12 @@ export class MediaController {
   }
 
   /**
-   * One place applied to many media. Declared before `:id` so `locations` is a literal segment
+   * The same edit applied to many media. Declared before `:id` so `batch` is a literal segment
    * rather than a media id.
    */
-  @Patch('locations')
-  async updateLocations(@Body() body: UpdateMediaLocationsRequest) {
-    return await this.mediaService.updateLocations(body);
-  }
-
-  /** The same categories applied to many media. Before `:id` for the same reason as above. */
-  @Patch('categories')
-  async updateCategories(@Body() body: UpdateMediaCategoriesRequest) {
-    return await this.mediaService.updateCategories(body);
+  @Patch('batch')
+  async updateMany(@Body() body: UpdateManyMediaRequest) {
+    return await this.mediaService.updateMany(body);
   }
 
   @Patch(':id')

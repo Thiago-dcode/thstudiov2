@@ -66,6 +66,15 @@ export class AiMediaProcessor extends GlobalProcessor {
     const log = this.requestService.log('ai-media', { operation: 'generate-media-metadata' });
 
     try {
+      const current = await this.mediaRepository.findOneByColumn('id', request.media_id);
+      if (!current) {
+        log.info('Skipping metadata generation: media is no longer live', {
+          media_id: request.media_id,
+          user_id: request.user_id,
+        });
+        return;
+      }
+
       const [asset, categories, currentCategoryIds] = await Promise.all([
         this.mediaService.getAsset(request.media_id),
         this.categoriesService.findAllActive(),
@@ -115,6 +124,14 @@ export class AiMediaProcessor extends GlobalProcessor {
         this.requestService.traceCarrier(),
       );
 
+      if (!(await this.mediaRepository.findOneByColumn('id', request.media_id))) {
+        log.info('Skipping metadata persistence: media is no longer live', {
+          media_id: request.media_id,
+          user_id: request.user_id,
+        });
+        return;
+      }
+
       // EN row (fallback to first) → the main-row SEO columns; filename is shared across locales.
       const en =
         metadata.translations.find((t) => t.language_code === 'EN') ?? metadata.translations[0];
@@ -142,6 +159,13 @@ export class AiMediaProcessor extends GlobalProcessor {
         // makes a media usable. `completed_at` is left untouched either way.
         this.mediaRepository.restoreStatus(request.media_id),
       ]);
+      if (!(await this.mediaRepository.findOneByColumn('id', request.media_id))) {
+        log.info('Skipping metadata notification: media is no longer live', {
+          media_id: request.media_id,
+          user_id: request.user_id,
+        });
+        return;
+      }
       // The media's title, description and alt text (and its page's <head>) just changed. The
       // AND_NOTIFY job needs no purge of its own: it only reserves credits and queues this one.
       this.eventEmitter.emit(
@@ -158,6 +182,13 @@ export class AiMediaProcessor extends GlobalProcessor {
 
       return media;
     } catch (error) {
+      if (!(await this.mediaRepository.findOneByColumn('id', request.media_id))) {
+        log.info('Skipping metadata failure update: media is no longer live', {
+          media_id: request.media_id,
+          user_id: request.user_id,
+        });
+        return;
+      }
       // A metadata failure must not drag the media down with it - the asset is still there and
       // still serving - so the row is released to its earned status rather than marked FAILED.
       await this.mediaRepository.restoreStatus(request.media_id);
@@ -169,10 +200,6 @@ export class AiMediaProcessor extends GlobalProcessor {
         read_at: null,
       }, this.requestService.traceCarrier());
 
-      log.error(
-        `Failed to generate metadata for media [${request.media_id}] (user ${request.user_id}) - ${error instanceof Error ? error.message : 'Unknown error'}`,
-        error,
-      );
       throw error;
     }
   }

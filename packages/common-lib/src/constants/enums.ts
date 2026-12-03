@@ -100,6 +100,7 @@ export const TABLES_ENUM = {
   TRANSACTIONS: 'transactions',
   MIGRATIONS: 'migrations',
   MEDIA: 'media',
+  USER_FOLDERS: 'user_folders',
   MEDIA_CATEGORIES: 'media_categories',
   MEDIA_TRANSLATIONS: 'media_translations',
   COLLECTIONS: 'collections',

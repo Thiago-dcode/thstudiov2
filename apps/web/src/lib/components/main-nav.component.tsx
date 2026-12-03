@@ -4,7 +4,6 @@ import { Spinner } from "@repo/ui/components/shadcn/spinner";
 import {
   Bell,
   BookUser,
-  Box,
   Briefcase,
   ChartBar,
   ChevronDown,
@@ -12,6 +11,7 @@ import {
   Ellipsis,
   LayoutDashboard,
   Library,
+  LibrarySquare,
   Settings,
   UserRoundPen,
 } from "lucide-react";
@@ -42,9 +42,9 @@ const routes: Route[] = [
     icon: <UserRoundPen size={20} />,
   },
   {
-    nameKey: "media",
-    url: "media",
-    icon: <Box size={20} />,
+    nameKey: "library",
+    url: "library",
+    icon: <Library size={20} />,
   },
   {
     nameKey: "portfolios",
@@ -54,7 +54,7 @@ const routes: Route[] = [
   {
     nameKey: "collections",
     url: "collections",
-    icon: <Library size={20} />,
+    icon: <LibrarySquare size={20} />,
   },
 
   {

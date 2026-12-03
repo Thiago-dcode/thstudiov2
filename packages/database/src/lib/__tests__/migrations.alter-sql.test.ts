@@ -361,13 +361,56 @@ const CASES: [number, string, string[], string[]][] = [
       'ALTER TABLE users DROP COLUMN IF EXISTS complete_account_invitation_count, DROP COLUMN IF EXISTS complete_account_invitation_sent_at, DROP COLUMN IF EXISTS complete_account_invitation_started_at;',
     ],
   ],
+  [
+    27,
+    '2026-12-02-17-20-31-885-folders-table',
+    [
+      'CREATE TABLE IF NOT EXISTS user_folders',
+      'COLUMN EXISTS user_folders.folder_id',
+      'ALTER TABLE user_folders ADD COLUMN folder_id INTEGER REFERENCES user_folders (id) ON DELETE CASCADE;',
+      'COLUMN EXISTS media.folder_id',
+      'ALTER TABLE media ADD COLUMN folder_id INTEGER REFERENCES user_folders (id) ON DELETE SET NULL NULL;',
+      'CREATE UNIQUE INDEX IF NOT EXISTS uq_user_folders_user_root ON user_folders (user_id) WHERE is_root',
+      'CREATE INDEX IF NOT EXISTS idx_user_folders_user_id ON user_folders (user_id)',
+      'CREATE INDEX IF NOT EXISTS idx_user_folders_folder_id ON user_folders (folder_id)',
+      'CREATE INDEX IF NOT EXISTS idx_media_folder_id ON media (folder_id)',
+      "INSERT INTO user_folders (name, is_root, user_id) SELECT 'root', true, id FROM users ON CONFLICT (user_id) WHERE is_root DO NOTHING",
+      'UPDATE media m SET folder_id = f.id FROM user_folders f WHERE f.user_id = m.user_id AND f.is_root',
+    ],
+    ['ALTER TABLE media DROP COLUMN IF EXISTS folder_id;', 'DROP TABLE IF EXISTS user_folders'],
+  ],
+  [
+    28,
+    '2026-12-03-13-23-17-365-add-media-delete-tombstones',
+    [
+      'ALTER TABLE media ADD COLUMN IF NOT EXISTS requested_to_delete_at TIMESTAMP NULL, ADD COLUMN IF NOT EXISTS delete_tries INTEGER NOT NULL DEFAULT 0;',
+      'CREATE INDEX IF NOT EXISTS idx_media_requested_to_delete_at ON media (requested_to_delete_at) WHERE requested_to_delete_at IS NOT NULL',
+    ],
+    [
+      'DROP INDEX IF EXISTS idx_media_requested_to_delete_at',
+      'ALTER TABLE media DROP COLUMN IF EXISTS delete_tries, DROP COLUMN IF EXISTS requested_to_delete_at;',
+    ],
+  ],
+  [
+    29,
+    '2026-12-03-14-49-08-577-add-media-delete-last-attempt-to-media',
+    [
+      'ALTER TABLE media ADD COLUMN IF NOT EXISTS delete_last_attempt_at TIMESTAMP NULL;',
+      'UPDATE media SET delete_last_attempt_at = requested_to_delete_at WHERE requested_to_delete_at IS NOT NULL AND delete_last_attempt_at IS NULL',
+      'CREATE INDEX IF NOT EXISTS idx_media_delete_last_attempt_at_id ON media (delete_last_attempt_at, id) WHERE requested_to_delete_at IS NOT NULL',
+    ],
+    [
+      'DROP INDEX IF EXISTS idx_media_delete_last_attempt_at_id',
+      'ALTER TABLE media DROP COLUMN IF EXISTS delete_last_attempt_at;',
+    ],
+  ],
 ];
 
 describe('AC-13: migrations emit the planned ALTER TABLE statements', () => {
-  it('AC-13: the table covers all 26 migrations in the conversion table, each exactly once', () => {
-    expect(CASES).toHaveLength(26);
-    expect(CASES.map(([n]) => n)).toEqual(Array.from({ length: 26 }, (_, i) => i + 1));
-    expect(new Set(CASES.map(([, f]) => f)).size).toBe(26);
+  it('AC-13: the table covers all 29 migrations in the conversion table, each exactly once', () => {
+    expect(CASES).toHaveLength(29);
+    expect(CASES.map(([n]) => n)).toEqual(Array.from({ length: 29 }, (_, i) => i + 1));
+    expect(new Set(CASES.map(([, f]) => f)).size).toBe(29);
   });
 
   describe.each(CASES)('#%i %s', (_n, file, upSql, downSql) => {

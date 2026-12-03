@@ -1,9 +1,8 @@
 import { ENUMS } from "@repo/common-lib/constants/enums";
 import {
   MAX_CATEGORIES_MEDIA,
-  MAX_MEDIA_CATEGORIES_BATCH,
   MAX_MEDIA_DELETE_BATCH,
-  MAX_MEDIA_LOCATION_BATCH,
+  MAX_MEDIA_UPDATE_BATCH,
   MAX_VIDEO_DURATION_SECONDS,
 } from "@repo/common-lib/constants/limits";
 import * as z from "zod";
@@ -24,6 +23,13 @@ const categoryIdsSchema = z
   .max(MAX_CATEGORIES_MEDIA)
   .optional();
 
+const mediaTitleSchema = (t: Translator) =>
+  z.string().max(MEDIA_TITLE_MAX, tooLongMessage(t, t("fields.title")));
+
+/** The media a batch request acts on. */
+const mediaIdsSchema = (max: number) =>
+  z.array(z.number().int().positive()).min(1).max(max);
+
 /**
  * A video's cover, as the second the artist picked. Rounded to the millisecond the API accepts;
  * the worker clamps it into the clip's own length, which only it knows for certain.
@@ -36,11 +42,7 @@ const thumbnailTimeSecondsSchema = z
 
 export const createMediaSchema = (t: Translator) =>
   z.object({
-    title: z
-      .string()
-      .max(MEDIA_TITLE_MAX, tooLongMessage(t, t("fields.title")))
-      .nullable()
-      .optional(),
+    title: mediaTitleSchema(t).nullable().optional(),
     description: z.string().nullable().optional(),
     location: locationInputSchema.nullable().optional(),
     category_ids: categoryIdsSchema,
@@ -68,6 +70,7 @@ export const createMediaSchema = (t: Translator) =>
     // Must be declared, not just forwarded: zod strips unknown keys, so an undeclared field is
     // silently dropped before the request is ever built.
     generate_metadata: formDataBoolean(),
+    folder_public_id: z.uuid().nullable().optional(),
     thumbnail_time_seconds: thumbnailTimeSecondsSchema.nullable().optional(),
     user_id: z.number().int().positive(),
   });
@@ -78,11 +81,7 @@ export const updateMediaThumbnailTimeSchema = () =>
 export const updateMediaSchema = (t: Translator) =>
   z
     .object({
-      title: z
-        .string()
-        .max(MEDIA_TITLE_MAX, tooLongMessage(t, t("fields.title")))
-        .nullable()
-        .optional(),
+      title: mediaTitleSchema(t).nullable().optional(),
       description: z.string().nullable().optional(),
       // `null` clears the place; absent leaves it as it is.
       location: locationInputSchema.nullable().optional(),
@@ -108,34 +107,25 @@ export const updateMediaSchema = (t: Translator) =>
     })
     .partial();
 
-/** Body of `PATCH /media/locations`. The place comes from the geocoder, so it reuses that schema. */
-export const updateMediaLocationsSchema = z.object({
-  location: locationInputSchema,
-  media: z
-    .array(z.number().int().positive())
-    .min(1)
-    .max(MAX_MEDIA_LOCATION_BATCH),
-});
-
-/** Body of `PATCH /media/categories`. At least one pick: a batch never clears categories. */
-export const updateMediaCategoriesSchema = z.object({
-  category_ids: z
-    .array(z.number().int().positive())
-    .min(1)
-    .max(MAX_CATEGORIES_MEDIA),
-  media: z
-    .array(z.number().int().positive())
-    .min(1)
-    .max(MAX_MEDIA_CATEGORIES_BATCH),
-  replace: z.boolean(),
-});
+/** Body of `PATCH /media/batch`. Absent leaves a field alone; `""`, `[]` and `null` remove it. */
+export const updateManyMediaSchema = (t: Translator) =>
+  z.object({
+    media: mediaIdsSchema(MAX_MEDIA_UPDATE_BATCH),
+    update: z
+      .object({
+        title: mediaTitleSchema(t).optional(),
+        category_ids: categoryIdsSchema,
+        location: locationInputSchema.nullable().optional(),
+        is_active: z.boolean().optional(),
+      })
+      .refine((update) =>
+        Object.values(update).some((value) => value !== undefined),
+      ),
+  });
 
 /** Body of `POST /media/delete-many`. */
 export const deleteManyMediaSchema = z.object({
-  media: z
-    .array(z.number().int().positive())
-    .min(1)
-    .max(MAX_MEDIA_DELETE_BATCH),
+  media: mediaIdsSchema(MAX_MEDIA_DELETE_BATCH),
 });
 
 export type CreateMediaSchemaType = z.infer<

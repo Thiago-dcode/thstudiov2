@@ -19,6 +19,7 @@ import {
   USER_AGENT_MAX_LENGTH,
   IP_ADDRESS_HEADER,
   APP_TOKEN_HEADER,
+  LOG_TRACE_ID_HEADER,
 } from '@repo/common-lib/constants/headers';
 import { redactRoutePath } from '@repo/backend-lib/services/log-service';
 const AVAILABLE_LANGUAGES = ENUMS.LANGUAGE_CODE;
@@ -44,6 +45,16 @@ export class RequestMiddleware implements NestMiddleware {
   }
 
   async use(req: Request, res: Response, next: NextFunction) {
+    const appToken = req.get(APP_TOKEN_HEADER);
+    const expectedAppToken = this.configService.get<string>('app.token');
+    const isTrustedCaller =
+      !!expectedAppToken && !!appToken && safeEqual(appToken, expectedAppToken);
+    const suppliedTraceId = isTrustedCaller ? req.get(LOG_TRACE_ID_HEADER) : undefined;
+    const trustedTraceId = suppliedTraceId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedTraceId)
+      ? suppliedTraceId
+      : undefined;
+
     await this.requestService.run(() => {
       const startedAt = performance.now();
       // Never the query string: it can carry one-time tokens (email verification, recovery).
@@ -98,11 +109,6 @@ export class RequestMiddleware implements NestMiddleware {
       // and `user_agent` + `ip_address` are what UserAuthDevicesService matches on to
       // decide a device is already trusted — so honouring them unconditionally let an
       // attacker with a stolen password replay a victim's trusted device and skip 2FA.
-      const appToken = req.get(APP_TOKEN_HEADER);
-      const expectedAppToken = this.configService.get<string>('app.token');
-      const isTrustedCaller =
-        !!expectedAppToken && !!appToken && safeEqual(appToken, expectedAppToken);
-
       this.requestService.user_agent = (
         (isTrustedCaller ? req.get(USER_AGENT_HEADER) : undefined) ||
         req.get('user-agent') ||
@@ -120,7 +126,7 @@ export class RequestMiddleware implements NestMiddleware {
       this.requestService.bearer_token = scheme === 'Bearer' && token ? token : null;
 
       next();
-    });
+    }, trustedTraceId);
   }
 
   /**

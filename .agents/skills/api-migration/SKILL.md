@@ -61,7 +61,9 @@ Pattern: `packages/database/src/migrations/2026-12-01-14-14-32-675-add-complete-
 - Use `toSQL()` to inspect the statement without running it (tests, debugging).
 - `columnExist(col)` is not an action. It queries immediately, for conditional steps.
 - **Order:** Postgres runs the parts of one ALTER in its own fixed order, not text order. Only chain actions that don't depend on each other. When data must change in between (add column → backfill `UPDATE` → `SET NOT NULL`), use two `run()` calls around a raw `UPDATE`.
-- **Keep raw `Schema.raw` for anything else:** `UPDATE`/`DELETE` backfills, `CREATE/DROP INDEX`, `CREATE TYPE`, `DO` blocks (e.g. Postgres has no `ADD CONSTRAINT IF NOT EXISTS`).
+- **Indexes:** `await Alter.table(t).createIndex(cols, { name?, unique?, where?, ifNotExists? })` and `dropIndex(nameOrColumns, { unique? })`. They run **immediately** (Postgres can't create an index inside `ALTER TABLE`), throw if actions are still queued (`run()` first), and auto-name `idx_<table>_<cols>` / `uq_<table>_<cols>` (hashed past 63 chars) unless you pass `name`. A string given to `dropIndex` is the index **name**, an array is the **columns**. `where` (partial index) is Postgres-only.
+- **Re-runnable `up()`:** the ledger row is written only after `up()` finishes and DDL isn't transactional, so use `createIfNotExists`, `columnExist` guards, `IF NOT EXISTS` and `ON CONFLICT DO NOTHING`.
+- **Keep raw `Schema.raw` for anything else:** `UPDATE`/`DELETE` backfills, `CREATE TYPE`, `DO` blocks (e.g. Postgres has no `ADD CONSTRAINT IF NOT EXISTS`).
 - **SQL functions as defaults:** a function used as a default must be listed in `SQL_FUNCTIONS` (`packages/common-lib/src/constants/database.ts`), or it gets quoted as a string literal.
 - **Tests:** add the new migration's exact `up()`/`down()` SQL to `packages/database/src/lib/__tests__/migrations.alter-sql.test.ts`.
 

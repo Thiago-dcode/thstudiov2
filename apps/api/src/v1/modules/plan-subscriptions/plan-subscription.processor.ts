@@ -138,6 +138,7 @@ export class PlanSubscriptionProcessor extends GlobalProcessor {
           const result = await Query.table('media')
             .where('blocked_at', '!=', null)
             .where('user_id', '=', userId)
+            .where('requested_to_delete_at', 'IS', null)
             .update(['blocked_at'], [null]);
           blockingChanged ||= rowsChanged(result);
         }
@@ -147,6 +148,7 @@ export class PlanSubscriptionProcessor extends GlobalProcessor {
           .select(MEDIA_STORAGE_COLUMNS)
           .where('blocked_at', null)
           .where('user_id', '=', userId)
+          .where('requested_to_delete_at', 'IS', null)
           .orderBy('is_active', 'ASC')
           .orderBy('updated_at', 'ASC')
           .get<MediaStorageRow[]>();
@@ -163,6 +165,7 @@ export class PlanSubscriptionProcessor extends GlobalProcessor {
         if (mediaIdsToBlock.length > 0) {
           const result = await Query.table('media')
             .whereIn('id', mediaIdsToBlock)
+            .where('requested_to_delete_at', 'IS', null)
             .update(['blocked_at'], [new Date()]);
           blockingChanged ||= rowsChanged(result);
         }
@@ -172,6 +175,7 @@ export class PlanSubscriptionProcessor extends GlobalProcessor {
           .select(MEDIA_STORAGE_COLUMNS)
           .where('blocked_at', '!=', null)
           .where('user_id', '=', userId)
+          .where('requested_to_delete_at', 'IS', null)
           .orderBy('is_active', 'DESC')
           .orderBy('updated_at', 'DESC')
           .get<MediaStorageRow[]>();
@@ -189,6 +193,7 @@ export class PlanSubscriptionProcessor extends GlobalProcessor {
         if (mediaIdsToUnblock.length > 0) {
           const result = await Query.table('media')
             .whereIn('id', mediaIdsToUnblock)
+            .where('requested_to_delete_at', 'IS', null)
             .update(['blocked_at'], [null]);
           blockingChanged ||= rowsChanged(result);
         }

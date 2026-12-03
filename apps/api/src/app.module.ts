@@ -46,6 +46,7 @@ import { UserExtraDataModule } from './v1/modules/user-extra-data/user-extra-dat
 import { UserOauthProvidersModule } from './v1/modules/user-oauth-providers/user-oauth-providers.module';
 import { AiProcessorModule } from './v1/modules/ai/ai-processor.module';
 import { UserContactsModule } from './v1/modules/user-contacts/user-contacts.module';
+import { UserFoldersModule } from './v1/modules/user-folders/user-folders.module';
 import { UserNotificationsModule } from './v1/modules/user-notifications/user-notifications.module';
 import { ServiceModule } from './v1/modules/services/service.module';
 import { UserServiceModule } from './v1/modules/user-services/user-service.module';
@@ -91,6 +92,7 @@ const API_V1_MODULES = [
   CollectionModule,
   UserCollectionModule,
   UserContactsModule,
+  UserFoldersModule,
   UserNotificationsModule,
   ServiceModule,
   UserServiceModule,
