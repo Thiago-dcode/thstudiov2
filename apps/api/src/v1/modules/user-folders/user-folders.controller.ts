@@ -1,0 +1,82 @@
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { IsUserAuthPipe } from 'src/pipes/is-user-auth.pipe';
+import { ModelExistPipe } from 'src/pipes/model-exist.pipe';
+import { IndexMediaRequest } from '../user-media/requests/index-media.request';
+import { CreateUserFolderRequest } from './requests/create-user-folder.request';
+import { DeleteUserFolderRequest } from './requests/delete-user-folder.request';
+import { MoveMediaToFolderRequest } from './requests/move-media-to-folder.request';
+import { RenameUserFolderRequest } from './requests/rename-user-folder.request';
+import { UserFoldersService } from './user-folders.service';
+
+/** Owner-only (`IsUserAuthPipe`): a folder tree is never public, and only its owner changes it. */
+@Controller('users')
+export class UserFoldersController {
+  constructor(private readonly userFoldersService: UserFoldersService) { }
+
+  /** Every folder of the user, root first then by name (flat; `folder_id` links a child to its parent). */
+  @Get(':id/folders')
+  getAll(@Param('id', ParseIntPipe, new ModelExistPipe('users'), IsUserAuthPipe) id: number) {
+    return this.userFoldersService.getAll(id);
+  }
+
+  /** The user's root folder with its media and subfolders; accepts the media list's filters. */
+  @Get(':id/root-folder')
+  getRoot(
+    @Param('id', ParseIntPipe, new ModelExistPipe('users'), IsUserAuthPipe) id: number,
+    @Query() query: IndexMediaRequest,
+  ) {
+    return this.userFoldersService.getContents(id, undefined, query);
+  }
+
+  /** One of the user's folders, by its public UUID, with its media and subfolders; accepts the media list's filters. */
+  @Get(':id/folders/:public_id')
+  getOne(
+    @Param('id', ParseIntPipe, new ModelExistPipe('users'), IsUserAuthPipe) id: number,
+    @Param('public_id', new ParseUUIDPipe({ version: '4' })) publicId: string,
+    @Query() query: IndexMediaRequest,
+  ) {
+    return this.userFoldersService.getContents(id, { public_id: publicId }, query);
+  }
+
+  /** Creates a folder inside one of the user's folders (`parent_public_id`), or in the root. */
+  @Post(':id/folders')
+  create(
+    @Param('id', ParseIntPipe, new ModelExistPipe('users'), IsUserAuthPipe) id: number,
+    @Body() body: CreateUserFolderRequest,
+  ) {
+    return this.userFoldersService.createIn(id, body);
+  }
+
+  /** Renames one of the user's folders, by its public UUID. The root can't be renamed. */
+  @Patch(':id/folders/:public_id')
+  rename(
+    @Param('id', ParseIntPipe, new ModelExistPipe('users'), IsUserAuthPipe) id: number,
+    @Param('public_id', new ParseUUIDPipe({ version: '4' })) publicId: string,
+    @Body() body: RenameUserFolderRequest,
+  ) {
+    return this.userFoldersService.rename(id, publicId, body.name);
+  }
+
+  /**
+   * Deletes a folder and its subfolders; `delete_items` deletes their media too, or moves it to
+   * the root. The root can't be deleted.
+   */
+  @Delete(':id/folders/:public_id')
+  remove(
+    @Param('id', ParseIntPipe, new ModelExistPipe('users'), IsUserAuthPipe) id: number,
+    @Param('public_id', new ParseUUIDPipe({ version: '4' })) publicId: string,
+    @Query() query: DeleteUserFolderRequest,
+  ) {
+    return this.userFoldersService.remove(id, publicId, query.delete_items);
+  }
+
+  /** Moves some of the user's media into one of their folders. */
+  @Patch(':id/folders/:public_id/media')
+  moveMedia(
+    @Param('id', ParseIntPipe, new ModelExistPipe('users'), IsUserAuthPipe) id: number,
+    @Param('public_id', new ParseUUIDPipe({ version: '4' })) publicId: string,
+    @Body() body: MoveMediaToFolderRequest,
+  ) {
+    return this.userFoldersService.moveMedia(id, publicId, body.media_ids);
+  }
+}

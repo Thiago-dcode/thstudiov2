@@ -5,9 +5,8 @@ import type {
   Media,
   MediaIndexRequest,
   MediaWithUser,
-  UpdateMediaCategoriesInput,
+  UpdateManyMediaInput,
   UpdateMediaInput,
-  UpdateMediaLocationsInput,
 } from "@repo/common-lib/types/media";
 import type { ApiResponse } from "@repo/common-lib/types/response";
 import { queryParamBuilder } from "@repo/common-lib/utils/query-builder";
@@ -67,21 +66,10 @@ class MediaService extends BaseService {
     });
   }
 
-  /** `PATCH /media/locations` — one place applied to many media. */
-  async updateLocations(
-    body: UpdateMediaLocationsInput,
-  ): Promise<ApiResponse<Media[]>> {
+  /** `PATCH /media/batch` — the same changes applied to many media. */
+  async updateMany(body: UpdateManyMediaInput): Promise<ApiResponse<Media[]>> {
     return await this.fetchApi.patch({
-      resource: "/locations",
-      body,
-    });
-  }
-  /** `PATCH /media/categories` — the same categories applied to many media. */
-  async updateCategories(
-    body: UpdateMediaCategoriesInput,
-  ): Promise<ApiResponse<Media[]>> {
-    return await this.fetchApi.patch({
-      resource: "/categories",
+      resource: "/batch",
       body,
     });
   }

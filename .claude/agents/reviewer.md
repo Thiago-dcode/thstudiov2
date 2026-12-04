@@ -2,8 +2,7 @@
 name: reviewer
 description: Independent review of a finished task against its plan.md. Checks each acceptance criterion with evidence, runs the gates itself, and hunts for bugs, security issues and convention violations. Read-only on source. Last step of /orchestrate.
 tools: Read, Grep, Glob, Bash, PowerShell, Write, Skill
-model: opus
-effort: high
+model: inherit
 color: red
 skills:
   - tech-stack

@@ -24,6 +24,17 @@ import { Query } from '../facades';
 import { BaseRepository } from './base.repository';
 import { QueryBuilder } from '../builder/queryBuilder';
 
+export type MediaDeletionRecord = Pick<MediaSchema, 'id' | 'user_id' | 'public_id' | 'requested_to_delete_at'>;
+
+export type MediaDeleteCandidate = Pick<MediaSchema, 'id' | 'user_id' | 'public_id' | 'delete_tries'> & {
+  user_public_id: string;
+};
+
+function rawRows<T>(result: any): T[] {
+  const rows = Array.isArray(result) ? result[0] : result?.rows ?? [];
+  return Array.isArray(rows) ? rows as T[] : [];
+}
+
 /**
  * Nest-free media repository for API subclasses and workers.
  * HTTP-only methods (getAll, SEO locale reads) live on the API subclass.
@@ -62,6 +73,10 @@ export class MediaRepository extends BaseRepository {
     'media.seo_filename',
     'media.seo_generated_at',
     'media.location_id',
+    'media.folder_id',
+    'media.requested_to_delete_at',
+    'media.delete_tries',
+    'media.delete_last_attempt_at',
     'media.user_id',
     'media.created_at',
     'media.updated_at',
@@ -110,6 +125,7 @@ export class MediaRepository extends BaseRepository {
       this.query()
         .select([...this.COLUMNS_WITH_USER, ...this.LOCATION_COLUMNS])
         .where('media.id', '=', id)
+        .where('media.requested_to_delete_at', 'IS', null)
         .join('user_id', 'users', 'id'),
     ).first<MediaWithUserSchema & MediaLocationJoinSchema>();
     if (!result) {
@@ -122,7 +138,8 @@ export class MediaRepository extends BaseRepository {
     const results = await this.withLocation(
       this.query()
         .select([...this.COLUMNS, ...this.LOCATION_COLUMNS])
-        .where('media.user_id', '=', userId),
+        .where('media.user_id', '=', userId)
+        .where('media.requested_to_delete_at', 'IS', null),
     ).get<(MediaSchema & MediaLocationJoinSchema)[]>();
     return results.map((result) => this.formatMedia(result));
   }
@@ -134,7 +151,8 @@ export class MediaRepository extends BaseRepository {
     const results = await this.withLocation(
       this.query()
         .select([...this.COLUMNS, ...this.LOCATION_COLUMNS])
-        .whereIn('media.id', ids),
+        .whereIn('media.id', ids)
+        .where('media.requested_to_delete_at', 'IS', null),
     ).get<(MediaSchema & MediaLocationJoinSchema)[]>();
     return results.map((result) => this.formatMedia(result));
   }
@@ -147,6 +165,7 @@ export class MediaRepository extends BaseRepository {
       this.query()
         .select([...this.COLUMNS_WITH_USER, ...this.LOCATION_COLUMNS])
         .where(column, '=', value)
+        .where('media.requested_to_delete_at', 'IS', null)
         .join('user_id', 'users', 'id'),
     ).first<MediaWithUserSchema & MediaLocationJoinSchema>();
     if (!result) return null;
@@ -190,12 +209,16 @@ export class MediaRepository extends BaseRepository {
     const row = MediaRepository.toRow(data);
     const columns = Object.keys(row);
     const values = Object.values(row);
-    await this.query().where('id', '=', id).update(columns, values);
+    await this.query()
+      .where('id', '=', id)
+      .where('requested_to_delete_at', 'IS', null)
+      .update(columns, values);
     // Read back with the place joined: an edit that changed the location must return the new one.
     const result = await this.withLocation(
       this.query()
         .select([...this.COLUMNS, ...this.LOCATION_COLUMNS])
-        .where('media.id', '=', id),
+        .where('media.id', '=', id)
+        .where('media.requested_to_delete_at', 'IS', null),
     ).first<MediaSchema & MediaLocationJoinSchema>();
     return this.formatMedia(result);
   }
@@ -219,10 +242,116 @@ export class MediaRepository extends BaseRepository {
     await this.query().where('id', '=', id).delete();
   }
 
+  /** The deletion workflow's private projection; public formatters never serialize these fields. */
+  async findDeletionRecordById(id: number): Promise<MediaDeletionRecord | null> {
+    const result = await Query.raw(
+      `SELECT id, user_id, public_id, requested_to_delete_at
+       FROM ${TABLES_ENUM.MEDIA} WHERE id = $1 LIMIT 1`,
+      [id],
+    );
+    const row = rawRows<MediaDeletionRecord>(result)[0];
+    return row ? this.formatDeletionRecord(row) : null;
+  }
+
+  /** The deletion workflow's private projection for batch prevalidation (includes tombstones). */
+  async findDeletionRecordsByIds(ids: number[]): Promise<MediaDeletionRecord[]> {
+    if (!ids.length) return [];
+    const result = await Query.raw(
+      `SELECT id, user_id, public_id, requested_to_delete_at
+       FROM ${TABLES_ENUM.MEDIA} WHERE id = ANY($1::int[])`,
+      [ids],
+    );
+    return rawRows<MediaDeletionRecord>(result).map((row) => this.formatDeletionRecord(row));
+  }
+
+  /** Atomically tombstone one media and initialize its failed-attempt count. */
+  async markForDeletion(id: number): Promise<{ media: MediaDeletionRecord; newly_marked: boolean } | null> {
+    const result = await Query.raw(
+      `UPDATE ${TABLES_ENUM.MEDIA}
+       SET requested_to_delete_at = NOW(), delete_tries = 0, delete_last_attempt_at = NOW()
+       WHERE id = $1 AND requested_to_delete_at IS NULL
+       RETURNING id, user_id, public_id, requested_to_delete_at`,
+      [id],
+    );
+    const marked = rawRows<MediaDeletionRecord>(result)[0];
+    if (marked) return { media: this.formatDeletionRecord(marked), newly_marked: true };
+
+    const existing = await this.findDeletionRecordById(id);
+    return existing ? { media: existing, newly_marked: false } : null;
+  }
+
+  /** A bounded, due-time-ordered scan; tombstones remain candidates regardless of retry count. */
+  async findDueDeletionCandidates(limit: number): Promise<MediaDeleteCandidate[]> {
+    const result = await Query.raw(
+      `SELECT m.id, m.user_id, m.public_id, u.public_id AS user_public_id, m.delete_tries
+       FROM ${TABLES_ENUM.MEDIA} m
+       INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = m.user_id
+       WHERE m.requested_to_delete_at IS NOT NULL
+       ORDER BY m.delete_last_attempt_at ASC, m.id ASC
+       LIMIT $1`,
+      [limit],
+    );
+    return rawRows<MediaDeleteCandidate>(result).map((row) => ({
+      id: Number(row.id),
+      user_id: Number(row.user_id),
+      public_id: row.public_id,
+      user_public_id: row.user_public_id,
+      delete_tries: Number(row.delete_tries),
+    }));
+  }
+
+  /** Atomically increment one failed final-delete attempt and identify only the 3rd transition. */
+  async incrementDeleteTries(id: number): Promise<{ delete_tries: number; threshold_reached: boolean } | null> {
+    const result = await Query.raw(
+      `UPDATE ${TABLES_ENUM.MEDIA}
+       SET delete_tries = delete_tries + 1, delete_last_attempt_at = NOW()
+       WHERE id = $1 AND requested_to_delete_at IS NOT NULL
+       RETURNING delete_tries`,
+      [id],
+    );
+    const row = rawRows<{ delete_tries: number | string }>(result)[0];
+    if (!row) return null;
+    const delete_tries = Number(row.delete_tries);
+    return { delete_tries, threshold_reached: delete_tries === 3 };
+  }
+
+  /** Advance a skipped tombstone's fair-scan cursor without counting a failed delete attempt. */
+  async touchDeleteLastAttemptAt(id: number): Promise<boolean> {
+    const result = await Query.raw(
+      `UPDATE ${TABLES_ENUM.MEDIA}
+       SET delete_last_attempt_at = NOW()
+       WHERE id = $1 AND requested_to_delete_at IS NOT NULL
+       RETURNING id`,
+      [id],
+    );
+    return rawRows(result).length > 0;
+  }
+
+  /** Remove a tombstoned row only after storage deletion has succeeded. */
+  async deleteTombstoneById(id: number): Promise<boolean> {
+    const result = await Query.raw(
+      `DELETE FROM ${TABLES_ENUM.MEDIA}
+       WHERE id = $1 AND requested_to_delete_at IS NOT NULL
+       RETURNING id`,
+      [id],
+    );
+    return rawRows(result).length > 0;
+  }
+
+  private formatDeletionRecord(row: MediaDeletionRecord): MediaDeletionRecord {
+    return {
+      id: Number(row.id),
+      user_id: Number(row.user_id),
+      public_id: row.public_id,
+      requested_to_delete_at: row.requested_to_delete_at,
+    };
+  }
+
   /** How many of the user's media are live artworks ({@link MediaHelper.isCompleted}: COMPLETED, not blocked). */
   async countCompletedByUser(userId: number): Promise<number> {
     return await this.query()
       .where('user_id', '=', userId)
+      .where('requested_to_delete_at', 'IS', null)
       .where('status', '=', 'COMPLETED')
       .where('completed_at', 'IS NOT', null)
       .where('blocked_at', 'IS', null)
@@ -312,6 +441,9 @@ export class MediaRepository extends BaseRepository {
       seo_filename: result.seo_filename,
       seo_generated_at: result.seo_generated_at,
       location_id: result.location_id ?? null,
+      // The library files media by it, and the grid needs it on live updates to know which folder
+      // a media belongs to. Absent on raw reads that don't select it.
+      ...(result.folder_id !== undefined && { folder_id: result.folder_id }),
       location: MediaRepository.formatLocation(result),
       user_id: result.user_id,
       created_at: result.created_at,
@@ -331,7 +463,8 @@ export class MediaRepository extends BaseRepository {
    * This is the structural "may a visitor reach it" rule. Whether it is worth INDEXING is
    * `INDEXABLE_MEDIA_PREDICATE` below, which the sitemap, IndexNow and the page's `noindex` use.
    */
-  static readonly PUBLIC_MEDIA_PREDICATE = `m.blocked_at IS NULL
+  static readonly PUBLIC_MEDIA_PREDICATE = `m.requested_to_delete_at IS NULL
+      AND m.blocked_at IS NULL
       AND m.is_active = true
       AND m.completed_at IS NOT NULL
       AND m.url IS NOT NULL

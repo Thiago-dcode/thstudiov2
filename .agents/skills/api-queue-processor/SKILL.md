@@ -98,6 +98,12 @@ export class WaitListProcessor extends GlobalProcessor {
 
 `GlobalProcessor` already logs job start, completion, each retry and the permanent failure. Do not duplicate that: don't log `started`/`completed` for the job itself, and don't `log.error(...)` and rethrow just to report the failure. Log the processor's own milestones (a side effect done, a branch taken, a skipped step) with ids in the options. The processor owns persistence races, emails, and other side effects.
 
+## Races
+
+- A deterministic jobId silently drops a second add while the first job exists: the producer must refuse (409) instead of answering success.
+- Re-read the row before committing: it may have been marked deleted, moved or changed while the job waited.
+- Write only the columns the job owns (a media job never writes `folder_id`).
+
 ## Processor-only checklist
 
 - [ ] Queue + job constants (new job on an existing queue is enough)

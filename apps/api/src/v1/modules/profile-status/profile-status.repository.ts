@@ -108,7 +108,10 @@ export class ProfileStatusRepository extends BaseRepository {
          ),
          EXISTS (SELECT 1 FROM ${userCategories} uc WHERE uc.user_id = u.id),
          EXISTS (SELECT 1 FROM ${portfolios} p WHERE p.user_id = u.id),
-         EXISTS (SELECT 1 FROM ${media} m WHERE m.user_id = u.id),
+          EXISTS (
+            SELECT 1 FROM ${media} m
+            WHERE m.user_id = u.id AND m.requested_to_delete_at IS NULL
+          ),
          EXISTS (SELECT 1 FROM ${aboutPage} ap WHERE ap.user_id = u.id),
          NOW(),
          NOW()

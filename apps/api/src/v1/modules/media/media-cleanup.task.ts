@@ -3,11 +3,17 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { QueueHelper } from '@repo/backend-lib/utils';
 import {
   AI_MEDIA_QUEUE,
+  JOB_GENERATE_MEDIA_METADATA,
+  JOB_GENERATE_MEDIA_METADATA_AND_NOTIFY,
+  JOB_PROCESS_MEDIA,
+  JOB_REGENERATE_MEDIA_THUMBNAIL,
+  JOB_SET_VIDEO_THUMBNAIL,
+  JOB_UPDATE_MEDIA,
   MEDIA_QUEUE,
   MEDIA_THUMBNAIL_QUEUE,
   MEDIA_UPDATE_QUEUE,
 } from '@repo/common-lib/constants/queues';
-import type { Queue } from 'bullmq';
+import type { JobType, Queue } from 'bullmq';
 import { CRON_LOCK_TTL, runCronExclusive } from 'src/common/utils/cron-lock';
 import { RequestService } from 'src/common/services/request.service';
 import { MediaRepository } from './media.repository';
@@ -26,7 +32,18 @@ const MEDIA_JOB_IDS: { queue: string; jobId: (mediaId: number) => string }[] = [
 ];
 
 /** States in which a job may still write to its media. `completed` / `failed` are settled. */
-const LIVE_JOB_STATES = new Set(['waiting', 'active', 'delayed', 'prioritized', 'waiting-children']);
+const LIVE_JOB_STATES = new Set(['waiting', 'active', 'delayed', 'paused', 'prioritized', 'waiting-children']);
+
+const MEDIA_WRITE_JOB_NAMES: ReadonlySet<string> = new Set([
+  JOB_PROCESS_MEDIA,
+  JOB_UPDATE_MEDIA,
+  JOB_GENERATE_MEDIA_METADATA,
+  JOB_GENERATE_MEDIA_METADATA_AND_NOTIFY,
+  JOB_REGENERATE_MEDIA_THUMBNAIL,
+  JOB_SET_VIDEO_THUMBNAIL,
+]);
+
+const MEDIA_JOB_QUEUES = [MEDIA_QUEUE, MEDIA_UPDATE_QUEUE, AI_MEDIA_QUEUE, MEDIA_THUMBNAIL_QUEUE];
 
 /**
  * Hourly removal of first uploads that will never finish.
@@ -47,12 +64,15 @@ export class MediaCleanupTask {
   private static readonly STALE_AFTER_HOURS = 24;
   /** Blast-radius guard; anything over the cap is picked up by the next run. */
   private static readonly MAX_PER_RUN = 100;
+  private readonly deleteLog: ReturnType<RequestService['log']>;
 
   constructor(
     private readonly mediaRepository: MediaRepository,
     private readonly mediaService: MediaService,
     private readonly requestService: RequestService,
-  ) { }
+  ) {
+    this.deleteLog = this.requestService.log('media', { operation: 'media-delete-cleanup' });
+  }
 
   @Cron(CronExpression.EVERY_HOUR, { name: 'stale-media-cleanup', timeZone: 'UTC' })
   async handleStaleMediaCleanup() {
@@ -71,6 +91,69 @@ export class MediaCleanupTask {
         await Promise.all([...queues.values()].map((queue) => queue.close()));
       }
     });
+  }
+
+  @Cron('0 2 * * *', { name: 'media-delete-cleanup', timeZone: 'UTC' })
+  async handleMediaDeleteCleanup() {
+    const queues = new Map<string, Queue>();
+    try {
+      await runCronExclusive('media-delete-cleanup', CRON_LOCK_TTL.daily, async () => {
+        const candidates = await this.mediaRepository.findDueDeletionCandidates(
+          MediaCleanupTask.MAX_PER_RUN,
+        );
+        this.deleteLog.info('Media delete cleanup started', { batch_count: candidates.length });
+        if (!candidates.length) {
+          this.deleteLog.success('Media delete cleanup batch completed', {
+            batch_count: 0,
+            deleted_count: 0,
+            failed_count: 0,
+            skipped_count: 0,
+          });
+          return;
+        }
+
+        const livePayloadMediaIds = await this.findLiveWriteMediaIds(queues);
+        let deleted = 0;
+        let failed = 0;
+        let skipped = 0;
+        for (const media of candidates) {
+          if (livePayloadMediaIds.has(media.id) || await this.hasLiveJob(media.id, queues)) {
+            skipped++;
+            try {
+              const advanced = await this.mediaRepository.touchDeleteLastAttemptAt(media.id);
+              if (advanced) {
+                this.deleteLog.info('Media delete cleanup candidate rotated after live-job skip', {
+                  step: 'live-job-skip',
+                  user_id: media.user_id,
+                  media_id: media.id,
+                  delete_tries: media.delete_tries,
+                });
+              }
+            } catch (error) {
+              this.deleteLog.error('Media delete cleanup candidate rotation failed', {
+                step: 'live-job-skip',
+                user_id: media.user_id,
+                media_id: media.id,
+                delete_tries: media.delete_tries,
+                error_name: error instanceof Error ? error.name : 'Unknown error',
+              });
+            }
+            continue;
+          }
+          const outcome = await this.mediaService.hardDeleteTombstone(media);
+          if (outcome === 'deleted') deleted++;
+          else if (outcome === 'failed') failed++;
+        }
+        this.deleteLog.success('Media delete cleanup batch completed', {
+          batch_count: candidates.length,
+          deleted_count: deleted,
+          failed_count: failed,
+          skipped_count: skipped,
+        });
+      });
+    } finally {
+      await Promise.all([...queues.values()].map((queue) => queue.close()));
+    }
   }
 
   private async removeStaleMedia(queues: Map<string, Queue>) {
@@ -120,5 +203,25 @@ export class MediaCleanupTask {
       if (job && LIVE_JOB_STATES.has(await job.getState())) return true;
     }
     return false;
+  }
+
+  /** Scan live payloads once per run for timestamp/random-id media jobs. */
+  private async findLiveWriteMediaIds(queues: Map<string, Queue>): Promise<Set<number>> {
+    const mediaIds = new Set<number>();
+    for (const name of MEDIA_JOB_QUEUES) {
+      let queue = queues.get(name);
+      if (!queue) {
+        queue = QueueHelper.createQueue(name);
+        queues.set(name, queue);
+      }
+      const jobs = await queue.getJobs([...LIVE_JOB_STATES] as JobType[], 0, -1, false);
+      for (const job of jobs) {
+        if (!MEDIA_WRITE_JOB_NAMES.has(job.name)) continue;
+        const data = job.data as { media_id?: number; media?: { id?: number } } | undefined;
+        const mediaId = Number(data?.media_id ?? data?.media?.id);
+        if (Number.isInteger(mediaId)) mediaIds.add(mediaId);
+      }
+    }
+    return mediaIds;
   }
 }

@@ -2473,8 +2473,87 @@ const messages = {
         untitled: "Untitled",
       },
     },
+    library: {
+      folders: "Folders",
+      media: "Media",
+      emptyFolder: "No media in this folder yet.",
+      mediaCount: "{count, plural, one {# item} other {# items}}",
+      backToLibrary: "Library",
+      clearAllFilters: "Clear all filters",
+      filters: "Filters",
+      openFilters: "Open filters",
+      breadcrumbLabel: "Folder path",
+      moreFolders: "Show parent folders",
+      selection: {
+        toolbar: "Selection",
+        clear: "Clear selection",
+        count: "{count, plural, one {# selected} other {# selected}}",
+        selectPage: "Select all on page",
+      },
+      move: {
+        title: "Move {count, plural, one {# item} other {# items}}",
+        description: "Choose the folder to move them to.",
+        search: "Find a folder",
+        destination: "Destination folder",
+        noMatch: "No folder matches that name.",
+        current: "Current",
+        cancel: "Cancel",
+        submit: "Move",
+        submitTo: "Move to {folder}",
+        moved:
+          "{count, plural, one {# item moved} other {# items moved}} to {folder}",
+        tooMany: "You can move up to {max} items at a time.",
+        expand: "Expand {name}",
+        collapse: "Collapse {name}",
+        moreMatches:
+          "Showing the first {count} matches. Type more to narrow it down.",
+      },
+      folderActions: "Actions for {name}",
+      renameFolder: {
+        open: "Rename…",
+        title: "Rename folder",
+        description: "Choose a new name for “{name}”.",
+        submit: "Save name",
+      },
+      createFolder: {
+        open: "New folder",
+        title: "New folder",
+        descriptionRoot: "It will be created in your library.",
+        description: "It will be created inside “{name}”.",
+        submit: "Create folder",
+      },
+      deleteFolder: {
+        open: "Delete…",
+        openCurrent: "Delete folder",
+        title: "Delete folder",
+        description: "You are about to delete “{name}”.",
+        subfolders: "Any folders inside it are deleted too.",
+        itemCount:
+          "{count, plural, =0 {It holds no items.} one {It holds # item, subfolders included.} other {It holds # items, subfolders included.}}",
+        unknownCount: "We couldn't count its items, so it may hold some.",
+        optionsLegend: "What should happen to the items?",
+        move: "Move items to Library",
+        moveHint: "The items are kept and appear in your Library.",
+        delete: "Delete items permanently",
+        deleteHint:
+          "This can't be undone. The items are also removed from your portfolios and collections.",
+        phraseLabel: "Type {phrase} to confirm",
+        cancel: "Cancel",
+        submit: "Delete folder",
+        checking: "Checking folder…",
+        deleting: "Deleting…",
+        deleted: "Folder deleted",
+        moved:
+          "{count, plural, one {Folder deleted. # item moved to Library.} other {Folder deleted. # items moved to Library.}}",
+        queued:
+          "Deletion continues in the background. The folder stays listed until it's done.",
+        incompleteFailed:
+          "The folder was kept: {failed, plural, one {# item} other {# items}} couldn't be deleted ({deleted} deleted). Confirm again to retry.",
+        incompleteNewItems:
+          "The folder was kept because new items arrived in it. Confirm again to retry.",
+      },
+    },
     media: {
-      pageTitle: "Media",
       tabs: {
         overallInfo: "Overall Info",
         seo: "SEO",
@@ -2557,6 +2636,10 @@ const messages = {
           "Where it was made or shot. Helps people find your work by place.",
         settingsLocationSome: "{count}/{total} files",
         globalLocationLabel: "Location for all files",
+        uploadingTo: "Uploading to {folder}",
+        folderLabel: "Folder",
+        folderMixed: "Different folders",
+        globalFolderLabel: "Folder for all files",
         globalLocationHint: "Sets the same place on every file.",
         globalLocationPerFileHint:
           "Need a different place for one file? Click it in the list to set its own location.",
@@ -2600,6 +2683,7 @@ const messages = {
         uploadInProgress: "Upload in progress...",
       },
       card: {
+        selectMedia: "Select {title}",
         deleteFailed: "Failed to delete media",
         titleLabel: "Title",
         titlePlaceholder: "Enter title",
@@ -2693,18 +2777,90 @@ const messages = {
         failed: "Failed",
         failedAria: "This media failed to process",
       },
+      batchEdit: {
+        title: "Edit selected media",
+        description:
+          "Change {count, plural, one {# selected item} other {# selected items}}. Fields on Keep stay as they are.",
+        fields: {
+          title: "Title",
+          categories: "Categories",
+          location: "Location",
+          visibility: "Visibility",
+        },
+        modes: {
+          keep: "Keep",
+          set: "Set",
+          remove: "Remove",
+          public: "Public",
+          private: "Private",
+        },
+        titleInputLabel: "New title",
+        titlePlaceholder: "Title for every selected item",
+        locationInputLabel: "New location",
+        locationPlaceholder: "Search a city or place…",
+        hints: {
+          titleSet: "Every selected item gets this exact title.",
+          titleRemove: "Items show their file name instead.",
+          categoriesSet: "Replaces each item's categories, including AI ones.",
+          categoriesRemove:
+            "Clears every category. AI picks new ones next time you generate metadata.",
+          locationSet: "This is where the work was made.",
+          locationRemove: "Clears the saved place.",
+          visibilityPublic: "Shown on your public pages.",
+          visibilityPrivate: "Hidden from your public pages.",
+        },
+        missing: {
+          title: "Enter a title, or choose Remove.",
+          categories: "Pick at least one category, or choose Remove.",
+          location: "Pick a place from the list, or choose Remove.",
+        },
+        summaryLabel: "Changes to apply",
+        summary: {
+          titleSet:
+            'Title → "{value}" on {count, plural, one {# item} other {# items}}',
+          titleRemoved:
+            "Title removed from {count, plural, one {# item} other {# items}}",
+          categoriesSet:
+            "Categories → {value} on {count, plural, one {# item} other {# items}}",
+          categoriesRemoved:
+            "Categories removed from {count, plural, one {# item} other {# items}}",
+          locationSet:
+            "Location → {value} on {count, plural, one {# item} other {# items}}",
+          locationRemoved:
+            "Location removed from {count, plural, one {# item} other {# items}}",
+          visibilityPublic:
+            "Visibility → Public on {count, plural, one {# item} other {# items}}",
+          visibilityPrivate:
+            "Visibility → Private on {count, plural, one {# item} other {# items}}",
+        },
+        nothingYet: "Nothing will change yet",
+        draftConflict:
+          "{count, plural, one {# item has} other {# items have}} unsaved edits to these fields; Apply replaces those edits.",
+        overLimit: "Limit: select up to {max} items (remove {excess}).",
+        busy: "A previous batch edit is still saving.",
+        applyCount: "Apply to {count, plural, one {# item} other {# items}}",
+        success:
+          "{count, plural, one {# item updated} other {# items updated}}",
+        failed: "Failed to update media",
+      },
       grid: {
         processingTitle: "Processing",
         processingHint:
           "Optimizing your new uploads. Each one joins your library when ready — you can leave this page.",
         processingItem: "Processing…",
+        editCount: "Edit ({count})",
+        moveCount: "Move ({count})",
         generateSeoCount: "Generate media metadata ({count})",
         generateSeoTitle: "Generate media metadata",
         generateSeoDescription:
           "Generate AI-powered media metadata for {count} selected {count, plural, one {media item} other {media items}}?",
         creditsAvailable: "Credits available:",
         creditsNeeded: "Credits needed:",
-        overAiLimit: "Limit: select up to {max} items (remove {excess}).",
+        overAiLimit:
+          "You selected {total}. We will generate the first {count}; run it again for the other {rest}.",
+        aiBusy: "A previous metadata request is still being sent.",
+        generateSeoConfirm:
+          "{count, plural, one {Generate for # item} other {Generate for # items}}",
         insufficientCredits:
           "Insufficient credits. You need {needed} more credits.",
         deleteCount: "Delete ({count})",
@@ -2722,35 +2878,9 @@ const messages = {
         deletePartialFailed: "{failed} of {total} media could not be deleted.",
         deleteSuccess:
           "{count} {count, plural, one {media item} other {media items}} deleted.",
-        updateLocationCount: "Set location ({count})",
-        updateLocationTitle: "Set location",
-        updateLocationDescription:
-          "Save one place on {count} selected {count, plural, one {media item} other {media items}}.",
-        updateLocationHint: "This is where the work was made.",
-        overLocationLimit: "Limit: select up to {max} items (remove {excess}).",
-        locationPlaceholder: "Search a city or place…",
-        updateCategoriesCount: "Set categories ({count})",
-        updateCategoriesTitle: "Set categories",
-        updateCategoriesDescription:
-          "Apply the same categories to {count} selected {count, plural, one {media item} other {media items}}.",
-        updateCategoriesReplaceLabel: "Replace existing categories",
-        updateCategoriesMergeHint:
-          "Off: these are added next to the categories each item already has. An item never goes over {max}, so once it is full the rest are skipped.",
-        updateCategoriesReplaceHint:
-          "On: each item's current categories are removed, including the ones AI added, and only these are kept. We recommend generating metadata again afterwards.",
-        updateCategoriesOverCap:
-          "{count, plural, one {# item} other {# items}} would go over {max} categories. Only the ones that fit will be added.",
-        updateCategoriesMergeConfirm: "Add categories",
-        updateCategoriesReplaceConfirm: "Replace categories",
-        overCategoriesLimit:
-          "Limit: select up to {max} items (remove {excess}).",
         cancel: "Cancel",
-        selectMedia: "Select media",
         actions: "Actions",
-        cancelSelection: "Cancel selection",
         noMediaFiltered: "No media found. Try a different filter combination.",
-        noMediaEmpty:
-          "No media uploaded yet. Start by adding your first image.",
         updateItems: "Update {count} {count, plural, one {item} other {items}}",
         confirmUpdatesTitle: "Confirm Updates",
         confirmUpdatesDescription:
@@ -2760,7 +2890,6 @@ const messages = {
       search: {
         placeholder: "Search media…",
         clearSearch: "Clear search",
-        clearFilters: "Clear filters",
         shapeGroupLabel: "Shape",
         typeGroupLabel: "Type",
         sortLabel: "Sort by",
@@ -2992,7 +3121,7 @@ const messages = {
     nav: {
       dashboard: "Dashboard",
       home: "Home",
-      media: "Media",
+      library: "Library",
       collections: "Collections",
       portfolios: "Portfolios",
       services: "Services",

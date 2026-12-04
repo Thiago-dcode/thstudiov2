@@ -80,7 +80,7 @@ export const MediaPageComponent = async ({
       >
         {canEdit && (
           <Web.EditLink
-            href={`/atelier/media?m=${media.public_id}`}
+            href={`/atelier/library?m=${media.public_id}`}
             label={t("editAria")}
           />
         )}

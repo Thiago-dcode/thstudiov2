@@ -56,6 +56,14 @@ export type MediaSchema = {
   seo_generated_at?: Date | null;
   /** Where the work was made or shot — a `locations` row. Set from a picked place, never directly. */
   location_id?: number | null;
+  /** The user's folder holding this media (`user_folders`); `null` for media not placed in a folder yet. */
+  folder_id?: number | null;
+  /** Internal deletion tombstone; never part of a public response or client input. */
+  requested_to_delete_at: Date | null;
+  /** Failed final hard-delete attempts; never part of a public response or client input. */
+  delete_tries: number;
+  /** Internal fair-scan cursor for nightly hard-delete attempts and live-job skips. */
+  delete_last_attempt_at: Date | null;
   user_id: number;
   created_at: Date;
   updated_at: Date;
@@ -114,4 +122,3 @@ export type MediaTranslationSchema = {
 
 const tablesMediaTranslations = [TABLES_ENUM.MEDIA_TRANSLATIONS] as const;
 export type MediaTranslationSchemaColumns = TableColumn<typeof tablesMediaTranslations, MediaTranslationSchema>;
-

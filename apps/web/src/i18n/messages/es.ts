@@ -2490,8 +2490,88 @@ const messages = {
         untitled: "Sin título",
       },
     },
+    library: {
+      folders: "Carpetas",
+      media: "Medios",
+      emptyFolder: "Aún no hay medios en esta carpeta.",
+      mediaCount: "{count, plural, one {# elemento} other {# elementos}}",
+      backToLibrary: "Biblioteca",
+      clearAllFilters: "Borrar todos los filtros",
+      filters: "Filtros",
+      openFilters: "Abrir filtros",
+      breadcrumbLabel: "Ruta de la carpeta",
+      moreFolders: "Mostrar carpetas superiores",
+      selection: {
+        toolbar: "Selección",
+        clear: "Quitar selección",
+        count: "{count, plural, one {# seleccionado} other {# seleccionados}}",
+        selectPage: "Seleccionar toda la página",
+      },
+      move: {
+        title: "Mover {count, plural, one {# elemento} other {# elementos}}",
+        description: "Elige la carpeta a la que moverlos.",
+        search: "Buscar una carpeta",
+        destination: "Carpeta de destino",
+        noMatch: "Ninguna carpeta coincide con ese nombre.",
+        current: "Actual",
+        cancel: "Cancelar",
+        submit: "Mover",
+        submitTo: "Mover a {folder}",
+        moved:
+          "{count, plural, one {# elemento movido} other {# elementos movidos}} a {folder}",
+        tooMany: "Puedes mover hasta {max} elementos a la vez.",
+        expand: "Desplegar {name}",
+        collapse: "Plegar {name}",
+        moreMatches:
+          "Se muestran las primeras {count} coincidencias. Escribe más para acotar.",
+      },
+      folderActions: "Acciones de {name}",
+      renameFolder: {
+        open: "Renombrar…",
+        title: "Renombrar carpeta",
+        description: "Elige un nuevo nombre para “{name}”.",
+        submit: "Guardar nombre",
+      },
+      createFolder: {
+        open: "Nueva carpeta",
+        title: "Nueva carpeta",
+        descriptionRoot: "Se creará en tu biblioteca.",
+        description: "Se creará dentro de “{name}”.",
+        submit: "Crear carpeta",
+      },
+      deleteFolder: {
+        open: "Eliminar…",
+        openCurrent: "Eliminar carpeta",
+        title: "Eliminar carpeta",
+        description: "Vas a eliminar “{name}”.",
+        subfolders: "Las carpetas que contiene también se eliminan.",
+        itemCount:
+          "{count, plural, =0 {No contiene ningún elemento.} one {Contiene # elemento, incluidas sus subcarpetas.} other {Contiene # elementos, incluidas sus subcarpetas.}}",
+        unknownCount:
+          "No hemos podido contar sus elementos, así que puede que tenga alguno.",
+        optionsLegend: "¿Qué hacemos con los elementos?",
+        move: "Mover los elementos a la Biblioteca",
+        moveHint: "Los elementos se conservan y aparecen en tu Biblioteca.",
+        delete: "Eliminar los elementos para siempre",
+        deleteHint:
+          "No se puede deshacer. Los elementos también desaparecen de tus portafolios y colecciones.",
+        phraseLabel: "Escribe {phrase} para confirmar",
+        cancel: "Cancelar",
+        submit: "Eliminar carpeta",
+        checking: "Revisando la carpeta…",
+        deleting: "Eliminando…",
+        deleted: "Carpeta eliminada",
+        moved:
+          "{count, plural, one {Carpeta eliminada. # elemento movido a la Biblioteca.} other {Carpeta eliminada. # elementos movidos a la Biblioteca.}}",
+        queued:
+          "La eliminación continúa en segundo plano. La carpeta seguirá en la lista hasta que termine.",
+        incompleteFailed:
+          "La carpeta se ha conservado: no se {failed, plural, one {pudo eliminar # elemento} other {pudieron eliminar # elementos}} (eliminados: {deleted}). Confirma de nuevo para reintentarlo.",
+        incompleteNewItems:
+          "La carpeta se ha conservado porque han llegado elementos nuevos. Confirma de nuevo para reintentarlo.",
+      },
+    },
     media: {
-      pageTitle: "Contenido",
       tabs: {
         overallInfo: "Información general",
         seo: "SEO",
@@ -2575,6 +2655,10 @@ const messages = {
           "Dónde se hizo o se fotografió. Ayuda a que encuentren tu obra por lugar.",
         settingsLocationSome: "{count}/{total} archivos",
         globalLocationLabel: "Ubicación para todos los archivos",
+        uploadingTo: "Subiendo a {folder}",
+        folderLabel: "Carpeta",
+        folderMixed: "Carpetas distintas",
+        globalFolderLabel: "Carpeta para todos los archivos",
         globalLocationHint: "Pone el mismo lugar en todos los archivos.",
         globalLocationPerFileHint:
           "¿Un archivo es de otro lugar? Haz clic en él en la lista para ponerle su propia ubicación.",
@@ -2619,6 +2703,7 @@ const messages = {
         uploadInProgress: "Subida en curso...",
       },
       card: {
+        selectMedia: "Seleccionar {title}",
         deleteFailed: "No se pudo eliminar el contenido",
         titleLabel: "Título",
         titlePlaceholder: "Introduce el título",
@@ -2712,11 +2797,81 @@ const messages = {
         failed: "Error",
         failedAria: "Este contenido no se pudo procesar",
       },
+      batchEdit: {
+        title: "Editar el contenido seleccionado",
+        description:
+          "Modifica {count, plural, one {# elemento seleccionado} other {# elementos seleccionados}}. Los campos en Mantener no cambian.",
+        fields: {
+          title: "Título",
+          categories: "Categorías",
+          location: "Ubicación",
+          visibility: "Visibilidad",
+        },
+        modes: {
+          keep: "Mantener",
+          set: "Definir",
+          remove: "Quitar",
+          public: "Público",
+          private: "Privado",
+        },
+        titleInputLabel: "Nuevo título",
+        titlePlaceholder: "Título para todos los seleccionados",
+        locationInputLabel: "Nueva ubicación",
+        locationPlaceholder: "Busca una ciudad o lugar…",
+        hints: {
+          titleSet: "Todos los elementos seleccionados reciben este título.",
+          titleRemove: "Los elementos mostrarán su nombre de archivo.",
+          categoriesSet:
+            "Reemplaza las categorías de cada elemento, incluidas las de la IA.",
+          categoriesRemove:
+            "Borra todas las categorías. La IA elegirá otras la próxima vez que generes metadatos.",
+          locationSet: "Es donde se hizo la obra.",
+          locationRemove: "Borra el lugar guardado.",
+          visibilityPublic: "Visible en tus páginas públicas.",
+          visibilityPrivate: "Oculto en tus páginas públicas.",
+        },
+        missing: {
+          title: "Escribe un título o elige Quitar.",
+          categories: "Elige al menos una categoría o elige Quitar.",
+          location: "Elige un lugar de la lista o elige Quitar.",
+        },
+        summaryLabel: "Cambios por aplicar",
+        summary: {
+          titleSet:
+            'Título → "{value}" en {count, plural, one {# elemento} other {# elementos}}',
+          titleRemoved:
+            "Título quitado de {count, plural, one {# elemento} other {# elementos}}",
+          categoriesSet:
+            "Categorías → {value} en {count, plural, one {# elemento} other {# elementos}}",
+          categoriesRemoved:
+            "Categorías quitadas de {count, plural, one {# elemento} other {# elementos}}",
+          locationSet:
+            "Ubicación → {value} en {count, plural, one {# elemento} other {# elementos}}",
+          locationRemoved:
+            "Ubicación quitada de {count, plural, one {# elemento} other {# elementos}}",
+          visibilityPublic:
+            "Visibilidad → Público en {count, plural, one {# elemento} other {# elementos}}",
+          visibilityPrivate:
+            "Visibilidad → Privado en {count, plural, one {# elemento} other {# elementos}}",
+        },
+        nothingYet: "Todavía no cambiará nada",
+        draftConflict:
+          "{count, plural, one {# elemento tiene} other {# elementos tienen}} cambios sin guardar en estos campos; al aplicar se reemplazan.",
+        overLimit: "Límite: selecciona hasta {max} elementos (quita {excess}).",
+        busy: "Una edición en lote anterior aún se está guardando.",
+        applyCount:
+          "Aplicar a {count, plural, one {# elemento} other {# elementos}}",
+        success:
+          "{count, plural, one {# elemento actualizado} other {# elementos actualizados}}",
+        failed: "No se pudo actualizar el contenido",
+      },
       grid: {
         processingTitle: "Procesando",
         processingHint:
           "Estamos optimizando tus nuevas subidas. Cada una se suma a tu biblioteca cuando esté lista — puedes salir de esta página.",
         processingItem: "Procesando…",
+        editCount: "Editar ({count})",
+        moveCount: "Mover ({count})",
         generateSeoCount: "Generar metadatos ({count})",
         generateSeoTitle: "Generar metadatos con IA",
         generateSeoDescription:
@@ -2724,7 +2879,10 @@ const messages = {
         creditsAvailable: "Créditos disponibles:",
         creditsNeeded: "Créditos necesarios:",
         overAiLimit:
-          "Límite: selecciona hasta {max} elementos (quita {excess}).",
+          "Seleccionaste {total}. Generaremos los primeros {count}; vuelve a ejecutarlo para {rest, plural, one {el # restante} other {los # restantes}}.",
+        aiBusy: "Una solicitud de metadatos anterior aún se está enviando.",
+        generateSeoConfirm:
+          "{count, plural, one {Generar para # elemento} other {Generar para # elementos}}",
         insufficientCredits:
           "Créditos insuficientes. Necesitas {needed} créditos más.",
         deleteCount: "Eliminar ({count})",
@@ -2744,37 +2902,10 @@ const messages = {
           "No se pudieron eliminar {failed} de {total} medios.",
         deleteSuccess:
           "{count, plural, one {# medio eliminado} other {# medios eliminados}}.",
-        updateLocationCount: "Definir ubicación ({count})",
-        updateLocationTitle: "Definir ubicación",
-        updateLocationDescription:
-          "Guardar un lugar en {count} {count, plural, one {contenido seleccionado} other {contenidos seleccionados}}.",
-        updateLocationHint: "Es donde se hizo la obra.",
-        overLocationLimit:
-          "Límite: selecciona hasta {max} elementos (quita {excess}).",
-        locationPlaceholder: "Busca una ciudad o lugar…",
-        updateCategoriesCount: "Definir categorías ({count})",
-        updateCategoriesTitle: "Definir categorías",
-        updateCategoriesDescription:
-          "Aplicar las mismas categorías a {count} {count, plural, one {contenido seleccionado} other {contenidos seleccionados}}.",
-        updateCategoriesReplaceLabel: "Reemplazar las categorías actuales",
-        updateCategoriesMergeHint:
-          "Desactivado: se añaden junto a las categorías que cada elemento ya tiene. Ningún elemento supera {max}, así que cuando está completo el resto se omite.",
-        updateCategoriesReplaceHint:
-          "Activado: se eliminan las categorías actuales de cada elemento, incluidas las que añadió la IA, y solo se conservan estas. Te recomendamos volver a generar los metadatos después.",
-        updateCategoriesOverCap:
-          "{count, plural, one {# elemento superaría} other {# elementos superarían}} las {max} categorías. Solo se añadirán las que quepan.",
-        updateCategoriesMergeConfirm: "Añadir categorías",
-        updateCategoriesReplaceConfirm: "Reemplazar categorías",
-        overCategoriesLimit:
-          "Límite: selecciona hasta {max} elementos (quita {excess}).",
         cancel: "Cancelar",
-        selectMedia: "Seleccionar contenido",
         actions: "Acciones",
-        cancelSelection: "Cancelar selección",
         noMediaFiltered:
           "No se encontró contenido. Prueba otra combinación de filtros.",
-        noMediaEmpty:
-          "Aún no has subido contenido. Empieza añadiendo tu primera imagen.",
         updateItems:
           "Actualizar {count} {count, plural, one {elemento} other {elementos}}",
         confirmUpdatesTitle: "Confirmar actualizaciones",
@@ -2785,7 +2916,6 @@ const messages = {
       search: {
         placeholder: "Buscar contenido…",
         clearSearch: "Borrar búsqueda",
-        clearFilters: "Borrar filtros",
         shapeGroupLabel: "Formato",
         typeGroupLabel: "Tipo",
         sortLabel: "Ordenar por",
@@ -3018,7 +3148,7 @@ const messages = {
     nav: {
       dashboard: "Panel",
       home: "Inicio",
-      media: "Contenido",
+      library: "Biblioteca",
       collections: "Colecciones",
       portfolios: "Portafolios",
       services: "Servicios",

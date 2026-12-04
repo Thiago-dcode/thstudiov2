@@ -82,3 +82,25 @@ describe('MediaRepository.applyFilters — completed', () => {
         expect(completedAtFilters()).toEqual([]);
     });
 });
+
+describe('MediaRepository.applyFilters — folder_id', () => {
+    const run = async (filters: Partial<MediaIndexRequest>) => {
+        const query = {
+            where: jest.fn().mockReturnThis(),
+            select: jest.fn().mockReturnThis(),
+            orderBy: jest.fn().mockReturnThis(),
+            whereGroup: jest.fn().mockReturnThis(),
+        };
+        const repository = new MediaRepository({ pagination: null } as unknown as RequestService);
+        await repository.applyFilters(filters as MediaIndexRequest, query as unknown as QueryBuilder);
+        return query.where.mock.calls;
+    };
+
+    it('limits the list to the folder when one is given', async () => {
+        expect(await run({ folder_id: 42 })).toContainEqual(['folder_id', 42]);
+    });
+
+    it('does not filter by folder otherwise', async () => {
+        expect((await run({})).some(([column]) => column === 'folder_id')).toBe(false);
+    });
+});

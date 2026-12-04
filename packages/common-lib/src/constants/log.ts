@@ -51,6 +51,7 @@ export const LOG_CHANNELS = [
     'user-benefit',
     'user-contacts',
     'user-extra-data',
+    'user-folders',
     'user-milestones',
     'user-notifications',
     'user-oauth-providers',

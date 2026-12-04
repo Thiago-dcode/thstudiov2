@@ -24,6 +24,10 @@ export const TWOFA_MIN_REUSE_SECONDS = 120;
  * cookie that mirrors them. One value so the cookie never outlives (or dies before) the token.
  */
 export const USER_SESSION_TTL_DAYS = 30;
+/** Most subfolders one media folder can hold directly (nested folders don't count towards it). */
+export const MAX_CHILD_FOLDERS = 100;
+/** Longest folder name a user can type (the column allows more, the UI doesn't need it). */
+export const FOLDER_NAME_MAX_CHARS = 100;
 export const ALLOWED_IMAGE_FILE_TYPES: MimeTypes[] = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 export const ALLOWED_VIDEO_FILE_TYPES: MimeTypes[] = ['video/mp4', 'video/quicktime', 'video/mpeg'];
 export const ALLOWED_FILE_TYPES = [...ALLOWED_IMAGE_FILE_TYPES, ...ALLOWED_VIDEO_FILE_TYPES];
@@ -151,26 +155,23 @@ export const MAX_TECHNIQUES_MEDIA = 3;
 /** Max LLM-assigned content TAGS per media (bounds the pivot + JSON-LD keywords array). */
 export const MAX_TAGS_MEDIA = 8;
 /**
- * Upper bound on one `PATCH /media/locations` batch. The list is the media the artist picked,
- * so this only stops an oversized `IN (...)` from a hand-rolled request.
+ * Upper bound on one `PATCH /media/batch` edit. The list is the media the artist picked, and a
+ * categories change rewrites each one's pivot rows one after another, so it goes no higher.
  */
-export const MAX_MEDIA_LOCATION_BATCH = 100;
-/**
- * Upper bound on one `PATCH /media/categories` batch. Each media rewrites its own pivot rows,
- * one after another, so this matches the location batch rather than going any higher.
- */
-export const MAX_MEDIA_CATEGORIES_BATCH = 100;
+export const MAX_MEDIA_UPDATE_BATCH = 100;
 /**
  * Upper bound on one `POST /ai/media/metadata` batch. Metadata spends credits per item, so the
- * list stays smaller than a location batch.
+ * list stays smaller than an edit batch.
  */
-export const MAX_MEDIA_METADATA_BATCH = 10;
+export const MAX_MEDIA_METADATA_BATCH = 20;
 /**
  * Upper bound on one `POST /media/delete-many` batch. Each delete removes the media's storage
  * folder and runs its own cleanup, and the API does them one after another, so this is smaller
- * than a location batch.
+ * than an edit batch.
  */
 export const MAX_MEDIA_DELETE_BATCH = 50;
+/** Most media moved to another folder in one request. */
+export const MAX_MEDIA_MOVE_BATCH = 100;
 /**
  * Platform-wide currency for service prices. Services have no per-listing currency column, so the
  * visible price symbol AND the JSON-LD `Offer.priceCurrency` both derive from here — keep them in

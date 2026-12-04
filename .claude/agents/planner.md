@@ -2,8 +2,7 @@
 name: planner
 description: Turns a feature request into a written spec (acceptance criteria, API contract, file ownership per agent) at .claude/work/<slug>/plan.md. First step of /orchestrate. Never writes source code.
 tools: Read, Grep, Glob, Bash, Write, Skill
-model: opus
-effort: high
+model: inherit
 color: purple
 skills:
   - tech-stack

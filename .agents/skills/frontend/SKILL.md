@@ -63,6 +63,14 @@ const { handleSubmit, isPending, errors } = useHandleAction({
 });
 ```
 
+## React: effects, rerenders, feedback
+
+- No `useEffect` for derived state: derive during render, or reset with a `key` or a render-time check (see `useLiveMedia` in the library). Effects are for subscriptions, timers, DOM work and reacting to an action result, with cleanup.
+- No server-action reads on mount: pass the data from the server.
+- React Compiler is off. Memoize context values and list derivations that many cards consume (`useMemo`, `useCallback`); skip memoization that prevents no rerender.
+- Keep selection state as ids and derive the rows, so it never goes stale.
+- The user always knows what is going on: busy items are locked and left out of bulk selection; bulk actions report counts, partial failures and queued outcomes; destructive actions on non-empty containers ask for explicit confirmation; API 4xx messages reach the user.
+
 ## Code
 
 Domain-based file names (`user.utils.ts`, not `utils.ts`). Never import from `apps/api`.

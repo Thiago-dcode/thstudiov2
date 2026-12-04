@@ -33,6 +33,7 @@ All in `apps/web/src/lib/seo/`:
 5. **URL changes need redirects.** A renamed username or slug 301s from the old URL (`resolveUsername`); never orphan an indexed URL. Artist pages live at the root (`/{username}`), so a new top-level route must be reserved in `RESERVED_USERNAMES` (common-lib) first; `resolveUsername` 404s any segment that fails `isArtistRouteSegment` before calling the API.
 6. **Product scope is photographers.** Don't add other-discipline landing pages until there are enough real artists.
 7. Signed-out public HTML is cached at the edge; per-user content must not render into it (it is purged on change).
+8. Media marked for deletion is hidden at once: the shared public predicate excludes it and its page returns a real 404.
 
 ## Indexing is earned, not configured
 

@@ -1,14 +1,12 @@
 "use client";
 
 import type { GenerateManyMediaMetadataResult } from "@repo/common-lib/types/ai";
-import type { CategoryBase } from "@repo/common-lib/types/category";
-import type { LocationInput } from "@repo/common-lib/types/location";
 import type {
   CreateMediaInputWithFile,
   Media,
-  UpdateMediaCategoriesInput,
+  UpdateManyMediaFields,
+  UpdateManyMediaInput,
   UpdateMediaInput,
-  UpdateMediaLocationsInput,
 } from "@repo/common-lib/types/media";
 import type {
   ActionReturn,
@@ -38,8 +36,12 @@ import { useSubscribeToUserNotification } from "@/modules/user-notifications/hoo
 import { createMediaApi, updateMediaApi } from "../api/media-api.client";
 import { deleteManyMediaAction } from "../server-actions/delete-many-media.action";
 import { deleteMediaAction } from "../server-actions/delete-media.action";
-import { updateMediaCategoriesAction } from "../server-actions/update-media-categories.action";
-import { updateMediaLocationsAction } from "../server-actions/update-media-locations.action";
+import { updateManyMediaAction } from "../server-actions/update-many-media.action";
+import {
+  draftDiffersFromSaved,
+  isUnsavedDraft,
+  rebaseDraftOnBatch,
+} from "../utils/media-draft";
 import {
   MEDIA_UPLOAD_CONCURRENCY,
   runWithConcurrency,
@@ -104,16 +106,14 @@ type MediaContextType = {
   uploadSingleMedia: (uniqueId: number) => Promise<void>;
   generateSeoSingleMedia: (media: Media) => Promise<ActionReturn<Media>>;
   generateManySeoMedia: (media: Media[]) => Promise<void>;
-  updateManyMediaLocation: (input: {
-    location: LocationInput;
+  /** A batch metadata request is still going out; another one would be ignored. */
+  isQueuingManyMetadata: boolean;
+  /** The same changes saved on many media at once; see `UpdateManyMediaFields`. */
+  updateManyMedia: (input: {
     media: Media[];
-  }) => Promise<void>;
-  updateManyMediaCategories: (input: {
-    categories: CategoryBase[];
-    /** `true` replaces each media's categories; `false` adds to them. */
-    replace: boolean;
-    media: Media[];
-  }) => Promise<void>;
+    update: UpdateManyMediaFields;
+  }) => Promise<ActionReturn<Media[]>>;
+  isUpdatingManyMedia: boolean;
   deleteSingleMedia: (
     media: Media,
   ) => Promise<Awaited<ReturnType<typeof deleteMediaAction>>>;
@@ -683,410 +683,221 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const updateMediaLocationsRef = useRef<UpdateMediaLocationsInput | null>(
-    null,
-  );
-  // Rows that held an unsaved edit when the batch started. The card treats `data` as "saved,
-  // no draft", so writing the batch result there would silently throw the artist's edits away.
-  const updateMediaLocationsDraftIdsRef = useRef<Set<number>>(new Set());
-  const { handleAction: updateMediaLocations } = useHandleAction<
-    UpdateMediaLocationsInput,
-    Media[]
-  >({
-    action: async () => {
-      const input = updateMediaLocationsRef.current;
-      if (!input) {
-        return { data: null, errors: [t("actions.genericError")] };
-      }
-      try {
-        return await updateMediaLocationsAction(input);
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : t("actions.genericError");
-        return { data: null, errors: [message] };
-      }
-    },
-    afterAction: async (result) => {
-      const requestedIds = new Set(
-        updateMediaLocationsRef.current?.media ?? [],
-      );
-      const draftIds = updateMediaLocationsDraftIdsRef.current;
-      updateMediaLocationsRef.current = null;
-      updateMediaLocationsDraftIdsRef.current = new Set();
-      if (requestedIds.size === 0) return;
+  /**
+   * The batch edit in flight, keyed by upload `unique_id`: what each touched entry looked like
+   * before (to put back if the request fails), the entries made only for this batch, and the ones
+   * holding an unsaved edit, which must survive it.
+   */
+  const batchEditRef = useRef<{
+    input: UpdateManyMediaInput;
+    snapshots: Map<number, UploadMedia>;
+    created: Set<number>;
+    drafts: Set<number>;
+  } | null>(null);
+  const batchEditResultRef = useRef<ActionReturn<Media[]> | null>(null);
+  const { handleAction: saveBatchEdit, isPending: isUpdatingManyMedia } =
+    useHandleAction<UpdateManyMediaInput, Media[]>({
+      action: async () => {
+        const batch = batchEditRef.current;
+        if (!batch) {
+          return { data: null, errors: [t("actions.genericError")] };
+        }
+        try {
+          return await updateManyMediaAction(batch.input);
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : t("actions.genericError");
+          return { data: null, errors: [message] };
+        }
+      },
+      afterAction: async (result) => {
+        const batch = batchEditRef.current;
+        batchEditRef.current = null;
+        batchEditResultRef.current = result;
+        if (!batch) return;
 
-      if (result.data) {
-        const byId = new Map(result.data.map((media) => [media.id, media]));
+        const byId = new Map(result.data?.map((media) => [media.id, media]));
         setMediaUploads((prev) =>
-          prev.map((upload) => {
-            if (!upload.id || !requestedIds.has(upload.id)) return upload;
-            // The saved place reaches the card through the revalidated page instead.
-            if (draftIds.has(upload.id)) {
-              return { ...upload, pending: false, error: undefined };
-            }
-            const media = byId.get(upload.id);
-            if (!media) {
-              return {
-                ...upload,
-                pending: false,
-                data: undefined,
-                error: {
-                  errors: [t("actions.genericError")],
-                  inputErrors: undefined,
-                },
-              };
-            }
-            return {
-              ...upload,
-              data: media,
-              pending: false,
-              error: undefined,
-            };
-          }),
-        );
-        return;
-      }
+          prev.flatMap((upload) => {
+            const snapshot = batch.snapshots.get(upload.unique_id);
+            const isCreated = batch.created.has(upload.unique_id);
+            if (!snapshot && !isCreated) return [upload];
+            // Deleted while the request was out: nothing left to write or restore.
+            if (upload.deleted) return [{ ...upload, pending: false }];
 
-      const error = extractReturnError(result);
-      setMediaUploads((prev) =>
-        prev.map((upload) =>
-          upload.id && requestedIds.has(upload.id)
-            ? draftIds.has(upload.id)
-              ? { ...upload, pending: false }
-              : { ...upload, pending: false, data: undefined, error }
-            : upload,
-        ),
-      );
-    },
-  });
+            const media = byId.get(upload.id ?? upload.data?.id ?? 0);
+            // Failed: back to exactly how it was before the batch.
+            if (!media) return snapshot ? [snapshot] : [];
 
-  const updateMediaCategoriesRef = useRef<UpdateMediaCategoriesInput | null>(
-    null,
-  );
-  // Same reason as `updateMediaLocationsDraftIdsRef`: an unsaved edit must survive the batch.
-  const updateMediaCategoriesDraftIdsRef = useRef<Set<number>>(new Set());
-  const { handleAction: updateMediaCategories } = useHandleAction<
-    UpdateMediaCategoriesInput,
-    Media[]
-  >({
-    action: async () => {
-      const input = updateMediaCategoriesRef.current;
-      if (!input) {
-        return { data: null, errors: [t("actions.genericError")] };
-      }
-      try {
-        return await updateMediaCategoriesAction(input);
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : t("actions.genericError");
-        return { data: null, errors: [message] };
-      }
-    },
-    afterAction: async (result) => {
-      const requestedIds = new Set(
-        updateMediaCategoriesRef.current?.media ?? [],
-      );
-      const draftIds = updateMediaCategoriesDraftIdsRef.current;
-      updateMediaCategoriesRef.current = null;
-      updateMediaCategoriesDraftIdsRef.current = new Set();
-      if (requestedIds.size === 0) return;
-
-      if (result.data) {
-        const byId = new Map(result.data.map((media) => [media.id, media]));
-        setMediaUploads((prev) =>
-          prev.map((upload) => {
-            if (!upload.id || !requestedIds.has(upload.id)) return upload;
-            // The saved categories reach the card through the revalidated page instead.
-            if (draftIds.has(upload.id)) {
-              return { ...upload, pending: false, error: undefined };
-            }
-            const media = byId.get(upload.id);
-            if (!media) {
-              return {
-                ...upload,
-                pending: false,
-                data: undefined,
-                error: {
-                  errors: [t("actions.genericError")],
-                  inputErrors: undefined,
-                },
-              };
-            }
-            return {
+            const saved: UploadMedia = {
               ...upload,
               // The card prefers `input.categories` over the landed media's, so an older
-              // save's picks left there would hide the set this batch just wrote.
-              input: media.categories
-                ? { ...upload.input, categories: media.categories }
-                : upload.input,
+              // save's picks left there would hide what this batch just wrote.
+              input: { ...upload.input, categories: media.categories ?? [] },
               data: media,
               pending: false,
               error: undefined,
             };
+            if (!batch.drafts.has(upload.unique_id)) return [saved];
+
+            const input = rebaseDraftOnBatch(
+              upload.input,
+              batch.input.update,
+              media,
+            );
+            // `data` reads as "saved, no draft", so only a draft with nothing left gets it.
+            return draftDiffersFromSaved(input, media)
+              ? [{ ...upload, input, pending: false, error: undefined }]
+              : [saved];
           }),
         );
-        return;
-      }
-
-      const error = extractReturnError(result);
-      setMediaUploads((prev) =>
-        prev.map((upload) =>
-          upload.id && requestedIds.has(upload.id)
-            ? draftIds.has(upload.id)
-              ? { ...upload, pending: false }
-              : { ...upload, pending: false, data: undefined, error }
-            : upload,
-        ),
-      );
-    },
-  });
+      },
+    });
 
   // ============================================================================
   // Batch Operations
   // ============================================================================
 
-  const updateManyMediaLocation = async (input: {
-    location: LocationInput;
+  const updateManyMedia = async ({
+    media,
+    update,
+  }: {
     media: Media[];
-  }) => {
-    if (!input.media.length || updateMediaLocationsRef.current) return;
-
-    const mediaById = new Map(input.media.map((item) => [item.id, item]));
-    const media = [...mediaById.values()];
-    const current = mediaUploadsRef.current;
-    const created = media
-      .filter(
-        (item) =>
-          !current.some(
-            (upload) => upload.id === item.id || upload.data?.id === item.id,
-          ),
-      )
-      .map((item) => ({
-        item,
-        unique_id: generateUniqueMediaId(),
-      }));
-
-    updateMediaLocationsRef.current = {
-      location: input.location,
-      media: media.map((item) => item.id),
-    };
-    updateMediaLocationsDraftIdsRef.current = new Set(
-      current
-        .filter(
-          (upload) =>
-            upload.id &&
-            upload.action === "edit" &&
-            !upload.data &&
-            !upload.deleted &&
-            !upload.pending &&
-            mediaById.has(upload.id),
-        )
-        .map((upload) => upload.id as number),
-    );
-    setMediaUploads((prev) => {
-      const next = [...prev];
-      for (const item of media) {
-        const index = next.findIndex(
-          (upload) => upload.id === item.id || upload.data?.id === item.id,
-        );
-        if (index === -1) {
-          const row = created.find((entry) => entry.item.id === item.id);
-          if (!row) continue;
-          next.push({
-            input: {
-              user_id: item.user_id,
-              location: input.location,
-            },
-            action: "edit",
-            previewUrl: item.thumbnail || undefined,
-            id: item.id,
-            pending: true,
-            error: undefined,
-            unique_id: row.unique_id,
-          });
-          continue;
-        }
-        const upload = next[index];
-        // A draft keeps its own input: the batch place is saved, not staged into the edit.
-        if (
-          upload.id &&
-          updateMediaLocationsDraftIdsRef.current.has(upload.id)
-        ) {
-          next[index] = { ...upload, pending: true, error: undefined };
-          continue;
-        }
-        next[index] = {
-          ...upload,
-          action: "edit",
-          pending: true,
-          error: undefined,
-          input: { ...upload.input, location: input.location },
-        };
-      }
-      return next;
-    });
-
-    await updateMediaLocations();
-  };
-
-  const updateManyMediaCategories = async (input: {
-    categories: CategoryBase[];
-    replace: boolean;
-    media: Media[];
-  }) => {
+    update: UpdateManyMediaFields;
+  }): Promise<ActionReturn<Media[]>> => {
     if (
-      !input.media.length ||
-      !input.categories.length ||
-      updateMediaCategoriesRef.current
-    )
-      return;
+      !media.length ||
+      Object.values(update).every((value) => value === undefined) ||
+      batchEditRef.current
+    ) {
+      return { data: null, errors: [t("actions.genericError")] };
+    }
 
-    const mediaById = new Map(input.media.map((item) => [item.id, item]));
-    const media = [...mediaById.values()];
+    const items = [...new Map(media.map((item) => [item.id, item])).values()];
     const current = mediaUploadsRef.current;
-    const created = media
-      .filter(
-        (item) =>
-          !current.some(
-            (upload) => upload.id === item.id || upload.data?.id === item.id,
-          ),
-      )
-      .map((item) => ({
-        item,
+    const snapshots = new Map<number, UploadMedia>();
+    const drafts = new Set<number>();
+    const created: UploadMedia[] = [];
+    for (const item of items) {
+      const existing = current.find(
+        (upload) => upload.id === item.id || upload.data?.id === item.id,
+      );
+      if (existing) {
+        snapshots.set(existing.unique_id, existing);
+        if (isUnsavedDraft(existing)) drafts.add(existing.unique_id);
+        continue;
+      }
+      created.push({
+        input: { user_id: item.user_id },
+        action: "edit",
+        previewUrl: item.thumbnail || undefined,
+        id: item.id,
+        pending: true,
+        error: undefined,
         unique_id: generateUniqueMediaId(),
-      }));
+      });
+    }
 
-    updateMediaCategoriesRef.current = {
-      category_ids: input.categories.map((category) => category.id),
-      media: media.map((item) => item.id),
-      replace: input.replace,
+    batchEditRef.current = {
+      input: { media: items.map((item) => item.id), update },
+      snapshots,
+      created: new Set(created.map((upload) => upload.unique_id)),
+      drafts,
     };
-    updateMediaCategoriesDraftIdsRef.current = new Set(
-      current
-        .filter(
-          (upload) =>
-            upload.id &&
-            upload.action === "edit" &&
-            !upload.data &&
-            !upload.deleted &&
-            !upload.pending &&
-            mediaById.has(upload.id),
-        )
-        .map((upload) => upload.id as number),
-    );
-    // Unlike a place, the saved set is only known once the API merged it, so nothing is staged
-    // into the inputs here: the response's `categories` are written on in `afterAction`.
-    setMediaUploads((prev) => {
-      const next = [...prev];
-      for (const item of media) {
-        const index = next.findIndex(
-          (upload) => upload.id === item.id || upload.data?.id === item.id,
-        );
-        if (index === -1) {
-          const row = created.find((entry) => entry.item.id === item.id);
-          if (!row) continue;
-          next.push({
-            input: { user_id: item.user_id },
-            action: "edit",
-            previewUrl: item.thumbnail || undefined,
-            id: item.id,
-            pending: true,
-            error: undefined,
-            unique_id: row.unique_id,
-          });
-          continue;
-        }
-        const upload = next[index];
-        // A draft keeps its own input: the batch categories are saved, not staged into the edit.
-        if (
-          upload.id &&
-          updateMediaCategoriesDraftIdsRef.current.has(upload.id)
-        ) {
-          next[index] = { ...upload, pending: true, error: undefined };
-          continue;
-        }
-        next[index] = {
+    batchEditResultRef.current = null;
+
+    // Pending before the request leaves, so the cards are locked (`isMediaLoading`). Nothing is
+    // staged into the inputs: the saved values are written on from the response.
+    setMediaUploads((prev) => [
+      ...prev.map((upload): UploadMedia => {
+        if (!snapshots.has(upload.unique_id)) return upload;
+        return {
           ...upload,
-          action: "edit",
+          // A draft keeps its own action, so it is still a draft if the request fails.
+          action: drafts.has(upload.unique_id) ? upload.action : "edit",
           pending: true,
           error: undefined,
         };
-      }
-      return next;
-    });
+      }),
+      ...created,
+    ]);
 
-    await updateMediaCategories();
+    await saveBatchEdit();
+    return (
+      batchEditResultRef.current ?? {
+        data: null,
+        errors: [t("actions.genericError")],
+      }
+    );
   };
 
   const generateManySeoRef = useRef<number[] | null>(null);
-  const { handleAction: generateManySeo } = useHandleAction<
-    { media: number[] },
-    GenerateManyMediaMetadataResult
-  >({
-    action: async () => {
-      const mediaIds = generateManySeoRef.current;
-      if (!mediaIds) {
-        return { data: null, errors: [t("actions.genericError")] };
-      }
-      try {
-        return await generateManyMediaMetadataAction(mediaIds);
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : t("actions.genericError");
-        return { data: null, errors: [message] };
-      }
-    },
-    afterAction: async (result) => {
-      const requestedIds = new Set(generateManySeoRef.current ?? []);
-      generateManySeoRef.current = null;
-      if (requestedIds.size === 0) return;
+  const { handleAction: generateManySeo, isPending: isQueuingManyMetadata } =
+    useHandleAction<{ media: number[] }, GenerateManyMediaMetadataResult>({
+      action: async () => {
+        const mediaIds = generateManySeoRef.current;
+        if (!mediaIds) {
+          return { data: null, errors: [t("actions.genericError")] };
+        }
+        try {
+          return await generateManyMediaMetadataAction(mediaIds);
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : t("actions.genericError");
+          return { data: null, errors: [message] };
+        }
+      },
+      afterAction: async (result) => {
+        const requestedIds = new Set(generateManySeoRef.current ?? []);
+        generateManySeoRef.current = null;
+        if (requestedIds.size === 0) return;
 
-      if (!result.data) {
-        const error = extractReturnError(result);
-        setMediaUploads((prev) =>
-          prev.map((upload) =>
-            upload.id && requestedIds.has(upload.id)
-              ? { ...upload, pending: false, data: undefined, error }
-              : upload,
-          ),
+        if (!result.data) {
+          const error = extractReturnError(result);
+          setMediaUploads((prev) =>
+            prev.map((upload) =>
+              upload.id && requestedIds.has(upload.id)
+                ? { ...upload, pending: false, data: undefined, error }
+                : upload,
+            ),
+          );
+          return;
+        }
+
+        const failed = new Map(
+          result.data.errors.map((item) => [item.media_id, item.message]),
         );
-        return;
-      }
-
-      const failed = new Map(
-        result.data.errors.map((item) => [item.media_id, item.message]),
-      );
-      const queued = new Set(result.data.media.map((item) => item.id));
-      setMediaUploads((prev) =>
-        prev.map((upload) => {
-          if (!upload.id || !requestedIds.has(upload.id)) return upload;
-          const message = failed.get(upload.id);
-          if (message) {
+        const queued = new Set(result.data.media.map((item) => item.id));
+        setMediaUploads((prev) =>
+          prev.map((upload) => {
+            if (!upload.id || !requestedIds.has(upload.id)) return upload;
+            const message = failed.get(upload.id);
+            if (message) {
+              return {
+                ...upload,
+                pending: false,
+                data: undefined,
+                error: { errors: [message], inputErrors: undefined },
+              };
+            }
+            if (queued.has(upload.id)) {
+              // Stay pending until the metadata notification lands. The row returned here
+              // is still COMPLETED — the worker has not started.
+              return { ...upload, pending: true, error: undefined };
+            }
             return {
               ...upload,
               pending: false,
               data: undefined,
-              error: { errors: [message], inputErrors: undefined },
+              error: {
+                errors: [t("actions.genericError")],
+                inputErrors: undefined,
+              },
             };
-          }
-          if (queued.has(upload.id)) {
-            // Stay pending until the metadata notification lands. The row returned here
-            // is still COMPLETED — the worker has not started.
-            return { ...upload, pending: true, error: undefined };
-          }
-          return {
-            ...upload,
-            pending: false,
-            data: undefined,
-            error: {
-              errors: [t("actions.genericError")],
-              inputErrors: undefined,
-            },
-          };
-        }),
-      );
-    },
-  });
+          }),
+        );
+      },
+    });
 
   const generateManySeoMedia = async (media: Media[]) => {
     if (!media.length || generateManySeoRef.current) return;
@@ -1280,8 +1091,9 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
     uploadSingleMedia,
     generateSeoSingleMedia,
     generateManySeoMedia,
-    updateManyMediaLocation,
-    updateManyMediaCategories,
+    isQueuingManyMetadata,
+    updateManyMedia,
+    isUpdatingManyMedia,
     deleteSingleMedia,
     deleteManyMedia,
     isLoading,

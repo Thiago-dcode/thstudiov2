@@ -440,12 +440,33 @@ describe('edge purge triggers', () => {
     const build = () => {
       const emitter = buildEmitter();
       const rows = [
-        { id: 1, user_id: OWNER, public_id: 'p1', blocked_at: null },
-        { id: 2, user_id: OWNER, public_id: 'p2', blocked_at: null },
+        { id: 1, user_id: OWNER, public_id: 'p1', blocked_at: null, requested_to_delete_at: null },
+        { id: 2, user_id: OWNER, public_id: 'p2', blocked_at: null, requested_to_delete_at: null },
       ];
       const repository = {
         findById: jest.fn(async (id: number) => rows.find((row) => row.id === id)),
         findManyByIds: jest.fn().mockResolvedValue(rows),
+        findDeletionRecordById: jest.fn(async (id: number) => {
+          const row = rows.find((item) => item.id === id);
+          return row ? { id: row.id, user_id: row.user_id, public_id: row.public_id, requested_to_delete_at: row.requested_to_delete_at } : null;
+        }),
+        findDeletionRecordsByIds: jest.fn(async (ids: number[]) => rows.filter((row) => ids.includes(row.id)).map((row) => ({
+          id: row.id,
+          user_id: row.user_id,
+          public_id: row.public_id,
+          requested_to_delete_at: row.requested_to_delete_at,
+        }))),
+        markForDeletion: jest.fn(async (id: number) => {
+          const row = rows.find((item) => item.id === id);
+          if (!row) return null;
+          const newly_marked = !row.requested_to_delete_at;
+          row.requested_to_delete_at ??= new Date();
+          return {
+            media: { id: row.id, user_id: row.user_id, public_id: row.public_id, requested_to_delete_at: row.requested_to_delete_at },
+            newly_marked,
+          };
+        }),
+        hasLiveMedia: jest.fn(async () => rows.some((row) => !row.requested_to_delete_at)),
         deleteById: jest.fn().mockResolvedValue(undefined),
         exists: jest.fn().mockResolvedValue(true),
         updateById: jest.fn(async (id, data) => ({ id, ...data })),

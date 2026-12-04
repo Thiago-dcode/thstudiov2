@@ -15,7 +15,7 @@ import type { CategoryBase } from "./category";
 export type MediaLocation = Pick<LocationSummary, 'id' | 'formatted' | 'name'>;
 
 // Media with timestamps
-export type Media = MediaSchema & {
+export type Media = Omit<MediaSchema, 'requested_to_delete_at' | 'delete_tries' | 'delete_last_attempt_at'> & {
   /** Present when the row was read with its location joined; null when none is set. */
   location?: MediaLocation | null;
   /**
@@ -57,6 +57,10 @@ export type FullMedia = Media & {
 export type MediaIndexRequest = OffsetPaginationRequest & {
   search?: string;
   user_id?: number;
+  /** Internal: set by `GET /users/:id/folders/:public_id/media`, never read from a client query. */
+  folder_id?: number;
+  /** Internal: with `folder_id`, also lists media filed nowhere (the root shows them). */
+  with_unfiled?: boolean;
   shape?: EnumType<'MEDIA_SHAPE'>;
   media_type?: EnumType<'MEDIA_TYPE'>;
   is_active?: boolean;
@@ -86,10 +90,10 @@ export type MediaIndexRequest = OffsetPaginationRequest & {
 export type MediaOrderBy = (typeof MEDIA_ORDER_BY_COLUMNS)[number];
 
 /** Query params for listing a user's media (GET /users/:id/media; `user_id` is the path param). */
-export type GetAllUserMediaQueryParams = Omit<MediaIndexRequest, 'user_id'>;
+export type GetAllUserMediaQueryParams = Omit<MediaIndexRequest, 'user_id' | 'folder_id'>;
 
 // Fields generated internally by the system (user cannot set these)
-type InternalMediaFields = 'id' | 'public_id' | 'bytes' | 'url' | 'thumbnail' | 'thumbnail_bytes' | 'previews' | 'previews_bytes' | 'video_preview' | 'video_preview_bytes' | 'duration_seconds' | 'shape' | 'aspect_ratio' | 'extension' | 'media_type' | 'blocked_at' | 'is_active' | 'is_featured' | 'is_value_pillars' | 'is_highlight' | 'status' | 'completed_at' | 'failed_reason' | 'seo_filename' | 'seo_generated_at' | 'location_id' | 'created_at' | 'updated_at';
+type InternalMediaFields = 'id' | 'public_id' | 'bytes' | 'url' | 'thumbnail' | 'thumbnail_bytes' | 'previews' | 'previews_bytes' | 'video_preview' | 'video_preview_bytes' | 'duration_seconds' | 'shape' | 'aspect_ratio' | 'extension' | 'media_type' | 'blocked_at' | 'is_active' | 'is_featured' | 'is_value_pillars' | 'is_highlight' | 'status' | 'completed_at' | 'failed_reason' | 'seo_filename' | 'seo_generated_at' | 'location_id' | 'requested_to_delete_at' | 'delete_tries' | 'delete_last_attempt_at' | 'created_at' | 'updated_at';
 
 /**
  * Users never send `location_id`: they send the place they picked, which the API resolves into
@@ -107,6 +111,8 @@ type MediaCategoriesPayload = { category_ids?: number[] };
 export type PublicCreateMediaInput = Omit<MediaSchema, InternalMediaFields> & MediaLocationPayload;
 export type CreateMediaInputWithFile = PublicCreateMediaInput & {
   generate_metadata?: boolean;
+  /** The user's folder to file the upload in, by public UUID; the root when absent. */
+  folder_public_id?: string;
   /**
    * Client-only: the picked categories as objects, so chips can render their names. `createMediaApi`
    * (and `updateMediaApi`'s caller) turn them into the wire's `category_ids`; this key never leaves
@@ -143,9 +149,9 @@ export type CreateMediaUploadUrl = {
 // What the internal service uses to create media (includes system-generated fields)
 export type CreateMediaInput = Omit<
   MediaSchema,
-  'id' | 'created_at' | 'updated_at' | 'status' | 'completed_at' | 'failed_reason'
+  'id' | 'created_at' | 'updated_at' | 'status' | 'completed_at' | 'failed_reason' | 'requested_to_delete_at' | 'delete_tries' | 'delete_last_attempt_at'
 > &
-  Partial<Pick<MediaSchema, 'status' | 'completed_at' | 'failed_reason'>>;
+  Partial<Pick<MediaSchema, 'status' | 'completed_at' | 'failed_reason' | 'requested_to_delete_at' | 'delete_tries' | 'delete_last_attempt_at'>>;
 
 // What users can update
 /**
@@ -158,21 +164,22 @@ export type UpdateMediaInput = Partial<Omit<MediaSchema, InternalMediaFields | '
   MediaLocationPayload &
   MediaCategoriesPayload;
 
-/** Body of `PATCH /media/locations`: one picked place applied to many media. */
-export type UpdateMediaLocationsInput = {
-  location: LocationInput;
-  media: number[];
+/**
+ * The fields a batch edit can change. An absent key leaves the field as it is; `title: ""`,
+ * `category_ids: []` and `location: null` remove it. A categories list replaces every category each
+ * media had (AI tags included, as a single edit does).
+ */
+export type UpdateManyMediaFields = {
+  title?: string;
+  category_ids?: number[];
+  location?: LocationInput | null;
+  is_active?: boolean;
 };
 
-/**
- * Body of `PATCH /media/categories`: the same picked categories applied to many media.
- * `replace: true` swaps out every category each media had (AI tags included, as a single edit
- * does); `false` adds them next to the ones it already has, up to `MAX_CATEGORIES_MEDIA`.
- */
-export type UpdateMediaCategoriesInput = {
-  category_ids: number[];
+/** Body of `PATCH /media/batch`: the same changes applied to many media. */
+export type UpdateManyMediaInput = {
   media: number[];
-  replace: boolean;
+  update: UpdateManyMediaFields;
 };
 
 /** Body of `POST /media/delete-many`: the media the artist picked. */

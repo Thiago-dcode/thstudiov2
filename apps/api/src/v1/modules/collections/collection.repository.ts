@@ -61,6 +61,7 @@ export class CollectionRepository extends BaseRepository {
     SELECT 1 FROM ${TABLES_ENUM.COLLECTION_MEDIA} lc_cm
     INNER JOIN ${TABLES_ENUM.MEDIA} lc_m ON lc_m.id = lc_cm.media_id
     WHERE lc_cm.collection_id = c.id AND lc_m.thumbnail IS NOT NULL
+      AND lc_m.requested_to_delete_at IS NULL
       AND lc_m.blocked_at IS NULL AND lc_m.is_active = true
   )`;
 
@@ -299,8 +300,9 @@ export class CollectionRepository extends BaseRepository {
              SELECT ${sitemapImagePathSql('m')} AS image
              FROM ${TABLES_ENUM.COLLECTION_MEDIA} cm
              JOIN ${TABLES_ENUM.MEDIA} m ON m.id = cm.media_id
-             WHERE cm.collection_id = c.id
-               AND m.thumbnail IS NOT NULL AND m.blocked_at IS NULL AND m.is_active = true
+              WHERE cm.collection_id = c.id
+                AND m.thumbnail IS NOT NULL AND m.requested_to_delete_at IS NULL
+                AND m.blocked_at IS NULL AND m.is_active = true
              ORDER BY cm.position ASC
              LIMIT $3
            ) x
@@ -362,6 +364,7 @@ export class CollectionRepository extends BaseRepository {
                  FROM ${TABLES_ENUM.COLLECTION_MEDIA} cm
                  JOIN ${TABLES_ENUM.MEDIA} m ON m.id = cm.media_id
                 WHERE cm.collection_id = c.id AND m.thumbnail IS NOT NULL
+                  AND m.requested_to_delete_at IS NULL
                   AND m.blocked_at IS NULL AND m.is_active = true
                 ORDER BY cm.position ASC
                 LIMIT 1) AS cover,
@@ -399,6 +402,7 @@ export class CollectionRepository extends BaseRepository {
       // one-off tags ("Bird, Car, Countryside…" on a city set) ahead of what the set is about.
       `SELECT COALESCE(ct.name, c.name) AS name
        FROM ${TABLES_ENUM.COLLECTION_MEDIA} cm
+       INNER JOIN ${TABLES_ENUM.MEDIA} m ON m.id = cm.media_id AND m.requested_to_delete_at IS NULL
        INNER JOIN ${TABLES_ENUM.MEDIA_CATEGORIES} mc ON mc.media_id = cm.media_id
        INNER JOIN ${TABLES_ENUM.CATEGORIES} c
          ON c.id = mc.category_id AND c.type = 'TAGS' AND c.is_active = true
@@ -534,24 +538,28 @@ export class CollectionRepository extends BaseRepository {
     query: QueryBuilder,
     { includeInactive = false }: MediaVisibility = {},
   ): QueryBuilder {
-    query.where('media.thumbnail', 'IS NOT', null).where('media.blocked_at', 'IS', null);
+    query
+      .where('media.thumbnail', 'IS NOT', null)
+      .where('media.requested_to_delete_at', 'IS', null)
+      .where('media.blocked_at', 'IS', null);
     if (!includeInactive) query.where('media.is_active', '=', true);
     return query;
   }
 
   private async attachMedia(collectionId: number, media: { id: number; position: number }[]) {
-    await this.attach('collection_media', {
-      modelCol: 'collection_id',
-      modelValue: collectionId,
-      attachCol: 'media_id',
-      valuesToAttach: media.map(m => ({
-        value: m.id,
-        columns: {
-          'position': m.position,
-        },
-      })),
-      removePrevious: true,
-    });
+    await Query.raw(
+      `DELETE FROM ${TABLES_ENUM.COLLECTION_MEDIA} WHERE collection_id = $1`,
+      [collectionId],
+    );
+    if (!media.length) return;
+    await Query.raw(
+      `INSERT INTO ${TABLES_ENUM.COLLECTION_MEDIA} (collection_id, media_id, position)
+       SELECT $1, v.media_id, v.position
+       FROM unnest($2::int[], $3::int[]) AS v(media_id, position)
+       INNER JOIN ${TABLES_ENUM.MEDIA} m ON m.id = v.media_id
+       WHERE m.requested_to_delete_at IS NULL`,
+      [collectionId, media.map((item) => item.id), media.map((item) => item.position)],
+    );
   }
 
   async delete(id: number) {
