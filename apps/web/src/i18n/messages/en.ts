@@ -2670,6 +2670,8 @@ const messages = {
         uploadingTo: "Uploading to {folder}",
         folderLabel: "Folder",
         folderMixed: "Different folders",
+        folderCreateIn: "Inside “{folder}”",
+        folderCreateCancel: "Cancel",
         globalFolderLabel: "Folder for all files",
         globalLocationHint: "Sets the same place on every file.",
         globalLocationPerFileHint:

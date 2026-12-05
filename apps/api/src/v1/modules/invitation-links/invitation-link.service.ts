@@ -50,7 +50,7 @@ export class InvitationLinkService {
     return this.invitationLinkRepository.updateById(id, { expires_at: expiresAt });
   }
 
-  async create({ benefit_type, active, days_to_expire, max_uses, email, language }: PublicCreateInvitationLinkInput, skipSendEmail = false) {
+  async create({ benefit_type, active, days_to_expire, max_uses, email, name, language }: PublicCreateInvitationLinkInput, skipSendEmail = false) {
     const benefit = await this.benefitRepository.findByType(benefit_type);
     if (!benefit) {
       throw new BadRequestException(`Benefit type ${benefit_type} is not configured`);
@@ -62,6 +62,7 @@ export class InvitationLinkService {
       active: active ?? true,
       benefit_id: benefit.id,
       email: email ?? null,
+      name: name ?? null,
       language: language ?? null,
       expires_at: expiresAt,
       code: await generateUUID(),
