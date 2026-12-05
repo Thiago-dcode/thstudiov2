@@ -1424,6 +1424,8 @@ const messages = {
       "Este convite foi enviado para outro e-mail. Entre com o e-mail que o recebeu.",
     invitation_expired: "Este convite expirou.",
     invitation_used: "Este convite já foi utilizado.",
+    invitation_invalid:
+      "Este convite não é mais válido. Você ainda pode criar uma conta sem ele.",
     email_reserved: "Este e-mail já está em uso.",
   },
   auth: {
@@ -1461,6 +1463,12 @@ const messages = {
       },
       title: "Crie sua conta",
       alreadyHaveAccount: "Já tem uma conta?",
+      invitationDialog: {
+        eyebrow: "Convite",
+        title: "Parabéns, você recebeu um convite!",
+        description: "Crie sua conta para aproveitar os benefícios.",
+        cta: "Criar minha conta",
+      },
       logIn: "Entrar",
       emailLabel: "Endereço de e-mail",
       emailPlaceholder: "voce@exemplo.com",
@@ -2535,6 +2543,29 @@ const messages = {
         description: "Ela será criada dentro de “{name}”.",
         submit: "Criar pasta",
       },
+      folderResource: {
+        portfolio: {
+          action: "Criar portfólio a partir da pasta",
+          title: "Criar portfólio a partir da pasta",
+          description: "Comece um portfólio com a mídia de “{name}”.",
+          replaceEdit:
+            "Iniciar um novo portfólio descarta as alterações não salvas do portfólio em edição. O portfólio salvo não será alterado.",
+        },
+        collection: {
+          action: "Criar coleção a partir da pasta",
+          title: "Criar coleção a partir da pasta",
+          description: "Comece uma coleção com a mídia de “{name}”.",
+          replaceEdit:
+            "Iniciar uma nova coleção descarta as alterações não salvas da coleção em edição. A coleção salva não será alterada.",
+        },
+        includeChildren: "Incluir subpastas",
+        publicMediaOnly: "Somente mídias públicas serão incluídas.",
+        continue: "Continuar",
+        preparing: "Preparando a mídia da pasta…",
+        unavailable:
+          "Não foi possível carregar a mídia desta pasta. Volte à biblioteca e tente novamente.",
+        cancel: "Cancelar",
+      },
       deleteFolder: {
         open: "Excluir…",
         openCurrent: "Excluir pasta",
@@ -3152,6 +3183,8 @@ const messages = {
       closeMenuAria: "Fechar menu",
     },
     topNav: {
+      claimTrial:
+        "Resgate {months, plural, one {# mês} other {# meses}} grátis",
       accountDeactivated: "Conta desativada",
       accountDeactivatedHint:
         "Seu perfil está oculto para todos. Reative-o em Configurações.",

@@ -9,6 +9,7 @@ import { buildPrivatePageMetadata } from "@/lib/seo/private-metadata";
 import { SetSessionClient } from "@/modules/auth/components/SetSessionClient";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import { UserBenefitModal } from "@/modules/user-benefit/components/user-benefit.modal";
+import { UserBenefitProvider } from "@/modules/user-benefit/providers/user-benefit.provider";
 import usersService from "@/modules/users/users.service";
 import { FunnelProvider } from "./_components/funnel.provider";
 
@@ -91,15 +92,17 @@ export default async function GetStartedLayout() {
             <PageComponent.Title title={currentStep.title} />
             <PageComponent.SubTitle subTitle={currentStep.subTitle} />
           </PageComponent.Header>
-          <FunnelProvider
-            lastStep={FUNNEL_LAST_STEP}
-            user={{
-              ...userAuth,
-              ...user,
-            }}
-          >
-            <Step />
-          </FunnelProvider>
+          <UserBenefitProvider user={userAuth}>
+            <FunnelProvider
+              lastStep={FUNNEL_LAST_STEP}
+              user={{
+                ...userAuth,
+                ...user,
+              }}
+            >
+              <Step />
+            </FunnelProvider>
+          </UserBenefitProvider>
         </PageComponent.Content>
 
         <PageComponent.Footer>

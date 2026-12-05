@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
 import { MAX_CHILD_FOLDERS } from '@repo/common-lib/constants/limits';
 import { UserFolderSchema, UserFolderSchemaColumns } from '@repo/common-lib/schemas/user-folder';
-import { CreateUserFolderInput, UserFolder, UserFolderCrumb, UserFolderLookup, UserFolderWithChildren, UpdateUserFolderInput } from '@repo/common-lib/types/user-folder';
+import { CreateUserFolderInput, UserFolder, UserFolderLookup, UserFolderWithChildren, UpdateUserFolderInput, UserFolderParent } from '@repo/common-lib/types/user-folder';
 import { DbException } from '@repo/database/exceptions';
 import type { SqlValue } from '@repo/common-lib/types/database';
 import { Query } from '@repo/database/facades';
@@ -65,26 +65,40 @@ export class UserFoldersRepository extends BaseRepository {
    * The path from the user's root down to the folder, both included. Every step is the user's own,
    * and the walk stops after 64 levels so a broken tree can never loop.
    */
-  async getBreadcrumb(userId: number, folderId: number): Promise<UserFolderCrumb[]> {
-    const result = await Query.raw(
-      `WITH RECURSIVE path AS (
-         SELECT id, public_id, name, is_root, folder_id, 0 AS depth
-         FROM ${TABLES_ENUM.USER_FOLDERS} WHERE id = $1 AND user_id = $2
-         UNION ALL
-         SELECT f.id, f.public_id, f.name, f.is_root, f.folder_id, p.depth + 1
-         FROM ${TABLES_ENUM.USER_FOLDERS} f JOIN path p ON f.id = p.folder_id
-         WHERE f.user_id = $2 AND p.depth < 64
-       )
-       SELECT public_id, name, is_root FROM path ORDER BY depth DESC;`,
-      [folderId, userId],
-    );
+  async getParents(
+  userId: number,
+  folderId: number,
+): Promise<UserFolderParent[]> {
+  const result = await Query.raw(
+    `WITH RECURSIVE path AS (
+        SELECT id, public_id, name, description,
+               is_root, folder_id, color, 0 AS depth
+        FROM ${TABLES_ENUM.USER_FOLDERS}
+        WHERE id = $1 AND user_id = $2
 
-    return rawRows<UserFolderCrumb>(result).map((row) => ({
-      public_id: row.public_id,
-      name: row.name,
-      is_root: row.is_root,
-    }));
-  }
+        UNION ALL
+
+        SELECT f.id, f.public_id, f.name, f.description,
+               f.is_root, f.folder_id, f.color, p.depth + 1
+        FROM ${TABLES_ENUM.USER_FOLDERS} f
+        JOIN path p ON f.id = p.folder_id
+        WHERE f.user_id = $2
+            AND p.depth < 64
+            AND p.folder_id IS NOT NULL
+            AND NOT p.is_root
+    )
+    SELECT id, public_id, name, description,
+           is_root, folder_id, depth, color
+    FROM path
+    ORDER BY depth DESC;`,
+    [folderId, userId],
+  );
+
+  return rawRows<UserFolderParent>(result).map((row) => ({
+    ...row,
+    user_id: userId,
+  }));
+}
 
   /** The folder's direct subfolders, by name. */
   async getChildren(userId: number, folderId: number): Promise<UserFolder[]> {

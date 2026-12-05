@@ -9,7 +9,7 @@ import { useLibrary } from "./library";
 /** An icon that opens a dialog to delete the open folder. The root can't be deleted. */
 export function LibraryDeleteFolder() {
   const t = useTranslations("atelier.library.deleteFolder");
-  const { folder, isRoot, folderMediaCounts } = useLibrary();
+  const { folder, isRoot } = useLibrary();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -31,9 +31,8 @@ export function LibraryDeleteFolder() {
       <DeleteFolderDialog
         open={open}
         onOpenChange={setOpen}
-        target={folder}
-        mediaCount={folderMediaCounts.current}
-        returnFocusRef={buttonRef}
+        folder={folder}
+        parentTarget={folder.parents.at(-2)}
       />
     </>
   );

@@ -9,6 +9,7 @@ import { LibraryMediaGrid } from "./library-media-grid";
 import { LibraryPagination } from "./library-pagination";
 import { LibrarySelection } from "./library-selection";
 import { LibrarySelectionBar } from "./library-selection-bar";
+import { LibraryTitle } from "./library-title";
 
 /**
  * The library as compound parts sharing one `LibraryProvider`:
@@ -27,6 +28,7 @@ export const Library = {
   Search: LibrarySearch,
   Selection: LibrarySelection,
   SelectionBar: LibrarySelectionBar,
+  Title: LibraryTitle,
 };
 
 export { useLibrary } from "./library";

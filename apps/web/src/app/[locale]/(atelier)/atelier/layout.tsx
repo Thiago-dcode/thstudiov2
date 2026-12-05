@@ -14,6 +14,7 @@ import { AlertPortfolioButton } from "@/modules/portfolios/components/alert-port
 import { PortfolioProvider } from "@/modules/portfolios/providers/create-update-portfolio.provider";
 import { AlertServiceButton } from "@/modules/services/components/alert-service.button";
 import { CreateUpdateServiceProvider } from "@/modules/services/providers/create-update-service.provider";
+import { UserBenefitProvider } from "@/modules/user-benefit/providers/user-benefit.provider";
 import { UserNotificationsProvider } from "@/modules/user-notifications/contexts/user-notifications.provider";
 import { PendingDeletionModal } from "@/modules/users/components/pending-deletion-modal";
 import { ProfileSetupGuide } from "@/modules/users/components/profile-setup-guide";
@@ -55,37 +56,39 @@ const AdminLayout = async ({ children }: { children: ReactNode }) => {
       />
       <MainNavProvider>
         <UserMetricsProvider userId={userAuth.id}>
-          <UserNotificationsProvider>
-            <MediaProvider>
-              <PortfolioProvider user={userAuth}>
-                <CollectionProvider user={userAuth}>
-                  <CreateUpdateServiceProvider user={userAuth}>
-                    <UserAccountBannedModal />
-                    {/* Account status comes from the metrics the atelier already loads (no layout fetch). */}
-                    <PendingDeletionModal userId={userAuth.id} />
-                    {/* Lifted above a form's sticky Save footer while one is on screen, so it never covers it. */}
-                    <div className="fixed flex flex-col items-end bottom-6 right-6 z-100 gap-2 transition-[bottom] duration-200 [body:has([data-sticky-form-footer])_&]:bottom-28">
-                      <ProfileSetupGuide />
-                      <UploadMediaStatusModal />
-                      <AlertPortfolioButton />
-                      <AlertCollectionButton />
-                      <AlertServiceButton />
-                    </div>
-                    <div className="flex size-full items-center justify-start">
-                      <AdminHeader />
-                      <main className="size-full flex flex-col items-start justify-start ">
-                        <TopNav username={userAuth.username} />
-                        <div className="relative flex w-full min-h-0 flex-1 justify-start overflow-y-auto">
-                          {" "}
-                          {children}
-                        </div>
-                      </main>
-                    </div>
-                  </CreateUpdateServiceProvider>
-                </CollectionProvider>
-              </PortfolioProvider>
-            </MediaProvider>
-          </UserNotificationsProvider>
+          <UserBenefitProvider user={userAuth}>
+            <UserNotificationsProvider>
+              <MediaProvider>
+                <PortfolioProvider user={userAuth}>
+                  <CollectionProvider user={userAuth}>
+                    <CreateUpdateServiceProvider user={userAuth}>
+                      <UserAccountBannedModal />
+                      {/* Account status comes from the metrics the atelier already loads (no layout fetch). */}
+                      <PendingDeletionModal userId={userAuth.id} />
+                      {/* Lifted above a form's sticky Save footer while one is on screen, so it never covers it. */}
+                      <div className="fixed flex flex-col items-end bottom-6 right-6 z-100 gap-2 transition-[bottom] duration-200 [body:has([data-sticky-form-footer])_&]:bottom-28">
+                        <ProfileSetupGuide />
+                        <UploadMediaStatusModal />
+                        <AlertPortfolioButton />
+                        <AlertCollectionButton />
+                        <AlertServiceButton />
+                      </div>
+                      <div className="flex size-full items-center justify-start">
+                        <AdminHeader />
+                        <main className="size-full flex flex-col items-start justify-start ">
+                          <TopNav username={userAuth.username} />
+                          <div className="relative flex w-full min-h-0 flex-1 justify-start overflow-y-auto">
+                            {" "}
+                            {children}
+                          </div>
+                        </main>
+                      </div>
+                    </CreateUpdateServiceProvider>
+                  </CollectionProvider>
+                </PortfolioProvider>
+              </MediaProvider>
+            </UserNotificationsProvider>
+          </UserBenefitProvider>
         </UserMetricsProvider>
       </MainNavProvider>
     </OnboardingOverlaysProvider>

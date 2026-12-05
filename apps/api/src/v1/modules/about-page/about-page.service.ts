@@ -7,7 +7,7 @@ import {
   CreateAboutPageInput,
   UpdateAboutPageInput,
 } from '@repo/common-lib/types/about-page';
-import { generateUUID } from '@repo/common-lib/utils/generate-uuid';
+import { generateUUID } from '@repo/common-lib/utils/uuid';
 import { UpdateAboutPageRequest } from './requests/update-about-page.request';
 import { AiService } from '@repo/backend-lib/services/ai-service';
 import { MediaModerationException } from 'src/common/exceptions/media-moderation-exception';

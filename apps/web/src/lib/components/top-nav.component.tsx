@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { useUserBenefit } from "@/modules/user-benefit/providers/user-benefit.provider";
 import { UserNotificationsDrawer } from "@/modules/user-notifications/components/user-notifications-drawer";
 import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
 import { useMainNav } from "../providers/main-nav.provider";
@@ -20,6 +21,7 @@ export const TopNav = ({ username }: { username?: string }) => {
   const t = useTranslations("atelier.topNav");
   const { shrinked, toggleShrinked, toggleMobile } = useMainNav();
   const { metrics } = useUserMetrics();
+  const { loading, benefit } = useUserBenefit();
   // The owner hid the account: a quiet reminder that nobody else can see the profile.
   const isDeactivated = metrics?.account?.is_active === false;
 
@@ -50,6 +52,16 @@ export const TopNav = ({ username }: { username?: string }) => {
         </button>
 
         <UserNotificationsDrawer />
+        {/* Nothing while loading or when the user has no benefit. */}
+        {!loading && benefit && (
+          <Link href="/atelier/settings/subscription">
+            <Button variant={"accent"} size={"sm"}>
+              {t("claimTrial", {
+                months: Math.round(benefit.trial_days / 30),
+              })}
+            </Button>
+          </Link>
+        )}
       </div>
 
       <div className="flex items-center justify-center gap-4">

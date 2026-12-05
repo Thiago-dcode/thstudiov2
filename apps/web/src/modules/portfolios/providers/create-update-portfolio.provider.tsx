@@ -480,15 +480,7 @@ export const PortfolioProvider = ({
     return false;
   }, [portfolioInput, currentPortfolio]);
 
-  const canGoNextStep = useMemo(() => {
-    const nextStep = currentStep + 1;
-    if (nextStep > MAX_STEPS) return false;
-    if (nextStep === 2) {
-      return firstStepIsCompleted;
-    }
-
-    return false;
-  }, [currentStep, firstStepIsCompleted]);
+  const canGoNextStep = true;
 
   const canSubmit = useMemo(() => {
     if (!firstStepIsCompleted || !portfolioInput.portfolioItems.length)

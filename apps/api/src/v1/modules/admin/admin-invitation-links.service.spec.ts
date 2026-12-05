@@ -1,4 +1,4 @@
-jest.mock('@repo/common-lib/utils/generate-uuid', () => ({ generateUUID: jest.fn(async () => 'uuid') }));
+jest.mock('@repo/common-lib/utils/uuid', () => ({ generateUUID: jest.fn(async () => 'uuid') }));
 
 import { Test } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
@@ -24,6 +24,17 @@ describe('AdminInvitationLinksService', () => {
       ],
     }).compile();
     service = module.get(AdminInvitationLinksService);
+  });
+
+  it('refuses an email-bound link with more than one use', async () => {
+    waitListService.findByEmail.mockResolvedValue(null);
+    await expect(service.create({ ...input, max_uses: 3 } as never)).rejects.toBeInstanceOf(BadRequestException);
+    expect(invitationLinkService.create).not.toHaveBeenCalled();
+  });
+
+  it('allows a multi-use link without an email', async () => {
+    await service.create({ benefit_type: 'EARLY_USER', max_uses: 5 } as never);
+    expect(invitationLinkService.create).toHaveBeenCalledWith(expect.objectContaining({ max_uses: 5 }));
   });
 
   it('refuses an email with a confirmed, unexpired wait-list entry', async () => {

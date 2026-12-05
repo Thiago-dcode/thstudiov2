@@ -1417,6 +1417,8 @@ const messages = {
       "This invitation was sent to another email. Sign in with the email that received it.",
     invitation_expired: "This invitation has expired.",
     invitation_used: "This invitation has already been used.",
+    invitation_invalid:
+      "This invitation is no longer valid. You can still create an account without it.",
     email_reserved: "This email is already in use.",
   },
   auth: {
@@ -1454,6 +1456,12 @@ const messages = {
       },
       title: "Create your account",
       alreadyHaveAccount: "Already have an account?",
+      invitationDialog: {
+        eyebrow: "Invitation",
+        title: "Congratulations, you have an invitation!",
+        description: "Create your account to get the benefits.",
+        cta: "Create my account",
+      },
       logIn: "Log in",
       emailLabel: "Email Address",
       emailPlaceholder: "you@example.com",
@@ -2522,6 +2530,29 @@ const messages = {
         description: "It will be created inside “{name}”.",
         submit: "Create folder",
       },
+      folderResource: {
+        portfolio: {
+          action: "Create portfolio from folder",
+          title: "Create portfolio from folder",
+          description: "Start a portfolio with media from “{name}”.",
+          replaceEdit:
+            "Starting a new portfolio will discard your unsaved portfolio edits. Your saved portfolio won’t change.",
+        },
+        collection: {
+          action: "Create collection from folder",
+          title: "Create collection from folder",
+          description: "Start a collection with media from “{name}”.",
+          replaceEdit:
+            "Starting a new collection will discard your unsaved collection edits. Your saved collection won’t change.",
+        },
+        includeChildren: "Include subfolders",
+        publicMediaOnly: "Only public media will be included.",
+        continue: "Continue",
+        preparing: "Preparing media from the folder…",
+        unavailable:
+          "Couldn’t load media from this folder. Return to the library and try again.",
+        cancel: "Cancel",
+      },
       deleteFolder: {
         open: "Delete…",
         openCurrent: "Delete folder",
@@ -3133,6 +3164,7 @@ const messages = {
       closeMenuAria: "Close menu",
     },
     topNav: {
+      claimTrial: "Claim {months, plural, one {# month} other {# months}} free",
       accountDeactivated: "Account deactivated",
       accountDeactivatedHint:
         "Your profile is hidden from everyone. Reactivate it from Settings.",

@@ -5,13 +5,18 @@ import {
   AdminPageContainer,
   AdminPageTitle,
 } from "@/app/[locale]/(atelier)/__components/admin-page.component";
+import { FolderResourceForm } from "@/app/[locale]/(atelier)/__components/folder-resource-form";
 import { ResourceLimitReached } from "@/app/[locale]/(atelier)/__components/resource-limit-reached";
 import { getResourceLimitInfo } from "@/app/[locale]/(atelier)/__components/resource-limits";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import usersService from "@/modules/users/users.service";
 import { CreateOrUpdateCollection } from "../_components/create-update-collection";
 
-export default async function CollectionCreate() {
+export default async function CollectionCreate({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const t = await getTranslations("atelier.collections");
   const userAuth = await userSession();
   if (!userAuth) {
@@ -40,7 +45,14 @@ export default async function CollectionCreate() {
   return (
     <AdminPageContainer>
       <AdminPageTitle title={t("createTitle")} info={t("pageInfo")} />
-      <CreateOrUpdateCollection />
+      <FolderResourceForm
+        resource="collection"
+        userId={userAuth.id}
+        params={await searchParams}
+        canCreate={!!limitInfo}
+      >
+        <CreateOrUpdateCollection />
+      </FolderResourceForm>
     </AdminPageContainer>
   );
 }

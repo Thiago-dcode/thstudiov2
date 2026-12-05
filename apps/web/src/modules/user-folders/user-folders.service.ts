@@ -1,4 +1,7 @@
-import type { GetAllUserMediaQueryParams } from "@repo/common-lib/types/media";
+import type {
+  GetAllUserMediaQueryParams,
+  Media,
+} from "@repo/common-lib/types/media";
 import type { ApiResponse } from "@repo/common-lib/types/response";
 import type {
   CreateUserFolderBody,
@@ -9,9 +12,11 @@ import type {
   RenameUserFolderBody,
   UserFolder,
   UserFolderContents,
+  UserFolderMediaQueryParams,
 } from "@repo/common-lib/types/user-folder";
 import { queryParamBuilder } from "@repo/common-lib/utils/query-builder";
 import { fetchApi } from "@/lib/facade/fetchApi";
+import { webLogger } from "@/lib/logging/logger";
 import { BaseService } from "@/lib/services/base.service";
 
 /**
@@ -20,12 +25,22 @@ import { BaseService } from "@/lib/services/base.service";
  * change on every upload, move or rename, and the response carries short-lived signed asset URLs.
  *
  * `params` are the media list's filters (search, shape, type, order, paging…): they narrow the
- * folder's `media`, and each subfolder's `media_count` follows the same filters. The page meta of
- * the media comes back as `pagination`.
+ * folder's `media` and subtree totals. The direct media page meta comes back as `pagination`.
  */
 class UserFoldersService extends BaseService {
   constructor() {
-    super(fetchApi(), "users");
+    super(fetchApi(), "users", (resource, statusCode) => {
+      const [path, query] = resource.split("?");
+      if (path.endsWith("/media") || new URLSearchParams(query).has("search"))
+        return;
+      // Transport errors can carry the URL. Keep the diagnostic, not the raw error.
+      webLogger.warn("Folder read unavailable", {
+        operation: path.endsWith("/folders")
+          ? "user-folder-picker"
+          : "user-folder-contents",
+        status_code: statusCode,
+      });
+    });
   }
 
   /** The user's root folder with its media and subfolders. */
@@ -47,6 +62,21 @@ class UserFoldersService extends BaseService {
   ): Promise<ApiResponse<UserFolderContents>> {
     return await this.fetchApi.get({
       resource: queryParamBuilder(`/${userId}/folders/${publicId}`, params),
+      cacheOptions: { cache: "no-cache" },
+    });
+  }
+
+  /** Eligible media in one folder, optionally including descendants and active list filters. */
+  async getFolderMedia(
+    userId: number,
+    publicId: string,
+    query?: UserFolderMediaQueryParams,
+  ): Promise<ApiResponse<Media[]>> {
+    return await this.fetchApi.get({
+      resource: queryParamBuilder(
+        `/${userId}/folders/${publicId}/media`,
+        query,
+      ),
       cacheOptions: { cache: "no-cache" },
     });
   }

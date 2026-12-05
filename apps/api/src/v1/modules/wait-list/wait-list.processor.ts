@@ -14,7 +14,7 @@ import {
   InviteWaitListBatchJobInput,
   SendWaitListValidatedEmailJobInput,
 } from '@repo/common-lib/types/wait-list';
-import { generateUUID } from '@repo/common-lib/utils/generate-uuid';
+import { generateUUID } from '@repo/common-lib/utils/uuid';
 import { getBenefitMonths, getWaitListBenefitType } from '@repo/common-lib/utils/wait-list';
 import { Job } from 'bullmq';
 import { addDays } from 'date-fns';

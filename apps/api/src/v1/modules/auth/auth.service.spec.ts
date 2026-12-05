@@ -3,7 +3,7 @@ jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripeWebhookSecret: '',
 }));
 // The real helper dynamic-imports `uuid`, which Jest can't run without VM modules.
-jest.mock('@repo/common-lib/utils/generate-uuid', () => ({
+jest.mock('@repo/common-lib/utils/uuid', () => ({
   generateUUID: jest.fn(async () => 'public-uuid'),
 }));
 // The real lock talks to Redis, which unit tests don't run; without this mock the 2FA verify test
@@ -213,6 +213,18 @@ describe('AuthService', () => {
           await expect(service.register(registerRequest as never)).resolves.toBeDefined();
         });
         expect(invitationLinkService.claimUse).toHaveBeenCalledWith(invitationLink.id);
+      });
+
+      it('refuses a code that no longer resolves instead of registering without its benefit', async () => {
+        invitationLinkService.validateCode.mockResolvedValue(null);
+
+        await withRegistrationClosed(false, async () => {
+          await expect(service.register(registerRequest as never)).rejects.toMatchObject({
+            response: { errorCode: 'REGISTRATION_INVITATION_INVALID' },
+          });
+        });
+        expect(invitationLinkService.claimUse).not.toHaveBeenCalled();
+        expect(userRepository.create).not.toHaveBeenCalled();
       });
     });
 

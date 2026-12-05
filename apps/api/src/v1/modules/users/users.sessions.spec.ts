@@ -3,7 +3,7 @@ jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripeWebhookSecret: '',
 }));
 // The real helper dynamic-imports `uuid`, which Jest can't run without VM modules.
-jest.mock('@repo/common-lib/utils/generate-uuid', () => ({
+jest.mock('@repo/common-lib/utils/uuid', () => ({
   generateUUID: jest.fn(async () => 'public-uuid'),
 }));
 

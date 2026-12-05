@@ -13,6 +13,7 @@ export const AUTH_URL_ERRORS = {
   REGISTRATION_INVITATION_EMAIL_MISMATCH: "invitation_email_mismatch",
   REGISTRATION_INVITATION_EXPIRED: "invitation_expired",
   REGISTRATION_INVITATION_USED: "invitation_used",
+  REGISTRATION_INVITATION_INVALID: "invitation_invalid",
   REGISTRATION_EMAIL_RESERVED: "email_reserved",
 } as const satisfies Partial<Record<ApiErrorKey, string>>;
 

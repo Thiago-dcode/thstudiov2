@@ -6,6 +6,12 @@ import { IndexInvitationLinkRequest } from '../invitation-links/requests/index-i
 import { getConfigValue } from '@repo/common-lib/config/utils';
 import { AdminInvitationLinksService } from './admin-invitation-links.service';
 
+/** The registration URL a link is shared with; the admin list and the create response both carry it. */
+const withUrl = <T extends { code: string }>(il: T) => ({
+  ...il,
+  url: getConfigValue('app').url + `/auth/register?ref=${il.code}`,
+});
+
 @Controller('invitation-links')
 @UseGuards(AdminGuard)
 export class AdminInvitationLinksController {
@@ -16,17 +22,11 @@ export class AdminInvitationLinksController {
 
   @Get()
   async findAll(@Query() query: IndexInvitationLinkRequest) {
-    return (await this.invitationLinkService.findAll(query)).map(il => {
-
-      return {
-        ...il,
-        url: getConfigValue('app').url + `/auth/register?ref=${il.code}`
-      }
-    });
+    return (await this.invitationLinkService.findAll(query)).map(withUrl);
   }
 
   @Post()
   async create(@Body() body: CreateInvitationLinkRequest) {
-    return this.adminInvitationLinksService.create(body);
+    return withUrl(await this.adminInvitationLinksService.create(body));
   }
 }

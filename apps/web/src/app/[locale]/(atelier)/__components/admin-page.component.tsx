@@ -18,7 +18,7 @@ export const AdminPageContainer = ({ children }: AdminPageContainerProps) => {
 };
 
 type AdminPageTitleProps = {
-  title: string;
+  title: string | ReactNode;
   publicHref?: string;
   info?: string;
   /** Sits right beside the title (e.g. a "new folder" icon); `children` go to the far side. */

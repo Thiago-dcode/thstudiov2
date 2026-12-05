@@ -17,6 +17,7 @@ import {
   AuthFooter,
   AuthSwitchLink,
 } from "../__components/auth-card";
+import { InvitationWelcomeDialog } from "../__components/invitation-welcome-dialog";
 import { Oauth2Strategy } from "../__components/oauth2-strategy";
 import { RegisterForm } from "../__components/register-form";
 
@@ -61,6 +62,15 @@ export default async function RegisterPage({
     return;
   }
 
+  // The code was read fine but is used up, expired or deactivated: say so instead of sign-up
+  // looking like a plain registration. An API failure (`invitation.error`) is not a bad code.
+  const invitationInvalid =
+    Boolean(ref) &&
+    invitation !== undefined &&
+    !invitation.error &&
+    !validInvitation;
+  const tErrors = await getTranslations("authUrlErrors");
+
   const invitationEmail = validInvitation?.email || undefined;
   const initialEmail =
     invitationEmail ||
@@ -68,6 +78,12 @@ export default async function RegisterPage({
 
   return (
     <AuthCard title={t("title")}>
+      {validInvitation ? <InvitationWelcomeDialog /> : null}
+      {invitationInvalid ? (
+        <p role="alert" className="text-sm! text-red-500">
+          {tErrors("invitation_invalid")}
+        </p>
+      ) : null}
       <Oauth2Strategy
         invitationLink={ref}
         invitationEmail={invitationEmail}

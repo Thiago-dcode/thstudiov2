@@ -1424,6 +1424,8 @@ const messages = {
       "Esta invitación se envió a otro correo. Inicia sesión con el correo que la recibió.",
     invitation_expired: "Esta invitación ha caducado.",
     invitation_used: "Esta invitación ya se ha utilizado.",
+    invitation_invalid:
+      "Esta invitación ya no es válida. Aun puedes crear una cuenta sin ella.",
     email_reserved: "Este correo ya está en uso.",
   },
   auth: {
@@ -1461,6 +1463,12 @@ const messages = {
       },
       title: "Crea tu cuenta",
       alreadyHaveAccount: "¿Ya tienes una cuenta?",
+      invitationDialog: {
+        eyebrow: "Invitación",
+        title: "¡Felicidades, tienes una invitación!",
+        description: "Crea tu cuenta para obtener los beneficios.",
+        cta: "Crear mi cuenta",
+      },
       logIn: "Inicia sesión",
       emailLabel: "Correo electrónico",
       emailPlaceholder: "tu@ejemplo.com",
@@ -2539,6 +2547,29 @@ const messages = {
         description: "Se creará dentro de “{name}”.",
         submit: "Crear carpeta",
       },
+      folderResource: {
+        portfolio: {
+          action: "Crear portafolio desde la carpeta",
+          title: "Crear portafolio desde la carpeta",
+          description: "Empieza un portafolio con los medios de “{name}”.",
+          replaceEdit:
+            "Si empiezas un portafolio nuevo, se descartarán los cambios sin guardar del portafolio que estás editando. El portafolio guardado no cambiará.",
+        },
+        collection: {
+          action: "Crear colección desde la carpeta",
+          title: "Crear colección desde la carpeta",
+          description: "Empieza una colección con los medios de “{name}”.",
+          replaceEdit:
+            "Si empiezas una colección nueva, se descartarán los cambios sin guardar de la colección que estás editando. La colección guardada no cambiará.",
+        },
+        includeChildren: "Incluir subcarpetas",
+        publicMediaOnly: "Solo se incluirán los medios públicos.",
+        continue: "Continuar",
+        preparing: "Preparando los medios de la carpeta…",
+        unavailable:
+          "No se pudieron cargar los medios de esta carpeta. Vuelve a la biblioteca e inténtalo de nuevo.",
+        cancel: "Cancelar",
+      },
       deleteFolder: {
         open: "Eliminar…",
         openCurrent: "Eliminar carpeta",
@@ -3160,6 +3191,8 @@ const messages = {
       closeMenuAria: "Cerrar menú",
     },
     topNav: {
+      claimTrial:
+        "Reclama {months, plural, one {# mes} other {# meses}} gratis",
       accountDeactivated: "Cuenta desactivada",
       accountDeactivatedHint:
         "Tu perfil está oculto para todo el mundo. Reactívalo desde Ajustes.",
