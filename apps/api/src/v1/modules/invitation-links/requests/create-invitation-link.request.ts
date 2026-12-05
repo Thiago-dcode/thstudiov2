@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEmail, IsInt, IsNotEmpty, IsOptional, IsPositive } from 'class-validator';
+import { IsBoolean, IsEmail, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, MaxLength } from 'class-validator';
 import type { EnumType } from '@repo/common-lib/constants/enums';
 import { IsAvailableEnum } from 'src/common/validators/is-enum.validator';
 import { ModelExist } from 'src/common/validators/model-exist.validtor';
@@ -35,6 +35,13 @@ export class CreateInvitationLinkRequest {
   // Confirmed wait-list emails are refused in AdminInvitationLinksService: the rule needs
   // "no expiry OR expiry in the future", checked per request, which this decorator can't express.
   email?: string;
+
+  /** Internal label for the admin list. Blank is stored as no name. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || null : value))
+  name?: string | null;
 
   @IsOptional()
   @IsAvailableEnum('LANGUAGE_CODE')

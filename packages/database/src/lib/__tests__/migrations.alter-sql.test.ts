@@ -404,13 +404,19 @@ const CASES: [number, string, string[], string[]][] = [
       'ALTER TABLE media DROP COLUMN IF EXISTS delete_last_attempt_at;',
     ],
   ],
+  [
+    30,
+    '2026-12-05-11-29-56-997-add-name-to-invitation-links',
+    ['ALTER TABLE invitation_links ADD COLUMN IF NOT EXISTS name VARCHAR(255) NULL;'],
+    ['ALTER TABLE invitation_links DROP COLUMN IF EXISTS name;'],
+  ],
 ];
 
 describe('AC-13: migrations emit the planned ALTER TABLE statements', () => {
-  it('AC-13: the table covers all 29 migrations in the conversion table, each exactly once', () => {
-    expect(CASES).toHaveLength(29);
-    expect(CASES.map(([n]) => n)).toEqual(Array.from({ length: 29 }, (_, i) => i + 1));
-    expect(new Set(CASES.map(([, f]) => f)).size).toBe(29);
+  it('AC-13: the table covers all 30 migrations in the conversion table, each exactly once', () => {
+    expect(CASES).toHaveLength(30);
+    expect(CASES.map(([n]) => n)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+    expect(new Set(CASES.map(([, f]) => f)).size).toBe(30);
   });
 
   describe.each(CASES)('#%i %s', (_n, file, upSql, downSql) => {

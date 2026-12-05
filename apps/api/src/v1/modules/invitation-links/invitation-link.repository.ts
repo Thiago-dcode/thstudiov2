@@ -24,6 +24,7 @@ export class InvitationLinkRepository extends BaseRepository {
     'invitation_links.code',
     'invitation_links.benefit_id',
     'invitation_links.email',
+    'invitation_links.name',
     'invitation_links.language',
     'invitation_links.max_uses',
     'invitation_links.current_uses',
@@ -31,8 +32,10 @@ export class InvitationLinkRepository extends BaseRepository {
     'invitation_links.active',
   ] as const;
 
+  // `name` is aliased: the joined benefit already selects `benefits.name`, and both would come back as `name`.
   private readonly FULL_COLUMNS: InvitationLinkWithBenefitSchemaColumns[] = [
-    ...this.COLUMNS,
+    ...this.COLUMNS.filter((c) => c !== 'invitation_links.name'),
+    'invitation_links.name as link_name',
     'benefits.id as b_id',
     'benefits.type',
     'benefits.name',
@@ -142,6 +145,7 @@ export class InvitationLinkRepository extends BaseRepository {
       code: result.code,
       benefit_id: result.benefit_id,
       email: result.email,
+      name: result.name,
       language: result.language,
       max_uses: result.max_uses,
       current_uses: result.current_uses,
@@ -156,6 +160,7 @@ export class InvitationLinkRepository extends BaseRepository {
       code: row.code,
       benefit_id: row.benefit_id,
       email: row.email,
+      name: row.link_name,
       language: row.language,
       max_uses: row.max_uses,
       current_uses: row.current_uses,
