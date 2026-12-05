@@ -26,6 +26,17 @@ describe('AdminInvitationLinksService', () => {
     service = module.get(AdminInvitationLinksService);
   });
 
+  it('refuses an email-bound link with more than one use', async () => {
+    waitListService.findByEmail.mockResolvedValue(null);
+    await expect(service.create({ ...input, max_uses: 3 } as never)).rejects.toBeInstanceOf(BadRequestException);
+    expect(invitationLinkService.create).not.toHaveBeenCalled();
+  });
+
+  it('allows a multi-use link without an email', async () => {
+    await service.create({ benefit_type: 'EARLY_USER', max_uses: 5 } as never);
+    expect(invitationLinkService.create).toHaveBeenCalledWith(expect.objectContaining({ max_uses: 5 }));
+  });
+
   it('refuses an email with a confirmed, unexpired wait-list entry', async () => {
     waitListService.findByEmail.mockResolvedValue({ validated_at: new Date(), expires_at: null });
     await expect(service.create(input)).rejects.toBeInstanceOf(BadRequestException);

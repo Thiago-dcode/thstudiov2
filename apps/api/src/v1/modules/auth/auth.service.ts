@@ -601,6 +601,16 @@ export class AuthService {
       if (!invitationLink && config().app.registrationIsClosed) {
         throw new ApiException(API_ERRORS.REGISTRATION_CLOSED, 'Registration is closed', HttpStatus.FORBIDDEN);
       }
+      // A code that is used up, expired or deactivated must not register the user silently without
+      // its benefit: the user has to know the invitation did not apply.
+      if (!invitationLink) {
+        this.rejectRegistration('invitation_invalid');
+        throw new ApiException(
+          API_ERRORS.REGISTRATION_INVITATION_INVALID,
+          'This invitation is no longer valid',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
       if (invitationLink) {
         // An addressed invitation belongs to that inbox: without this, anyone holding the link
         // redeems it (and its benefit) under any email, closed registration included.

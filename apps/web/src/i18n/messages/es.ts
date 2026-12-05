@@ -1424,6 +1424,8 @@ const messages = {
       "Esta invitación se envió a otro correo. Inicia sesión con el correo que la recibió.",
     invitation_expired: "Esta invitación ha caducado.",
     invitation_used: "Esta invitación ya se ha utilizado.",
+    invitation_invalid:
+      "Esta invitación ya no es válida. Aun puedes crear una cuenta sin ella.",
     email_reserved: "Este correo ya está en uso.",
   },
   auth: {
@@ -1461,6 +1463,12 @@ const messages = {
       },
       title: "Crea tu cuenta",
       alreadyHaveAccount: "¿Ya tienes una cuenta?",
+      invitationDialog: {
+        eyebrow: "Invitación",
+        title: "¡Felicidades, tienes una invitación!",
+        description: "Crea tu cuenta para obtener los beneficios.",
+        cta: "Crear mi cuenta",
+      },
       logIn: "Inicia sesión",
       emailLabel: "Correo electrónico",
       emailPlaceholder: "tu@ejemplo.com",
@@ -3183,6 +3191,8 @@ const messages = {
       closeMenuAria: "Cerrar menú",
     },
     topNav: {
+      claimTrial:
+        "Reclama {months, plural, one {# mes} other {# meses}} gratis",
       accountDeactivated: "Cuenta desactivada",
       accountDeactivatedHint:
         "Tu perfil está oculto para todo el mundo. Reactívalo desde Ajustes.",
