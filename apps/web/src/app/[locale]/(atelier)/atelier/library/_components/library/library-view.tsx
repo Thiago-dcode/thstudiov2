@@ -92,7 +92,7 @@ export const LibraryView = async ({
     >
       <AdminPageContainer>
         {/* <AdminPageTitle title={folder.is_root ? t("library") : folder.name} /> */}
-        <div className="flex justify-between items-center w-full">
+        <div className="flex justify-between items-start w-full">
           <div className="flex items-center justify-between gap-2 w-full">
             <div className="flex items-center justify-start gap-2">
               <Library.BreadCrumb />
