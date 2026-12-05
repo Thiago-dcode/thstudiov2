@@ -1,7 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { QueueHelper } from '@repo/backend-lib/utils';
 import { MAX_MEDIA_DELETE_BATCH } from '@repo/common-lib/constants/limits';
-import type { DeleteManyMediaError } from '@repo/common-lib/types/media';
+import type { DeleteManyMediaError, Media } from '@repo/common-lib/types/media';
 import { CreateUserFolderInput, DeleteUserFolderJobInput, DeleteUserFolderResult, UpdateUserFolderInput, MoveMediaToFolderResult, UserFolder, UserFolderContents, UserFolderLookup } from '@repo/common-lib/types/user-folder';
 import { RequestService } from 'src/common/services/request.service';
 import type { ApiLogger } from 'src/common/services/request.service';
@@ -9,6 +9,7 @@ import { withMediaNotificationSerialization } from 'src/common/utils/media-notif
 import { MediaRepository } from '../media/media.repository';
 import { MediaService } from '../media/media.service';
 import { IndexMediaRequest } from '../user-media/requests/index-media.request';
+import { IndexUserFolderMediaRequest } from './requests/index-user-folder-media.request';
 import { CreateUserFolderRequest } from './requests/create-user-folder.request';
 import { UserFoldersRepository } from './user-folders.repository';
 
@@ -42,8 +43,8 @@ export class UserFoldersService {
 
   /**
    * A folder with its media and its direct subfolders. `filters` are the media list's filters
-   * (search, shape, type, status, paging…): they narrow `media`, and each subfolder's
-   * `media_count` is the number of media it holds under the same filters.
+   * (search, shape, type, status, paging…): they narrow `media`, and each subfolder carries its
+   * matching subtree total under the same filters.
    * @throws NotFoundException when the folder doesn't exist or isn't the user's.
    */
   async getContents(userId: number, by?: UserFolderLookup, filters: IndexMediaRequest = {} as IndexMediaRequest): Promise<UserFolderContents> {
@@ -57,7 +58,8 @@ export class UserFoldersService {
       throw new NotFoundException('Folder not found');
     }
 
-    const [media, counts, breadcrumb] = await Promise.all([
+    const childIds = folder.children.map((child) => child.id);
+    const [media, counts, parents] = await Promise.all([
       this.mediaService.findAll({
         ...filters,
         // Rows must keep the shape the child counts were made for.
@@ -68,19 +70,21 @@ export class UserFoldersService {
         with_usage_counts: true,
         with_categories: true,
       }),
-      this.mediaRepository.countByFolders(
-        userId,
-        folder.children.map((child) => child.id),
-        filters,
-      ),
-      this.userFoldersRepository.getBreadcrumb(userId, folder.id),
+      this.mediaRepository.countByFolders(userId, childIds, filters),
+      this.userFoldersRepository.getParents(userId, folder.id),
     ]);
 
+    const directCount = filters.paginated ? this.requestService.pagination?.total_count : media.length;
+    if (directCount == null) {
+      throw new InternalServerErrorException('Missing pagination total for folder media');
+    }
+    const children = folder.children.map((child) => ({ ...child, totalMediaCount: counts.get(child.id) ?? 0 }));
     return {
       ...folder,
-      children: folder.children.map((child) => ({ ...child, media_count: counts.get(child.id) ?? 0 })),
+      totalMediaCount: children.reduce((total, child) => total + child.totalMediaCount, directCount),
+      children,
       media,
-      breadcrumb,
+      parents,
     };
   }
 
@@ -96,6 +100,37 @@ export class UserFoldersService {
       .log('user-folders', { operation: 'user-folder-create-root' })
       .success('Root folder created', { user_id: userId, folder_id: root.id });
     return root;
+  }
+
+
+  async getAllFolderMedia(
+    userId: number,
+    publicId: string,
+    filters: IndexUserFolderMediaRequest,
+  ): Promise<Media[]> {
+    if (this.requestService.user?.id !== userId) {
+      throw new UnauthorizedException();
+    }
+
+    const { includeChildren, limit, paginated, page, per_page, search, shape, media_type } = filters;
+    const folder = await this.userFoldersRepository.getOwned(userId, { public_id: publicId.toLowerCase() });
+    if (!folder) {
+      throw new NotFoundException('Folder not found');
+    }
+
+    const folderIds = includeChildren
+      ? await this.userFoldersRepository.getSubtreeIds(userId, folder.id)
+      : [folder.id];
+    if (!folderIds.length) throw new NotFoundException('Folder not found');
+
+    return this.mediaService.findAll({
+      paginated, page, per_page, search, shape, media_type,
+      user_id: userId,
+      folder_id: folderIds,
+      blocked: false,
+      completed: true,
+      is_active: true,
+    }, { maxRows: limit });
   }
 
   /**

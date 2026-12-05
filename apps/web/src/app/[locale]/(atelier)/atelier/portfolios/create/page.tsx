@@ -5,13 +5,18 @@ import {
   AdminPageContainer,
   AdminPageTitle,
 } from "@/app/[locale]/(atelier)/__components/admin-page.component";
+import { FolderResourceForm } from "@/app/[locale]/(atelier)/__components/folder-resource-form";
 import { ResourceLimitReached } from "@/app/[locale]/(atelier)/__components/resource-limit-reached";
 import { getResourceLimitInfo } from "@/app/[locale]/(atelier)/__components/resource-limits";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import usersService from "@/modules/users/users.service";
 import { CreateOrUpdatePortfolio } from "../_components/create-update-porfolio";
 
-export default async function PortfolioCreate() {
+export default async function PortfolioCreate({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const t = await getTranslations("atelier.portfolios");
   const userAuth = await userSession();
   if (!userAuth) {
@@ -40,7 +45,14 @@ export default async function PortfolioCreate() {
   return (
     <AdminPageContainer>
       <AdminPageTitle title={t("createTitle")} info={t("pageInfo")} />
-      <CreateOrUpdatePortfolio />
+      <FolderResourceForm
+        resource="portfolio"
+        userId={userAuth.id}
+        params={await searchParams}
+        canCreate={!!limitInfo}
+      >
+        <CreateOrUpdatePortfolio />
+      </FolderResourceForm>
     </AdminPageContainer>
   );
 }

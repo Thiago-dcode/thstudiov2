@@ -110,116 +110,118 @@ function Controls({
 }) {
   const { t, tMedia, tLibrary, query, value, setValue, isPending, navigate } =
     f;
-  const selectClass = inline ? "h-9 text-xs! w-auto" : "h-10 text-sm! w-full";
+  const selectClass = "h-8 w-fit";
   return (
     <div
       className={cn(
-        "flex gap-2",
-        inline ? "flex-wrap items-center" : "flex-col gap-4",
+        "flex flex-col gap-2 justify-end ",
         isPending && "opacity-60",
       )}
     >
-      <form
-        onSubmit={(e) => {
-          f.handleSubmit(e);
-          onSearched?.();
-        }}
-        className={cn("relative", inline ? "w-64" : "w-full")}
-        role="search"
-      >
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 z-30 size-4 -translate-y-1/2 text-text-muted" />
-        <Input
-          type="search"
-          aria-label={t("placeholder")}
-          placeholder={t("placeholder")}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          className={cn(
-            "pl-9 [&::-webkit-search-cancel-button]:hidden",
-            inline ? "h-9 text-xs!" : "h-10 text-sm!",
-          )}
-          disabled={isPending}
-        />
-        {value && (
-          <button
-            type="button"
-            onClick={f.handleClearSearch}
-            aria-label={t("clearSearch")}
-            className="absolute top-1/2 right-1 flex size-8 -translate-y-1/2 items-center justify-center text-text-muted transition-colors hover:text-text"
-          >
-            <X className="size-4" />
-          </button>
-        )}
-      </form>
-
-      <Select
-        aria-label={t("shapeGroupLabel")}
-        value={query.shape ?? ""}
-        disabled={isPending}
-        onChange={(e) =>
-          navigate({
-            shape: (e.target.value || undefined) as
-              | MediaShapeFilter
-              | undefined,
-          })
-        }
-        className={selectClass}
-      >
-        <option value="">{t("allShapes")}</option>
-        {ENUMS.MEDIA_SHAPE.map((shape) => (
-          <option key={shape} value={shape}>
-            {t(`shape.${shape}`)}
-          </option>
-        ))}
-      </Select>
-
-      <Select
-        aria-label={t("typeGroupLabel")}
-        value={query.media_type ?? ""}
-        disabled={isPending}
-        onChange={(e) =>
-          navigate({
-            media_type: (e.target.value || undefined) as
-              | MediaTypeFilter
-              | undefined,
-          })
-        }
-        className={selectClass}
-      >
-        <option value="">{t("allTypes")}</option>
-        {ENUMS.MEDIA_TYPE.map((mediaType) => (
-          <option key={mediaType} value={mediaType}>
-            {tMedia(`mediaType.${mediaType}`)}
-          </option>
-        ))}
-      </Select>
-
-      <Select
-        aria-label={t("sortLabel")}
-        value={`${query.order_by}:${query.order}`}
-        disabled={isPending}
-        onChange={(e) => f.handleSortChange(e.target.value)}
-        className={selectClass}
-      >
-        {SORT_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {t(`sort.${sortKey(option.orderBy, option.order)}`)}
-          </option>
-        ))}
-      </Select>
-
-      {f.hasActiveFilters && (
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={f.handleClearAll}
-          disabled={isPending}
-          className="h-9 self-start px-2 text-xs font-medium text-text-muted hover:bg-fg-2 hover:text-text"
+      <div className="flex flex-row items-center justify-between">
+        <form
+          onSubmit={(e) => {
+            f.handleSubmit(e);
+            onSearched?.();
+          }}
+          className={cn("relative", inline ? "w-64" : "w-full")}
+          role="search"
         >
-          <X className="size-3.5" />
-          {tLibrary("clearAllFilters")}
-        </Button>
-      )}
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 z-30 size-4 -translate-y-1/2 text-text-muted" />
+          <Input
+            type="search"
+            aria-label={t("placeholder")}
+            placeholder={t("placeholder")}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className={cn(
+              "pl-9 [&::-webkit-search-cancel-button]:hidden",
+              inline ? "h-9 text-xs!" : "h-10 text-sm!",
+            )}
+            disabled={isPending}
+          />
+          {value && (
+            <button
+              type="button"
+              onClick={f.handleClearSearch}
+              aria-label={t("clearSearch")}
+              className="absolute top-1/2 right-1 flex size-8 -translate-y-1/2 items-center justify-center text-text-muted transition-colors hover:text-text"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </form>
+        {f.hasActiveFilters && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={f.handleClearAll}
+            disabled={isPending}
+            className="h-9 self-start px-2 text-xs font-medium text-text-muted hover:bg-fg-2 hover:text-text"
+          >
+            <X className="size-3.5" />
+            {tLibrary("clearAllFilters")}
+          </Button>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2 items-center">
+        <Select
+          aria-label={t("shapeGroupLabel")}
+          value={query.shape ?? ""}
+          disabled={isPending}
+          onChange={(e) =>
+            navigate({
+              shape: (e.target.value || undefined) as
+                | MediaShapeFilter
+                | undefined,
+            })
+          }
+          className={selectClass}
+        >
+          <option value="">{t("allShapes")}</option>
+          {ENUMS.MEDIA_SHAPE.map((shape) => (
+            <option key={shape} value={shape}>
+              {t(`shape.${shape}`)}
+            </option>
+          ))}
+        </Select>
+
+        <Select
+          aria-label={t("typeGroupLabel")}
+          value={query.media_type ?? ""}
+          disabled={isPending}
+          onChange={(e) =>
+            navigate({
+              media_type: (e.target.value || undefined) as
+                | MediaTypeFilter
+                | undefined,
+            })
+          }
+          className={selectClass}
+        >
+          <option value="">{t("allTypes")}</option>
+          {ENUMS.MEDIA_TYPE.map((mediaType) => (
+            <option key={mediaType} value={mediaType}>
+              {tMedia(`mediaType.${mediaType}`)}
+            </option>
+          ))}
+        </Select>
+
+        <Select
+          aria-label={t("sortLabel")}
+          value={`${query.order_by}:${query.order}`}
+          disabled={isPending}
+          onChange={(e) => f.handleSortChange(e.target.value)}
+          className={selectClass}
+        >
+          {SORT_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {t(`sort.${sortKey(option.orderBy, option.order)}`)}
+            </option>
+          ))}
+        </Select>
+      </div>
     </div>
   );
 }

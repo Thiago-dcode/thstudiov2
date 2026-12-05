@@ -2539,6 +2539,29 @@ const messages = {
         description: "Se creará dentro de “{name}”.",
         submit: "Crear carpeta",
       },
+      folderResource: {
+        portfolio: {
+          action: "Crear portafolio desde la carpeta",
+          title: "Crear portafolio desde la carpeta",
+          description: "Empieza un portafolio con los medios de “{name}”.",
+          replaceEdit:
+            "Si empiezas un portafolio nuevo, se descartarán los cambios sin guardar del portafolio que estás editando. El portafolio guardado no cambiará.",
+        },
+        collection: {
+          action: "Crear colección desde la carpeta",
+          title: "Crear colección desde la carpeta",
+          description: "Empieza una colección con los medios de “{name}”.",
+          replaceEdit:
+            "Si empiezas una colección nueva, se descartarán los cambios sin guardar de la colección que estás editando. La colección guardada no cambiará.",
+        },
+        includeChildren: "Incluir subcarpetas",
+        publicMediaOnly: "Solo se incluirán los medios públicos.",
+        continue: "Continuar",
+        preparing: "Preparando los medios de la carpeta…",
+        unavailable:
+          "No se pudieron cargar los medios de esta carpeta. Vuelve a la biblioteca e inténtalo de nuevo.",
+        cancel: "Cancelar",
+      },
       deleteFolder: {
         open: "Eliminar…",
         openCurrent: "Eliminar carpeta",

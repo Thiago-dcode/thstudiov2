@@ -2522,6 +2522,29 @@ const messages = {
         description: "It will be created inside “{name}”.",
         submit: "Create folder",
       },
+      folderResource: {
+        portfolio: {
+          action: "Create portfolio from folder",
+          title: "Create portfolio from folder",
+          description: "Start a portfolio with media from “{name}”.",
+          replaceEdit:
+            "Starting a new portfolio will discard your unsaved portfolio edits. Your saved portfolio won’t change.",
+        },
+        collection: {
+          action: "Create collection from folder",
+          title: "Create collection from folder",
+          description: "Start a collection with media from “{name}”.",
+          replaceEdit:
+            "Starting a new collection will discard your unsaved collection edits. Your saved collection won’t change.",
+        },
+        includeChildren: "Include subfolders",
+        publicMediaOnly: "Only public media will be included.",
+        continue: "Continue",
+        preparing: "Preparing media from the folder…",
+        unavailable:
+          "Couldn’t load media from this folder. Return to the library and try again.",
+        cancel: "Cancel",
+      },
       deleteFolder: {
         open: "Delete…",
         openCurrent: "Delete folder",

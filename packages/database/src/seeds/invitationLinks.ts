@@ -1,6 +1,6 @@
 import { EnumType } from '@repo/common-lib/constants/enums';
 import { Query } from '../lib/facades';
-import { generateUUID } from '@repo/common-lib/utils/generate-uuid';
+import { generateUUID } from '@repo/common-lib/utils/uuid';
 
 export const main = async () => {
   const earlyBenefitType: EnumType<'BENEFIT_TYPE'> = 'EARLY_USER';

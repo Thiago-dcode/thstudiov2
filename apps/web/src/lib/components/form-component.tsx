@@ -2,6 +2,7 @@ import { DESCRIPTION_MAX_LINES } from "@repo/common-lib/constants/validation";
 import { toRichTextHtml } from "@repo/common-lib/utils/rich-text";
 import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
 import { Button, type ButtonProps } from "@repo/ui/components/shadcn/button";
+import { Checkbox } from "@repo/ui/components/shadcn/checkbox";
 import { Input } from "@repo/ui/components/shadcn/input";
 import { Label } from "@repo/ui/components/shadcn/label";
 import { Spinner } from "@repo/ui/components/shadcn/spinner";
@@ -167,6 +168,38 @@ const CheckboxField = ({
   className?: string;
 }) => {
   return <div className={cn("flex items-center", className)}>{children}</div>;
+};
+
+const CheckBoxWithLabel = ({
+  id,
+  label,
+  extraInfo,
+  containerClassName,
+  labelClassName,
+  className,
+  ...checkboxProps
+}: Omit<React.ComponentProps<typeof Checkbox>, "id"> & {
+  id?: string;
+  label: ReactNode;
+  extraInfo?: ReactNode;
+  containerClassName?: string;
+  labelClassName?: string;
+}) => {
+  const generatedId = useId();
+  const checkboxId = id ?? generatedId;
+
+  return (
+    <div className={cn("flex items-center gap-2", containerClassName)}>
+      <Checkbox {...checkboxProps} id={checkboxId} className={className} />
+      <Label
+        htmlFor={checkboxId}
+        className={cn("text-sm font-normal cursor-pointer", labelClassName)}
+      >
+        {label}
+      </Label>
+      {extraInfo && <InfoTooltip content={extraInfo} />}
+    </div>
+  );
 };
 
 const LabelInput = forwardRef<
@@ -650,6 +683,7 @@ export default {
   Actions,
   Errors,
   CheckboxField,
+  CheckBoxWithLabel,
   LabelInput,
   LabelTextarea,
   RichTextEditor,

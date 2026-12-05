@@ -5,7 +5,7 @@ import {
 } from '@repo/common-lib/schemas/email-preferences';
 import { BaseRepository } from '@repo/database/repositories';
 import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
-import { generateUUID } from '@repo/common-lib/utils/generate-uuid';
+import { generateUUID } from '@repo/common-lib/utils/uuid';
 import { DbException } from '@repo/database/exceptions';
 
 type UpsertPayload = {

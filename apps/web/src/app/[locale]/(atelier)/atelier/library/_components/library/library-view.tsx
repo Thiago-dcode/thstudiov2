@@ -69,8 +69,8 @@ export const LibraryView = async ({
             paginated: true,
           })
         : null,
-      // The same folder with no filter at all, only for its counts: deleting a folder must know
-      // whether it holds any media. A failed read only leaves the count unknown.
+      // Delete-on-open refreshes this page. Only this read includes unfinished media;
+      // even the default list filters on completed uploads. Failure leaves the count unknown.
       readFolder({ page: 1, per_page: 1, paginated: true }).catch(() => null),
     ]);
   if (!response.data) {
@@ -94,20 +94,18 @@ export const LibraryView = async ({
       processingMedia={processingResponse?.data ?? []}
     >
       <AdminPageContainer>
-        <Library.BreadCrumb />
-        <AdminPageTitle
-          title={folder.is_root ? t("library") : folder.name}
-          // On the title line: new folder, delete this one, then (phones) the filters icon.
-          titleAction={
-            <>
+        <AdminPageTitle title={folder.is_root ? t("library") : folder.name} />
+        <div className="flex justify-between items-center w-full">
+          <div className="flex items-center justify-between gap-2 w-full">
+            <div className="flex items-center justify-start gap-2">
+              <Library.BreadCrumb />
               <Library.CreateFolder />
-              <Library.DeleteFolder />
-              <Library.Filters />
-            </>
-          }
-        >
+            </div>
+            <Library.Filters />
+          </div>
+
           <Library.Search />
-        </AdminPageTitle>
+        </div>
         {/* Inside the keyed provider: opening another folder starts with nothing selected. */}
         {/* Keyed by what the page shows: a new page or filter must not keep unseen items selected. */}
         <Library.Selection

@@ -17,7 +17,9 @@ export const ToBoolean = () =>
       // Strict on purpose: `==` would coerce an array (`?flag[]=1`) into a match.
       if (value === true || value === 'true' || value === '1' || value === 1) return true;
       if (value === false || value === 'false' || value === '0' || value === 0) return false;
-      return undefined;
+      // Keep invalid values intact so `IsBoolean` can reject them. Returning undefined here would
+      // let `IsOptional` silently accept malformed optional query parameters.
+      return value;
     }),
     IsBoolean(),
   );

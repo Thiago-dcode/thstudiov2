@@ -1,4 +1,5 @@
-import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, InternalServerErrorException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import type { Pagination } from '@repo/common-lib/types/response';
 import { IsUserAuthPipe } from 'src/pipes/is-user-auth.pipe';
 import { UserFoldersController } from './user-folders.controller';
 import { UserFoldersRepository } from './user-folders.repository';
@@ -16,7 +17,9 @@ jest.mock('../../../../../../packages/database/dist/src/lib/client', () => ({
 
 const PUBLIC_ID = '3f0c7a52-6d0e-4c0e-9a55-0d6f6d1b2a11';
 
-const FOLDER = { id: 42, user_id: 7, children: [{ id: 50 }, { id: 51 }] };
+const FOLDER = { id: 42, user_id: 7, is_root: false, children: [{ id: 50 }, { id: 51 }] };
+const ROOT_FOLDER = { ...FOLDER, is_root: true };
+const PAGINATION = { total_count: 7, current_page: 2, per_page: 5, last_page: 2 };
 
 const makeService = (contents: unknown = null) => {
   const repository = {
@@ -25,7 +28,17 @@ const makeService = (contents: unknown = null) => {
     getOwned: jest.fn().mockResolvedValue(null),
     create: jest.fn().mockResolvedValue({ id: 99, public_id: 'new' }),
     updateById: jest.fn().mockResolvedValue({ id: 42, name: 'New' }),
-    getBreadcrumb: jest.fn().mockResolvedValue([{ public_id: 'root-uuid', name: 'root', is_root: true }]),
+    getParents: jest.fn().mockResolvedValue([{
+      id: 1,
+      public_id: 'root-uuid',
+      name: 'root',
+      description: null,
+      color: null,
+      is_root: true,
+      user_id: 7,
+      folder_id: null,
+      depth: 0,
+    }]),
     createRoot: jest.fn().mockResolvedValue({ id: 1 }),
   };
   const mediaService = { findAll: jest.fn().mockResolvedValue([{ id: 900 }]) };
@@ -34,14 +47,14 @@ const makeService = (contents: unknown = null) => {
     moveToFolder: jest.fn().mockResolvedValue(2),
   };
   const logger = { info: jest.fn(), success: jest.fn() };
-  const requestService = { log: jest.fn(() => logger) };
+  const requestService = { log: jest.fn(() => logger), pagination: null as Pagination | null };
   const service = new UserFoldersService(
     repository as never,
     mediaService as never,
     mediaRepository as never,
     requestService as never,
   );
-  return { service, repository, mediaService, mediaRepository };
+  return { service, repository, mediaService, mediaRepository, requestService };
 };
 
 describe('user folders: first visit', () => {
@@ -74,7 +87,7 @@ describe('user folders: first visit', () => {
       const root = table.find((row) => row.is_root);
       return (root ? { ...root, children: [] } : null) as never;
     });
-    jest.spyOn(repository, 'getBreadcrumb').mockResolvedValue([] as never);
+    jest.spyOn(repository, 'getParents').mockResolvedValue([] as never);
     const logger = { info: jest.fn(), success: jest.fn() };
     const log = jest.fn(() => logger);
     const service = new UserFoldersService(
@@ -132,7 +145,8 @@ describe('user folders: first visit', () => {
 
 describe('user folders: ownership', () => {
   it('scopes the public_id lookup and the media read to the user in the path', async () => {
-    const { service, repository, mediaService } = makeService(FOLDER);
+    const { service, repository, mediaService, requestService } = makeService(FOLDER);
+    requestService.pagination = PAGINATION;
 
     await new UserFoldersController(service).getOne(7, PUBLIC_ID, { paginated: true, page: 2, user_id: 999 } as never);
 
@@ -153,7 +167,7 @@ describe('user folders: ownership', () => {
   });
 
   it('the root route reads the root of the user in the path, creating it on first use', async () => {
-    const { service, repository } = makeService(FOLDER);
+    const { service, repository } = makeService(ROOT_FOLDER);
     repository.getRoot.mockResolvedValueOnce(null);
 
     await new UserFoldersController(service).getRoot(7, {} as never);
@@ -163,26 +177,79 @@ describe('user folders: ownership', () => {
   });
 
   describe('media and counts', () => {
-    it('returns the folder with its media, and each subfolder with its media_count', async () => {
-      const { service } = makeService(FOLDER);
+    it('includes unfiled rows once in the unpaged root total and gives each direct child its own count', async () => {
+      const { service, mediaService } = makeService(ROOT_FOLDER);
+      const rootMedia = [{ id: 900, folder_id: 42 }, { id: 901, folder_id: null }];
+      mediaService.findAll.mockResolvedValue(rootMedia);
 
       const result = await new UserFoldersController(service).getRoot(7, {} as never);
 
-      expect(result.media).toEqual([{ id: 900 }]);
-      expect(result.breadcrumb).toEqual([{ public_id: 'root-uuid', name: 'root', is_root: true }]);
+      expect(mediaService.findAll).toHaveBeenCalledWith(expect.objectContaining({ folder_id: 42, with_unfiled: true }));
+      expect(result.media).toEqual(rootMedia);
+      expect(result.totalMediaCount).toBe(5);
+      expect(result.parents).toEqual([{
+        id: 1,
+        public_id: 'root-uuid',
+        name: 'root',
+        description: null,
+        color: null,
+        is_root: true,
+        user_id: 7,
+        folder_id: null,
+        depth: 0,
+      }]);
       expect(result.children).toEqual([
-        { id: 50, media_count: 3 },
-        { id: 51, media_count: 0 },
+        { id: 50, totalMediaCount: 3 },
+        { id: 51, totalMediaCount: 0 },
       ]);
+      expect(result).not.toHaveProperty('resourceMediaCount');
+      expect(result).not.toHaveProperty('selfMediaCount');
+      expect(result).not.toHaveProperty('media_count');
     });
 
-    it('counts the subfolders under the same filters as the media list, for the same user', async () => {
-      const { service, mediaRepository } = makeService(FOLDER);
-      const filters = { search: 'sunset', media_type: 'IMAGE', completed: true, paginated: true, page: 3 };
+    it('combines the completed direct page total with one batch of list-filtered child totals', async () => {
+      const { service, mediaRepository, mediaService, requestService } = makeService(FOLDER);
+      const filters = {
+        search: 'sunset',
+        shape: 'LANDSCAPE',
+        media_type: 'IMAGE',
+        completed: true,
+        paginated: true,
+        page: 2,
+        per_page: 5,
+      };
+      mediaService.findAll.mockImplementation(async () => {
+        await Promise.resolve();
+        requestService.pagination = PAGINATION;
+        return [{ id: 900 }, { id: 901 }];
+      });
 
-      await new UserFoldersController(service).getRoot(7, filters as never);
+      const result = await new UserFoldersController(service).getOne(7, PUBLIC_ID, filters as never);
 
-      expect(mediaRepository.countByFolders).toHaveBeenCalledWith(7, [50, 51], filters);
+      expect(mediaService.findAll).toHaveBeenCalledWith({
+        ...filters, user_id: 7, folder_id: 42, compact: true, with_unfiled: false,
+        with_usage_counts: true, with_categories: true,
+      });
+      expect(mediaRepository.countByFolders.mock.calls).toEqual([[7, [50, 51], filters]]);
+      expect(result.totalMediaCount).toBe(10);
+      expect(result.children).toEqual([{ id: 50, totalMediaCount: 3 }, { id: 51, totalMediaCount: 0 }]);
+      expect(requestService.pagination).toEqual(PAGINATION);
+    });
+
+    it('counts only the returned direct rows for an unpaged leaf', async () => {
+      const { service, mediaRepository } = makeService({ ...FOLDER, children: [] });
+
+      const result = await new UserFoldersController(service).getOne(7, PUBLIC_ID, {} as never);
+
+      expect(result.totalMediaCount).toBe(1);
+      expect(result.children).toEqual([]);
+      expect(mediaRepository.countByFolders.mock.calls).toEqual([[7, [], {}]]);
+    });
+
+    it('does not substitute a page length when the direct total is unavailable', async () => {
+      const { service } = makeService(FOLDER);
+      await expect(service.getContents(7, { public_id: PUBLIC_ID }, { paginated: true }))
+        .rejects.toBeInstanceOf(InternalServerErrorException);
     });
   });
 

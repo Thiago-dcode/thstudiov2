@@ -1,6 +1,6 @@
 export * from './random-string';
 export * from './require-env';
-export * from './generate-uuid';
+export * from './uuid';
 export * from './fold-latin-diacritics';
 export * from './get-accept-language';
 export * from './query-builder';

@@ -135,27 +135,27 @@ describe('UserFoldersRepository: ownership', () => {
   });
 });
 
-describe('UserFoldersRepository: breadcrumb', () => {
+describe('UserFoldersRepository: parents', () => {
   beforeEach(() => mockRaw.mockReset());
 
-  it('walks up from the folder inside the user\'s own folders, root first, with no numeric ids', async () => {
+  it('walks up from the folder inside the user\'s own folders, root first, with full folder rows and depth', async () => {
     mockRaw.mockResolvedValue({
       rows: [
-        { public_id: 'r', name: 'root', is_root: true },
-        { public_id: 'c', name: 'child', is_root: false },
+        { id: 1, public_id: 'r', name: 'root', description: null, color: null, is_root: true, folder_id: null, depth: 0 },
+        { id: 42, public_id: 'c', name: 'child', description: null, color: null, is_root: false, folder_id: 1, depth: 1 },
       ],
     });
 
-    const crumbs = await new UserFoldersRepository().getBreadcrumb(7, 42);
+    const parents = await new UserFoldersRepository().getParents(7, 42);
 
     const [sql, params] = mockRaw.mock.calls[0] as [string, unknown[]];
     expect(params).toEqual([42, 7]);
     expect(sql).toMatch(/WHERE id = \$1 AND user_id = \$2/);
-    expect(sql).toMatch(/WHERE f\.user_id = \$2 AND p\.depth < 64/);
+    expect(sql).toMatch(/WHERE f\.user_id = \$2[\s\S]*AND p\.depth < 64/);
     expect(sql).toMatch(/ORDER BY depth DESC/);
-    expect(crumbs).toEqual([
-      { public_id: 'r', name: 'root', is_root: true },
-      { public_id: 'c', name: 'child', is_root: false },
+    expect(parents).toEqual([
+      { id: 1, public_id: 'r', name: 'root', description: null, color: null, is_root: true, folder_id: null, depth: 0, user_id: 7 },
+      { id: 42, public_id: 'c', name: 'child', description: null, color: null, is_root: false, folder_id: 1, depth: 1, user_id: 7 },
     ]);
   });
 });

@@ -41,7 +41,7 @@ import { isReservedUsername } from '@repo/common-lib/utils/username';
 import { PasswordRecoveryRequest } from './requests/password-recovery.request';
 import { PasswordRecoveryAttemptsService } from './password-recovery-attempts/password-recovery-attempts.service';
 import { PasswordRecoveryMail } from './mails/password-recovery-mail';
-import { generateUUID } from '@repo/common-lib/utils/generate-uuid';
+import { generateUUID } from '@repo/common-lib/utils/uuid';
 import { CheckPasswordRecoveryAttemptRequest } from './requests/check-password-recovery.request';
 import { UpdatePasswordRequest } from './requests/update-password.request';
 import { RegisterRequest } from './requests/register.request';

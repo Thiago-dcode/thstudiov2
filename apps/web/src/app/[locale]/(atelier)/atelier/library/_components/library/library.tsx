@@ -3,7 +3,6 @@
 import type { Media } from "@repo/common-lib/types/media";
 import type { Pagination } from "@repo/common-lib/types/response";
 import type {
-  CreateUserFolderBody,
   MoveMediaToFolderResult,
   UserFolder,
   UserFolderContents,
@@ -20,9 +19,7 @@ import {
 } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
-import { createUserFolderAction } from "@/modules/user-folders/server-actions/create-user-folder.action";
 import { moveMediaToFolderAction } from "@/modules/user-folders/server-actions/move-media-to-folder.action";
-import { renameUserFolderAction } from "@/modules/user-folders/server-actions/rename-user-folder.action";
 import { useSubscribeToUserNotification } from "@/modules/user-notifications/hooks/useSubscribeToUserNotification";
 import type { FolderMediaCounts } from "./folder-media-counts";
 import { withProcessingFirst } from "./library-media-actions";
@@ -31,14 +28,6 @@ import {
   type MediaListQuery,
   mediaListQueryParams,
 } from "./media.params";
-
-type CreateFolderHandler = ReturnType<
-  typeof useHandleAction<CreateUserFolderBody, UserFolder>
->;
-
-type RenameFolderHandler = ReturnType<
-  typeof useHandleAction<{ public_id: string; name: string }, UserFolder>
->;
 
 type MoveMediaHandler = ReturnType<
   typeof useHandleAction<
@@ -73,16 +62,6 @@ type LibraryContextType = {
     target: FolderTarget,
     overrides?: Partial<MediaListQuery>,
   ) => string;
-  /**
-   * Creates a folder inside the open one, from a form with a `name` field (`handleSubmit`).
-   * On success the page is refreshed, so the new folder shows with the others.
-   */
-  createFolder: CreateFolderHandler;
-  /**
-   * Renames a folder, from a form with `public_id` and `name` fields (`handleSubmit`). On success
-   * the page is refreshed.
-   */
-  renameFolder: RenameFolderHandler;
   /**
    * Moves media into a folder, from a form with `folder_public_id` and `media_ids` (comma
    * separated) fields. On success the page is refreshed.
@@ -210,32 +189,6 @@ export const LibraryProvider = ({
 }) => {
   const router = useRouter();
   const liveMedia = useLiveMedia(folder, processingMedia);
-  const createFolder = useHandleAction<CreateUserFolderBody, UserFolder>({
-    action: async (formData: FormData) =>
-      createUserFolderAction({
-        name: String(formData.get("name") ?? ""),
-        // The root is never named by id: no parent means "in the root".
-        parent_public_id: folder.is_root ? undefined : folder.public_id,
-      }),
-    afterAction: async (result) => {
-      if (result.data) router.refresh();
-    },
-  });
-
-  const renameFolder = useHandleAction<
-    { public_id: string; name: string },
-    UserFolder
-  >({
-    action: async (formData: FormData) =>
-      renameUserFolderAction({
-        public_id: String(formData.get("public_id") ?? ""),
-        name: String(formData.get("name") ?? ""),
-      }),
-    afterAction: async (result) => {
-      if (result.data) router.refresh();
-    },
-  });
-
   const moveMedia = useHandleAction<
     { folder_public_id: string; media_ids: number[] },
     MoveMediaToFolderResult
@@ -261,7 +214,7 @@ export const LibraryProvider = ({
       liveMedia,
       pagination,
       totalFoldersMedia: folder.children.reduce(
-        (prev, curr) => prev + curr.media_count,
+        (prev, curr) => prev + curr.totalMediaCount,
         0,
       ),
       isRoot: folder.is_root,
@@ -275,8 +228,6 @@ export const LibraryProvider = ({
           libraryFolderPath(target),
           mediaListQueryParams({ ...query, ...overrides }),
         ),
-      createFolder,
-      renameFolder,
       moveMedia,
       allFolders,
       folderMediaCounts,
@@ -288,8 +239,6 @@ export const LibraryProvider = ({
       liveMedia,
       pagination,
       query,
-      createFolder,
-      renameFolder,
       moveMedia,
       allFolders,
       folderMediaCounts,

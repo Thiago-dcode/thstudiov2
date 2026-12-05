@@ -10,7 +10,8 @@ import type {
   GetAllUserMediaQueryParams,
   MediaOrderBy,
 } from "@repo/common-lib/types/media";
-import { optionalTrim } from "@repo/common-lib/utils/parse-params";
+import { firstString, optionalTrim } from "@repo/common-lib/utils/parse-params";
+import { validateUUID } from "@repo/common-lib/utils/uuid";
 
 /**
  * Shared between the server page (which reads the URL) and the filter bar (which writes it), so
@@ -32,6 +33,12 @@ export type MediaListQuery = {
   per_page?: number;
 };
 
+export type FolderResource = "portfolio" | "collection";
+type ResourceMediaFilters = Pick<
+  MediaListQuery,
+  "search" | "shape" | "media_type"
+>;
+
 function oneOf<T extends string>(
   options: readonly T[],
   value: string | null | undefined,
@@ -45,15 +52,68 @@ export function parseMediaListQuery(
 ): MediaListQuery {
   const perPage = Number.parseInt(get("per_page") ?? "", 10);
   return {
-    search: optionalTrim(get("search") ?? undefined),
-    shape: oneOf(ENUMS.MEDIA_SHAPE, get("shape")),
-    media_type: oneOf(ENUMS.MEDIA_TYPE, get("media_type")),
+    ...parseResourceMediaFilters(get),
     order_by:
       oneOf(MEDIA_ORDER_BY_COLUMNS, get("order_by")) ?? DEFAULT_MEDIA_ORDER_BY,
     order:
       oneOf(SQL_ORDER_DIRECTIONS, get("order")?.toUpperCase()) ??
       DEFAULT_MEDIA_ORDER,
     per_page: Number.isFinite(perPage) && perPage > 0 ? perPage : undefined,
+  };
+}
+
+function parseResourceMediaFilters(
+  get: (key: string) => string | null | undefined,
+): ResourceMediaFilters {
+  return {
+    search: optionalTrim(get("search") ?? undefined),
+    shape: oneOf(ENUMS.MEDIA_SHAPE, get("shape")),
+    media_type: oneOf(ENUMS.MEDIA_TYPE, get("media_type")),
+  };
+}
+
+/** Query values for the unencoded API query builder; free text is encoded exactly once here. */
+function resourceMediaFilterParams(
+  filters: ResourceMediaFilters,
+): Pick<GetAllUserMediaQueryParams, "search" | "shape" | "media_type"> {
+  return {
+    ...(filters.search && { search: encodeURIComponent(filters.search) }),
+    ...(filters.shape && { shape: filters.shape }),
+    ...(filters.media_type && { media_type: filters.media_type }),
+  };
+}
+
+export function folderResourceHref(
+  resource: FolderResource,
+  publicId: string,
+  includeChildren: boolean,
+  filters: ResourceMediaFilters,
+) {
+  const params = new URLSearchParams({ fromFolder: publicId });
+  if (includeChildren) params.set("includeChildren", "1");
+  if (filters.search) params.set("search", filters.search);
+  if (filters.shape) params.set("shape", filters.shape);
+  if (filters.media_type) params.set("media_type", filters.media_type);
+  return `/atelier/${resource}s/create?${params}`;
+}
+
+export async function parseFolderMediaSource(
+  params: Record<string, string | string[] | undefined>,
+) {
+  const publicId = params.fromFolder;
+  if (
+    typeof publicId !== "string" ||
+    publicId[14] !== "4" ||
+    !(await validateUUID(publicId))
+  )
+    return;
+  const filters = parseResourceMediaFilters((key) => firstString(params[key]));
+  return {
+    publicId,
+    query: {
+      ...(params.includeChildren === "1" && { includeChildren: true }),
+      ...resourceMediaFilterParams(filters),
+    },
   };
 }
 
@@ -93,8 +153,6 @@ export function libraryApiParams(
     paginated: true,
     order_by: query.order_by,
     order: query.order,
-    ...(query.search && { search: encodeURIComponent(query.search) }),
-    ...(query.shape && { shape: query.shape }),
-    ...(query.media_type && { media_type: query.media_type }),
+    ...resourceMediaFilterParams(query),
   };
 }

@@ -6,8 +6,8 @@ import type {
   InitiateSubscriptionRequest,
 } from "@repo/common-lib/types/plan-subscription";
 import type { ActionReturn } from "@repo/common-lib/types/response";
-import { generateUUID } from "@repo/common-lib/utils/generate-uuid";
 import { queryParamBuilder } from "@repo/common-lib/utils/query-builder";
+import { generateUUID } from "@repo/common-lib/utils/uuid";
 import { revalidateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";

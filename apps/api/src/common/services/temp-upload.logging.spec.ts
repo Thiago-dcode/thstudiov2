@@ -25,7 +25,7 @@ jest.mock('@repo/backend-lib/services/storage-service', () => {
   Object.assign(actual.FactoryStorageService, { create: () => privateStorage });
   return actual;
 });
-jest.mock('@repo/common-lib/utils/generate-uuid', () => ({
+jest.mock('@repo/common-lib/utils/uuid', () => ({
   generateUUID: async () => '11111111-1111-4111-8111-111111111111',
 }));
 
