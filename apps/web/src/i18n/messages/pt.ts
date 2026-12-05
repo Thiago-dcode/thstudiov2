@@ -2,25 +2,27 @@ import type { Messages } from "./en";
 
 const messages = {
   seo: {
-    founderRole: "Fundador — fotógrafo, cineasta e engenheiro de software",
-    homePageName: "A11STUDIO — Portfólios para fotógrafos",
+    founderRole:
+      "Fundador — artista, fotógrafo, cineasta e engenheiro de software",
+    homePageName: "A11STUDIO — Mostre sua arte e impulsione sua carreira",
     organizationDescription:
-      "A11STUDIO é a plataforma de portfólios para fotógrafos — mostre seu trabalho num portfólio profissional e seja encontrado e contratado por clientes.",
-    defaultTitle: "A11STUDIO — Onde os fotógrafos são descobertos",
+      "A A11STUDIO é uma plataforma criada exclusivamente para artistas mostrarem seu trabalho, atraírem clientes e construírem carreiras criativas sustentáveis. Nossa missão é tornar mais acessível viver da arte.",
+    defaultTitle: "A11STUDIO — Onde a arte vem primeiro",
     defaultDescription:
-      "Mostre sua fotografia num portfólio profissional, apareça no Google e deixe os clientes falarem direto com você. A plataforma de portfólios para fotógrafos.",
+      "Mostre sua obra, crie portfólios profissionais e faça sua carreira criativa crescer com a A11STUDIO. Você foca em criar, e nós cuidamos do resto.",
   },
   landing: {
     scrollToNextSection: "Rolar para a próxima seção",
     metadata: {
-      title: "A11STUDIO — Plataforma de portfólios para fotógrafos",
+      title: "A11STUDIO — Mostre sua arte e impulsione sua carreira",
       description:
-        "Um portfólio de fotografia profissional em minutos. Envie suas fotos: a IA escreve o SEO, nós hospedamos. Grátis para começar, sem cartão.",
+        "Uma plataforma criada exclusivamente para artistas mostrarem seu trabalho, atraírem clientes e viverem da sua arte. Grátis para começar, sem cartão.",
     },
     hero: {
-      srTitle: "A11STUDIO — a plataforma de portfólios para fotógrafos.",
+      srTitle:
+        "A11STUDIO — uma plataforma para artistas mostrarem seu trabalho e fazerem sua carreira criativa crescer.",
       titlePrefix: "Deixe que sua",
-      titleAccentWords: ["arte", "visão", "criação", "arte", "história"],
+      titleAccentWords: ["arte", "visão", "criação", "obra", "história"],
       titleConnector: "se",
       titleDiscoverWords: [
         "compartilhe",
@@ -30,7 +32,7 @@ const messages = {
         "descubra",
       ],
       subtitle:
-        "Para fotógrafos que não querem ser influencers. É só trazer sua arte, nós cuidamos do resto.",
+        "A A11STUDIO existe para ajudar você a viver da sua arte. Foque em criar, e nós cuidamos do resto.",
       waitList: {
         hook: "Entre na lista de espera para ter acesso antecipado ao app.",
         label: "Entre na lista de espera para artistas",
@@ -116,7 +118,7 @@ const messages = {
           description:
             "Seu trabalho ganha um endereço próprio, como <link>este</link>: rápido, fácil de achar nos buscadores e um só link para compartilhar onde quiser: sua bio, sua assinatura de e-mail, sua próxima proposta.",
           image: "5.webp",
-          imageAlt: "Uma coleção de fotografia publicada na A11STUDIO",
+          imageAlt: "Uma coleção artística publicada na A11STUDIO",
         },
       ],
     },
@@ -223,7 +225,7 @@ const messages = {
       description:
         "Sem feed para alimentar. Sem algoritmo para agradar. Só o seu melhor trabalho, num lugar à altura dele.",
       earlyAccessNote:
-        "A A11STUDIO está em acesso antecipado. Fotógrafos que entram pela lista de espera ganham 3 meses grátis no nosso plano mais completo.",
+        "A A11STUDIO está em acesso antecipado. Artistas que entram pela lista de espera ganham 3 meses grátis no nosso plano mais completo.",
       button: "Criar seu portfólio",
       waitListButton: "Traga sua arte",
     },
@@ -231,28 +233,28 @@ const messages = {
   forDiscipline: {
     photographers: {
       metadata: {
-        title: "Portfólio online para fotógrafos, grátis",
+        title: "Portfólio de fotografia grátis | A11STUDIO",
         description:
-          "Crie grátis seu portfólio de fotografia profissional. Organize seu trabalho por especialidade, entregue cada ensaio em coleções e receba clientes diretamente.",
+          "Crie gratuitamente seu portfólio de fotografia profissional, mostre seu melhor trabalho, apresente seus serviços e atraia clientes. Sem programar nada.",
       },
       hero: {
         label: "Para fotógrafos",
-        title: "Um portfólio online para fotógrafos que traz clientes",
-        lead: "Mostre seu melhor trabalho por especialidade, organize cada ensaio e deixe os clientes falarem com você diretamente. A A11STUDIO escreve os textos para buscadores por você, para que suas fotos possam ser encontradas no Google.",
-        seeExamples: "Ver portfólios reais",
+        title: "Transforme sua fotografia em oportunidades",
+        lead: "Mostre seu melhor trabalho, apresente seus serviços e facilite que os clientes encontrem você e entrem em contato. A A11STUDIO cuida da complexidade técnica para que você foque no que ama: a fotografia.",
+        seeExamples: "Conheça portfólios reais",
       },
       examples: {
         badge: "Exemplos",
-        title: "Exemplos de portfólio de fotografia",
+        title: "Fotógrafos diferentes. Olhares únicos.",
         description:
-          "Portfólios reais criados por fotógrafos na A11STUDIO. O seu vai ficar e funcionar do mesmo jeito.",
-        viewAll: "Ver todos os portfólios",
+          "Conheça portfólios de fotografia reais criados por artistas na A11STUDIO. Veja como cada fotógrafo apresenta seu trabalho, expressa sua identidade e constrói sua presença profissional.",
+        viewAll: "Conhecer todos os portfólios",
       },
       specialties: {
         badge: "Especialidades",
-        title: "Um portfólio para cada tipo de fotografia",
+        title: "Cada área da fotografia merece seu próprio espaço",
         description:
-          "Clientes contratam especialistas. Crie um portfólio para cada tipo de trabalho pelo qual você quer ser contratado.",
+          "Quer você se especialize em uma área ou atue em várias, crie portfólios dedicados que mostrem sua experiência e ajudem os possíveis clientes a encontrar o fotógrafo ideal para suas necessidades.",
         items: [
           { slug: "portrait-photography", label: "Retrato" },
           { slug: "wedding-event-photography", label: "Casamentos" },
@@ -281,79 +283,80 @@ const messages = {
       },
       features: {
         badge: "Por que A11STUDIO",
-        title: "Feito para o jeito que o fotógrafo trabalha",
+        title: "Feita para a sua carreira na fotografia",
         description:
-          "Tudo o que você precisa para ser encontrado e contratado, sem criar um site.",
+          "Ferramentas pensadas para que fotógrafos mostrem seu talento, se conectem com clientes e construam uma carreira em torno da sua paixão. Sem complexidade desnecessária.",
         items: [
           {
-            title: "Portfólios por especialidade",
+            title: "Mostre sua experiência",
             description:
-              "Reúna suas melhores imagens em uma seleção para cada tipo de trabalho — casamentos, retratos, produto — e os clientes veem exatamente o que você faz.",
+              "Crie portfólios dedicados para cada área da fotografia. Apresente seus melhores trabalhos num espaço profissional que reflita seu estilo e ajude os clientes a entender o que você faz de melhor.",
           },
           {
-            title: "Coleções para cada ensaio",
+            title: "Organize cada sessão",
             description:
-              "Agrupe as fotos de um ensaio, cliente ou viagem em uma coleção, separada dos seus portfólios.",
+              "Organize fotos de sessões, trabalhos, projetos pessoais ou viagens em coleções dedicadas. Mantenha seu trabalho acessível e separado dos seus portfólios selecionados.",
           },
           {
-            title: "Serviços que podem ser contratados",
+            title: "Transforme suas habilidades em serviços",
             description:
-              "Mostre o que você oferece, o que está incluído e, se quiser, o preço: o que o cliente precisa saber antes de entrar em contato.",
+              "Apresente seus serviços de fotografia, explique o que está incluído e, se quiser, mostre seus preços. Dê aos possíveis clientes as informações de que precisam para dar o próximo passo.",
           },
           {
-            title: "Contato direto, sem intermediários",
+            title: "Relacionamento direto com clientes",
             description:
-              "Os clientes escrevem para você direto da sua página. Sem plataformas no meio.",
+              "Deixe os possíveis clientes entrarem em contato diretamente pelo seu perfil profissional. Suas relações, suas conversas e seu negócio.",
           },
           {
-            title: "Pronto para buscadores",
+            title: "Sua fotografia fácil de encontrar",
             description:
-              "A IA escreve títulos, descrições, tags e textos alternativos para suas fotos, e suas páginas públicas ficam disponíveis para os buscadores.",
+              "A IA ajuda a gerar títulos, descrições, tags e textos alternativos relevantes para suas fotos. A A11STUDIO cuida das bases técnicas de SEO para que os buscadores entendam seu trabalho.",
           },
           {
-            title: "Encontrado onde você trabalha",
+            title: "Seja encontrado onde você trabalha",
             description:
-              "Adicione sua cidade para que quem procura um fotógrafo por perto encontre você.",
+              "Adicione sua localização para que as pessoas entendam onde você trabalha e sua presença profissional seja mais relevante para clientes que procuram fotógrafos na sua região.",
           },
         ],
       },
       guide: {
         badge: "Guia",
-        title: "Como criar um portfólio de fotografia que traz clientes",
-        description: "Cinco passos que importam mais do que qualquer template.",
+        title: "Como criar um portfólio de fotografia que atrai clientes",
+        description:
+          "Cinco passos práticos para construir uma presença profissional que reflita seu talento e ajude a transformar sua fotografia em oportunidades.",
         steps: [
           {
-            title: "Uma especialidade por portfólio",
+            title: "Defina suas especialidades na fotografia",
             description:
-              "Quem procura fotógrafo de casamento quer ver casamentos. Dedique cada portfólio a um tipo de trabalho para que ele pareça o de um especialista.",
+              "Crie portfólios dedicados aos tipos de fotografia pelos quais você quer ser contratado. Um portfólio focado ajuda os possíveis clientes a entenderem rapidamente sua experiência e se o seu estilo combina com o que procuram.",
           },
           {
-            title: "Seja rigoroso na seleção",
+            title: "Qualidade acima de quantidade",
             description:
-              "Mostre de 15 a 30 das suas melhores imagens, não tudo o que você fotografou. Uma foto fraca diminui a impressão do conjunto inteiro.",
+              "Selecione suas fotografias mais fortes em vez de publicar tudo o que já criou. Uma seleção cuidadosa comunica seu estilo, sua consistência e sua atenção aos detalhes.",
           },
           {
-            title: "Comece e termine forte",
+            title: "Conte uma história com seu trabalho",
             description:
-              "Abra com sua melhor imagem e feche com outra de destaque. Varie enquadramentos e momentos para que o conjunto conte uma história.",
+              "Comece com uma fotografia envolvente, crie um ritmo visual pensado e termine com uma imagem marcante. Deixe seu portfólio comunicar sua perspectiva única.",
           },
           {
-            title: "Descreva seu trabalho",
+            title: "Dê contexto às suas fotos",
             description:
-              "Dê a cada foto um título claro com o tema, o lugar e o estilo. Isso ajuda os clientes a entendê-la e os buscadores a encontrá-la.",
+              "Use títulos e descrições significativos para explicar o tema, o local ou a história por trás das suas fotos. Isso ajuda tanto os possíveis clientes quanto os buscadores a entenderem seu trabalho.",
           },
           {
-            title: "Facilite a sua contratação",
+            title: "Torne o próximo passo simples",
             description:
-              "Adicione seus serviços, sua cidade e uma bio curta, e coloque o link do seu portfólio na bio do Instagram e na assinatura de e-mail.",
+              "Complete seu perfil profissional, apresente seus serviços e adicione sua área de atuação. Compartilhe seu portfólio nas redes sociais, na assinatura de e-mail e em qualquer lugar onde possíveis clientes possam descobrir seu trabalho.",
           },
         ],
       },
       freePlan: {
         badge: "Preços",
-        title: "Comece grátis",
+        title: "Sua ambição não deveria depender do seu orçamento",
         description:
-          "O plano gratuito inclui tudo o que você precisa para publicar um portfólio profissional.",
+          "Comece a construir sua presença profissional na fotografia gratuitamente. Sem cartão de crédito, sem conhecimento técnico e sem site para manter.",
         portfolios: "Portfólios",
         collections: "Coleções",
         services: "Serviços",
@@ -361,43 +364,47 @@ const messages = {
         aiCredits: "Créditos de IA",
         unlimited: "Ilimitado",
         upgradeNote:
-          "Precisa de mais espaço? Os planos pagos adicionam mais portfólios, armazenamento e créditos de IA quando você quiser.",
+          "Conforme sua carreira na fotografia cresce, você pode fazer upgrade para acessar mais recursos e ferramentas profissionais sempre que precisar.",
       },
       faq: {
         badge: "Perguntas",
-        title: "O que os fotógrafos perguntam",
-        description: "Respostas rápidas antes de começar.",
+        title: "Perguntas frequentes",
+        description:
+          "Tudo o que você precisa saber antes de começar sua jornada na fotografia com a A11STUDIO.",
         items: [
           {
             question: "A A11STUDIO é grátis para fotógrafos?",
             answer:
-              "Sim. O plano gratuito permite publicar seu perfil, portfólios, coleções e serviços sem custo. Os planos pagos só adicionam mais espaço e créditos de IA.",
+              "Sim. Você pode criar seu perfil profissional, publicar portfólios, organizar suas fotos em coleções e apresentar seus serviços gratuitamente. Os planos pagos oferecem recursos adicionais conforme suas necessidades profissionais crescem.",
           },
           {
-            question: "Preciso de um site próprio ou saber design?",
+            question: "Preciso de um site ou de conhecimento técnico?",
             answer:
-              "Não. Seu portfólio fica em a11studio.com/seu-usuario e você o monta enviando e organizando suas fotos, sem código, hospedagem ou templates.",
+              "Nem um pouco. Sua presença profissional fica em a11studio.com/seu-usuario. Basta enviar suas fotos, organizar seu trabalho e personalizar seu perfil. A A11STUDIO cuida da hospedagem, da apresentação e da infraestrutura técnica para você.",
           },
           {
-            question: "Qual a diferença para postar no Instagram?",
+            question: "Qual a diferença entre a A11STUDIO e o Instagram?",
             answer:
-              "O Instagram mostra suas últimas publicações em um único feed. A A11STUDIO organiza seu melhor trabalho por especialidade, adiciona seus serviços e um formulário de contato, e faz cada página poder ser encontrada no Google. Muitos fotógrafos usam os dois: o Instagram para postar e a A11STUDIO como link na bio.",
+              "A A11STUDIO é pensada em torno da sua identidade profissional, não de um feed cronológico. Você pode criar portfólios dedicados, apresentar seus serviços de fotografia e permitir que os possíveis clientes entrem em contato diretamente. Não é preciso publicar conteúdo o tempo todo nem seguir tendências para manter sua presença profissional. A A11STUDIO também pode complementar seus canais de redes sociais.",
           },
           {
-            question: "Os clientes vão me encontrar no Google?",
+            question:
+              "A A11STUDIO pode ajudar os clientes a encontrar minha fotografia no Google?",
             answer:
-              "A A11STUDIO cuida da parte técnica: títulos, descrições e textos alternativos otimizados, e suas páginas públicas disponíveis para os buscadores. Ninguém pode garantir uma posição, mas um perfil completo, com sua cidade e fotos bem descritas, dá a você a melhor chance.",
+              "Sim. A A11STUDIO cuida das bases técnicas de SEO das suas páginas públicas e ajuda a gerar metadados relevantes para suas fotos. Embora nenhuma plataforma possa garantir posições nos buscadores ou tráfego, um trabalho bem descrito, um perfil profissional completo e informações de localização relevantes podem favorecer sua presença online.",
           },
           {
             question: "Em quais idiomas a A11STUDIO está disponível?",
-            answer: "Inglês, espanhol e português.",
+            answer:
+              "A A11STUDIO está disponível em inglês, espanhol e português.",
           },
         ],
-        more: "Mais respostas nas <link>perguntas frequentes</link>.",
+        more: "Encontre mais respostas nas nossas <link>perguntas frequentes completas</link>.",
       },
       cta: {
-        title: "Seu trabalho merece ser encontrado",
-        description: "Crie hoje seu portfólio de fotografia. Começar é grátis.",
+        title: "Construa uma vida em torno da sua fotografia",
+        description:
+          "Sua fotografia merece ser vista, apreciada e valorizada. Dê o próximo passo na sua carreira criativa com a A11STUDIO. Grátis para começar.",
       },
     },
   },
@@ -517,80 +524,82 @@ const messages = {
   },
   about: {
     metadata: {
-      title: "Sobre a A11STUDIO — Portfólios para fotógrafos, feitos por um",
+      title: "Sobre a A11STUDIO — Ajudamos artistas a viver da sua arte",
       description:
-        "Portfólios para fotógrafos e artistas: envie sua obra e publique um portfólio profissional em minutos. Sem código, hospedagem ou domínio. Feito por um fotógrafo.",
+        "Descubra por que a A11STUDIO existe: uma plataforma exclusiva para artistas que querem mostrar seu trabalho, atrair clientes e viver da sua arte.",
     },
     hero: {
       label: "Sobre",
-      title: "Sua arte merece seu próprio espaço",
-      lead: "A A11STUDIO é uma plataforma de portfólios para fotógrafos e artistas. Você traz a obra; nós cuidamos da hospedagem, da apresentação e dos detalhes técnicos, para que ela fale por si.",
+      title: "Sua arte merece mais do que apenas um espaço",
+      lead: "A A11STUDIO foi criada exclusivamente para artistas. Nossa missão é ajudar você a mostrar seu trabalho, alcançar novos clientes e viver da sua arte. Você foca em criar, e nós cuidamos do resto.",
     },
     what: {
       title: "O que é a A11STUDIO?",
       paragraphs: [
-        "Um lugar para criar um portfólio bonito e profissional em minutos, sem construir um site. Crie uma conta grátis, configure seu perfil, envie e organize sua obra, e publique.",
-        "A A11STUDIO cuida do que normalmente atrapalha: hospedagem, apresentação e páginas preparadas para buscadores, com uma IA que ajuda a preparar os metadados de cada imagem. Sem código, sem configurar um site, sem domínio. Grátis para começar, sem cartão.",
+        "A11STUDIO é uma plataforma criada exclusivamente para artistas que desejam apresentar seu trabalho, atrair clientes e crescer profissionalmente. Crie portfólios profissionais, organize suas obras, apresente seus serviços e construa uma presença online que reflita quem você é como artista.",
+        "Cuidamos de tudo nos bastidores: desde a hospedagem e a apresentação das suas obras até a otimização para mecanismos de busca e as tarefas repetitivas. Sem precisar de conhecimentos técnicos, sem um site para manter, sem complicações desnecessárias. Foque em criar, e nós cuidamos do resto.",
       ],
     },
     problem: {
-      title: "O problema que resolvemos",
-      socialLabel: "Nas redes sociais, artistas costumam sentir a pressão de",
+      title: "Ser artista deveria significar criar arte",
+      socialLabel:
+        "Para ganhar visibilidade, artistas costumam ser pressionados a",
       socialItems: [
-        "Publicar sem parar para continuar visíveis",
-        "Adaptar a obra a tendências e formatos",
-        "Competir por atenção",
-        "Virar criadores de conteúdo e profissionais de marketing",
-        "Medir a obra em curtidas e visualizações",
+        "Publicar conteúdo sem parar para continuar relevantes",
+        "Adaptar sua criatividade a tendências e algoritmos",
+        "Competir por atenção em feeds saturados",
+        "Virar profissionais de marketing, criadores de conteúdo e influenciadores",
+        "Medir seu valor artístico em curtidas e seguidores",
       ],
-      websiteLabel: "Um site dá controle, mas pede que você",
+      websiteLabel: "Para ter presença profissional, artistas também precisam",
       websiteItems: [
-        "Escolha e aprenda um criador de sites",
-        "Configure layouts e ajustes",
-        "Entenda domínios e hospedagem",
-        "Gerencie o SEO técnico",
-        "Mantenha tudo ao longo do tempo",
+        "Aprender a criar e gerenciar um site",
+        "Entender hospedagem, domínios e infraestrutura técnica",
+        "Aprender a posicionar seu trabalho nos buscadores",
+        "Gerenciar várias ferramentas e plataformas",
+        "Gastar um valioso tempo criativo com tarefas administrativas",
       ],
       closing:
-        "<strong>Nem todo artista quer ser influencer,</strong> e ninguém deveria precisar virar desenvolvedor web para apresentar sua obra com profissionalismo. A A11STUDIO é uma casa simples e bonita para a sua obra, sem nenhum desses fardos.",
+        "<strong>Viver da arte não deveria significar deixar de ser artista.</strong> Acreditamos que a criatividade merece oportunidades sem complexidades desnecessárias. É por isso que a A11STUDIO existe.",
     },
     mission: {
       title: "Nossa missão",
       statement:
-        "Ajudar artistas a passar menos tempo lidando com tecnologia e mais tempo criando arte com significado.",
-      body: "A tecnologia deveria apoiar a criatividade, não desviar a atenção dela. Tiramos a complexidade desnecessária para que você foque na sua obra e em como ela cresce.",
+        "Fazer com que viver da arte seja uma realidade possível para todo artista.",
+      body: "Acreditamos que artistas deveriam ter a oportunidade de transformar sua paixão numa carreira sustentável. Cada ferramenta que criamos e cada decisão que tomamos é guiada por esse propósito. Você foca em criar, e nós cuidamos do resto.",
     },
     why: {
       title: "Por que artistas escolhem a A11STUDIO",
       items: [
         {
-          title: "Simples",
+          title: "Feita exclusivamente para artistas",
           description:
-            "Você não constrói um site. Envia sua obra, organiza e publica.",
+            "Cada funcionalidade é pensada em torno das suas necessidades criativas e profissionais.",
         },
         {
-          title: "Rápido",
+          title: "Transforme criatividade em oportunidade",
           description:
-            "Uma presença profissional em minutos, não em fins de semana.",
+            "Mostre seu talento, fortaleça sua presença profissional e facilite que possíveis clientes descubram seu trabalho.",
         },
         {
-          title: "Grátis para começar",
-          description: "Crie seu portfólio sem cartão de crédito.",
+          title: "A arte vem primeiro",
+          description:
+            "Apresente seu trabalho num espaço pensado para complementar sua identidade artística, não para competir com ela.",
         },
         {
-          title: "Feito para a obra",
+          title: "Mais tempo para criar",
           description:
-            "Suas imagens ficam em uma moldura calma e editorial, pensada em torno da qualidade visual.",
+            "Cuidamos da complexidade técnica e simplificamos tarefas repetitivas para que você possa se concentrar na sua paixão.",
         },
         {
-          title: "Menos trabalho repetitivo",
+          title: "Acessível para todos",
           description:
-            "A IA ajuda a escrever títulos, descrições e textos alternativos para suas imagens. Você pode editar tudo.",
+            "Seja você iniciante ou um artista consolidado, pode começar gratuitamente.",
         },
         {
-          title: "Nada para manter",
+          title: "Cresça do seu jeito",
           description:
-            "A hospedagem e a parte técnica de publicar ficam por nossa conta.",
+            "Construa sua carreira criativa sem a pressão de produzir conteúdo o tempo todo ou de correr atrás de tendências nas redes sociais.",
         },
       ],
     },
@@ -636,32 +645,34 @@ const messages = {
       title: "Para quem é",
       intro: "A A11STUDIO é para artistas que:",
       items: [
-        "Levam a obra a sério e querem apresentá-la com profissionalismo",
-        "Valorizam autenticidade e independência criativa",
-        "Preferem não correr atrás de atenção nos feeds",
-        "Querem ser encontrados por clientes e colaboradores",
-        "Preferem uma experiência simples a um software complicado",
+        "Sonham em viver da sua arte",
+        "Querem transformar sua criatividade em oportunidades profissionais",
+        "Acreditam que seu trabalho merece ser visto, apreciado e valorizado",
+        "Querem alcançar clientes sem comprometer sua identidade artística",
+        "Preferem dedicar seu tempo a criar, e não a gerenciar tecnologia",
       ],
       closing:
-        "Começamos pelos fotógrafos: de casamento, retrato, marca, viagem ou qualquer outra especialidade. Outros artistas visuais também são bem-vindos.",
+        "Seja qual for sua disciplina ou a fase da sua jornada criativa, a A11STUDIO foi feita para você.",
     },
     vision: {
       title: "Para onde vamos",
       paragraphs: [
-        "Começamos com portfólios, mas a ambição é maior: uma casa criativa de confiança que cresça com os artistas, do primeiro portfólio a uma carreira consolidada.",
-        "Com o tempo, queremos acrescentar:",
+        "Imaginamos um mundo em que mais artistas possam viver da sua paixão. A A11STUDIO está se tornando um ecossistema criativo completo, pensado para apoiar artistas em cada etapa da sua trajetória profissional.",
+        "Nossa ambição é criar novas formas para que artistas ganhem reconhecimento, se conectem com clientes e gerem renda com seu trabalho.",
       ],
       items: [
-        "Blogs pessoais e narrativas criativas",
-        "Descoberta de artistas e comunidade",
-        "Concursos, exposições e reconhecimento",
-        "Um marketplace para vender sua obra",
+        "Conexões significativas entre artistas e clientes",
+        "Narrativa criativa e expressão artística",
+        "Novas oportunidades de descoberta e reconhecimento",
+        "Concursos de arte, exposições e prêmios em dinheiro",
+        "Um marketplace onde artistas podem vender seu trabalho",
+        "Ferramentas para ajudar artistas a construir negócios criativos sustentáveis",
       ],
-      note: "Nada disso está disponível ainda. Cada passo precisa melhorar de verdade a vida dos artistas antes de ser construído.",
+      note: "Esta é a nossa visão de futuro, não uma lista de promessas. Cada nova funcionalidade precisa servir à nossa missão: ajudar artistas a viver da sua arte.",
     },
     philosophy: {
       title: "Como decidimos",
-      question: "Isso ajuda os artistas a mostrar melhor sua obra?",
+      question: "Isso ajuda os artistas a viver da sua arte?",
       answer:
         "Se ajuda, tem lugar aqui. Se não, não tem. A A11STUDIO existe para servir os artistas. Os artistas não existem para servir a A11STUDIO.",
     },
@@ -670,14 +681,14 @@ const messages = {
       paragraphs: [
         "Oi, eu sou o Thiago. Sou engenheiro de software, mas antes de tudo sou fotógrafo e cineasta.",
         "Passei anos fazendo crescer um canal de fotografia no YouTube. Com o tempo senti que trabalhava para os algoritmos e não para mim, e o burnout me afastou da arte por completo, e me aproximou da programação, onde encontrei uma nova forma de construir coisas que ajudam as pessoas.",
-        "A ideia de uma plataforma para fotógrafos e artistas não me deixou. No verão de 2025 comecei a A11STUDIO, juntando fotografia, cinema, design e código em um só produto.",
+        "A ideia de uma plataforma para artistas não me deixou. No verão de 2025 comecei a A11STUDIO, juntando fotografia, cinema, design e código em um só produto.",
         "É a plataforma que eu gostaria que existisse quando tentava compartilhar minha própria obra.",
       ],
     },
     cta: {
-      title: "Sua arte. Seu espaço. Sua história.",
+      title: "Sua paixão. Seu futuro.",
       description:
-        "Crie hoje seu portfólio profissional. Grátis para começar, sem cartão de crédito.",
+        "Dê o primeiro passo para viver da sua arte. Você foca em criar, e nós cuidamos do resto.",
       button: "Comece grátis",
     },
   },
@@ -803,7 +814,7 @@ const messages = {
       "Entre na lista de espera e seja um dos primeiros a entrar na A11STUDIO.",
   },
   footer: {
-    tagline: "A plataforma de portfólios feita para artistas.",
+    tagline: "Onde a arte vem primeiro.",
     cta: {
       getStarted: "Começar",
     },
