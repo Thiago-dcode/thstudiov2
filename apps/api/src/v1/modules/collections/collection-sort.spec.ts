@@ -11,7 +11,7 @@ jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/common-lib/utils/generate-uuid', () => ({
+jest.mock('@repo/common-lib/utils/uuid', () => ({
   generateUUID: jest.fn(async () => 'uuid'),
 }));
 

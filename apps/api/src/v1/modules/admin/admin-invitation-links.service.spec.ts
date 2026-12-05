@@ -1,4 +1,4 @@
-jest.mock('@repo/common-lib/utils/generate-uuid', () => ({ generateUUID: jest.fn(async () => 'uuid') }));
+jest.mock('@repo/common-lib/utils/uuid', () => ({ generateUUID: jest.fn(async () => 'uuid') }));
 
 import { Test } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';

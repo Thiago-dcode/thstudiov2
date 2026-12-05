@@ -93,7 +93,7 @@ export class MediaRepository extends BaseMediaRepository {
     );
     const query = await this.applyFilters(filters, baseQuery, compact);
     // One row per media (the joins are 1:1), so a LIMIT here cannot cut a media in half.
-    if (!filters.paginated && options.maxRows) query.limit(options.maxRows);
+    if (!filters.paginated && options.maxRows) query.orderBy('id', 'DESC').limit(options.maxRows);
 
     if (compact) {
       const results = await query.get<(MediaSchema & MediaUsageCountRow)[]>();
@@ -125,28 +125,32 @@ export class MediaRepository extends BaseMediaRepository {
     query.where('media.requested_to_delete_at', 'IS', null);
     if (filters.search) {
       const term = `%${filters.search}%`;
-      query.join('folder_id','user_folders','id','LEFT');
+      query.join('folder_id', 'user_folders', 'id', 'LEFT');
       query.whereGroup([
         ['title', 'ILIKE', term, 'where'],
         ['seo_alt', 'ILIKE', term, 'orWhere'],
         ['seo_title', 'ILIKE', term, 'orWhere'],
         ['seo_description', 'ILIKE', term, 'orWhere'],
         ['seo_filename', 'ILIKE', term, 'orWhere'],
-        ['user_folders.name','ILIKE',term, 'orWhere']
+        ['user_folders.name', 'ILIKE', term, 'orWhere']
       ]);
     }
     if (filters.user_id) {
       query.where('user_id', filters.user_id);
     }
     if (filters.folder_id) {
+      const filter = filters.folder_id;
+      const isNumber = typeof filter === 'number';
       if (filters.with_unfiled) {
         // The root also shows media that never got a folder (uploads from before folders, races).
+
         query.whereGroup([
-          ['folder_id', '=', filters.folder_id, 'where'],
+          ['folder_id', isNumber ? '=' : 'IN', filter, 'where'],
           ['folder_id', 'IS', null, 'orWhere'],
         ]);
       } else {
-        query.where('folder_id', filters.folder_id);
+        if (isNumber) query.where('folder_id', filter);
+        else query.whereIn('folder_id', filter)
       }
     }
     if (!compact) {
@@ -257,61 +261,58 @@ export class MediaRepository extends BaseMediaRepository {
   }
 
   /**
-   * How many media each of the given folders holds, subfolders included at any depth, under the
-   * same filters as the list (`applyWhereFilters`). The owner, the folder and the paging of
-   * `filters` are not used: the counts are per folder, for `userId`'s media. Folders with no
-   * match are absent from the map.
+   * Matching media in each requested subtree, at any depth. The page doesn't affect these totals;
+   * folders without matches have no entry in the map.
    */
   async countByFolders(
     userId: number,
     folderIds: number[],
     filters: MediaIndexRequest,
   ): Promise<Map<number, number>> {
+    const counts = new Map<number, number>();
     if (folderIds.length === 0) {
-      return new Map();
+      return counts;
     }
 
-    // Every folder under each requested one, itself included, tagged with the one it rolls up to.
-    // `depth < 64` mirrors the folder move guard, so a broken tree can never loop.
+    // One row per folder/root pair: `UNION` deduplicates cycles while keeping overlapping requested
+    // roots independent, and the walk continues through the entire owner-scoped subtree.
     const tree = await Query.raw(
-      `WITH RECURSIVE tree AS (
-         SELECT id, id AS root_id, 0 AS depth
+      `WITH RECURSIVE tree(folder_id, root_id) AS (
+         SELECT id, id
          FROM ${TABLES_ENUM.USER_FOLDERS}
          WHERE user_id = $1 AND id = ANY($2::int[])
          UNION
-         SELECT f.id, t.root_id, t.depth + 1
+         SELECT f.id, t.root_id
          FROM ${TABLES_ENUM.USER_FOLDERS} f
-         JOIN tree t ON f.folder_id = t.id
-         WHERE f.user_id = $1 AND t.depth < 64
+         JOIN tree t ON f.folder_id = t.folder_id
+         WHERE f.user_id = $1
        )
-       SELECT id, root_id FROM tree`,
+       SELECT folder_id, root_id FROM tree`,
       [userId, folderIds],
     );
-    const rootOf = new Map(
-      rawRows<{ id: number | string; root_id: number | string }>(tree).map((row) => [
-        Number(row.id),
-        Number(row.root_id),
-      ]),
-    );
-    if (rootOf.size === 0) {
-      return new Map();
+    const rootsByFolder = new Map<number, number[]>();
+    for (const row of rawRows<{ folder_id: number | string; root_id: number | string }>(tree)) {
+      const id = Number(row.folder_id);
+      const roots = rootsByFolder.get(id) ?? [];
+      roots.push(Number(row.root_id));
+      rootsByFolder.set(id, roots);
     }
+    if (rootsByFolder.size === 0) return counts;
 
     const query = this.query()
       .rawSelect('media.folder_id, COUNT(*) AS media_count')
-      .whereIn('folder_id', [...rootOf.keys()])
+      .whereIn('folder_id', [...rootsByFolder.keys()])
       .groupBy('folder_id');
     this.applyWhereFilters({ ...filters, user_id: userId, folder_id: undefined }, query);
 
     const rows = await query.get<{ folder_id: number | string; media_count: number | string }[]>();
-    const totals = new Map<number, number>();
     for (const row of rows ?? []) {
-      const root = rootOf.get(Number(row.folder_id));
-      if (root !== undefined) {
-        totals.set(root, (totals.get(root) ?? 0) + Number(row.media_count));
+      const mediaCount = Number(row.media_count);
+      for (const rootId of rootsByFolder.get(Number(row.folder_id)) ?? []) {
+        counts.set(rootId, (counts.get(rootId) ?? 0) + mediaCount);
       }
     }
-    return totals;
+    return counts;
   }
 
   /**

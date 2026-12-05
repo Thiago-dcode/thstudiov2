@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from 'async_hooks';
 import { UserAuth } from '@repo/common-lib/types/auth';
 import { Pagination } from '@repo/common-lib/types/response';
 import { RequestLanguage, RequestLogContext, RequestStore } from '@repo/common-lib/types/request';
-import { generateUUID } from '@repo/common-lib/utils/generate-uuid';
+import { generateUUID } from '@repo/common-lib/utils/uuid';
 import { requestLogContextOf, requestStorage } from './request-storage';
 import { logService } from '@repo/backend-lib/config/logging';
 import type { LogConfig } from '@repo/backend-lib/services/log-service';

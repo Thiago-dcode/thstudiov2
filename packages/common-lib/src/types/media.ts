@@ -58,7 +58,7 @@ export type MediaIndexRequest = OffsetPaginationRequest & {
   search?: string;
   user_id?: number;
   /** Internal: set by `GET /users/:id/folders/:public_id/media`, never read from a client query. */
-  folder_id?: number;
+  folder_id?: number | number[];
   /** Internal: with `folder_id`, also lists media filed nowhere (the root shows them). */
   with_unfiled?: boolean;
   shape?: EnumType<'MEDIA_SHAPE'>;

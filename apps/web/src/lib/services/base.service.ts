@@ -17,6 +17,7 @@ export class BaseService {
   constructor(
     protected readonly fetchApi: FetchApi,
     protected readonly module: string,
+    onReadError?: (resource: string, statusCode: number) => void,
   ) {
     this.fetchApi.headers = {};
     this.fetchApi.baseUrl = `${fetchApi.baseUrl}/${this.module}`;
@@ -61,10 +62,15 @@ export class BaseService {
       };
     });
 
-    this.fetchApi.setResponseCallback<ApiResponse<any>>(async (_, response) => {
-      if (response.error) {
-        console.error("FETCH API ERROR", response.error);
-      }
-    });
+    this.fetchApi.setResponseCallback<ApiResponse<any>>(
+      async ({ method, resource }, response) => {
+        if (!response.error) return;
+        if (method === "GET" && onReadError) {
+          onReadError(resource ?? "", response.error.status_code);
+        } else {
+          console.error("FETCH API ERROR", response.error);
+        }
+      },
+    );
   }
 }

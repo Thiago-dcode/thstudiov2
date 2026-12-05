@@ -1,4 +1,4 @@
-import { generateUUID } from '@repo/common-lib/utils/generate-uuid';
+import { generateUUID } from '@repo/common-lib/utils/uuid';
 import { logService } from '../../../config/logging';
 import { FullPaypaAuthResponse, PaypalAuthResponse, PaypalCreateProductInput, PaypalPaymentConfig, PaypalProductResponse, PaypalCreatePlanInput, PaypalPlanResponse, PaypalCreateSubscriptionInput, PaypalSubscriptionResponse } from './types';
 import { config } from '@repo/common-lib/config';

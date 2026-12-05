@@ -1,11 +1,13 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { IsUserAuthPipe } from 'src/pipes/is-user-auth.pipe';
+import { IsUserIdOwnerPipe } from 'src/pipes/is-user-id-owner.pipe';
 import { ModelExistPipe } from 'src/pipes/model-exist.pipe';
 import { IndexMediaRequest } from '../user-media/requests/index-media.request';
 import { CreateUserFolderRequest } from './requests/create-user-folder.request';
 import { DeleteUserFolderRequest } from './requests/delete-user-folder.request';
 import { MoveMediaToFolderRequest } from './requests/move-media-to-folder.request';
 import { RenameUserFolderRequest } from './requests/rename-user-folder.request';
+import { IndexUserFolderMediaRequest } from './requests/index-user-folder-media.request';
 import { UserFoldersService } from './user-folders.service';
 
 /** Owner-only (`IsUserAuthPipe`): a folder tree is never public, and only its owner changes it. */
@@ -36,6 +38,16 @@ export class UserFoldersController {
     @Query() query: IndexMediaRequest,
   ) {
     return this.userFoldersService.getContents(id, { public_id: publicId }, query);
+  }
+
+  /** Media filed in one of the user's folders, optionally including its full descendant subtree. */
+  @Get(':id/folders/:public_id/media')
+  getAllFolderMedia(
+    @Param('id', ParseIntPipe, new ModelExistPipe('users'), IsUserIdOwnerPipe) id: number,
+    @Param('public_id', new ParseUUIDPipe({ version: '4' })) publicId: string,
+    @Query() query: IndexUserFolderMediaRequest,
+  ) {
+    return this.userFoldersService.getAllFolderMedia(id, publicId, query);
   }
 
   /** Creates a folder inside one of the user's folders (`parent_public_id`), or in the root. */

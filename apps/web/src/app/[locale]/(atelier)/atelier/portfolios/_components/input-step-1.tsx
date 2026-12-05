@@ -10,7 +10,6 @@ import { DESCRIPTION_MAX_CHARS } from "@repo/common-lib/constants/validation";
 import { artistPortfolioPath } from "@repo/common-lib/utils/artist-path";
 import { FileInput } from "@repo/ui/components/custom/file-input";
 import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
-import { Checkbox } from "@repo/ui/components/shadcn/checkbox";
 import { Label } from "@repo/ui/components/shadcn/label";
 import {
   FileInputProvider,
@@ -262,26 +261,17 @@ const FirstStepInputs = () => {
         </div>
 
         <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="portfolio-is-active"
-              checked={portfolioInput.is_active ?? true}
-              onCheckedChange={(checked) => {
-                deleteInputErrorProperty("is_active");
-                handleSetFormData("is_active", checked === true);
-              }}
-              disabled={isPending}
-            />
-            <Label
-              htmlFor="portfolio-is-active"
-              className="text-sm font-normal cursor-pointer"
-            >
-              {t("active")}
-            </Label>
-            <InfoTooltip
-              content={<p className="text-sm">{t("activeInfo")}</p>}
-            />
-          </div>
+          <FormComponent.CheckBoxWithLabel
+            id="portfolio-is-active"
+            label={t("active")}
+            checked={portfolioInput.is_active ?? true}
+            onCheckedChange={(checked) => {
+              deleteInputErrorProperty("is_active");
+              handleSetFormData("is_active", checked === true);
+            }}
+            disabled={isPending}
+            extraInfo={<p className="text-sm">{t("activeInfo")}</p>}
+          />
         </div>
       </div>
     </div>

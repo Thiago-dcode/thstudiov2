@@ -20,7 +20,6 @@ import { toast } from "@repo/ui/sonner";
 import { useTranslations } from "next-intl";
 import {
   type FormEvent,
-  type RefObject,
   useEffect,
   useId,
   useRef,
@@ -47,26 +46,23 @@ type DeleteFolderInput = { public_id: string; delete_items: boolean };
 export function DeleteFolderDialog({
   open,
   onOpenChange,
-  target,
-  mediaCount,
-  returnFocusRef,
+  folder,
+  parentTarget,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  target: Pick<UserFolder, "public_id" | "name">;
-  /** Unfiltered media in the folder and its subfolders; `null` when unknown. */
-  mediaCount: number | null;
-  /** The control that opened the dialog, focused again when it closes. */
-  returnFocusRef: RefObject<HTMLButtonElement | null>;
+  folder: UserFolder;
+  parentTarget?: Pick<UserFolder, "public_id" | "is_root">;
 }) {
   const t = useTranslations("atelier.library.deleteFolder");
   const router = useRouter();
-  const { folder, folderHref } = useLibrary();
+  const { folder: currentFolder, folderHref, folderMediaCounts } = useLibrary();
   const [mode, setMode] = useState<DeleteMode>("move");
   const [phrase, setPhrase] = useState("");
   const [isRefreshing, startRefresh] = useTransition();
   const phraseId = useId();
 
+  const mediaCount = folderMediaCounts[folder.public_id] ?? null;
   const hasMedia = mediaCount !== 0;
   const phraseMatches = !hasMedia || phrase === CONFIRM_PHRASE;
 
@@ -76,7 +72,7 @@ export function DeleteFolderDialog({
     useHandleAction<DeleteFolderInput, DeleteUserFolderResult>({
       action: async (formData: FormData) =>
         deleteUserFolderAction({
-          public_id: target.public_id,
+          public_id: folder.public_id,
           delete_items: formData.get("delete_items") === "true",
         }),
       afterAction: async ({ data }) => {
@@ -91,14 +87,15 @@ export function DeleteFolderDialog({
           toast.success(t("moved", { count: data.moved }));
         } else toast.success(t("deleted"));
         close();
-        if (target.public_id !== folder.public_id) {
+        if (folder.public_id !== currentFolder.public_id) {
           refresh();
           return;
         }
         // The open folder is going away: leave without refreshing its URL (it would 404), and
         // replace it so Back doesn't return to it.
-        const parent = folder.breadcrumb.at(-2);
-        router.replace(folderHref(parent ?? { public_id: "", is_root: true }));
+        router.replace(
+          folderHref(parentTarget ?? { public_id: "", is_root: true }),
+        );
       },
     });
 
@@ -134,19 +131,14 @@ export function DeleteFolderDialog({
     !isPending && result?.data?.status === "incomplete" ? result.data : null;
   const messages = [...(errors ?? []), ...Object.values(inputErrors ?? {})];
 
+  if (folder.is_root) return null;
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent
-        className="inset-x-4 grid-cols-[minmax(0,1fr)] sm:max-w-md"
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          returnFocusRef.current?.focus();
-        }}
-      >
+      <DialogContent className="inset-x-4 grid-cols-[minmax(0,1fr)] sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("title")}</DialogTitle>
           <DialogDescription className="[overflow-wrap:anywhere]">
-            {t("description", { name: target.name })}
+            {t("description", { name: folder.name })}
           </DialogDescription>
         </DialogHeader>
 

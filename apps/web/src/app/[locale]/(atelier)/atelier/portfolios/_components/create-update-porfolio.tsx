@@ -38,7 +38,6 @@ export const CreateOrUpdatePortfolio = ({
   } = usePortfolio();
 
   const readOnly = Boolean((currentPortfolio ?? defaultPortfolio)?.blocked_at);
-
   useEffect(() => {
     if (defaultPortfolio && currentPortfolio?.id !== defaultPortfolio.id) {
       setPortfolio(defaultPortfolio);

@@ -1,7 +1,7 @@
 jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
 jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
 // The real helper dynamic-imports `uuid`, which Jest can't run without VM modules.
-jest.mock('@repo/common-lib/utils/generate-uuid', () => ({ generateUUID: jest.fn(async () => 'public-uuid') }));
+jest.mock('@repo/common-lib/utils/uuid', () => ({ generateUUID: jest.fn(async () => 'public-uuid') }));
 
 import { HttpException } from '@nestjs/common';
 import {

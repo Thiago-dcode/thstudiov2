@@ -1,10 +1,7 @@
 "use client";
 
 import { MAX_MEDIA_MOVE_BATCH } from "@repo/common-lib/constants/limits";
-import type {
-  CreateUserFolderBody,
-  UserFolder,
-} from "@repo/common-lib/types/user-folder";
+import type { UserFolder } from "@repo/common-lib/types/user-folder";
 import { Button } from "@repo/ui/components/shadcn/button";
 import {
   Dialog,
@@ -28,11 +25,8 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "@/i18n/navigation";
-import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
 import { useSelectMedia } from "@/modules/media/providers/select-media.provider";
-import { createUserFolderAction } from "@/modules/user-folders/server-actions/create-user-folder.action";
-import { FolderNameDialog } from "./folder-name-dialog";
+import { CreateFolderDialog } from "./create-folder-dialog";
 import { useLibrary } from "./library";
 
 type FolderRow = {
@@ -101,7 +95,7 @@ export function LibraryMoveDialog({
   const { selectedMedia, selectionCount, unSelectAll } = useSelectMedia();
   const { handleSubmit, isPending, errors, reset, success, result } = moveMedia;
   const [search, setSearch] = useState("");
-  const [targetId, setTargetId] = useState<string | null>(null);
+  const [targetId, setTargetId] = useState<string | null>(current.public_id);
 
   const rows = useMemo(
     () => flattenTree(allFolders, tLibrary("backToLibrary")),
@@ -148,34 +142,9 @@ export function LibraryMoveDialog({
   const tooMany = selectionCount > MAX_MEDIA_MOVE_BATCH;
 
   const tCreate = useTranslations("atelier.library.createFolder");
-  const router = useRouter();
   const [creating, setCreating] = useState(false);
   // A new folder goes inside the chosen destination; with none chosen, inside the open folder.
   const parent = target?.folder ?? current;
-  const createFolder = useHandleAction<CreateUserFolderBody, UserFolder>({
-    action: async (formData: FormData) =>
-      createUserFolderAction({
-        name: String(formData.get("name") ?? ""),
-        // The root is never named by id: no parent means "in the root".
-        parent_public_id: parent.is_root ? undefined : parent.public_id,
-      }),
-    afterAction: async (created) => {
-      if (!created.data) return;
-      const parentRow = rows.find(
-        (row) => row.folder.public_id === parent.public_id,
-      );
-      if (parentRow) {
-        setExpanded(
-          (prev) =>
-            new Set([...prev, ...parentRow.ancestors, parentRow.folder.id]),
-        );
-      }
-      setSearch("");
-      // Chosen right away; its row shows once the refreshed tree arrives.
-      setTargetId(created.data.public_id);
-      router.refresh();
-    },
-  });
 
   // Done: say where things went, drop the selection, close. The page refreshes behind it.
   useEffect(() => {
@@ -221,30 +190,42 @@ export function LibraryMoveDialog({
               className="h-10 pl-8 text-sm!"
             />
           </div>
-          <FolderNameDialog
+          <Button
+            onClick={() => {
+              setCreating((prev) => !prev);
+            }}
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={isPending}
+            aria-label={tCreate("open")}
+            title={tCreate("open")}
+            className="size-11 shrink-0 text-text-muted hover:text-text"
+          >
+            <FolderPlus aria-hidden className="size-5" />
+          </Button>
+          <CreateFolderDialog
             open={creating}
             onOpenChange={setCreating}
-            handler={createFolder}
-            title={tCreate("title")}
-            description={
-              parent.is_root
-                ? tCreate("descriptionRoot")
-                : tCreate("description", { name: parent.name })
-            }
-            submitLabel={tCreate("submit")}
-            trigger={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                disabled={isPending}
-                aria-label={tCreate("open")}
-                title={tCreate("open")}
-                className="size-11 shrink-0 text-text-muted hover:text-text"
-              >
-                <FolderPlus aria-hidden className="size-5" />
-              </Button>
-            }
+            folderFrom={target?.folder || current}
+            onCreated={(created) => {
+              const parentRow = rows.find(
+                (row) => row.folder.public_id === parent.public_id,
+              );
+              if (parentRow) {
+                setExpanded(
+                  (prev) =>
+                    new Set([
+                      ...prev,
+                      ...parentRow.ancestors,
+                      parentRow.folder.id,
+                    ]),
+                );
+              }
+              setSearch("");
+              // Chosen right away; its row shows once the refreshed tree arrives.
+              setTargetId(created.public_id);
+            }}
           />
         </div>
 
@@ -271,7 +252,6 @@ export function LibraryMoveDialog({
                   className={cn(
                     "flex items-center transition-colors",
                     isChosen ? "bg-accent/10" : "hover:bg-fg-1",
-                    isCurrent && "hover:bg-transparent",
                   )}
                   style={
                     term ? undefined : { paddingLeft: `${depth * 1.25}rem` }
@@ -303,12 +283,11 @@ export function LibraryMoveDialog({
                     type="button"
                     role="radio"
                     aria-checked={isChosen}
-                    disabled={isCurrent || isPending}
+                    disabled={isPending}
                     onClick={() => setTargetId(folder.public_id)}
                     className={cn(
-                      "flex min-h-11 min-w-0 flex-1 items-center gap-2.5 pr-2 text-left text-sm text-text",
+                      "flex min-h-11 min-w-0 flex-1 items-center gap-2.5 pr-2 text-left text-sm text-text cursor-pointer ",
                       term && "pl-2",
-                      isCurrent && "cursor-not-allowed opacity-50",
                     )}
                   >
                     {folder.is_root ? (

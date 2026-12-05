@@ -1,6 +1,10 @@
 "use client";
 
 import { FOLDER_NAME_MAX_CHARS } from "@repo/common-lib/constants/limits";
+import type {
+  CreateUserFolderBody,
+  UserFolder,
+} from "@repo/common-lib/types/user-folder";
 import { Button } from "@repo/ui/components/shadcn/button";
 import {
   Dialog,
@@ -9,52 +13,49 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@repo/ui/components/shadcn/dialog";
 import { Input } from "@repo/ui/components/shadcn/input";
 import { Label } from "@repo/ui/components/shadcn/label";
 import { Spinner } from "@repo/ui/components/shadcn/spinner";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useId } from "react";
-import type { useLibrary } from "./library";
+import { useEffect, useId } from "react";
+import { useRouter } from "@/i18n/navigation";
+import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
+import { createUserFolderAction } from "@/modules/user-folders/server-actions/create-user-folder.action";
 
-type FolderNameHandler =
-  | ReturnType<typeof useLibrary>["createFolder"]
-  | ReturnType<typeof useLibrary>["renameFolder"];
-
-/**
- * The one-field dialog shared by "new folder" and "rename": a name, validated by `handler`
- * (a `useHandleAction` from the library context). It closes on success; errors stay visible.
- */
-export function FolderNameDialog({
+/** Creates a folder in the open library folder, or in the supplied parent folder. */
+export function CreateFolderDialog({
   open,
   onOpenChange,
-  handler,
-  title,
-  description,
-  submitLabel,
-  defaultName,
-  hidden,
-  trigger,
+  folderFrom,
+  onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  handler: FolderNameHandler;
-  title: string;
-  description: string;
-  submitLabel: string;
-  defaultName?: string;
-  /** Extra fields sent with the name, e.g. the `public_id` of the folder being renamed. */
-  hidden?: Record<string, string>;
-  trigger?: ReactNode;
+  /** Omit to use the open library folder; pass null to create at the root. */
+  folderFrom?: UserFolder;
+  onCreated?: (folder: UserFolder) => void | Promise<void>;
 }) {
+  const router = useRouter();
+  const tFolder = useTranslations("atelier.library.createFolder");
   const tFields = useTranslations("fields");
-  const { handleSubmit, isPending, errors, inputErrors, reset, success } =
-    handler;
   const inputId = useId();
   const errorId = `${inputId}-error`;
 
-  // A saved name closes the dialog (the page refreshes behind it); an error keeps it open.
+  const { handleSubmit, isPending, errors, inputErrors, reset, success } =
+    useHandleAction<CreateUserFolderBody, UserFolder>({
+      action: async (formData: FormData) =>
+        createUserFolderAction({
+          name: String(formData.get("name") ?? ""),
+          parent_public_id: folderFrom?.public_id,
+        }),
+      afterAction: async (result) => {
+        if (!result.data) return;
+        router.refresh();
+        await onCreated?.(result.data);
+      },
+    });
+
   useEffect(() => {
     if (!success) return;
     onOpenChange(false);
@@ -69,12 +70,13 @@ export function FolderNameDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>{tFolder("title")}</DialogTitle>
           <DialogDescription className="break-words">
-            {description}
+            {folderFrom && !folderFrom.is_root
+              ? tFolder("description", { name: folderFrom.name })
+              : tFolder("descriptionRoot")}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -82,15 +84,11 @@ export function FolderNameDialog({
           className="flex flex-col gap-4"
           noValidate
         >
-          {Object.entries(hidden ?? {}).map(([name, value]) => (
-            <input key={name} type="hidden" name={name} value={value} />
-          ))}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={inputId}>{tFields("name")}</Label>
             <Input
               id={inputId}
               name="name"
-              defaultValue={defaultName}
               required
               maxLength={FOLDER_NAME_MAX_CHARS}
               autoComplete="off"
@@ -113,7 +111,7 @@ export function FolderNameDialog({
           <DialogFooter>
             <Button type="submit" disabled={isPending}>
               {isPending && <Spinner className="size-4" />}
-              {submitLabel}
+              {tFolder("submit")}
             </Button>
           </DialogFooter>
         </form>

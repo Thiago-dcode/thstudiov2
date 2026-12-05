@@ -2,7 +2,7 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { MailService } from '@repo/backend-lib/services/mail-service';
 import { getConfigValue } from '@repo/common-lib/config/utils';
 import { InvitationLink, PublicCreateInvitationLinkInput, UpdateInvitationLinkInput } from '@repo/common-lib/types/invitation-link';
-import { generateUUID } from '@repo/common-lib/utils/generate-uuid';
+import { generateUUID } from '@repo/common-lib/utils/uuid';
 import { addDays } from 'date-fns';
 import { BenefitRepository } from '../benefits/benefit.repository';
 import { InvitationLinkMail } from './mails/invitation-link.mail';

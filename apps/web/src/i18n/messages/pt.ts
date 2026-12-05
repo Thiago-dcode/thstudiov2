@@ -2535,6 +2535,29 @@ const messages = {
         description: "Ela será criada dentro de “{name}”.",
         submit: "Criar pasta",
       },
+      folderResource: {
+        portfolio: {
+          action: "Criar portfólio a partir da pasta",
+          title: "Criar portfólio a partir da pasta",
+          description: "Comece um portfólio com a mídia de “{name}”.",
+          replaceEdit:
+            "Iniciar um novo portfólio descarta as alterações não salvas do portfólio em edição. O portfólio salvo não será alterado.",
+        },
+        collection: {
+          action: "Criar coleção a partir da pasta",
+          title: "Criar coleção a partir da pasta",
+          description: "Comece uma coleção com a mídia de “{name}”.",
+          replaceEdit:
+            "Iniciar uma nova coleção descarta as alterações não salvas da coleção em edição. A coleção salva não será alterada.",
+        },
+        includeChildren: "Incluir subpastas",
+        publicMediaOnly: "Somente mídias públicas serão incluídas.",
+        continue: "Continuar",
+        preparing: "Preparando a mídia da pasta…",
+        unavailable:
+          "Não foi possível carregar a mídia desta pasta. Volte à biblioteca e tente novamente.",
+        cancel: "Cancelar",
+      },
       deleteFolder: {
         open: "Excluir…",
         openCurrent: "Excluir pasta",

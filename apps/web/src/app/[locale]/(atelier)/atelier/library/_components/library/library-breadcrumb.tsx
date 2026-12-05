@@ -1,15 +1,25 @@
 "use client";
 
-import type { UserFolderCrumb } from "@repo/common-lib/types/user-folder";
+import type {
+  UserFolder,
+  UserFolderWithMediaCount,
+} from "@repo/common-lib/types/user-folder";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@repo/ui/components/shadcn/dropdown-menu";
-import { ChevronRight, MoreHorizontal } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  MoreHorizontal,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { Link } from "@/i18n/navigation";
+import { FolderActions } from "./folder-actions";
 import { useLibrary } from "./library";
 
 /** How many steps of the path stay visible; the ones above them collapse into a menu. */
@@ -25,13 +35,11 @@ const crumbClass =
 export function LibraryBreadCrumb() {
   const t = useTranslations("atelier.library");
   const { folder, folderHref } = useLibrary();
-  const crumbs = folder.breadcrumb;
-
-  if (crumbs.length <= 1) return null;
+  const crumbs = folder.parents;
 
   const hidden = crumbs.slice(0, -MAX_VISIBLE_CRUMBS);
   const visible = crumbs.slice(-MAX_VISIBLE_CRUMBS);
-  const label = (crumb: UserFolderCrumb) =>
+  const label = (crumb: UserFolder) =>
     crumb.is_root ? t("backToLibrary") : crumb.name;
 
   return (
@@ -42,14 +50,16 @@ export function LibraryBreadCrumb() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={t("moreFolders")}
-                className="inline-flex size-11 items-center justify-center text-text-muted transition-colors hover:text-text"
+                className="inline-flex size-11 items-center justify-center text-text-muted transition-colors hover:text-text cursor-pointer"
               >
                 <MoreHorizontal aria-hidden className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 {hidden.map((crumb) => (
                   <DropdownMenuItem key={crumb.public_id} asChild>
-                    <Link href={folderHref(crumb)}>{label(crumb)}</Link>
+                    <Link className="cursor-pointer" href={folderHref(crumb)}>
+                      {label(crumb)}
+                    </Link>
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
@@ -58,19 +68,19 @@ export function LibraryBreadCrumb() {
           </li>
         )}
         {visible.map((crumb, index) => {
-          const isCurrent = index === visible.length - 1;
+          const isCurrent =
+            index === visible.length - 1 &&
+            crumb.public_id === folder.public_id;
           return (
             <li
               key={crumb.public_id}
               className="flex min-w-0 items-center gap-1.5"
             >
               {isCurrent ? (
-                <span
-                  aria-current="page"
-                  className={`${crumbClass} font-medium text-text`}
-                >
-                  {label(crumb)}
-                </span>
+                <CrumbCard
+                  folder={folder}
+                  parentTarget={folder.parents.at(-2)}
+                />
               ) : (
                 <>
                   <Link href={folderHref(crumb)} className={crumbClass}>
@@ -89,3 +99,32 @@ export function LibraryBreadCrumb() {
     </nav>
   );
 }
+
+const CrumbCard = ({
+  folder,
+  parentTarget,
+}: {
+  folder: UserFolderWithMediaCount;
+  parentTarget?: Pick<UserFolder, "public_id" | "is_root">;
+}) => {
+  const t = useTranslations("atelier.nav");
+  const [open, setOpen] = useState(false);
+  return (
+    <FolderActions
+      trigger={
+        <button
+          type="button"
+          aria-current="page"
+          className={`${crumbClass} flex cursor-pointer items-center gap-1 font-semibold text-xl! text-text`}
+        >
+          {!folder.is_root ? folder.name : t("library")}
+          {!open ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden />}
+        </button>
+      }
+      open={open}
+      onOpenChange={setOpen}
+      folder={folder}
+      parentTarget={parentTarget}
+    />
+  );
+};

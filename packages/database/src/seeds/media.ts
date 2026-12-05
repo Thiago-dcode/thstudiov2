@@ -30,7 +30,7 @@ import {
   TABLES_ENUM,
 } from '@repo/common-lib/constants/enums';
 import { getConfigValue } from '@repo/common-lib/config/utils';
-import { generateUUID } from '@repo/common-lib/utils/generate-uuid';
+import { generateUUID } from '@repo/common-lib/utils/uuid';
 import { MAX_COMPRESSED_IMAGE_BYTES } from '@repo/common-lib/constants/limits';
 import { cleanObj } from '@repo/common-lib/utils/cleanObj';
 import type { CreateMediaInput } from '@repo/common-lib/types/media';

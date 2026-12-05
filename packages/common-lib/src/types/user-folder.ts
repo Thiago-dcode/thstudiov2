@@ -1,5 +1,7 @@
 import { UserFolderSchema } from '../schemas/user-folder';
+import type { EnumType } from '../constants/enums';
 import type { DeleteManyMediaError, Media } from './media';
+import type { OffsetPaginationRequest } from './request';
 
 export type UserFolder = Omit<UserFolderSchema, 'created_at' | 'updated_at'>;
 
@@ -15,22 +17,19 @@ export type UpdateUserFolderInput = Partial<Pick<UserFolderSchema, 'name' | 'des
   folder_id?: number;
 };
 
-/** One step of a folder's path, for a breadcrumb. */
-export type UserFolderCrumb = Pick<UserFolder, 'public_id' | 'name' | 'is_root'>;
+/** Matching media in this folder and all its subfolders, independent of the current page. */
+export type UserFolderWithMediaCount = UserFolder & {
+  totalMediaCount: number;
+};
 
-/** A subfolder with how many media it holds, its own subfolders' included, under the read's filters. */
-export type UserFolderWithMediaCount = UserFolder & { media_count: number };
+export type UserFolderParent = UserFolder & { depth: number };
 
-/**
- * A folder with its direct subfolders (each with its `media_count`) and its own media. `media` is
- * one page when the read was paginated (the page meta comes with the response), and both it and
- * the counts follow the same media filters.
- */
-export type UserFolderContents = UserFolder & {
+/** The direct media (one page when paginated) and direct subfolders of the counted folder. */
+export type UserFolderContents = UserFolderWithMediaCount & {
   children: UserFolderWithMediaCount[];
   media: Media[];
   /** The path to this folder: the root first, this folder last. */
-  breadcrumb: UserFolderCrumb[];
+  parents: UserFolderParent[];
 };
 
 /** A folder with its direct subfolders only, as the repository reads it (no media, no counts). */
@@ -52,6 +51,16 @@ export type MoveMediaToFolderResult = { moved: number; folder_public_id: string 
 
 /** How to pick one of the user's folders: by its numeric id, or by the public UUID. */
 export type UserFolderLookup = { id: number } | { public_id: string };
+
+/** Query options for listing media in one folder with only the filters supported by prefill. */
+export type UserFolderMediaQueryParams = OffsetPaginationRequest & {
+  includeChildren?: boolean;
+  /** Maximum rows for an unpaginated prefill; ignored when paginated. */
+  limit?: number;
+  search?: string;
+  shape?: EnumType<'MEDIA_SHAPE'>;
+  media_type?: EnumType<'MEDIA_TYPE'>;
+};
 
 /** Query of `DELETE users/:id/folders/:public_id`: delete the media in the folder tree, or move it to the root. */
 export type DeleteUserFolderQuery = { delete_items: boolean };
