@@ -1,10 +1,14 @@
 "use server";
 
-import { API_ERRORS } from "@repo/common-lib/constants/api-errors";
+import {
+  API_ERRORS,
+  type ApiErrorKey,
+} from "@repo/common-lib/constants/api-errors";
 import { TURNSTILE_TOKEN_FIELD } from "@repo/common-lib/constants/turnstile";
 import type { ActionReturn } from "@repo/common-lib/types/response";
 import { getTranslations } from "next-intl/server";
 import authService from "../auth.service";
+import { authUrlErrorFromApi } from "../auth-url-errors";
 import type { LoginReturn } from "../auth.types";
 import { getObjErrorFromZod } from "../helpers";
 import { registerRequestSchema } from "../schemas/auth.shema";
@@ -71,12 +75,16 @@ export const registerServerAction = async (
   });
   if (result.error || result.data === null) {
     const apiErrorCode = result.error?.api_error_code;
+    // Invitation problems the user can act on get the same localized copy as the URL toasts.
+    const invitationError = authUrlErrorFromApi(apiErrorCode as ApiErrorKey);
     const errors =
       apiErrorCode === API_ERRORS.TURNSTILE_FAILED
         ? [t("turnstile.failed")]
         : apiErrorCode === API_ERRORS.TURNSTILE_UNAVAILABLE
           ? [t("turnstile.unavailable")]
-          : result.error &&
+          : invitationError
+            ? [t(`authUrlErrors.${invitationError}`)]
+            : result.error &&
               (result.error.status_code === 400 ||
                 result.error.status_code === 401)
             ? result.error.errors

@@ -16,7 +16,13 @@ export class AdminInvitationLinksService {
 
   async create(input: PublicCreateInvitationLinkInput) {
     // "Already a registered user" is enforced by the request DTO (ModelNotExist on users.email).
-    if (input.email) await this.assertNotOnWaitList(input.email);
+    if (input.email) {
+      // An email-bound link is for that one address and is consumed by its single registration.
+      if (input.max_uses != null && input.max_uses !== 1) {
+        throw new BadRequestException('An invitation sent to an email can only be used once');
+      }
+      await this.assertNotOnWaitList(input.email);
+    }
     return this.invitationLinkService.create(input);
   }
 

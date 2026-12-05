@@ -1417,6 +1417,8 @@ const messages = {
       "This invitation was sent to another email. Sign in with the email that received it.",
     invitation_expired: "This invitation has expired.",
     invitation_used: "This invitation has already been used.",
+    invitation_invalid:
+      "This invitation is no longer valid. You can still create an account without it.",
     email_reserved: "This email is already in use.",
   },
   auth: {
@@ -1454,6 +1456,12 @@ const messages = {
       },
       title: "Create your account",
       alreadyHaveAccount: "Already have an account?",
+      invitationDialog: {
+        eyebrow: "Invitation",
+        title: "Congratulations, you have an invitation!",
+        description: "Create your account to get the benefits.",
+        cta: "Create my account",
+      },
       logIn: "Log in",
       emailLabel: "Email Address",
       emailPlaceholder: "you@example.com",
@@ -3133,6 +3141,7 @@ const messages = {
       closeMenuAria: "Close menu",
     },
     topNav: {
+      claimTrial: "Claim {months, plural, one {# month} other {# months}} free",
       accountDeactivated: "Account deactivated",
       accountDeactivatedHint:
         "Your profile is hidden from everyone. Reactivate it from Settings.",

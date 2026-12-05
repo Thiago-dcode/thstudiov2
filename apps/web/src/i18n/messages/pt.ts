@@ -1424,6 +1424,8 @@ const messages = {
       "Este convite foi enviado para outro e-mail. Entre com o e-mail que o recebeu.",
     invitation_expired: "Este convite expirou.",
     invitation_used: "Este convite já foi utilizado.",
+    invitation_invalid:
+      "Este convite não é mais válido. Você ainda pode criar uma conta sem ele.",
     email_reserved: "Este e-mail já está em uso.",
   },
   auth: {
@@ -1461,6 +1463,12 @@ const messages = {
       },
       title: "Crie sua conta",
       alreadyHaveAccount: "Já tem uma conta?",
+      invitationDialog: {
+        eyebrow: "Convite",
+        title: "Parabéns, você recebeu um convite!",
+        description: "Crie sua conta para aproveitar os benefícios.",
+        cta: "Criar minha conta",
+      },
       logIn: "Entrar",
       emailLabel: "Endereço de e-mail",
       emailPlaceholder: "voce@exemplo.com",
@@ -3152,6 +3160,7 @@ const messages = {
       closeMenuAria: "Fechar menu",
     },
     topNav: {
+      claimTrial: "Resgate {months, plural, one {# mês} other {# meses}} grátis",
       accountDeactivated: "Conta desativada",
       accountDeactivatedHint:
         "Seu perfil está oculto para todos. Reative-o em Configurações.",

@@ -19,6 +19,7 @@ import { PendingDeletionModal } from "@/modules/users/components/pending-deletio
 import { ProfileSetupGuide } from "@/modules/users/components/profile-setup-guide";
 import { UserAccountBannedModal } from "@/modules/users/components/user-account-banned-modal";
 import { OnboardingOverlaysProvider } from "@/modules/users/providers/onboarding-overlays.provider";
+import { UserBenefitProvider } from "@/modules/user-benefit/providers/user-benefit.provider";
 import { UserMetricsProvider } from "@/modules/users/providers/user-metrics.provider";
 import usersService from "@/modules/users/users.service";
 import { AtelierOnboardingDialogs } from "../__components/atelier-onboarding-dialogs";
@@ -55,6 +56,7 @@ const AdminLayout = async ({ children }: { children: ReactNode }) => {
       />
       <MainNavProvider>
         <UserMetricsProvider userId={userAuth.id}>
+          <UserBenefitProvider user={userAuth}>
           <UserNotificationsProvider>
             <MediaProvider>
               <PortfolioProvider user={userAuth}>
@@ -86,6 +88,7 @@ const AdminLayout = async ({ children }: { children: ReactNode }) => {
               </PortfolioProvider>
             </MediaProvider>
           </UserNotificationsProvider>
+          </UserBenefitProvider>
         </UserMetricsProvider>
       </MainNavProvider>
     </OnboardingOverlaysProvider>

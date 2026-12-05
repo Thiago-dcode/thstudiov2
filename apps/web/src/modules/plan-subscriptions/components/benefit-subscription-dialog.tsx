@@ -15,6 +15,7 @@ import { ArrowRight, Gift } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { CustomIconClient } from "@/lib/components/custom-icon-client";
+import { useUserBenefit } from "@/modules/user-benefit/providers/user-benefit.provider";
 import { UsePlanSubscription } from "../providers/plan-subscription.provider";
 
 type BenefitSubscriptionDialogProps = {
@@ -28,8 +29,8 @@ export const BenefitSubscriptionDialog = ({
 }: BenefitSubscriptionDialogProps) => {
   const t = useTranslations("benefitSubscriptionDialog");
   const [open, setOpen] = useState(true);
+  const { loading, benefit } = useUserBenefit();
   const {
-    benefit,
     successUrl,
     cancelUrl,
     handleSubmit,
@@ -38,7 +39,8 @@ export const BenefitSubscriptionDialog = ({
     onErrorComponent,
   } = UsePlanSubscription();
 
-  if (!benefit || benefit.redeemed) return null;
+  // Nothing to show while loading or when the user has no benefit.
+  if (loading || !benefit) return null;
 
   const benefitTypeKey =
     `benefitTypes.${benefit.type}` as `benefitTypes.${typeof benefit.type}`;

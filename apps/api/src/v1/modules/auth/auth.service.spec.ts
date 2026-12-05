@@ -214,6 +214,18 @@ describe('AuthService', () => {
         });
         expect(invitationLinkService.claimUse).toHaveBeenCalledWith(invitationLink.id);
       });
+
+      it('refuses a code that no longer resolves instead of registering without its benefit', async () => {
+        invitationLinkService.validateCode.mockResolvedValue(null);
+
+        await withRegistrationClosed(false, async () => {
+          await expect(service.register(registerRequest as never)).rejects.toMatchObject({
+            response: { errorCode: 'REGISTRATION_INVITATION_INVALID' },
+          });
+        });
+        expect(invitationLinkService.claimUse).not.toHaveBeenCalled();
+        expect(userRepository.create).not.toHaveBeenCalled();
+      });
     });
 
     it('gives the use back and alerts when the account cannot be created for an unknown reason', async () => {
