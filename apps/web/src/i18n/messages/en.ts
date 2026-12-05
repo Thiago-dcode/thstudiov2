@@ -28,7 +28,7 @@ const messages = {
         "discovered",
       ],
       subtitle:
-        "For photographers who don't want to be influencers. Just bring your art, we'll take care of the rest.",
+        "A11STUDIO exists to help you make a living from your art. You focus on creating, and we'll take care of the rest.",
       waitList: {
         hook: "Join the waitlist to get early access to the app.",
         label: "Join the artist waitlist",

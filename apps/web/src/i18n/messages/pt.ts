@@ -30,7 +30,7 @@ const messages = {
         "descubra",
       ],
       subtitle:
-        "Para fotógrafos que não querem ser influencers. É só trazer sua arte, nós cuidamos do resto.",
+        "A11STUDIO existe para ajudar você a viver da sua arte. Foque em criar, e nós cuidamos do resto.",
       waitList: {
         hook: "Entre na lista de espera para ter acesso antecipado ao app.",
         label: "Entre na lista de espera para artistas",
