@@ -22,6 +22,7 @@ import { MediaCategoriesPicker } from "@/modules/media/components/media-categori
 import { useMedia } from "@/modules/media/providers/media.provider";
 import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
 import { CompressionSliderWithUpgradeHint } from "./compression-slider";
+import { CreateFolderInline } from "./create-folder-inline";
 import {
   creditCostOf,
   creditsSpentBy,
@@ -275,6 +276,13 @@ export function UploadSettingsPanel() {
                     updateStagedCreateInputs(() => ({ folder_public_id }))
                   }
                 />
+                {/* Nested under the folder picked for the files (or the open folder when they
+                    disagree), so the new folder lands where the user is already looking. */}
+                <CreateFolderInline
+                  parentPublicId={
+                    sharedFolderId ?? uploadFolder.defaultFolderPublicId
+                  }
+                />
               </section>
             )}
 
@@ -412,9 +420,6 @@ export function UploadSettingsPanel() {
                   <Sparkles className="size-4 shrink-0" aria-hidden />
                   {t("aiSeoGeneration")}
                 </span>
-                <span className="text-xs leading-relaxed text-text-muted">
-                  {t("aiSeoHint")}
-                </span>
                 {/* Its own line: sharing a row with the title is what squeezed the label down
                     to one word per line at rail width. */}
                 <span
@@ -445,6 +450,7 @@ export function UploadSettingsPanel() {
                         </p>
                       )}
                       <p className="font-medium">{t("aiSeoGeneration")}</p>
+                      <p className="text-sm!">{t("aiSeoHint")}</p>
                       <p className="text-sm!">{t("aiSeoTooltipBody")}</p>
                       {/* True since the metadata job reads each file's title and description as
                           context — see `mediaArtistNotesBlock` in the backend AI service. */}

@@ -271,7 +271,9 @@ export function StagedMediaGrid() {
           {t("duplicateSummary", { count: stagedDuplicateCount })}
         </span>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {/* Phones: natural height, the dialog body scrolls. A scroll box here has a content minimum
+          of 0 and was squeezed to a sliver by the settings panel above it. */}
+      <div className="flex-1 tablet-lg:min-h-0 tablet-lg:overflow-y-auto">
         <div className="grid grid-cols-2 gap-4 tablet-lg:grid-cols-3 laptop:grid-cols-4 desktop:grid-cols-5 desktop-lg:grid-cols-6">
           {mediaStagedToCreate.map((media, index) => (
             <StagedMediaCard
@@ -296,13 +298,13 @@ export function StagedMediaGrid() {
         disabled={isMaxReached}
         currentFiles={currentCount}
         maxFiles={MAX_FILES}
-        className="min-h-0 gap-1 py-3 [&_svg]:h-5 [&_svg]:w-5"
+        className="min-h-0 gap-0.5 py-2 [&_svg]:h-4 [&_svg]:w-4"
         labelContent={
           <>
             <p className="text-sm! font-medium text-text">
               {t("dropzoneAddMore")}
             </p>
-            <p className="mt-1 text-xs! text-text-muted">
+            <p className="text-xs! text-text-muted">
               {t("dropzoneRemaining", { remaining: MAX_FILES - currentCount })}
             </p>
           </>

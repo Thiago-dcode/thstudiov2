@@ -178,7 +178,7 @@ export function CreateMediaDialog({
         </Button>
       </DialogTrigger>
       <DialogContent className="z-100 flex h-full max-h-[98vh] w-full max-w-[100vw] flex-col justify-between p-0 phone-lg:max-w-2xl tablet:max-w-3xl tablet-lg:max-w-[calc(100vw-4rem)] desktop-lg:max-w-[112rem] [&>button]:hidden">
-        <DialogHeader className="border-b px-6 pb-4 pt-6">
+        <DialogHeader className="shrink-0 border-b px-4 pb-3 pt-4 tablet:px-6 tablet:pb-4 tablet:pt-6">
           <DialogTitle className="text-sm!">{t("createNewMedia")}</DialogTitle>
           <DialogDescription className="text-xs!">
             {t("uploadUpToImages", { max: MAX_MEDIA_UPLOAD_FILES })}
@@ -195,9 +195,13 @@ export function CreateMediaDialog({
 
         {/* Media left, settings right, from `tablet-lg` up. The grid comes first in the DOM so
             desktop tab order follows the columns left to right; `order-first` is what keeps the
-            settings above the files on phones, where the stacked layout is unchanged. */}
-        <div className="flex min-h-0 flex-1 flex-col tablet-lg:flex-row">
-          <section className="flex min-h-0 flex-1 flex-col p-4 tablet-lg:p-6">
+            settings above the files on phones. On phones this stacked body is the scroll area:
+            the footer below stays pinned and never sits on top of the settings. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain tablet-lg:flex-row tablet-lg:overflow-hidden">
+          {/* Phones: never shorter than its content (default min-height), so every card is shown
+              and the body scrolls; it grows to fill any spare height so no blank band is left above
+              the footer. From `tablet-lg` it fills the left column and the list scrolls inside. */}
+          <section className="flex shrink-0 flex-1 flex-col p-4 tablet-lg:min-h-0 tablet-lg:p-6">
             <StagedMediaGrid />
           </section>
 
@@ -208,7 +212,9 @@ export function CreateMediaDialog({
           )}
         </div>
 
-        <DialogFooter className="full flex flex-row gap-2 border-t p-2">
+        {/* Pinned under the body. Two equal-height touch targets on phones (44px); the primary
+            fills the row and close keeps its natural width so neither can push the other out. */}
+        <DialogFooter className="shrink-0 flex-row gap-2 border-t p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           {/* Driven by what is actually stageable, not by `files` — that only tracks the last
               selection, so the button lingered after every card had been removed or sent and did
               nothing when clicked. */}
@@ -219,7 +225,7 @@ export function CreateMediaDialog({
                 await handleUploadInserts();
               }}
               variant={"primary"}
-              className="w-full"
+              className="min-h-11 w-full min-w-0 truncate tablet:min-h-9"
             >
               {t("uploadButton", { count: mediaStagedToCreate.length })}
             </Button>
@@ -232,7 +238,7 @@ export function CreateMediaDialog({
               }}
               variant="destructive"
               size={"sm"}
-              className="w-full max-w-32"
+              className="min-h-11 w-full max-w-32 tablet:min-h-9"
             >
               {t("close")}
             </Button>

@@ -2684,6 +2684,8 @@ const messages = {
         uploadingTo: "Enviando para {folder}",
         folderLabel: "Pasta",
         folderMixed: "Pastas diferentes",
+        folderCreateIn: "Dentro de “{folder}”",
+        folderCreateCancel: "Cancelar",
         globalFolderLabel: "Pasta para todos os arquivos",
         globalLocationHint: "Define o mesmo lugar em todos os arquivos.",
         globalLocationPerFileHint:

@@ -2689,6 +2689,8 @@ const messages = {
         uploadingTo: "Subiendo a {folder}",
         folderLabel: "Carpeta",
         folderMixed: "Carpetas distintas",
+        folderCreateIn: "Dentro de “{folder}”",
+        folderCreateCancel: "Cancelar",
         globalFolderLabel: "Carpeta para todos los archivos",
         globalLocationHint: "Pone el mismo lugar en todos los archivos.",
         globalLocationPerFileHint:
