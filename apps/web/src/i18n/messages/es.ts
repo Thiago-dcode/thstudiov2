@@ -3168,7 +3168,8 @@ const messages = {
       closeMenuAria: "Cerrar menú",
     },
     topNav: {
-      claimTrial: "Reclama {months, plural, one {# mes} other {# meses}} gratis",
+      claimTrial:
+        "Reclama {months, plural, one {# mes} other {# meses}} gratis",
       accountDeactivated: "Cuenta desactivada",
       accountDeactivatedHint:
         "Tu perfil está oculto para todo el mundo. Reactívalo desde Ajustes.",

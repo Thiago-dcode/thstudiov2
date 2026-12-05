@@ -65,7 +65,10 @@ export default async function RegisterPage({
   // The code was read fine but is used up, expired or deactivated: say so instead of sign-up
   // looking like a plain registration. An API failure (`invitation.error`) is not a bad code.
   const invitationInvalid =
-    Boolean(ref) && invitation !== undefined && !invitation.error && !validInvitation;
+    Boolean(ref) &&
+    invitation !== undefined &&
+    !invitation.error &&
+    !validInvitation;
   const tErrors = await getTranslations("authUrlErrors");
 
   const invitationEmail = validInvitation?.email || undefined;

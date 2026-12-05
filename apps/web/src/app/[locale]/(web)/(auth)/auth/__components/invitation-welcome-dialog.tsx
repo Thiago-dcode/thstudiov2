@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  EDITORIAL_LABEL_CLASS,
+  EDITORIAL_STANDFIRST_CLASS,
+  EditorialRule,
+  editorialHeadlineClass,
+} from "@repo/ui/components/custom/editorial";
 import { Button } from "@repo/ui/components/shadcn/button";
 import {
   Dialog,
@@ -8,12 +14,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@repo/ui/components/shadcn/dialog";
-import {
-  EDITORIAL_LABEL_CLASS,
-  EDITORIAL_STANDFIRST_CLASS,
-  EditorialRule,
-  editorialHeadlineClass,
-} from "@repo/ui/components/custom/editorial";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 

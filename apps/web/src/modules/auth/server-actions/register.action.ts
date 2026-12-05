@@ -8,8 +8,8 @@ import { TURNSTILE_TOKEN_FIELD } from "@repo/common-lib/constants/turnstile";
 import type { ActionReturn } from "@repo/common-lib/types/response";
 import { getTranslations } from "next-intl/server";
 import authService from "../auth.service";
-import { authUrlErrorFromApi } from "../auth-url-errors";
 import type { LoginReturn } from "../auth.types";
+import { authUrlErrorFromApi } from "../auth-url-errors";
 import { getObjErrorFromZod } from "../helpers";
 import { registerRequestSchema } from "../schemas/auth.shema";
 import { delete2faCookie, set2faCookie } from "./twofa.action";
@@ -85,10 +85,10 @@ export const registerServerAction = async (
           : invitationError
             ? [t(`authUrlErrors.${invitationError}`)]
             : result.error &&
-              (result.error.status_code === 400 ||
-                result.error.status_code === 401)
-            ? result.error.errors
-            : [t("actions.genericError")];
+                (result.error.status_code === 400 ||
+                  result.error.status_code === 401)
+              ? result.error.errors
+              : [t("actions.genericError")];
     return {
       data: null,
       errors,
