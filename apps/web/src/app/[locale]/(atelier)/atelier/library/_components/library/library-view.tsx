@@ -5,10 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import userFoldersService from "@/modules/user-folders/user-folders.service";
 import usersService from "@/modules/users/users.service";
-import {
-  AdminPageContainer,
-  AdminPageTitle,
-} from "../../../../__components/admin-page.component";
+import { AdminPageContainer } from "../../../../__components/admin-page.component";
 import { Library } from ".";
 import { folderMediaCounts } from "./folder-media-counts";
 import { libraryApiParams, parseMediaListQuery } from "./media.params";
@@ -80,7 +77,7 @@ export const LibraryView = async ({
   }
 
   const folder = response.data;
-  const t = await getTranslations("atelier.nav");
+  const _t = await getTranslations("atelier.nav");
 
   return (
     <Library.Provider
@@ -94,7 +91,7 @@ export const LibraryView = async ({
       processingMedia={processingResponse?.data ?? []}
     >
       <AdminPageContainer>
-        <AdminPageTitle title={folder.is_root ? t("library") : folder.name} />
+        {/* <AdminPageTitle title={folder.is_root ? t("library") : folder.name} /> */}
         <div className="flex justify-between items-center w-full">
           <div className="flex items-center justify-between gap-2 w-full">
             <div className="flex items-center justify-start gap-2">
