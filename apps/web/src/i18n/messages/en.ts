@@ -1,22 +1,28 @@
 const messages = {
   seo: {
-    founderRole: "Founder — photographer, filmmaker and software engineer",
-    homePageName: "A11STUDIO — Portfolios for photographers",
+    founderRole:
+      "Founder — artist, photographer, filmmaker and software engineer",
+
+    homePageName: "A11STUDIO — Showcase Your Art & Grow Your Creative Career",
+
     organizationDescription:
-      "A11STUDIO is the portfolio platform for photographers — show your work in a professional portfolio and get found and hired by clients.",
-    defaultTitle: "A11STUDIO — Where Photographers Get Discovered",
+      "A11STUDIO is a platform built exclusively for artists to showcase their work, attract clients and build sustainable creative careers. Our mission is to make a living from art more accessible.",
+
+    defaultTitle: "A11STUDIO — Where Art Comes First",
+
     defaultDescription:
-      "Show your photography in a professional portfolio, get found on Google and let clients contact you directly. The portfolio platform built for photographers.",
+      "Showcase your artwork, create professional portfolios and grow your creative career with A11STUDIO. You focus on creating, and we take care of the rest.",
   },
   landing: {
     scrollToNextSection: "Scroll to next section",
     metadata: {
-      title: "A11STUDIO — Portfolio Platform for Photographers",
+      title: "A11STUDIO — Showcase Your Art & Grow Your Creative Career",
       description:
-        "A professional photography portfolio in minutes. Upload your photos; AI writes the SEO, we host it, clients find you. Free to start, no card required.",
+        "A platform built exclusively for artists to showcase their work, attract clients and make a living from their art. Free to start, no card required.",
     },
     hero: {
-      srTitle: "A11STUDIO — the portfolio platform for photographers.",
+      srTitle:
+        "A11STUDIO — A platform for artists to showcase their work and grow their creative careers.",
       titlePrefix: "Let your",
       titleAccentWords: ["art", "vision", "craft", "work", "story"],
       titleConnector: "be",
@@ -111,7 +117,7 @@ const messages = {
           description:
             "Your work gets its own address, like <link>this one</link>: fast, search-friendly, and one link to share anywhere: your bio, your email signature, your next pitch.",
           image: "5.webp",
-          imageAlt: "A published photography collection on A11STUDIO",
+          imageAlt: "A published artistic collection on A11STUDIO",
         },
       ],
     },
@@ -219,7 +225,7 @@ const messages = {
       description:
         "No feed to feed. No algorithm to please. Just your best work, in a place that does it justice.",
       earlyAccessNote:
-        "A11STUDIO is in early access. Photographers who join from the waitlist get 3 months free on our top plan.",
+        "A11STUDIO is in early access. Artists who join from the waitlist get 3 months free on our top plan.",
       button: "Create Your Portfolio",
       waitListButton: "Bring your art",
     },
@@ -227,28 +233,28 @@ const messages = {
   forDiscipline: {
     photographers: {
       metadata: {
-        title: "Free Photography Portfolio Website for Photographers",
+        title: "Free Photography Portfolio Website | A11STUDIO",
         description:
-          "Build a professional photography portfolio for free. Organise your work by specialty, deliver every shoot in collections and let clients contact you directly.",
+          "Create a free professional photography portfolio, showcase your best work, present your services and attract potential clients. No coding or hosting required.",
       },
       hero: {
         label: "For photographers",
-        title: "A free photography portfolio that gets you hired",
-        lead: "Show your best work by specialty, keep every shoot organised and let clients reach you directly. A11STUDIO writes the search-friendly text for you, so your photos can be found on Google.",
-        seeExamples: "See real portfolios",
+        title: "Turn your photography into opportunities",
+        lead: "Showcase your best work, present your services and make it easier for clients to discover and contact you. A11STUDIO handles the technical complexity so you can focus on what you love — photography.",
+        seeExamples: "Explore real portfolios",
       },
       examples: {
         badge: "Examples",
-        title: "Photography portfolio examples",
+        title: "Different photographers. Unique perspectives.",
         description:
-          "Live portfolios made by photographers on A11STUDIO. Yours will look and work the same way.",
-        viewAll: "Browse all portfolios",
+          "Explore real photography portfolios created by artists on A11STUDIO. See how each photographer presents their work, expresses their identity and builds their professional presence.",
+        viewAll: "Explore all portfolios",
       },
       specialties: {
         badge: "Specialties",
-        title: "One portfolio for every kind of photography",
+        title: "Every photographic discipline deserves its own space",
         description:
-          "Clients hire specialists. Build a separate portfolio for each type of work you want to be booked for.",
+          "Whether you specialise in one discipline or work across several, create dedicated portfolios that showcase your expertise and help potential clients find the right photographer for their needs.",
         items: [
           { slug: "portrait-photography", label: "Portrait" },
           { slug: "wedding-event-photography", label: "Weddings" },
@@ -277,79 +283,80 @@ const messages = {
       },
       features: {
         badge: "Why A11STUDIO",
-        title: "Built around how photographers work",
+        title: "Built around your photography career",
         description:
-          "Everything you need to be found and hired, without building a website.",
+          "Tools designed to help photographers showcase their talent, connect with clients and build a career around their passion. Without the unnecessary complexity.",
         items: [
           {
-            title: "Portfolios by specialty",
+            title: "Showcase your expertise",
             description:
-              "Curate your strongest images into a best-of for each kind of work — weddings, portraits, products — so clients see exactly what you do.",
+              "Create dedicated portfolios for each photography discipline. Present your strongest work in a professional space that reflects your style and helps clients understand what you do best.",
           },
           {
-            title: "Collections for every shoot",
+            title: "Keep every shoot organised",
             description:
-              "Group the photos from one session, client or trip in a collection, separate from your curated portfolios.",
+              "Organise photographs from sessions, assignments, personal projects or trips into dedicated collections. Keep your work accessible and separate from your curated portfolios.",
           },
           {
-            title: "Services clients can book",
+            title: "Turn your skills into services",
             description:
-              "List what you offer, what's included and, if you want, the price: the details clients need before they get in touch.",
+              "Present your photography services, explain what's included and optionally display your prices. Give potential clients the information they need to take the next step.",
           },
           {
-            title: "Direct contact, no middlemen",
+            title: "Build direct client relationships",
             description:
-              "Clients write to you straight from your page. No marketplace in between.",
+              "Let potential clients contact you directly through your professional profile. Your relationships, your conversations and your business.",
           },
           {
-            title: "Search-friendly by default",
+            title: "Make your photography discoverable",
             description:
-              "AI writes titles, descriptions, tags and alt text for your photos, and your public pages are listed for search engines to find.",
+              "AI helps generate relevant titles, descriptions, tags and alternative text for your photographs. A11STUDIO handles the technical SEO foundations to help search engines understand your work.",
           },
           {
-            title: "Found where you work",
+            title: "Be discoverable where you work",
             description:
-              "Add your city so people looking for a photographer near them can find you.",
+              "Add your location to help people understand where you work and make your professional presence more relevant to clients searching for photographers in your area.",
           },
         ],
       },
       guide: {
         badge: "Guide",
-        title: "How to build a photography portfolio that gets clients",
-        description: "Five steps that matter more than any template.",
+        title: "How to create a photography portfolio that attracts clients",
+        description:
+          "Five practical steps to build a professional presence that reflects your talent and helps turn your photography into opportunities.",
         steps: [
           {
-            title: "Pick one specialty per portfolio",
+            title: "Define your photography specialties",
             description:
-              "A wedding client wants to see weddings. Keep each portfolio to one type of work so it reads as the work of a specialist.",
+              "Create dedicated portfolios for the types of photography you want to be hired for. A focused portfolio helps potential clients quickly understand your expertise and whether your style matches their needs.",
           },
           {
-            title: "Edit hard",
+            title: "Quality over quantity",
             description:
-              "Show 15 to 30 of your strongest images, not everything you've shot. One weak photo lowers the impression of the whole set.",
+              "Select your strongest photographs rather than publishing everything you've created. A carefully curated selection communicates your style, consistency and attention to detail.",
           },
           {
-            title: "Open and close strong",
+            title: "Tell a story through your work",
             description:
-              "Put your best image first and finish with another standout. Vary framing and moments so the set tells a story.",
+              "Start with a compelling photograph, create a thoughtful visual rhythm and finish with an image that leaves an impression. Let your portfolio communicate your unique perspective.",
           },
           {
-            title: "Describe your work",
+            title: "Give your photographs context",
             description:
-              "Give each photo a clear title with the subject, place and style. It helps clients understand it and helps search engines find it.",
+              "Use meaningful titles and descriptions to explain the subject, location or story behind your photographs. This helps both potential clients and search engines understand your work.",
           },
           {
-            title: "Make it easy to hire you",
+            title: "Make the next step effortless",
             description:
-              "Add your services, your city and a short bio, then put your portfolio link in your Instagram bio and email signature.",
+              "Complete your professional profile, present your services and add your working location. Share your portfolio through social media, email signatures and wherever potential clients might discover your work.",
           },
         ],
       },
       freePlan: {
         badge: "Pricing",
-        title: "Start for free",
+        title: "Your ambition shouldn't depend on your budget",
         description:
-          "The free plan covers everything you need to publish a professional portfolio.",
+          "Start building your professional photography presence for free. No credit card, no technical knowledge and no website to maintain.",
         portfolios: "Portfolios",
         collections: "Collections",
         services: "Services",
@@ -357,44 +364,47 @@ const messages = {
         aiCredits: "AI credits",
         unlimited: "Unlimited",
         upgradeNote:
-          "Need more room? Paid plans add more portfolios, storage and AI credits when you're ready.",
+          "As your photography career grows, you can upgrade to access additional resources and professional capabilities whenever you need them.",
       },
       faq: {
         badge: "FAQ",
-        title: "Questions photographers ask",
-        description: "Short answers before you start.",
+        title: "Frequently asked questions",
+        description:
+          "Everything you need to know before starting your photography journey with A11STUDIO.",
         items: [
           {
-            question: "Is A11STUDIO really free for photographers?",
+            question: "Is A11STUDIO free for photographers?",
             answer:
-              "Yes. The free plan lets you publish your profile, portfolios, collections and services at no cost. Paid plans only add more space and AI credits.",
+              "Yes. You can create your professional profile, publish portfolios, organise your photographs into collections and present your services for free. Paid plans provide additional resources as your professional needs grow.",
           },
           {
-            question: "Do I need my own website or design skills?",
+            question: "Do I need a website or technical knowledge?",
             answer:
-              "No. Your portfolio lives at a11studio.com/your-username and you build it by uploading and arranging photos — no code, hosting or templates.",
+              "Not at all. Your professional presence lives at a11studio.com/your-username. Simply upload your photographs, organise your work and customise your profile. A11STUDIO handles the hosting, presentation and technical infrastructure for you.",
           },
           {
-            question: "How is it different from posting on Instagram?",
+            question: "How is A11STUDIO different from Instagram?",
             answer:
-              "Instagram shows your latest posts in one feed. A11STUDIO organises your best work by specialty, adds your services and a contact form, and makes every page searchable on Google. Many photographers use both: Instagram to post, A11STUDIO as the link in their bio.",
+              "A11STUDIO is designed around your professional identity rather than a chronological feed. You can curate dedicated portfolios, present your photography services and let potential clients contact you directly. You don't need to constantly publish content or follow trends to maintain your professional presence. A11STUDIO can also complement your existing social media channels.",
           },
           {
-            question: "Will clients find my portfolio on Google?",
+            question:
+              "Can A11STUDIO help clients discover my photography on Google?",
             answer:
-              "A11STUDIO handles the technical side: search-friendly titles, descriptions and alt text, and listing your public pages for search engines. Nobody can guarantee a ranking, but a complete profile with your city and well-described work gives you the best chance.",
+              "Yes. A11STUDIO handles the technical SEO foundations of your public pages and helps generate relevant metadata for your photographs. While no platform can guarantee search engine rankings or traffic, well-described work, a complete professional profile and relevant location information can support your online discoverability.",
           },
           {
             question: "Which languages is A11STUDIO available in?",
-            answer: "English, Spanish and Portuguese.",
+            answer:
+              "A11STUDIO is available in English, Spanish and Portuguese.",
           },
         ],
-        more: "More answers in the <link>full FAQ</link>.",
+        more: "Find more answers in our <link>full FAQ</link>.",
       },
       cta: {
-        title: "Your work deserves to be found",
+        title: "Build a life around your photography",
         description:
-          "Create your photography portfolio today. It's free to start.",
+          "Your photography deserves to be seen, appreciated and valued. Take the next step in your creative career with A11STUDIO. Free to start.",
       },
     },
   },
@@ -513,79 +523,82 @@ const messages = {
   },
   about: {
     metadata: {
-      title: "About A11STUDIO — Portfolios for Photographers, Built by One",
+      title: "About A11STUDIO — Helping Artists Make a Living from Their Art",
       description:
-        "A11STUDIO is a portfolio platform for photographers and artists: upload your work, publish a professional portfolio in minutes. No code, hosting or domain.",
+        "Discover why A11STUDIO exists. We're building a platform exclusively for artists to showcase their work, attract clients and build sustainable creative careers.",
     },
     hero: {
       label: "About",
-      title: "Your art deserves its own space",
-      lead: "A11STUDIO is a portfolio platform for photographers and artists. You bring the work; we take care of the hosting, the presentation and the technical details, so it can speak for itself.",
+      title: "Your art deserves more than just a space",
+      lead: "A11STUDIO is built exclusively for artists. Our mission is to help you showcase your work, reach new clients and make a living from your art. You focus on creating, and we take care of the rest.",
     },
     what: {
       title: "What is A11STUDIO?",
       paragraphs: [
-        "A place to create a beautiful, professional portfolio in minutes, without building a website. Create a free account, set up your profile, upload and organize your work, and publish.",
-        "A11STUDIO handles what usually gets in the way: hosting, presentation and search-friendly pages, with AI that helps prepare each image's metadata. No coding, no website configuration, no domain required. Free to start, no credit card.",
+        "A11STUDIO is a platform built exclusively for artists to showcase their work, attract clients and grow their creative careers. Create professional portfolios, organise your artwork, present your services and build an online presence that reflects who you are as an artist.",
+        "We take care of everything behind the scenes, from hosting and presentation to search engine optimisation and repetitive tasks. No technical knowledge, no website to maintain, no unnecessary complexity. You focus on creating, and we take care of the rest.",
       ],
     },
     problem: {
-      title: "The problem we're solving",
-      socialLabel: "On social media, artists often feel pressured to",
+      title: "Being an artist should be about creating art",
+      socialLabel: "To gain visibility, artists are often expected to",
       socialItems: [
-        "Publish constantly to stay visible",
-        "Adapt their work to trends and formats",
-        "Compete for attention",
-        "Become content creators and marketers",
-        "Measure their work in likes and views",
+        "Constantly publish content to remain relevant",
+        "Adapt their creativity to trends and algorithms",
+        "Compete for attention in overcrowded feeds",
+        "Become marketers, content creators and influencers",
+        "Measure their artistic value through likes and followers",
       ],
-      websiteLabel: "A website gives you control, but it asks you to",
+      websiteLabel:
+        "To establish a professional presence, artists also need to",
       websiteItems: [
-        "Choose and learn a website builder",
-        "Configure layouts and settings",
-        "Understand domains and hosting",
-        "Manage technical SEO",
-        "Maintain it over time",
+        "Learn how to build and manage a website",
+        "Understand hosting, domains and technical infrastructure",
+        "Learn how to position their work on search engines",
+        "Manage multiple tools and platforms",
+        "Spend valuable creative time on administrative tasks",
       ],
       closing:
-        "<strong>Not every artist wants to become an influencer,</strong> and no one should need to become a web developer to present their work professionally. A11STUDIO is a simple, beautiful home for your work, without either burden.",
+        "<strong>Making a living from art shouldn't mean becoming less of an artist.</strong> We believe creativity deserves opportunity without unnecessary complexity. That's why A11STUDIO exists.",
     },
     mission: {
       title: "Our mission",
       statement:
-        "Help artists spend less time dealing with technology and more time creating meaningful art.",
-      body: "Technology should support creativity, not distract from it. We remove the unnecessary complexity so you can focus on your work and how it grows.",
+        "Make a living from art an achievable reality for every artist.",
+      body: "We believe artists should have the opportunity to turn their passion into a sustainable career. Every tool we build and every decision we make is driven by that purpose. You focus on creating, and we take care of the rest.",
     },
     why: {
       title: "Why artists choose A11STUDIO",
       items: [
         {
-          title: "Simple",
+          title: "Built exclusively for artists",
           description:
-            "You don't build a website. You upload your work, organize it and publish.",
+            "Every feature is designed around your creative and professional needs.",
         },
         {
-          title: "Fast",
-          description: "A professional presence in minutes, not weekends.",
-        },
-        {
-          title: "Free to start",
-          description: "Create your portfolio without a credit card.",
-        },
-        {
-          title: "Made for the work",
+          title: "Turn creativity into opportunity",
           description:
-            "Your images sit in a calm, editorial frame designed around visual quality.",
+            "Showcase your talent, strengthen your professional presence and make it easier for potential clients to discover your work.",
         },
         {
-          title: "Less repetitive work",
+          title: "Your art comes first",
           description:
-            "AI helps write titles, descriptions and alt text for your images. You can edit all of it.",
+            "Present your work in a space designed to complement your artistic identity, not compete with it.",
         },
         {
-          title: "Nothing to maintain",
+          title: "More time to create",
           description:
-            "Hosting and the technical side of publishing are handled for you.",
+            "We handle the technical complexity and simplify repetitive tasks so you can focus on your passion.",
+        },
+        {
+          title: "Accessible to everyone",
+          description:
+            "Whether you're just starting or already an established artist, you can get started for free.",
+        },
+        {
+          title: "Grow on your own terms",
+          description:
+            "Build your creative career without the pressure of constantly producing content or chasing social media trends.",
         },
       ],
     },
@@ -631,32 +644,35 @@ const messages = {
       title: "Who it's for",
       intro: "A11STUDIO is for artists who:",
       items: [
-        "Take their work seriously and want to present it professionally",
+        "Dream of making a living from their art",
+        "Want to turn their creativity into professional opportunities",
+        "Believe their work deserves to be seen, appreciated and valued",
+        "Want to reach clients without compromising their artistic identity",
+        "Prefer spending their time creating rather than managing technology",
         "Value authenticity and creative independence",
-        "Would rather not chase attention on feeds",
-        "Want to be found by clients and collaborators",
-        "Prefer a simple experience over complicated software",
       ],
       closing:
-        "We're starting with photographers: wedding, portrait, brand, travel or any other specialty. Other visual artists are welcome too.",
+        "Whatever your discipline, wherever you are in your creative journey, A11STUDIO is built for you.",
     },
     vision: {
       title: "Where we're going",
       paragraphs: [
-        "We start with portfolios, but the ambition is larger: a trusted creative home that grows with artists, from their first portfolio to an established career.",
-        "Over time, we'd like to add:",
+        "We envision a world where more artists can make a living from their passion. A11STUDIO is becoming a complete creative ecosystem designed to support artists at every stage of their professional journey.",
+        "Our ambition is to create new ways for artists to gain recognition, connect with clients and generate income through their work.",
       ],
       items: [
-        "Personal blogs and creative storytelling",
-        "Artist discovery and community",
-        "Competitions, exhibitions and recognition",
-        "A marketplace to sell your work",
+        "Meaningful connections between artists and clients",
+        "Creative storytelling and artistic expression",
+        "New opportunities for discovery and recognition",
+        "Art competitions, exhibitions and monetary awards",
+        "A marketplace where artists can sell their work",
+        "Tools to help artists build sustainable creative businesses",
       ],
-      note: "None of these are available yet. Each one has to make artists' lives meaningfully better before we build it.",
+      note: "This is our vision for the future, not a list of promises. Every new feature must serve our mission: helping artists make a living from their art.",
     },
     philosophy: {
       title: "How we decide",
-      question: "Does this help artists show their work better?",
+      question: "Does this help artists make a living from their art?",
       answer:
         "If it does, it belongs. If not, it doesn't. A11STUDIO exists to serve artists. Artists don't exist to serve A11STUDIO.",
     },
@@ -665,14 +681,14 @@ const messages = {
       paragraphs: [
         "Hi, I'm Thiago. I'm a software engineer, but before anything else I'm a photographer and filmmaker.",
         "I spent years growing a photography channel on YouTube. Over time I felt I was making work for algorithms instead of for myself, and the burnout pushed me away from art entirely, and toward programming, where I found a new way to build things that help people.",
-        "The idea of a platform for photographers and artists stayed with me. In the summer of 2025 I started A11STUDIO, bringing photography, filmmaking, design and code into one product.",
+        "The idea of a platform for artists stayed with me. In the summer of 2025 I started A11STUDIO, bringing photography, filmmaking, design and code into one product.",
         "It's the platform I wish had existed when I was trying to share my own work.",
       ],
     },
     cta: {
-      title: "Your art. Your space. Your story.",
+      title: "Your passion. Your future.",
       description:
-        "Create your professional portfolio today. Free to start, no credit card required.",
+        "Take the first step towards making a living from your art. You focus on creating, and we take care of the rest.",
       button: "Get started for free",
     },
   },
@@ -800,7 +816,7 @@ const messages = {
       "Join the waitlist and become one of the first to get into A11STUDIO.",
   },
   footer: {
-    tagline: "The portfolio platform built for artists.",
+    tagline: "Where art comes first.",
     cta: {
       getStarted: "Get Started",
     },
