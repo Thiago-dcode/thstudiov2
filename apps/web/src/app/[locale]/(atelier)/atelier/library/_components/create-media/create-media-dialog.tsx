@@ -198,9 +198,10 @@ export function CreateMediaDialog({
             settings above the files on phones. On phones this stacked body is the scroll area:
             the footer below stays pinned and never sits on top of the settings. */}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain tablet-lg:flex-row tablet-lg:overflow-hidden">
-          {/* Phones: fills the body above the settings, with a floor so the files always keep room
-              and the settings scroll below them. From `tablet-lg` it fills the left column. */}
-          <section className="flex min-h-56 flex-1 shrink-0 flex-col p-4 tablet-lg:min-h-0 tablet-lg:p-6">
+          {/* Phones: never shorter than its content (default min-height), so every card is shown
+              and the body scrolls; it grows to fill any spare height so no blank band is left above
+              the footer. From `tablet-lg` it fills the left column and the list scrolls inside. */}
+          <section className="flex shrink-0 flex-1 flex-col p-4 tablet-lg:min-h-0 tablet-lg:p-6">
             <StagedMediaGrid />
           </section>
 
