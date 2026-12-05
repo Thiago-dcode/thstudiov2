@@ -15,9 +15,12 @@ export type PublicCreateInvitationLinkInput = {
   active?: boolean;
   days_to_expire?: number;
   email?: string;
+  name?: string | null;
   language?: EnumType<'LANGUAGE_CODE'>;
 }
-export type CreateInvitationLinkInput = Omit<InvitationLinkSchema, 'id' | 'created_at' | 'updated_at' | 'current_uses'>;
+export type CreateInvitationLinkInput = Omit<InvitationLinkSchema, 'id' | 'created_at' | 'updated_at' | 'current_uses' | 'name'> & {
+  name?: string | null;
+};
 
 export type UpdateInvitationLinkInput = Partial<{
   max_uses: number;

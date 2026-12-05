@@ -7,6 +7,7 @@ export type InvitationLinkSchema = {
   code: string;
   benefit_id: number;
   email: string | null;
+  name: string | null;
   language: EnumType<'LANGUAGE_CODE'> | null;
   max_uses: number;
   current_uses: number;
@@ -22,7 +23,9 @@ const tablesInvitationLink = [TABLES_ENUM.INVITATION_LINKS] as const;
 export type InvitationLinkSchemaColumns = TableColumn<typeof tablesInvitationLink, InvitationLinkSchemaWithoutTimestamps>;
 
 // ==================== INVITATION LINK + BENEFIT JOINED SCHEMA ====================
-export type InvitationLinkWithBenefitSchema = InvitationLinkSchemaWithoutTimestamps & {
+// The link's own `name` comes back as `link_name`: the joined benefit's `name` takes `name`.
+export type InvitationLinkWithBenefitSchema = Omit<InvitationLinkSchemaWithoutTimestamps, 'name'> & {
+  link_name: string | null;
   b_id: number;
   type: EnumType<'BENEFIT_TYPE'>;
   name: string;
