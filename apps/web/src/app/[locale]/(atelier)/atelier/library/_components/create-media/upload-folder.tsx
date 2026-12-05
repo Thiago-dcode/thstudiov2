@@ -3,13 +3,22 @@
 import type { UserFolder } from "@repo/common-lib/types/user-folder";
 import { Select } from "@repo/ui/components/shadcn/select";
 import { useTranslations } from "next-intl";
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 
 type UploadFolderContextType = {
   /** Every folder of the user, flat (`folder_id` links a child to its parent). */
   folders: UserFolder[];
   /** The folder uploads go to unless another is picked: the one the library has open. */
   defaultFolderPublicId: string;
+  /** Adds a folder created from the upload dialog, so it shows before the page refresh lands. */
+  addFolder: (folder: UserFolder) => void;
 };
 
 const UploadFolderContext = createContext<UploadFolderContextType | null>(null);
@@ -21,10 +30,29 @@ export const UploadFolderProvider = ({
   folders,
   defaultFolderPublicId,
   children,
-}: UploadFolderContextType & { children: ReactNode }) => {
+}: {
+  folders: UserFolder[];
+  defaultFolderPublicId: string;
+  children: ReactNode;
+}) => {
+  const [created, setCreated] = useState<UserFolder[]>([]);
+  const addFolder = useCallback(
+    (folder: UserFolder) =>
+      setCreated((prev) =>
+        prev.some((f) => f.public_id === folder.public_id)
+          ? prev
+          : [...prev, folder],
+      ),
+    [],
+  );
+  // The server list wins once it includes the folder; the local copy only bridges the refresh.
+  const allFolders = useMemo(() => {
+    const known = new Set(folders.map((f) => f.public_id));
+    return [...folders, ...created.filter((f) => !known.has(f.public_id))];
+  }, [folders, created]);
   const value = useMemo(
-    () => ({ folders, defaultFolderPublicId }),
-    [folders, defaultFolderPublicId],
+    () => ({ folders: allFolders, defaultFolderPublicId, addFolder }),
+    [allFolders, defaultFolderPublicId, addFolder],
   );
   return (
     <UploadFolderContext.Provider value={value}>
