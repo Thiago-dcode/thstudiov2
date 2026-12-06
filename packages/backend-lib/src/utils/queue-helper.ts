@@ -47,7 +47,10 @@ import {
     USER_NOTIFICATIONS_QUEUE,
     PROFILE_STATUS_QUEUE,
     WAIT_LIST_QUEUE,
+    USER_REVIEWS_QUEUE,
+    JOB_VALIDATE_USER_REVIEW,
 } from '@repo/common-lib/constants/queues';
+import type { ValidateUserReviewJobInput } from '@repo/common-lib/types/user-review';
 import { config } from '@repo/common-lib/config';
 import { CreateMediaModerationInput } from '@repo/common-lib/types/media-moderation';
 import {
@@ -373,6 +376,27 @@ export class QueueHelper {
      * failed job doesn't block a later enqueue; the processor's `validated_email_sent_at` check is
      * what keeps a re-enqueue after completion from sending twice.
      */
+    /**
+     * One job per review: the deterministic id means a review is checked once, and a repeat enqueue
+     * is refused by BullMQ instead of paying for a second AI call. Failed jobs are removed so a
+     * later attempt is not blocked.
+     */
+    static async createValidateUserReviewJob(dto: ValidateUserReviewJobInput, log: LogTraceCarrier = {}) {
+        await enqueueJob(QueueHelper.createQueue(USER_REVIEWS_QUEUE),
+            JOB_VALIDATE_USER_REVIEW,
+            dto,
+            {
+                jobId: `user-review-validate-${dto.review_id}`,
+                priority: 10,
+                removeOnComplete: true,
+                removeOnFail: true,
+                attempts: 3,
+                backoff: { type: 'exponential', delay: 2000 },
+            },
+            log,
+        );
+    }
+
     static async createWaitListValidatedEmailJob(dto: SendWaitListValidatedEmailJobInput, log: LogTraceCarrier = {}) {
         await enqueueJob(QueueHelper.createQueue(WAIT_LIST_QUEUE),
             JOB_SEND_WAIT_LIST_VALIDATED_EMAIL,

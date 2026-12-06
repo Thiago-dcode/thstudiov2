@@ -22,7 +22,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import FormComponent from "@/lib/components/form-component";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
-import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
+import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { requestAccountDeletionAction } from "@/modules/users/server-actions/request-account-deletion.action";
 import { sendAccountDeletionCodeAction } from "@/modules/users/server-actions/send-account-deletion-code.action";
 
@@ -38,7 +38,7 @@ export const DeleteAccountDialog = ({
 }: Props) => {
   const t = useTranslations("atelier.settings.dangerZone.delete");
   const router = useRouter();
-  const { refresh: refreshMetrics } = useUserMetrics();
+  const { refresh: refreshMetrics } = useUserData();
   const [open, setOpen] = useState(false);
   const [cancelSubscription, setCancelSubscription] = useState(false);
   // Every account confirms with an emailed code: OAuth accounts have no password to re-enter.

@@ -31,6 +31,7 @@ export const ENUMS = {
     'GENERATE_COLLECTION_METADATA',
     'GENERATE_SERVICE_METADATA',
     'GENERATE_USER_METADATA',
+    'VALIDATE_USER_REVIEW',
   ] as const,
   NOTIFICATION_TYPE: ['NEW_CONTACT', 'CREATE_UPDATE_MEDIA', 'GENERATE_MEDIA_METADATA', 'DELETE_MEDIA', 'FAILED_GENERATE_MEDIA_METADATA'] as const,
   PROJECT_STATUS: [
@@ -145,6 +146,9 @@ export const TABLES_ENUM = {
   LAYOUTS: 'layouts',
   LAYOUT_CONFIG: 'layout_config',
   CONTENT_REPORTS: 'content_reports',
+  USER_REVIEWS:'user_reviews',
+  USER_REVIEW_TRANSLATIONS: 'user_review_translations',
+  USER_REVIEW_PROMPTS: 'user_review_prompts',
 } as const;
 
 export const COUNTRY_TO_LANGUAGES: Record<string, string> = {

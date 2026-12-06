@@ -3,15 +3,33 @@ import fs from 'node:fs';
 import Logger from '@repo/backend-lib/utils/console';
 import { sourceMigrationsDirectory } from '@repo/backend-lib/utils/paths';
 import { utilsPath } from './utils';
+import { assertSafeEntity } from '../gen/core/naming';
+
+const EXPORT_LINE = 'export { up, down };';
+
+/**
+ * Pure: the migration template, plus `export const gen = { entity }` when `genEntity` is given, so
+ * `dbcli migrate` runs `gen:all <entity>` after applying it. Without an entity, the template as is.
+ */
+export const renderMigrationTemplate = (template: string, genEntity?: string): string => {
+  if (!genEntity) return template;
+  assertSafeEntity(genEntity, 'entity name');
+  const genLine = `export const gen = { entity: '${genEntity}' } as const;\n\n`;
+  const at = template.lastIndexOf(EXPORT_LINE);
+  return at === -1 ? `${template.trimEnd()}\n\n${genLine}` : `${template.slice(0, at)}${genLine}${template.slice(at)}`;
+};
 
 export const createMigration = async (
   migrationName: string,
+  options: { genTypes?: string } = {},
 ) => {
   try {
     if (!migrationName) {
       Logger.error('Please provide a migration file name');
       process.exit(1);
     }
+    // Validate before touching the disk.
+    renderMigrationTemplate('', options.genTypes);
     // Read the template file
     const templatePath = utilsPath('migration_template.ts');
     const templateExists = fs.existsSync(templatePath);
@@ -22,7 +40,7 @@ export const createMigration = async (
 
     const migrationFilePath = getMigrationFilePathRec(migrationName);
     const templateContent = fs.readFileSync(templatePath, 'utf8');
-    fs.writeFileSync(migrationFilePath, templateContent);
+    fs.writeFileSync(migrationFilePath, renderMigrationTemplate(templateContent, options.genTypes));
 
     Logger.success('Migration file created', migrationFilePath);
     Logger.info(

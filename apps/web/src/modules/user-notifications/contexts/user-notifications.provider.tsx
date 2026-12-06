@@ -18,7 +18,7 @@ import {
 import { requestMilestoneClaim } from "@/lib/analytics/milestones";
 import { useWebsocket } from "@/lib/hooks/useWebsocket";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
-import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
+import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { getAllUserNotificationsAction } from "../server-actions/user-notifications.action";
 
 type UserNotificationCallback = (
@@ -59,7 +59,7 @@ export const UserNotificationsProvider = ({
 }: {
   children: ReactNode;
 }) => {
-  const { refresh } = useUserMetrics();
+  const { refresh } = useUserData();
   const currentPage = useRef(1);
   const hasLoadedRef = useRef(false);
   const [userNotifications, setUserNotifications] = useState<

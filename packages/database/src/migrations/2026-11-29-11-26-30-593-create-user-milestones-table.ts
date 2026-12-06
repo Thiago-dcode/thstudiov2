@@ -27,7 +27,7 @@ const up = async () => {
     Column.jsonb('params', { nullable: false, default: '{}' }),
     Column.timestamp('achieved_at', { nullable: false, default: 'NOW()' }),
     Column.timestamp('claimed_at', { nullable: true }),
-    Column.uniques('uc_user_milestones_user_key', ['user_id', 'key']),
+    Column.uniques(['user_id', 'key'], 'uc_user_milestones_user_key'),
   ]);
 
   const backfill = (select: string) =>

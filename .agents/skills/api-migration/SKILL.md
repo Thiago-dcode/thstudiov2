@@ -18,6 +18,8 @@ From repo root:
 pnpm --filter @repo/database dbcli make:migration create-<entity>-table
 ```
 
+For a table that belongs to a `gen.config.ts` entity, add `--gen-types <entity>` (`make:migration create-<entity>-table --gen-types user-review`): the file then exports `gen = { entity }`, and a local `dbcli migrate` that applies it runs `gen:all <entity>` (no `--register`; it prints the register lines). Skipped in production and CI. An entity missing from the manifest only prints the line to add.
+
 `dbcli` maps to `node dist/src/bin/cli.js`. Build first if `dist` is stale (`pnpm --filter @repo/database build`). Do not run `tsx src/bin/cli.ts`: the ledger would record `.ts` names that compiled `.js` rollback cannot resolve.
 
 Pattern: `packages/database/src/migrations/2026-05-29-19-25-26-383-create-wait-list-table.ts`
@@ -29,6 +31,8 @@ Pattern: `packages/database/src/migrations/2026-05-29-19-25-26-383-create-wait-l
 - Safe `down` with `dropIfExists()`.
 
 A new table almost always needs the **schema/types** recipe next (DB contract). Stop after that unless the user also asked for a repository or HTTP layer.
+
+**Schema types, repository bases and module shells are generated, not typed.** After the migration is built and applied locally (`pnpm --filter @repo/database dbcli migrate`), add the entity to `packages/database/gen.config.ts` (new tables only), run `pnpm --filter @repo/database gen:all --register`, and commit the generated files (`.agents/skills/api-schema-types/SKILL.md`). Run `gen:all` again after every `Alter` migration that changes a column; `gen:all --check` must exit 0. Never edit a `generated/` directory. (`make:types` is only an alias of `gen:types`.) Give an enum column `{ nullable: false }` when it is required: an omitted option means nullable, and the generated type will say `| null`.
 
 ## Altering an existing table: `Alter`
 

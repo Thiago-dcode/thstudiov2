@@ -45,7 +45,7 @@ import { trackEvent } from "@/lib/analytics/track";
 import { toastErrorThrottled } from "@/lib/utils/throttled-toast";
 import type { UserAuth } from "@/modules/auth/auth.types";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
-import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
+import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { createOrUpdatePortfolioAction } from "../server-actions/create-update-portfolio.action";
 
 function categoryIdsEqual(a: CategoryBase[], b: CategoryBase[]) {
@@ -200,7 +200,7 @@ export const PortfolioProvider = ({
 }: PortfolioProviderProps) => {
   const router = useRouter();
   const t = useTranslations();
-  const { refresh: refreshMetrics } = useUserMetrics();
+  const { refresh: refreshMetrics } = useUserData();
   const [isHydrated, setIsHydrated] = useState(false);
   useEffect(() => {
     setIsHydrated(true);

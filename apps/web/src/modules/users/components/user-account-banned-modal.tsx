@@ -14,12 +14,12 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { logoutServerAction } from "@/modules/auth/server-actions/logout.action";
-import { useUserMetrics } from "../providers/user-metrics.provider";
+import { useUserData } from "../providers/user-data.provider";
 
 export const UserAccountBannedModal = () => {
   const t = useTranslations("userAccountBanned");
   const [mounted, setMounted] = useState(false);
-  const { isUserAccountBanned, metrics } = useUserMetrics();
+  const { isUserAccountBanned, metrics } = useUserData();
   const [loggingOut, setLoggingOut] = useState(false);
   const router = useRouter();
 

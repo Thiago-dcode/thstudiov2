@@ -47,7 +47,7 @@ const up = async () => {
       nullable: false,
     }),
     Column.smallInteger('position'),
-    Column.uniques('UC_collection_media', ['collection_id', 'media_id'])
+    Column.uniques(['collection_id', 'media_id'], 'UC_collection_media')
   ]);
   await Schema.table('collection_translations').createIfNotExists([
     Column.id(),
@@ -60,7 +60,7 @@ const up = async () => {
       onDelete: 'CASCADE',
       nullable: false,
     }),
-    Column.uniques('UC_collection_translation', ['language_code', 'collection_id'])
+    Column.uniques(['language_code', 'collection_id'], 'UC_collection_translation')
   ]);
 };
 

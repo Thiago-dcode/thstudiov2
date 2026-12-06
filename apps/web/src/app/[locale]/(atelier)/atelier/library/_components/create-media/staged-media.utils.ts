@@ -1,7 +1,7 @@
 import type { CategoryBase } from "@repo/common-lib/types/category";
 import { MediaHelper } from "@repo/common-lib/utils/media";
 import type { UploadMedia } from "@/modules/media/providers/media.provider";
-import type { AiCreditsInfo } from "@/modules/users/providers/user-metrics.provider";
+import type { AiCreditsInfo } from "@/modules/users/providers/user-data.provider";
 
 /** Hard cap on how many files one selection may stage at a time. */
 export const MAX_FILES = 20;

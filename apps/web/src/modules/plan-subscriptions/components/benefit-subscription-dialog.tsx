@@ -15,7 +15,7 @@ import { ArrowRight, Gift } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { CustomIconClient } from "@/lib/components/custom-icon-client";
-import { useUserBenefit } from "@/modules/user-benefit/providers/user-benefit.provider";
+import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { UsePlanSubscription } from "../providers/plan-subscription.provider";
 
 type BenefitSubscriptionDialogProps = {
@@ -29,7 +29,7 @@ export const BenefitSubscriptionDialog = ({
 }: BenefitSubscriptionDialogProps) => {
   const t = useTranslations("benefitSubscriptionDialog");
   const [open, setOpen] = useState(true);
-  const { loading, benefit } = useUserBenefit();
+  const { isLoading: loading, benefit } = useUserData();
   const {
     successUrl,
     cancelUrl,

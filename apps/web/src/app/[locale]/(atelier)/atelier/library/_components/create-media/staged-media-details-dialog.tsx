@@ -26,7 +26,7 @@ import {
   useMedia,
 } from "@/modules/media/providers/media.provider";
 import { MEDIA_TITLE_MAX } from "@/modules/media/schemas/media-shemas";
-import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
+import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { CompressionSliderWithUpgradeHint } from "./compression-slider";
 import {
   creditCostOf,
@@ -60,7 +60,7 @@ export function StagedMediaDetailsDialog({
 }) {
   const t = useTranslations("atelier.media.upload");
   const { mediaStagedToCreate, upsertMediaUpload } = useMedia();
-  const { metrics, aiCreditsInfo } = useUserMetrics();
+  const { metrics, aiCreditsInfo } = useUserData();
   const allowCompression = metrics?.active_plan.allow_media_compression;
 
   const fileName = media

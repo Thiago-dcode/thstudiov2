@@ -243,13 +243,13 @@ describe('CompleteAccountInvitationMail', () => {
       expect(localePathPrefix('PT')).toBe('/pt');
     });
 
-    it.each(LANGS)('AC-12: %s button href and link fallback both use the CTA url', async (lang) => {
+    it.each(LANGS)('AC-12: %s button href uses the CTA url and no plain-text link fallback is rendered', async (lang) => {
       const url = completeAccountInvitationCtaUrl(lang, 1);
       const html = decode((await render(1, lang)).html);
       const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
-      expect(hrefs.filter((h) => h === url).length).toBeGreaterThanOrEqual(2);
-      // The fallback also prints the url as text.
-      expect(html).toContain(`>${url}<`);
+      expect(hrefs.filter((h) => h === url).length).toBe(1);
+      // The copy-paste fallback was removed: the url is never printed as text.
+      expect(html).not.toContain(`>${url}<`);
     });
   });
 });

@@ -34,7 +34,7 @@ const up = async () => {
     Column.boolean('redeemed', {
       default: false,
     }),
-    Column.uniques('UC_user_benefits', ['user_id', 'benefit_id']),
+    Column.uniques(['user_id', 'benefit_id'], 'UC_user_benefits'),
   ]);
 
   await Schema.table(INVITATION_LINKS).withTimestamps(true).createIfNotExists([

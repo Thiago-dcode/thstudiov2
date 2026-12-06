@@ -18,7 +18,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
 import { logoutServerAction } from "@/modules/auth/server-actions/logout.action";
-import { useUserMetrics } from "../providers/user-metrics.provider";
+import { useUserData } from "../providers/user-data.provider";
 import { cancelAccountDeletionAction } from "../server-actions/cancel-account-deletion.action";
 
 type Props = {
@@ -36,7 +36,7 @@ export const PendingDeletionModal = ({ userId }: Props) => {
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
   // From the metrics the atelier already loads, like the banned modal: no extra request.
-  const { metrics, refresh } = useUserMetrics();
+  const { metrics, refresh } = useUserData();
   const deletionRequestedAt = metrics?.account?.deletion_requested_at ?? null;
 
   const { handleAction, isPending, errors } = useHandleAction({

@@ -29,8 +29,8 @@ const up = async () => {
     Column.email('email', { unique: false }),
     Column.jsonb('scopes', { nullable: false, default: '[]' }),
     Column.text('refresh_token', { nullable: true }),
-    Column.uniques('uc_user_oauth_providers_user_provider', ['user_id', 'provider']),
-    Column.uniques('uc_user_oauth_providers_provider_account', ['provider', 'provider_user_id']),
+    Column.uniques(['user_id', 'provider'], 'uc_user_oauth_providers_user_provider'),
+    Column.uniques(['provider', 'provider_user_id'], 'uc_user_oauth_providers_provider_account'),
   ]);
 };
 

@@ -46,7 +46,7 @@ import {
   useGetCategories,
 } from "@/modules/categories/providers/getCategories.provider";
 import { useEditUser } from "../providers/edit-user.provider";
-import { useUserMetrics } from "../providers/user-metrics.provider";
+import { useUserData } from "../providers/user-data.provider";
 import { ImageUploadProgress } from "./image-upload-progress";
 
 export type EditUserTab = "profile" | "avatar" | "categories" | "address";
@@ -62,7 +62,7 @@ export default function EditUserComponent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const { refresh: refreshMetrics } = useUserMetrics();
+  const { refresh: refreshMetrics } = useUserData();
   const {
     user,
     address,

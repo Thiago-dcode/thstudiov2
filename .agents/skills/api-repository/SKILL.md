@@ -10,14 +10,29 @@ description: >-
 
 Use when adding DB access. Needs schema/types. Does **not** require a controller or service.
 
-- File: `apps/api/src/v1/modules/<entity>/<entity>.repository.ts`
+- File: `apps/api/src/v1/modules/<module>/<module>.repository.ts`
 - All queries, formatters, and pagination live here.
 - Implement only the methods requested.
 - Joins: load `.agents/skills/collision-prevention/SKILL.md` first (see also `.agents/skills/api-join-queries/SKILL.md`).
 
-If the Nest module does not exist yet and the user only wanted a repository, create a minimal `<entity>.module.ts` that provides/exports the repository — no controller, queue, or CRUD. Follow `.agents/skills/api-nest-module/SKILL.md`.
+## New entity: generate the base, hand-write only custom methods
 
-If schema/types are missing, follow `.agents/skills/api-schema-types/SKILL.md` first.
+1. Add the entity line to `packages/database/gen.config.ts` (`.agents/skills/api-schema-types/SKILL.md`).
+2. `pnpm --filter @repo/database gen:all --register`. It writes:
+   - `modules/<module>/generated/<module>.repository.base.ts`: `abstract class Generated<Module>Repository extends BaseRepository`, bound to the entity's first table (or `repoTable`); per table `<X>_COLUMNS` / `<X>_COLUMNS_NO_TIMESTAMPS` (`as const`, typed against the generated schema, table-qualified) and `<X>Insert` / `<X>Update` types; `findById` (when the table has `id`) and `findByPublicId` (when it has `public_id`).
+   - once, if missing: `<module>.repository.ts` (`@Injectable() class <Module>Repository extends Generated<Module>Repository { constructor() { super(); } }`) and `<module>.module.ts`.
+3. Add **only the custom methods** you need to `<module>.repository.ts`: joins, visibility/ownership predicates, custom statements.
+
+Rules:
+
+- **Never edit `generated/`.** Regenerate it (`gen:all`) after every migration; `gen:all --check` exits 1 when it is stale.
+- Use the generated `*_COLUMNS` consts for selects and the `Insert`/`Update` types for writes instead of retyping column lists.
+- Never re-implement `findById` / `findByPublicId`; call the generated ones (`select` defaults to every column, timestamps included: pick fields before returning rows over HTTP).
+- Existing hand-written repositories stay as they are; don't convert them as a side effect.
+
+If the Nest module does not exist yet and the user only wanted a repository, `gen:all --register` creates the minimal module (repository provider only, no controller, queue, or CRUD). Follow `.agents/skills/api-nest-module/SKILL.md`.
+
+If schema/types are missing, follow `.agents/skills/api-schema-types/SKILL.md` first (table schemas come from `gen:all` / `gen:types`, not from typing columns by hand).
 
 ## Deleted and hidden media
 

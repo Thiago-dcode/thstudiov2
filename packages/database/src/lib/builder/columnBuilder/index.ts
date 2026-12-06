@@ -48,8 +48,8 @@ export class ColumnBuilder {
   public static id(columnName: string = 'id') {
     return `${this.validateString(columnName || 'id')} ${this.getAutoIncrement(true)}`;
   }
-  public static uuid(columnName: string) {
-    return `${this.validateString(columnName)} varchar(36) UNIQUE NOT NULL`;
+  public static uuid(columnName: string, autoGenerate = true) {
+    return `${this.validateString(columnName)} varchar(36) ${autoGenerate?'DEFAULT gen_random_uuid() ': ''}UNIQUE NOT NULL`;
   }
   public static autoIncrement(columnName: string) {
     return `${this.validateString(columnName)} ${this.getAutoIncrement()}`;
@@ -152,11 +152,16 @@ export class ColumnBuilder {
         : ''
     }`;
   }
-  public static uniques(name:string,uniques:string[]){
-
-    return `CONSTRAINT ${name} UNIQUE (${uniques.join(',')})`
-
-
+  /**
+   * Table-level UNIQUE constraint. Without `name` the CONSTRAINT clause is omitted and
+   * Postgres names it itself (`<table>_<cols>_key`), which can never collide across tables.
+   */
+  public static uniques(columns: string[], name?: string) {
+    if (!Array.isArray(columns) || columns.length === 0) {
+      throw new Error('uniques() requires at least one column');
+    }
+    const cols = columns.map((c) => this.validateString(c)).join(', ');
+    return `${name ? `CONSTRAINT ${this.validateString(name)} ` : ''}UNIQUE (${cols})`;
   }
 
   public static buildOptions(options: ColumnAttributes | ColumnAttributesWithAfter) {
