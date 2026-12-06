@@ -21,6 +21,7 @@ jest.mock('../../../../../../packages/database/dist/src/lib/client', () => ({
 import { Global, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { BaseRepository } from '@repo/database/repositories';
+import { LLMService } from '@repo/backend-lib/services/llm-service';
 import { consoleRequestService } from 'src/common/testing/console-logger';
 import { RequestService } from 'src/common/services/request.service';
 import { USER_REVIEW_COLUMNS } from './generated/user-reviews.repository.base';
@@ -103,7 +104,12 @@ describe('UserReviewsRepository', () => {
   });
 
   it('AC-14: UserReviewsModule compiles in Nest DI and resolves UserReviewsRepository', async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [TestRequestServiceModule, UserReviewsModule] }).compile();
+    // UserReviewsModule imports AiModule, whose LLMService factory builds a real OpenAI client
+    // (throws "Missing credentials" without OPENAI_API_KEY). Stub the LLM boundary; this test is DI-only.
+    const moduleRef = await Test.createTestingModule({ imports: [TestRequestServiceModule, UserReviewsModule] })
+      .overrideProvider(LLMService)
+      .useValue({})
+      .compile();
     expect(moduleRef.get(UserReviewsRepository)).toBeInstanceOf(UserReviewsRepository);
     await moduleRef.close();
   });
