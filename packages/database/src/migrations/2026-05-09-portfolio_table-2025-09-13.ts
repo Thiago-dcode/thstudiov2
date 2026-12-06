@@ -45,7 +45,7 @@ const up = async () => {
       onDelete: 'CASCADE',
     }),
     Column.smallInteger('position'),
-    Column.uniques('UC_portfolio_media', ['portfolio_id', 'media_id'])
+    Column.uniques(['portfolio_id', 'media_id'], 'UC_portfolio_media')
   ]);
 
   await Schema.table('portfolio_collection').createIfNotExists([
@@ -57,7 +57,7 @@ const up = async () => {
       onDelete: 'CASCADE',
     }),
     Column.smallInteger('position'),
-    Column.uniques('UC_portfolio_collection', ['portfolio_id', 'collection_id'])
+    Column.uniques(['portfolio_id', 'collection_id'], 'UC_portfolio_collection')
   ]);
   await Schema.table('portfolio_translations').createIfNotExists([
     Column.id(),
@@ -69,7 +69,7 @@ const up = async () => {
     Column.foreignKey('portfolio_id', 'portfolios', 'id', {
       onDelete: 'CASCADE',
     }),
-    Column.uniques('UC_portfolio_translation', ['language_code', 'portfolio_id'])
+    Column.uniques(['language_code', 'portfolio_id'], 'UC_portfolio_translation')
   ]);
 };
 

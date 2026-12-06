@@ -7,7 +7,7 @@ import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
 import { Link } from "@/i18n/navigation";
-import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
+import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { getResourceLimitInfo } from "./resource-limits";
 
 type CreateResourceButtonProps = {
@@ -26,7 +26,7 @@ export const CreateResourceButton = ({
   variant = "default",
 }: CreateResourceButtonProps) => {
   const t = useTranslations("atelier.common");
-  const { metrics } = useUserMetrics();
+  const { metrics } = useUserData();
   const lastToastRef = useRef(0);
 
   const limitInfo = getResourceLimitInfo(metrics, resource);

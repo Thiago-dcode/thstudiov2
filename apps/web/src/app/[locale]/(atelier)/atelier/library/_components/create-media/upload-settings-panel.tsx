@@ -20,7 +20,7 @@ import { LocationAutocomplete } from "@/modules/locations/components/location-au
 import { featureToLocationInput } from "@/modules/locations/location-input";
 import { MediaCategoriesPicker } from "@/modules/media/components/media-categories-picker";
 import { useMedia } from "@/modules/media/providers/media.provider";
-import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
+import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { CompressionSliderWithUpgradeHint } from "./compression-slider";
 import { CreateFolderInline } from "./create-folder-inline";
 import {
@@ -82,7 +82,7 @@ export function UploadSettingsPanel() {
     mediaPendingToCreate,
     updateStagedCreateInputs,
   } = useMedia();
-  const { metrics, aiCreditsInfo } = useUserMetrics();
+  const { metrics, aiCreditsInfo } = useUserData();
   const allowCompression = metrics?.active_plan.allow_media_compression;
 
   const [globalCompressionLevel, setGlobalCompressionLevel] = useState<

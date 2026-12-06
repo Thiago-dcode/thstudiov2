@@ -25,6 +25,9 @@ const isReasoningModel = (model: string): boolean =>
  * image part without a URL is dropped rather than sent as `null` (a 400).
  */
 const toInputItem = (msg: LLMMessage): ResponseInputItem => {
+  // A prompt constant that failed to load arrives here as `undefined`: say so, instead of a
+  // `flatMap` TypeError that points nowhere.
+  if (msg.content == null) throw new Error(`LLM ${msg.role} message has no content`);
   if (typeof msg.content === 'string') return { type: 'message', role: msg.role, content: msg.content };
   if (msg.role === 'assistant') {
     return { type: 'message', role: msg.role, content: msg.content.map((part) => part.text ?? '').join('') };

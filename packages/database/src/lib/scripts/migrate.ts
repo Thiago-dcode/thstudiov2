@@ -43,8 +43,17 @@ const normalizeMigrationLedger = async (
   }
 };
 
-export const migrate = async (options: MigrationScriptOptions = {}) => {
+export type MigrateResult = {
+  /** Migrations applied by this run. */
+  applied: string[];
+  /** `gen.entity` of the applied migrations (`make:migration --gen-types`), de-duplicated. */
+  genEntities: string[];
+};
+
+export const migrate = async (options: MigrationScriptOptions = {}): Promise<MigrateResult> => {
   const shouldExit = options.exitProcess !== false;
+  const applied: string[] = [];
+  const genEntities = new Set<string>();
   const timeoutId = setTimeout(() => {
     Logger.error('❌ Migration timeout');
     process.exit(1);
@@ -84,6 +93,8 @@ export const migrate = async (options: MigrationScriptOptions = {}) => {
         [migrationName, new Date()],
       );
       migrationCount++;
+      applied.push(migrationName);
+      if (typeof migration.gen?.entity === 'string') genEntities.add(migration.gen.entity);
       Logger.success(`✅ migrated ${migrationName}`);
     });
     if (migrationCount > 0)
@@ -93,6 +104,7 @@ export const migrate = async (options: MigrationScriptOptions = {}) => {
     else Logger.info('Nothing to migrate');
 
     if (shouldExit) process.exit(0);
+    return { applied, genEntities: [...genEntities] };
   } catch (error) {
     Logger.error('❌ Migration failed:', error);
     if (shouldExit) process.exit(1);

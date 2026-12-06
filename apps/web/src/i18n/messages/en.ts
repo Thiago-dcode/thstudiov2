@@ -1044,6 +1044,29 @@ const messages = {
     skipForNow: "Skip for now",
     cancel: "Cancel",
   },
+  reviewPromptDialog: {
+    title: "Your opinion matters",
+    description:
+      "Your opinion is very important to keep improving A11STUDIO for artists. Please give us your honest feedback.",
+    writeReview: "Write a review",
+    askLater: "Ask me later",
+    dontAskAgain: "Don't ask again",
+  },
+  reviewFormDialog: {
+    title: "Leave a review",
+    description: "Tell other artists and visitors how A11STUDIO works for you.",
+    rateLabel: "Your rating",
+    starLabel: "{count} stars",
+    reviewLabel: "Your review",
+    placeholder: "What do you like, and what should we improve?",
+    submit: "Send review",
+    cancel: "Cancel",
+    thanksTitle: "Thank you!",
+    thanksMessage:
+      "Your opinion matters a lot to us. It helps us keep improving A11STUDIO for artists like you.",
+    close: "Close",
+    minLengthHint: "At least {count} characters so we can publish it.",
+  },
   benefitSubscriptionDialog: {
     trigger: "Redeem benefit",
     title: "Redeem Your Benefit",

@@ -167,3 +167,12 @@ export type ColumnDefinition =
 
 
   export type  TableColumn<K extends readonly TableName[] ,T extends {[key:string]: any}> = `${K[number]}.${keyof T & string}` | `${K[number]}.${keyof T & string} as ${keyof T & string}`;
+
+/**
+ * Renames every key of `T` with a prefix: the row type of a table joined with `col AS prefix_col`.
+ * Derive the aliased half of a join row from the table's own schema so the alias and its type
+ * cannot drift apart (`PrefixKeys<Pick<TranslationSchema, 'id' | 'review'>, 't_'>`).
+ */
+export type PrefixKeys<T, P extends string> = {
+  [K in keyof T & string as `${P}${K}`]: T[K];
+};

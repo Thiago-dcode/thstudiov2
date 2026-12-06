@@ -14,7 +14,7 @@ When joining multiple tables in SQL, column name collisions occur when different
 1. **Main table gets NO prefix** — its columns use original names.
 2. **ONLY prefix columns that actually collide** between tables.
 3. **Use short, memorable prefixes** (2-4 chars): `uad_`, `pp_`, `po_`, `pt_`, `a_`, `uc_`, `c_`, `m_`.
-4. **NEVER use schema intersection** (`&`) for joined tables with colliding columns — define the complete type explicitly.
+4. **NEVER intersect (`&`) two table schemas that share a key** — the shared key's type silently becomes an intersection. Either define the complete type explicitly, or build the joined side with `PrefixKeys` (see below) so no key appears twice.
 5. **Select only the columns you need** — don't select entire tables.
 6. **Output type must match selected columns** — use `Pick<>` to narrow.
 
@@ -51,6 +51,21 @@ user_auth_device: {
   user_agent: userSession.user_agent,
 }
 ```
+
+### Deriving the type instead of retyping it
+
+Table schemas are generated (`.agents/skills/api-schema-types/SKILL.md`). Derive the aliased columns from them with `PrefixKeys<T, P>` (`common-lib/types/database`), so an alias and its type cannot drift apart:
+
+```typescript
+export type UserReviewWithTranslationAndUserSchema =
+  UserReviewSchema                                                        // main table, no prefix
+  & PrefixKeys<Pick<UserReviewTranslationSchema, 'id' | 'review'>, 't_'>  // COLLISION: id, review
+  & Pick<UserReviewTranslationSchema, 'lang' | 'review_id'>               // no collision
+  & PrefixKeys<Pick<UserSchema, 'id'>, 'u_'>                              // COLLISION: id
+  & Pick<UserSchema, 'username' | 'avatar' | 'name' | 'profession'>;
+```
+
+`&` is safe here only because every colliding key was renamed or left out, so no key appears in two members. Check that before intersecting. Never pick `created_at`/`updated_at` from two tables without prefixing one. The `t_id`-style names must match the SQL aliases exactly (`user_review_translations.id as t_id`).
 
 ## Naming Convention
 

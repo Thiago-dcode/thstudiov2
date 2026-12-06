@@ -54,6 +54,7 @@ import { LocationModule } from './v1/modules/locations/location.module';
 import { RolesModule } from './v1/modules/roles/roles.module';
 import { InvitationLinkModule } from './v1/modules/invitation-links/invitation-link.module';
 import { UserBenefitModule } from './v1/modules/user-benefit/user-benefit.module';
+import { UserDataModule } from './v1/modules/user-data/user-data.module';
 import { UserSubscriptionModule } from './v1/modules/user-subscription/user-subscription.module';
 import { PlanSubscriptionsProcessorModule } from './v1/modules/plan-subscriptions/plan-subscriptions-processor.module';
 import { AccountDeletionModule } from './v1/modules/account-deletion/account-deletion.module';
@@ -69,6 +70,10 @@ import { SitemapModule } from './v1/modules/sitemap/sitemap.module';
 import { IndexNowModule } from './v1/modules/indexnow/indexnow.module';
 import { EdgeCacheModule } from './v1/modules/edge-cache/edge-cache.module';
 import { HealthModule } from './common/health/health.module';
+// gen:imports:start
+import { UserReviewsModule } from './v1/modules/user-reviews/user-reviews.module';
+import { UserReviewPromptsModule } from './v1/modules/user-review-prompts/user-review-prompts.module';
+// gen:imports:end
 /** Feature modules mounted at `api/v1/*` (not under `admin/`). */
 const API_V1_MODULES = [
   AuthModule,
@@ -100,6 +105,7 @@ const API_V1_MODULES = [
   InvitationLinkModule,
   WaitListModule,
   UserBenefitModule,
+  UserDataModule,
   UserSubscriptionModule,
   EmailPreferencesModule,
   UserEmailPreferencesModule,
@@ -110,6 +116,11 @@ const API_V1_MODULES = [
   ContentReportModule,
   /** `POST analytics/milestones/claim`; its service records milestones for auth, portfolios, ... */
   UserMilestonesModule,
+  /** `dbcli gen:module --register` adds modules here (inside API_V1_MODULES, so a later controller mounts under api/v1). */
+  // gen:modules:start
+  UserReviewsModule,
+  UserReviewPromptsModule,
+  // gen:modules:end
 ];
 const ADMIN_V1_MODULES = [
   AdminModule

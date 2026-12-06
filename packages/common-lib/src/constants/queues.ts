@@ -27,6 +27,8 @@ export const COMPLETE_ACCOUNT_INVITATION_QUEUE = 'complete-account-invitation' a
 // Cloudflare purges of an artist's cached public pages and of the homepage. Rate-limited per queue
 // (shared by every api replica).
 export const EDGE_CACHE_QUEUE = 'edge-cache' as const;
+// Checks a new user review with the AI before it is shown.
+export const USER_REVIEWS_QUEUE = 'user-reviews' as const;
 
 // ==================== JOBS (BullMQ) ====================
 export const JOB_COMPUTE_USER_METRICS = 'compute-user-metrics' as const;
@@ -49,6 +51,7 @@ export const JOB_ON_SUBSCRIPTION_CHANGES = 'on-subscription-changes' as const;
 export const JOB_CREATE_WAIT_LIST_ENTRY = 'create-wait-list-entry' as const;
 export const JOB_INVITE_WAIT_LIST_BATCH = 'invite-wait-list-batch' as const;
 export const JOB_SEND_WAIT_LIST_VALIDATED_EMAIL = 'send-wait-list-validated-email' as const;
+export const JOB_VALIDATE_USER_REVIEW = 'validate-user-review' as const;
 
 export const JOB_UPSERT_EMAIL_PREFERENCE_BY_EMAIL = 'upsert-email-preference-by-email' as const;
 export const JOB_UPDATE_PROFILE_STATUS = 'update-profile-status' as const;

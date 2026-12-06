@@ -18,7 +18,7 @@ import {
   type UserImageUploadStatus,
   updateUserWithImages,
 } from "../api/update-user-with-images.client";
-import { useUserMetrics } from "./user-metrics.provider";
+import { useUserData } from "./user-data.provider";
 
 // Context type
 type EditUserContextType = {
@@ -62,7 +62,7 @@ export const EditUserProvider = ({
   defaultUserCategories: CategoryBase[];
 }) => {
   const t = useTranslations();
-  const { refresh: refreshMetrics } = useUserMetrics();
+  const { refresh: refreshMetrics } = useUserData();
   const [user, setUser] = useState(defaultUser);
   const [address, setAddress] = useState(defaultAddress);
   const [userCategories, setUserCategories] = useState(defaultUserCategories);

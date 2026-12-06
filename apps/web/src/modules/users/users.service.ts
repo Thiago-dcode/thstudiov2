@@ -23,6 +23,7 @@ import type {
   UserMetrics,
   UserProfile,
 } from "@repo/common-lib/types/user";
+import type { UserData } from "@repo/common-lib/types/user-data";
 import type { UserExtraData } from "@repo/common-lib/types/user-extra-data";
 import type { UsernameRedirect } from "@repo/common-lib/types/username-history";
 import { queryParamBuilder } from "@repo/common-lib/utils/query-builder";
@@ -93,6 +94,17 @@ export class UserService extends BaseService {
   ): Promise<ApiResponse<FullPlanSubscription>> {
     return await this.fetchApi.get({ resource: `${userId}/subscription` });
   }
+  /**
+   * The atelier's data in one call (metrics, benefit, review prompt). Never cached: the benefit
+   * and the review state change without a tag this app would revalidate.
+   */
+  async data(id: number): Promise<ApiResponse<UserData>> {
+    return await this.fetchApi.get({
+      resource: `${id}/data`,
+      cacheOptions: { cache: "no-store" },
+    });
+  }
+
   async metrics(id: number): Promise<ApiResponse<UserMetrics>> {
     return await this.fetchApi.get({
       resource: `${id}/metrics`,

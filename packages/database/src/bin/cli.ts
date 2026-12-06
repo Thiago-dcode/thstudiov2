@@ -9,6 +9,19 @@ import { seed } from '../lib/scripts/seed';
 import Logger from '@repo/backend-lib/utils/console';
 import { testDb } from '../lib/scripts/testDb';
 import { createSeeder } from '../lib/scripts/create-seed';
+import {
+  applyWrites,
+  getGenerators,
+  introspectTables,
+  loadConfig,
+  readTextFile,
+  runGen,
+  type GenDeps,
+  type GenFlags,
+} from '../lib/gen';
+import { Query } from '../lib/facades';
+import { connectDb } from '../lib/scripts/utils';
+import { killClient } from '../lib/client';
 import * as readline from 'readline';
 import { getConfigValue } from '@repo/common-lib/config/utils';
 import { rollback } from '../lib/scripts/rollback';
@@ -197,17 +210,49 @@ program
   .command('make:migration')
   .argument('<migrationName>', 'Migration name')
   .description('Create a new migration')
-  .action((migrationName) => {
-    createMigration(migrationName);
+  .option('--gen-types <entity>', 'after `dbcli migrate` applies it, run gen:all for this gen.config.ts entity')
+  .action((migrationName, options: { genTypes?: string }) => {
+    createMigration(migrationName, { genTypes: options.genTypes });
   });
+
+/**
+ * After `migrate`: `gen:all` for the entities whose applied migrations export `gen` (local only,
+ * no `--register`: the register lines are printed). The migration already succeeded, so a gen
+ * problem is reported and does not fail `migrate`.
+ */
+async function genAfterMigrate(entities: string[]): Promise<void> {
+  if (!entities.length) return;
+  const env = getConfigValue('app').env.toLowerCase();
+  if (env === 'production' || env === 'prod' || process.env.CI) {
+    Logger.warn('gen skipped (production/CI)');
+    return;
+  }
+  try {
+    const config = await loadConfig();
+    const known = entities.filter((entity) => {
+      if (config.raw.entities[entity]) return true;
+      Logger.warn(
+        `gen: "${entity}" is not in gen.config.ts. Add it to \`entities\`, then run gen:all:\n  '${entity}': { tables: ['<table>', ...] },`,
+      );
+      return false;
+    });
+    if (known.length) await runGen({ actions: getGenerators().map((g) => g.name), entities: known, flags: {}, config }, genDeps());
+  } catch (error) {
+    Logger.error(`gen after migrate failed: ${error instanceof Error ? error.message : String(error)}. Fix it, then run gen:all.`);
+  } finally {
+    await killClient();
+  }
+}
 
 program
   .command('migrate')
-  .description('Migrate the database')
+  .description('Migrate the database, then run gen:all for migrations that export `gen`')
   .action(audited('migrate', async () => {
     // Await it: `parseAsync(...).then(process.exit)` below ends the process as soon as the
     // action resolves, so a floating `migrate()` was killed right after "Db connected".
-    await migrate();
+    const { genEntities } = await migrate({ exitProcess: false });
+    // `migrate` closed its client; the gen introspection reconnects and `genAfterMigrate` closes it.
+    await genAfterMigrate(genEntities);
   }));
 
 program
@@ -316,6 +361,60 @@ program
     }
     await restoreDatabase({ date: backupDate, password, allowProduction: Boolean(options.allowProduction) });
   }, ['date']));
+
+// `gen:*`: derived files from the migrated database + gen.config.ts. Local dev tooling: console
+// output only (no audit line), and errors are thrown once to the parseAsync handler below.
+type GenCommandOptions = GenFlags & { config?: string };
+
+const genDeps = (): GenDeps => ({
+  introspect: async (tables) => {
+    if (!tables.length) return [];
+    await connectDb();
+    return introspectTables(tables, (sql, params) => Query.raw(sql, params as any[]));
+  },
+  read: readTextFile,
+  write: applyWrites,
+  log: Logger,
+});
+
+const runGenCommand = async (actions: string[], entities: string[], options: GenCommandOptions) => {
+  const { config: configFile, ...flags } = options;
+  const env = getConfigValue('app').env.toLowerCase();
+  if ((env === 'production' || env === 'prod') && !flags.dryRun && !flags.check) {
+    throw new Error('gen:* does not write files in production. Use --dry-run or --check.');
+  }
+  const config = await loadConfig(configFile);
+  await runGen({ actions, entities, flags, config }, genDeps());
+};
+
+const withGenOptions = (command: Command) =>
+  command
+    .option('--config <file>', 'gen config (default: dist/gen.config.js, then gen.config.js)')
+    .option('--dry-run', 'print what would be written, write nothing')
+    .option('--check', 'exit 1 when a generated file is stale or missing, write nothing');
+
+for (const generator of getGenerators()) {
+  const command = program
+    .command(`gen:${generator.name}`)
+    .argument('<entity>', 'Entity from gen.config.ts, e.g. user-review')
+    .argument('[tables...]', "Table names (default: the entity's tables in gen.config.ts)")
+    .description(generator.description);
+  for (const option of generator.options ?? []) command.option(option.flags, option.description);
+  withGenOptions(command).action(async (entity: string, tables: string[], options: GenCommandOptions) => {
+    await runGenCommand([generator.name], [entity], { ...options, tables });
+  });
+  if (generator.name === 'types') command.alias('make:types');
+}
+
+withGenOptions(
+  program
+    .command('gen:all')
+    .argument('[entities...]', 'Entities from gen.config.ts (default: all)')
+    .description('Run every gen action (types -> repo -> module) for the manifest entities')
+    .option('--register', 'insert new modules between the gen markers in the app module'),
+).action(async (entities: string[], options: GenCommandOptions) => {
+  await runGenCommand(getGenerators().map((g) => g.name), entities, options);
+});
 
 program
   .command('make:seeder')

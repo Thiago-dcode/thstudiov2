@@ -40,7 +40,7 @@ const up = async () => {
       onDelete: 'CASCADE',
       nullable: false,
     }),
-    Column.uniques('UC_user_Category', ['user_id', 'category_id'])
+    Column.uniques(['user_id', 'category_id'], 'UC_user_Category')
   ]);
   await Schema.table('portfolio_categories').create([
     Column.id(),
@@ -52,7 +52,7 @@ const up = async () => {
       onDelete: 'CASCADE',
       nullable: false,
     }),
-    Column.uniques('UC_portfolio_Category', ['portfolio_id', 'category_id'])
+    Column.uniques(['portfolio_id', 'category_id'], 'UC_portfolio_Category')
   ]);
   await Schema.table('media_categories').create([
     Column.id(),
@@ -65,7 +65,7 @@ const up = async () => {
       onDelete: 'CASCADE',
       nullable: false,
     }),
-    Column.uniques('UC_media_Category', ['media_id', 'category_id'])
+    Column.uniques(['media_id', 'category_id'], 'UC_media_Category')
   ]);
   await Schema.table('collection_categories').create([
     Column.id(),
@@ -78,7 +78,7 @@ const up = async () => {
       onDelete: 'CASCADE',
       nullable: false,
     }),
-    Column.uniques('UC_collection_Category', ['collection_id', 'category_id'])
+    Column.uniques(['collection_id', 'category_id'], 'UC_collection_Category')
   ]);
   await Schema.table('category_translations').createIfNotExists([
     Column.id(),
@@ -87,7 +87,7 @@ const up = async () => {
     Column.foreignKey('category_id', 'categories', 'id', {
       onDelete: 'CASCADE',
     }),
-    Column.uniques('UC_Category_translation', ['language_code', 'category_id'])
+    Column.uniques(['language_code', 'category_id'], 'UC_Category_translation')
   ]);
 
 };

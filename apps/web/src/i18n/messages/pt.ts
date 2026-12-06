@@ -1045,6 +1045,31 @@ const messages = {
     skipForNow: "Pular por agora",
     cancel: "Cancelar",
   },
+  reviewPromptDialog: {
+    title: "Sua opinião importa",
+    description:
+      "Sua opinião é muito importante para continuarmos melhorando o A11STUDIO para artistas. Conte-nos sua opinião sincera.",
+    writeReview: "Escrever uma avaliação",
+    askLater: "Perguntar depois",
+    dontAskAgain: "Não perguntar novamente",
+  },
+  reviewFormDialog: {
+    title: "Deixe uma avaliação",
+    description:
+      "Conte a outros artistas e visitantes como o A11STUDIO funciona para você.",
+    rateLabel: "Sua nota",
+    starLabel: "{count} estrelas",
+    reviewLabel: "Sua avaliação",
+    placeholder: "O que você gosta e o que deveríamos melhorar?",
+    submit: "Enviar avaliação",
+    cancel: "Cancelar",
+    thanksTitle: "Obrigado!",
+    thanksMessage:
+      "Sua opinião é muito importante para nós. Ela nos ajuda a continuar melhorando o A11STUDIO para artistas como você.",
+    close: "Fechar",
+    minLengthHint:
+      "Escreva pelo menos {count} caracteres para que possamos publicá-la.",
+  },
   benefitSubscriptionDialog: {
     trigger: "Resgatar benefício",
     title: "Resgate seu benefício",

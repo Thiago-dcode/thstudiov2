@@ -26,7 +26,7 @@ import { useRouter } from "@/i18n/navigation";
 import FormComponent from "@/lib/components/form-component";
 import { MenuBar } from "@/lib/components/rich-text-editor/menu-bar/menu-bar";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
-import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
+import { useUserData } from "@/modules/users/providers/user-data.provider";
 import {
   createAboutPageAction,
   updateAboutPageAction,
@@ -46,7 +46,7 @@ export const CreateOrUpdateAboutPage = ({
 }) => {
   const t = useTranslations("atelier.about.form");
   const router = useRouter();
-  const { refresh: refreshMetrics } = useUserMetrics();
+  const { refresh: refreshMetrics } = useUserData();
   const {
     handleSubmit,
     isPending,

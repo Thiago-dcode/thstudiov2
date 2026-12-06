@@ -156,6 +156,56 @@ describe('ColumnBuilder', () => {
     });
   });
 
+  describe('uniques', () => {
+    it('should create a named constraint', () => {
+      expect(ColumnBuilder.uniques(['language_code', 'user_id'], 'UC_user_translation')).toBe(
+        'CONSTRAINT UC_user_translation UNIQUE (language_code, user_id)',
+      );
+    });
+
+    it('should omit CONSTRAINT when no name is given', () => {
+      expect(ColumnBuilder.uniques(['review_id', 'lang'])).toBe(
+        'UNIQUE (review_id, lang)',
+      );
+    });
+
+    it('should support a single column', () => {
+      expect(ColumnBuilder.uniques(['user_id'], 'UC_profile_status_user')).toBe(
+        'CONSTRAINT UC_profile_status_user UNIQUE (user_id)',
+      );
+    });
+
+    it('should throw on an empty column list', () => {
+      expect(() => ColumnBuilder.uniques([])).toThrow('at least one column');
+    });
+  });
+
+  describe('uuid', () => {
+    it('should auto-generate by default', () => {
+      expect(ColumnBuilder.uuid('public_id')).toBe(
+        'public_id varchar(36) DEFAULT gen_random_uuid() UNIQUE NOT NULL',
+      );
+    });
+
+    it('should auto-generate when autoGenerate is true', () => {
+      expect(ColumnBuilder.uuid('code', true)).toBe(
+        'code varchar(36) DEFAULT gen_random_uuid() UNIQUE NOT NULL',
+      );
+    });
+
+    it('should omit the default when autoGenerate is false', () => {
+      expect(ColumnBuilder.uuid('code', false)).toBe(
+        'code varchar(36) UNIQUE NOT NULL',
+      );
+    });
+
+    it('should throw when the column name is not a string', () => {
+      expect(() => (ColumnBuilder.uuid as any)()).toThrow(
+        'Column name must be a string',
+      );
+    });
+  });
+
   describe('integer', () => {
     it('should create integer column without options', () => {
       // Act
