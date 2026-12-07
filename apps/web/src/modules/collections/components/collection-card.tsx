@@ -102,7 +102,9 @@ export const CollectionCard = ({
       <CoverStack images={images} title={title} />
       {title ? (
         <div className="pointer-events-none absolute inset-x-[12%] bottom-[12%] z-20 min-w-0">
-          <CardTitle className="pointer-events-auto w-full min-w-0 px-2 py-1 bg-fg/30 shadow-md">
+          {/* Near-opaque surface: the title sits on top of arbitrary photos, and at /30 black text on a
+              dark cover (light theme) was unreadable. Keeps full-contrast text on hover too. */}
+          <CardTitle className="pointer-events-auto w-full min-w-0 bg-fg/90 px-2 py-1 shadow-md backdrop-blur-sm group-hover:text-text">
             {title}
           </CardTitle>
         </div>

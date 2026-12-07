@@ -6,11 +6,9 @@ import { normalizeUsername } from "@repo/common-lib/utils/username";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
-import { ArtistContactDialog } from "@/app/[locale]/(artists)/__components/artist-contact.dialog";
-import { ArtistContactTrigger } from "@/app/[locale]/(artists)/__components/artist-contact-trigger";
 import { buildArtistListMetadata } from "@/app/[locale]/(artists)/__components/artist-list-metadata";
-import Web from "@/lib/components/web-page.component";
+import Artist from "@/app/[locale]/(artists)/__components/artist-page.component";
+import { getContactSubject } from "@/app/[locale]/(artists)/__components/contact-subject";
 import { type PageSearchParams, resolveUsername } from "@/lib/seo/core";
 import {
   artistDisplayName,
@@ -67,9 +65,10 @@ export default async function Page({ params, searchParams }: Props) {
 
   const services = response.data.filter((s) => s.is_active);
   const name = profile ? artistDisplayName(profile) : `@${username}`;
+  const contactSubject = await getContactSubject("services", name);
 
   return (
-    <Web.Container>
+    <Artist.Container>
       {profile?.is_share_ready && services.length > 0 && (
         <JsonLd
           data={buildArtistListJsonLd({ username, name }, locale, {
@@ -83,7 +82,7 @@ export default async function Page({ params, searchParams }: Props) {
           })}
         />
       )}
-      <ArtistBreadcrumb
+      <Artist.Breadcrumbs
         username={username}
         items={[
           {
@@ -94,10 +93,11 @@ export default async function Page({ params, searchParams }: Props) {
         ]}
       />
 
-      <Web.Header
-        align="start"
-        title={t("pageTitle")}
-        description={t("listIntro", { name })}
+      <Artist.Header
+        resource={{
+          title: t("pageTitle"),
+          description: t("listIntro", { name }),
+        }}
       />
 
       {services.length > 0 ? (
@@ -116,12 +116,7 @@ export default async function Page({ params, searchParams }: Props) {
         </div>
       )}
 
-      {/* After the list, the next step: one quiet way to ask about a service. */}
-      <div className="mt-16 border-t border-border pt-8 tablet:mt-24">
-        <ArtistContactDialog surface="service_list">
-          <ArtistContactTrigger label={t("contactList")} />
-        </ArtistContactDialog>
-      </div>
-    </Web.Container>
+      <Artist.Footer contactSubject={contactSubject} />
+    </Artist.Container>
   );
 }

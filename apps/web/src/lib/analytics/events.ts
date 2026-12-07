@@ -31,7 +31,8 @@ export type ContactSurface =
   | "about"
   | "empty_state"
   | "service_list"
-  | "service_detail";
+  | "service_detail"
+  | "artist_footer";
 
 export type AuthMethod = "email" | "google";
 export type ShareMethod = "copy" | "native";

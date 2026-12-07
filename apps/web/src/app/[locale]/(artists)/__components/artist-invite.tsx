@@ -54,7 +54,7 @@ export const ArtistInvite = ({
   return (
     <aside
       aria-label={t("label")}
-      className="flex w-full flex-col items-center gap-4 px-5 pt-16 pb-10 text-center tablet:pt-20"
+      className="flex w-full flex-col items-center gap-4 px-5 py-10 text-center tablet:pt-14"
     >
       <Link
         href="/"

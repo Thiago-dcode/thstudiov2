@@ -1837,6 +1837,21 @@ const messages = {
       cta: "Reactivate in Settings",
     },
     shareProfile: "Share profile",
+    backToTop: "Back to top",
+    // Prefilled contact subject: "{resource}: {title}", e.g. "Portfolio: Street nights".
+    contactSubject: {
+      format: "{resource}: {title}",
+      resource: {
+        portfolio: "Portfolio",
+        portfolios: "Portfolios",
+        collection: "Collection",
+        collections: "Collections",
+        service: "Service",
+        services: "Services",
+        media: "Artwork",
+        about: "About",
+      },
+    },
     invite: {
       madeWith: "Made with",
       label: "Portfolio made with a11studio",
@@ -1866,6 +1881,9 @@ const messages = {
       contactButton: "Contact",
       contactTitle: "Contact {name}",
       contactTitleFallback: "Contact",
+      footerKicker: "Like this work?",
+      defaultMessage:
+        "Hi {name}, I came across your work on A11STUDIO and would love to talk about working together.",
       description: "Send a message directly to this artist.",
       selfContact: "You can't contact yourself.",
       form: {
@@ -1985,8 +2003,6 @@ const messages = {
       previousShort: "Previous",
       nextShort: "Next",
       contactDetail: "Ask about this service",
-      contactList: "Ask about a service",
-      contactSubject: "About: {title}",
     },
     about: {
       metaTitleNamed: "{title} — {name}",
@@ -2053,7 +2069,7 @@ const messages = {
       descriptionRequired: "Description is required and must be a valid string",
       descriptionType: "Description must be a valid string",
       descriptionMin: "Description must be at least 20 characters",
-      descriptionMax: "Description must be less than 1000 characters",
+      descriptionMax: "Description must be at most {max} characters",
       userIdRequired: "User ID is required and must be a valid number",
       userIdPositive: "User ID must be a positive number",
     },

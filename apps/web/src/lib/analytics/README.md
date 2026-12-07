@@ -82,12 +82,12 @@ Owner detection compares the session username with the page's username (case-ins
 
 ### Legacy (kept, now typed)
 
-| Event                                           | When                                                            | Params                                                                                                  |
-| ----------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `waitlist_opened`                               | The wait-list dialog opened from a registration CTA.            | none                                                                                                    |
-| `waitlist_joined`                               | The wait-list action succeeded.                                 | `already_exists`                                                                                        |
-| `artist_invite_clicked`                         | A visitor clicked "create your portfolio" on an artist's pages. | `surface`: `header` \| `end_of_content` \| `contact_success` \| `footer`                                |
-| `artist_contact_opened` / `artist_contact_sent` | Contact dialog opened by a non-owner / message sent.            | `surface`: `profile` \| `header_menu` \| `about` \| `empty_state` \| `service_list` \| `service_detail` |
+| Event                                           | When                                                            | Params                                                                                                                     |
+| ----------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `waitlist_opened`                               | The wait-list dialog opened from a registration CTA.            | none                                                                                                                       |
+| `waitlist_joined`                               | The wait-list action succeeded.                                 | `already_exists`                                                                                                           |
+| `artist_invite_clicked`                         | A visitor clicked "create your portfolio" on an artist's pages. | `surface`: `header` \| `end_of_content` \| `contact_success` \| `footer`                                                   |
+| `artist_contact_opened` / `artist_contact_sent` | Contact dialog opened by a non-owner / message sent.            | `surface`: `profile` \| `header_menu` \| `about` \| `empty_state` \| `service_list` \| `service_detail` \| `artist_footer` |
 
 `signup_started` (the old field-touch event) is gone; historic data keeps it. The client-side `sign_up` on form submit is gone: `sign_up` is now only the milestone.
 
