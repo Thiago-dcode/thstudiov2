@@ -5,10 +5,10 @@ import {
 import { normalizeUsername } from "@repo/common-lib/utils/username";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
 import { buildArtistListMetadata } from "@/app/[locale]/(artists)/__components/artist-list-metadata";
+import Artist from "@/app/[locale]/(artists)/__components/artist-page.component";
+import { getContactSubject } from "@/app/[locale]/(artists)/__components/contact-subject";
 import { Link } from "@/i18n/navigation";
-import Web from "@/lib/components/web-page.component";
 import { type PageSearchParams, resolveUsername } from "@/lib/seo/core";
 import {
   artistDisplayName,
@@ -61,9 +61,10 @@ export default async function Page({ params, searchParams }: Props) {
 
   const portfolios = response.data || [];
   const name = profile ? artistDisplayName(profile) : `@${username}`;
+  const contactSubject = await getContactSubject("portfolios", name);
 
   return (
-    <Web.Container>
+    <Artist.Container>
       {profile?.is_share_ready && portfolios.length > 0 && (
         <JsonLd
           data={buildArtistListJsonLd({ username, name }, locale, {
@@ -77,7 +78,7 @@ export default async function Page({ params, searchParams }: Props) {
           })}
         />
       )}
-      <ArtistBreadcrumb
+      <Artist.Breadcrumbs
         username={username}
         items={[
           {
@@ -88,14 +89,15 @@ export default async function Page({ params, searchParams }: Props) {
         ]}
       />
 
-      <Web.Header
-        align="start"
-        title={t("pageTitle")}
-        description={t("listIntro", { name })}
+      <Artist.Header
+        resource={{
+          title: t("pageTitle"),
+          description: t("listIntro", { name }),
+        }}
       />
 
       {portfolios.length > 0 ? (
-        <Web.List columns="grid-cols-1 phone:grid-cols-2 tablet-lg:grid-cols-3 desktop:grid-cols-4 desktop-lg:grid-cols-5">
+        <Artist.List columns="grid-cols-1 phone:grid-cols-2 tablet-lg:grid-cols-3 desktop:grid-cols-4 desktop-lg:grid-cols-5">
           {portfolios.map((portfolio) => (
             <Link
               className="block w-full min-w-0"
@@ -105,12 +107,13 @@ export default async function Page({ params, searchParams }: Props) {
               <PortfolioCard.Item portfolio={portfolio} />
             </Link>
           ))}
-        </Web.List>
+        </Artist.List>
       ) : (
         <div className="flex min-h-[40vh] items-center justify-center border-t border-border font-serif text-lg italic text-text-muted">
           {t("empty")}
         </div>
       )}
-    </Web.Container>
+      <Artist.Footer contactSubject={contactSubject} />
+    </Artist.Container>
   );
 }

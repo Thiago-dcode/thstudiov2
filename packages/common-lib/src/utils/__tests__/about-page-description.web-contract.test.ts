@@ -18,7 +18,8 @@ import {
   ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS,
   RICH_TEXT_DESCRIPTION_ALLOWED_TAGS,
 } from "../../constants/rich-text";
-import { htmlToText, toRichTextHtml } from "../rich-text";
+import { ABOUT_PAGE_DESCRIPTION_MAX_CHARS } from "../../constants/validation";
+import { htmlToText, richTextStats, toRichTextHtml } from "../rich-text";
 import { sanitizeRichText } from "../sanitize-html";
 import { collapseWhitespace } from "../seo-text";
 
@@ -37,9 +38,10 @@ const jsonLdDescription = (value?: string | null) => {
 const metadataDescription = (value?: string | null, fallback = "FALLBACK") =>
   (value ? htmlToText(value, TAGS) : "") || fallback;
 
-// Mirrors `aboutTextLength` + the two `.refine` calls in about-page.shemas.ts.
+// Mirrors `aboutTextLength` / `fitsAboutMax` + the two `.refine` calls in about-page.shemas.ts.
+const MAX = ABOUT_PAGE_DESCRIPTION_MAX_CHARS;
 const aboutTextLength = (value: string) => htmlToText(value, TAGS).length;
-const withinBounds = (value: string) => aboutTextLength(value) >= 20 && aboutTextLength(value) <= 1000;
+const withinBounds = (value: string) => aboutTextLength(value) >= 20 && richTextStats(value).chars <= MAX;
 
 const RICH = "<p><strong>Bold</strong> &amp; text</p><ul><li><p>one</p></li></ul>";
 
@@ -111,16 +113,17 @@ describe("about metadata + JSON-LD (AC-19, AC-20, AC-23)", () => {
 });
 
 describe("about zod flattened-length contract (AC-21)", () => {
-  it("AC-21: rich HTML whose raw length exceeds 1000 passes when the flattened text is ≤ 1000", () => {
-    const atLimit = `<p><strong>${"a".repeat(1000)}</strong></p>`;
-    expect(atLimit.length).toBeGreaterThan(1000); // raw-HTML length would have failed the old max
-    expect(aboutTextLength(atLimit)).toBe(1000);
+  it("AC-21: rich HTML whose raw length exceeds the max passes when the visible text is ≤ the max", () => {
+    const atLimit = `<p><strong>${"a".repeat(MAX)}</strong></p>`;
+    expect(atLimit.length).toBeGreaterThan(MAX); // raw-HTML length would have failed the old max
+    expect(richTextStats(atLimit).chars).toBe(MAX);
     expect(withinBounds(atLimit)).toBe(true);
   });
 
-  it("AC-21: the flattened 20/1000 boundary is enforced", () => {
-    expect(withinBounds("a".repeat(1000))).toBe(true);
-    expect(withinBounds("a".repeat(1001))).toBe(false);
+  it("AC-21: the 20/max boundary is enforced (max shared with the editor counter and the API)", () => {
+    expect(withinBounds("a".repeat(MAX))).toBe(true);
+    expect(withinBounds("a".repeat(MAX + 1))).toBe(false);
+    expect(withinBounds(`<p>${"a".repeat(1359)}</p>`)).toBe(true); // was rejected by the stale 1000 cap
     expect(withinBounds(`<p>${"a".repeat(20)}</p>`)).toBe(true);
     expect(withinBounds(`<p>${"a".repeat(19)}</p>`)).toBe(false);
   });

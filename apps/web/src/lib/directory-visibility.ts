@@ -1,3 +1,4 @@
+import { serverEnv } from "@/env/server";
 import { getSitemapCounts } from "@/lib/seo/sitemap-source";
 
 /**
@@ -24,5 +25,8 @@ export const DIRECTORY_PATHS: ReadonlySet<string> = new Set([
  */
 export async function isDirectoryOpen(): Promise<boolean> {
   const counts = await getSitemapCounts();
-  return (counts.artists ?? 0) >= DIRECTORY_MIN_PUBLIC_ARTISTS;
+  return (
+    (counts.artists ?? 0) >= DIRECTORY_MIN_PUBLIC_ARTISTS ||
+    serverEnv.ENV === "LOCAL"
+  );
 }

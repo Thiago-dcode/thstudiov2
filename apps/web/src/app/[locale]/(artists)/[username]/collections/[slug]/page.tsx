@@ -9,11 +9,11 @@ import { GalleryGrid } from "@repo/ui/components/custom/gallery/gallery-grid";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
 import { ArtistNeighboursNav } from "@/app/[locale]/(artists)/__components/artist-neighbours-nav";
+import Artist from "@/app/[locale]/(artists)/__components/artist-page.component";
+import { getContactSubject } from "@/app/[locale]/(artists)/__components/contact-subject";
 import { localePrefix, urlLocaleToLanguageCode } from "@/i18n/routing";
 import { TrackedGalleryProvider } from "@/lib/components/tracked-gallery-provider";
-import Web from "@/lib/components/web-page.component";
 import { config } from "@/lib/config";
 import { getGalleryLabels } from "@/lib/gallery-labels";
 import { buildSeoMetadata } from "@/lib/seo/build-metadata";
@@ -56,24 +56,22 @@ export default async function Page({ params, searchParams }: Props) {
   // Repeated from `generateMetadata` on purpose: see `resolveUsername`.
   await resolveUsername(locale, username, `/collections/${slug}`, searchParams);
 
-  const [t, tEdit, tArtists, response, userAuth, profile, seo] =
-    await Promise.all([
-      getTranslations("artists.collections"),
-      getTranslations("artists.editAria"),
-      getTranslations("artists"),
-      userCollectionService.getByUsernameWithNeighbours(
-        username,
-        slug,
-        urlLocaleToLanguageCode(locale),
-      ),
-      userSession(),
-      getArtistProfile(username),
-      userCollectionService.getSeoMetadata(
-        username,
-        slug,
-        urlLocaleToLanguageCode(locale),
-      ),
-    ]);
+  const [t, tEdit, response, userAuth, profile, seo] = await Promise.all([
+    getTranslations("artists.collections"),
+    getTranslations("artists.editAria"),
+    userCollectionService.getByUsernameWithNeighbours(
+      username,
+      slug,
+      urlLocaleToLanguageCode(locale),
+    ),
+    userSession(),
+    getArtistProfile(username),
+    userCollectionService.getSeoMetadata(
+      username,
+      slug,
+      urlLocaleToLanguageCode(locale),
+    ),
+  ]);
 
   const collection = response.data;
   if (!collection || collection.blocked_at) {
@@ -114,8 +112,13 @@ export default async function Page({ params, searchParams }: Props) {
     }
   }
 
+  const contactSubject = await getContactSubject(
+    "collection",
+    collection.title,
+  );
+
   return (
-    <Web.Container>
+    <Artist.Container>
       <JsonLd
         data={buildCollectionJsonLd(
           collection,
@@ -125,7 +128,7 @@ export default async function Page({ params, searchParams }: Props) {
           seo.data?.seo_description,
         )}
       />
-      <ArtistBreadcrumb
+      <Artist.Breadcrumbs
         username={username}
         items={[
           {
@@ -141,21 +144,21 @@ export default async function Page({ params, searchParams }: Props) {
         ]}
       />
 
-      <Web.Header
-        align="start"
-        aside={tArtists("pieceCount", {
-          count: collection.media?.length ?? 0,
-        })}
-        title={collection.title}
-        richDescription={collection.description || undefined}
-      >
-        {canEdit && (
-          <Web.EditLink
-            href={`/atelier/collections/edit/${collection.slug}`}
-            label={tEdit("editCollection")}
-          />
-        )}
-      </Web.Header>
+      <Artist.Header
+        resource={{
+          title: collection.title,
+          richDescription: collection.description || undefined,
+          items: collection.media?.length ?? 0,
+        }}
+        edit={
+          canEdit
+            ? {
+                link: `/atelier/collections/edit/${collection.slug}`,
+                name: tEdit("editCollection"),
+              }
+            : undefined
+        }
+      />
 
       <section className="relative">
         {collection.media && collection.media.length > 0 ? (
@@ -213,6 +216,7 @@ export default async function Page({ params, searchParams }: Props) {
           nextShort: t("nextShort"),
         }}
       />
-    </Web.Container>
+      <Artist.Footer contactSubject={contactSubject} />
+    </Artist.Container>
   );
 }

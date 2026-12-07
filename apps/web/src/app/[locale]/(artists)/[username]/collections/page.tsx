@@ -5,10 +5,10 @@ import {
 import { normalizeUsername } from "@repo/common-lib/utils/username";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
 import { buildArtistListMetadata } from "@/app/[locale]/(artists)/__components/artist-list-metadata";
+import Artist from "@/app/[locale]/(artists)/__components/artist-page.component";
+import { getContactSubject } from "@/app/[locale]/(artists)/__components/contact-subject";
 import { Link } from "@/i18n/navigation";
-import Web from "@/lib/components/web-page.component";
 import { type PageSearchParams, resolveUsername } from "@/lib/seo/core";
 import {
   artistDisplayName,
@@ -61,9 +61,10 @@ export default async function Page({ params, searchParams }: Props) {
 
   const collections = response.data || [];
   const name = profile ? artistDisplayName(profile) : `@${username}`;
+  const contactSubject = await getContactSubject("collections", name);
 
   return (
-    <Web.Container>
+    <Artist.Container>
       {profile?.is_share_ready && collections.length > 0 && (
         <JsonLd
           data={buildArtistListJsonLd({ username, name }, locale, {
@@ -77,7 +78,7 @@ export default async function Page({ params, searchParams }: Props) {
           })}
         />
       )}
-      <ArtistBreadcrumb
+      <Artist.Breadcrumbs
         username={username}
         items={[
           {
@@ -88,10 +89,11 @@ export default async function Page({ params, searchParams }: Props) {
         ]}
       />
 
-      <Web.Header
-        align="start"
-        title={t("pageTitle")}
-        description={t("listIntro", { name })}
+      <Artist.Header
+        resource={{
+          title: t("pageTitle"),
+          description: t("listIntro", { name }),
+        }}
       />
 
       {collections.length > 0 ? (
@@ -110,6 +112,7 @@ export default async function Page({ params, searchParams }: Props) {
           {t("empty")}
         </div>
       )}
-    </Web.Container>
+      <Artist.Footer contactSubject={contactSubject} />
+    </Artist.Container>
   );
 }

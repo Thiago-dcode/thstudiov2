@@ -16,14 +16,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
 import { ArtistContactDialog } from "@/app/[locale]/(artists)/__components/artist-contact.dialog";
 import { ArtistNeighboursNav } from "@/app/[locale]/(artists)/__components/artist-neighbours-nav";
+import Artist from "@/app/[locale]/(artists)/__components/artist-page.component";
 import { ArtistRelatedWork } from "@/app/[locale]/(artists)/__components/artist-related-work";
+import { getContactSubject } from "@/app/[locale]/(artists)/__components/contact-subject";
 import { Link } from "@/i18n/navigation";
 import { urlLocaleToLanguageCode } from "@/i18n/routing";
 import { RichText } from "@/lib/components/rich-text/rich-text";
-import Web from "@/lib/components/web-page.component";
 import { buildSeoMetadata } from "@/lib/seo/build-metadata";
 import {
   isMissingResponse,
@@ -128,17 +128,14 @@ export default async function Page({ params, searchParams }: Props) {
     SERVICE_DESCRIPTION_ALLOWED_TAGS,
   );
   const hasDescription = Boolean(descriptionHtml);
-  // By code point, so the cut never splits a surrogate pair (emoji).
-  const contactSubject = t("contactSubject", {
-    title: Array.from(service.title).slice(0, 200).join(""),
-  });
+  const contactSubject = await getContactSubject("service", service.title);
 
   return (
-    <Web.Container className="">
+    <Artist.Container className="">
       <JsonLd
         data={buildServiceJsonLd(service, artist, locale, t("pageTitle"))}
       />
-      <ArtistBreadcrumb
+      <Artist.Breadcrumbs
         username={username}
         items={[
           {
@@ -354,6 +351,7 @@ export default async function Page({ params, searchParams }: Props) {
           </Button>
         </ArtistContactDialog>
       </div>
-    </Web.Container>
+      <Artist.Footer contactSubject={contactSubject} />
+    </Artist.Container>
   );
 }

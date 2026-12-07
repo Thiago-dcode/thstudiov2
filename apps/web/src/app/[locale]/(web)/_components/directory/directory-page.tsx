@@ -13,7 +13,7 @@ import { EDITORIAL_LABEL_CLASS } from "@repo/ui/components/custom/editorial";
 import { cn } from "@repo/ui/lib/utils";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import Web from "@/lib/components/web-page.component";
+import Artist from "@/app/[locale]/(artists)/__components/artist-page.component";
 import { isDirectoryOpen } from "@/lib/directory-visibility";
 import { buildDirectoryJsonLd, JsonLd } from "@/lib/seo/json-ld";
 import { buildStaticPageMetadata } from "@/lib/seo/static-metadata";
@@ -208,12 +208,14 @@ export async function DirectoryPage({
   });
 
   return (
-    <Web.Container className={cn("flex h-full w-full flex-col justify-start")}>
+    <Artist.Container
+      className={cn("flex h-full w-full flex-col justify-start")}
+    >
       {result.items.length > 0 && <JsonLd data={directoryJsonLd} />}
       <div className="mb-4 flex flex-col items-start gap-3 tablet:mb-6 tablet:flex-row tablet:items-center tablet:justify-between">
         {/* A real heading + one line of intro: "Searching for Artists" said nothing about what the
             hub offers, and the page had no body copy at all. */}
-        <Web.Header
+        {/* <Artist.Header
           title={
             search === "artists"
               ? t("page.headingArtists")
@@ -224,7 +226,7 @@ export async function DirectoryPage({
               ? t("page.introArtists")
               : t("page.introPortfolios")
           }
-        />
+        /> */}
         <SearchSegmentToggle active={search} filters={sharedRequest} />
       </div>
       <FiltersProvider
@@ -255,7 +257,7 @@ export async function DirectoryPage({
                 aria-labelledby="search-results-heading"
                 className="flex w-full flex-col gap-4 pt-4"
               >
-                {/* h2, not h5: the page's only other headings are h1 (Web.Header) and the h2s in
+                {/* h2, not h5: the page's only other headings are h1 (Artist.Header) and the h2s in
                     the sibling error/empty branches — an h5 here skipped three levels. */}
                 <h2
                   id="search-results-heading"
@@ -322,6 +324,6 @@ export async function DirectoryPage({
           </div>
         </GetCategoriesProvider>
       </FiltersProvider>
-    </Web.Container>
+    </Artist.Container>
   );
 }

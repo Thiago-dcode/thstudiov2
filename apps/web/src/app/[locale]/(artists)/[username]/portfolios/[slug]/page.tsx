@@ -12,11 +12,11 @@ import { PortfolioGrid } from "@repo/ui/components/custom/gallery/gallery-grid";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
 import { ArtistNeighboursNav } from "@/app/[locale]/(artists)/__components/artist-neighbours-nav";
+import Artist from "@/app/[locale]/(artists)/__components/artist-page.component";
+import { getContactSubject } from "@/app/[locale]/(artists)/__components/contact-subject";
 import { localePrefix, urlLocaleToLanguageCode } from "@/i18n/routing";
 import { TrackedGalleryProvider } from "@/lib/components/tracked-gallery-provider";
-import Web from "@/lib/components/web-page.component";
 import { config } from "@/lib/config";
 import { getGalleryLabels } from "@/lib/gallery-labels";
 import { buildSeoMetadata } from "@/lib/seo/build-metadata";
@@ -60,20 +60,18 @@ export default async function Page({ params, searchParams }: Props) {
   // Repeated from `generateMetadata` on purpose: see `resolveUsername`.
   await resolveUsername(locale, username, `/portfolios/${slug}`, searchParams);
 
-  const [t, tEdit, tArtists, response, userAuth, profile, seo] =
-    await Promise.all([
-      getTranslations("artists.portfolios"),
-      getTranslations("artists.editAria"),
-      getTranslations("artists"),
-      userPortfolioService.getByUsernameWithNeighbours(username, slug),
-      userSession(),
-      getArtistProfile(username),
-      userPortfolioService.getSeoMetadata(
-        username,
-        slug,
-        urlLocaleToLanguageCode(locale),
-      ),
-    ]);
+  const [t, tEdit, response, userAuth, profile, seo] = await Promise.all([
+    getTranslations("artists.portfolios"),
+    getTranslations("artists.editAria"),
+    userPortfolioService.getByUsernameWithNeighbours(username, slug),
+    userSession(),
+    getArtistProfile(username),
+    userPortfolioService.getSeoMetadata(
+      username,
+      slug,
+      urlLocaleToLanguageCode(locale),
+    ),
+  ]);
 
   const portfolio = response.data;
   if (!portfolio || portfolio.blocked_at) {
@@ -103,8 +101,10 @@ export default async function Page({ params, searchParams }: Props) {
     }
   }
 
+  const contactSubject = await getContactSubject("portfolio", portfolio.title);
+
   return (
-    <Web.Container>
+    <Artist.Container>
       <JsonLd
         data={buildPortfolioJsonLd(
           portfolio,
@@ -114,7 +114,7 @@ export default async function Page({ params, searchParams }: Props) {
           seo.data?.seo_description,
         )}
       />
-      <ArtistBreadcrumb
+      <Artist.Breadcrumbs
         username={username}
         items={[
           {
@@ -130,19 +130,21 @@ export default async function Page({ params, searchParams }: Props) {
         ]}
       />
 
-      <Web.Header
-        align="start"
-        aside={tArtists("pieceCount", { count: mediaItems.length })}
-        title={portfolio.title}
-        richDescription={portfolio.description || undefined}
-      >
-        {canEdit && (
-          <Web.EditLink
-            href={`/atelier/portfolios/edit/${portfolio.slug}`}
-            label={tEdit("editPortfolio")}
-          />
-        )}
-      </Web.Header>
+      <Artist.Header
+        resource={{
+          title: portfolio.title,
+          richDescription: portfolio.description || undefined,
+          items: mediaItems.length,
+        }}
+        edit={
+          canEdit
+            ? {
+                link: `/atelier/portfolios/edit/${portfolio.slug}`,
+                name: tEdit("editPortfolio"),
+              }
+            : undefined
+        }
+      />
 
       <section className="relative m-auto">
         {portfolio.media.length > 0 ? (
@@ -199,6 +201,7 @@ export default async function Page({ params, searchParams }: Props) {
           nextShort: t("nextShort"),
         }}
       />
-    </Web.Container>
+      <Artist.Footer contactSubject={contactSubject} />
+    </Artist.Container>
   );
 }

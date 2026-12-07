@@ -6,6 +6,7 @@ import {
 } from "@repo/common-lib/utils/artist-path";
 import { EDITORIAL_LABEL_CLASS } from "@repo/ui/components/custom/editorial";
 import { cn } from "@repo/ui/lib/utils";
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -119,8 +120,27 @@ export const ArtistsHeader = () => {
           <Link
             href={profileHref}
             aria-current={isActive(profileHref) ? "page" : undefined}
-            className="flex min-h-11 min-w-0 items-center px-2 text-sm font-medium tracking-wider text-text transition-opacity hover:opacity-70"
+            className="flex min-h-11 min-w-0 items-center gap-2 px-2 text-sm font-medium tracking-wider text-text transition-opacity hover:opacity-70"
           >
+            {/* Decorative: the username beside it names the link. */}
+            <span className="relative size-8 shrink-0 overflow-hidden rounded-full bg-fg">
+              {artist?.avatar ? (
+                <Image
+                  src={artist.avatar}
+                  alt=""
+                  fill
+                  className="object-cover"
+                  sizes="28px"
+                />
+              ) : (
+                <span
+                  aria-hidden
+                  className="flex size-full items-center justify-center text-xs text-text-muted"
+                >
+                  {username.charAt(0).toUpperCase()}
+                </span>
+              )}
+            </span>
             <span className="truncate">@{username}</span>
           </Link>
 

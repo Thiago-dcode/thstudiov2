@@ -28,12 +28,15 @@ export const ArtistContactDialog = ({
   children,
   surface,
   defaultSubject,
+  defaultMessage,
 }: {
   children?: React.ReactNode;
   /** Where the dialog opens from; sent with the contact analytics events. */
   surface: ContactSurface;
   /** Prefills the subject field (still editable); the form remounts on each open. */
   defaultSubject?: string;
+  /** Prefills the message field (still editable); the form remounts on each open. */
+  defaultMessage?: string;
 }) => {
   const t = useTranslations("artists.contactDialog");
   const [mounted, setMounted] = useState(false);
@@ -170,6 +173,7 @@ export const ArtistContactDialog = ({
                 name="message"
                 placeholder={t("form.messagePlaceholder")}
                 rows={4}
+                defaultValue={defaultMessage}
                 required
                 error={inputErrors?.message}
               />
