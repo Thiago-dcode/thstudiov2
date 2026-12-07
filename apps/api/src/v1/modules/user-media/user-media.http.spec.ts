@@ -15,7 +15,7 @@ const OTHER_USER_ID = 8;
 /** The real controller, owner pipe, global ValidationPipe options and `extended` query parser. */
 describe('GET /users/:id/media — ids', () => {
   let app: INestApplication;
-  const findAll = jest.fn();
+  const findAll = vi.fn();
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -31,14 +31,14 @@ describe('GET /users/:id/media — ids', () => {
     app.getHttpAdapter().getInstance().set('query parser', 'extended');
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: false, transform: true }));
     // Both existence checks read the database; the users exist here.
-    jest.spyOn(ModelExistPipe.prototype, 'transform').mockImplementation(async (value: unknown) => value);
-    jest.spyOn(ModelExistValidator.prototype, 'validate').mockResolvedValue(true);
+    vi.spyOn(ModelExistPipe.prototype, 'transform').mockImplementation(async (value: unknown) => value);
+    vi.spyOn(ModelExistValidator.prototype, 'validate').mockResolvedValue(true);
     await app.init();
   });
 
   afterAll(async () => {
     await app?.close();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   beforeEach(() => {

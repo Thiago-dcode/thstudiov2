@@ -1,4 +1,4 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
@@ -13,13 +13,13 @@ const repo = () => new ServiceRepository({ pagination: undefined } as unknown as
 
 /** The DB client is the only mock. */
 const mockRows = (nextRow: unknown, prevRow: unknown) =>
-  jest.spyOn(Query, 'raw').mockImplementation((async (sql: string) => {
+  vi.spyOn(Query, 'raw').mockImplementation((async (sql: string) => {
     const row = flat(sql).includes('s.position ASC') ? nextRow : prevRow;
     return { rows: row ? [row] : [] };
   }) as never);
 
 describe('ServiceRepository.getNeighbours', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-7: runs two queries, each with params [id] and the listed-service predicate', async () => {
     const raw = mockRows(undefined, undefined);
@@ -70,10 +70,10 @@ describe('ServiceRepository.getNeighbours', () => {
     const p = { id: 3, slug: 'p', title: 'P', thumbnail: null };
     mockRows(undefined, p);
     await expect(repo().getNeighbours(1)).resolves.toEqual({ next: null, prev: p });
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     mockRows(p, undefined);
     await expect(repo().getNeighbours(1)).resolves.toEqual({ next: p, prev: null });
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     mockRows(undefined, undefined);
     await expect(repo().getNeighbours(1)).resolves.toEqual({ next: null, prev: null });
   });

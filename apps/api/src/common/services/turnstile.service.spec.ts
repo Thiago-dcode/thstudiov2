@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { logService } from '@repo/backend-lib/config/logging';
@@ -28,7 +29,7 @@ const LOCAL_REAL: Env = { isProduction: false, secretKey: SECRET, siteKey: SITE,
 const LOCAL_UNSET: Env = { isProduction: false, appUrl: 'http://localhost:3000' };
 
 let lines: any[] = [];
-let fetchMock: jest.Mock;
+let fetchMock: Mock;
 /** The real global `fetch`, put back after every test so no other suite sees the mock. */
 const originalFetch = global.fetch;
 
@@ -46,7 +47,7 @@ const configFor = (env: Env) => {
     'turnstile.secretKey': env.secretKey ?? '',
     'turnstile.siteKey': env.siteKey ?? '',
   };
-  return { get: jest.fn((key: string) => values[key]) } as unknown as ConfigService;
+  return { get: vi.fn((key: string) => values[key]) } as unknown as ConfigService;
 };
 
 const build = (env: Env, ipAddress: string | null = IP) => {
@@ -89,7 +90,7 @@ const expectNoSecretsLogged = () => {
 beforeEach(() => {
   lines = [];
   for (const method of ['log', 'warn', 'error', 'debug'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try {
         lines.push(JSON.parse(String(line)));
       } catch {
@@ -97,14 +98,14 @@ beforeEach(() => {
       }
     });
   }
-  jest.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger(cfg));
-  fetchMock = jest.fn();
+  vi.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger(cfg));
+  fetchMock = vi.fn();
   global.fetch = fetchMock as unknown as typeof fetch;
 });
 
 afterEach(() => {
   global.fetch = originalFetch;
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe('resolveTurnstileConfig', () => {
@@ -452,7 +453,7 @@ describe('TurnstileService.verify', () => {
     });
 
     it('AC-5: every attempt carries a 4 s abort signal', async () => {
-      const timeoutSpy = jest.spyOn(AbortSignal, 'timeout');
+      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
       fetchMock.mockRejectedValueOnce(timeoutError()).mockResolvedValueOnce(ok());
       await build(PROD).verify(TOKEN, SIGNUP);
       expect(timeoutSpy).toHaveBeenCalledTimes(2);

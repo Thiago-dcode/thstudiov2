@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import type { PortfolioFullSchema } from '@repo/common-lib/schemas/portfolio';
 import { RequestService } from 'src/common/services/request.service';
 import { PortfolioRepository } from './portfolio.repository';
@@ -23,17 +24,17 @@ const PRIVATE = row({ m_id: 12, m_is_active: false, pm_position: 1 });
 describe('PortfolioRepository full read — media is_active', () => {
   const setup = (rows: PortfolioFullSchema[]) => {
     const wheres: unknown[][] = [];
-    const query: Record<string, jest.Mock> = {};
-    query.where = jest.fn((...args: unknown[]) => {
+    const query: Record<string, Mock> = {};
+    query.where = vi.fn((...args: unknown[]) => {
       wheres.push(args);
       return query;
     });
     for (const method of ['rawSelect', 'join', 'groupBy', 'orderBy']) {
-      query[method] = jest.fn(() => query);
+      query[method] = vi.fn(() => query);
     }
-    query.get = jest.fn().mockResolvedValue(rows);
+    query.get = vi.fn().mockResolvedValue(rows);
     const repository = new PortfolioRepository({ pagination: null, language: 'en' } as unknown as RequestService);
-    jest.spyOn(repository as never, 'query').mockReturnValue(query as never);
+    vi.spyOn(repository as never, 'query').mockReturnValue(query as never);
     const mediaActiveFilters = () => wheres.filter(([column]) => column === 'media.is_active');
     return { repository, mediaActiveFilters };
   };

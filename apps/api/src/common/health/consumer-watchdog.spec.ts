@@ -1,11 +1,12 @@
-const mockLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn() };
-const mockSet = jest.fn();
-let lockClient: { set: jest.Mock } | null;
+import type { Mock } from 'vitest';
+const mockLog = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
+const mockSet = vi.fn();
+let lockClient: { set: Mock } | null;
 let appConfig: { env: string; url: string };
 
-jest.mock('@repo/backend-lib/config/logging', () => {
+vi.mock('@repo/backend-lib/config/logging', async () => {
   // Patch the real factories so backend-lib's internal loggers see the mock too.
-  const actual = jest.requireActual('@repo/backend-lib/config/logging');
+  const actual = (await vi.importActual<any>('@repo/backend-lib/config/logging'));
   const create = () => mockLog;
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
     (create as (buffer: unknown, cfg: any) => unknown)(undefined, { service, ...overrides });
@@ -18,8 +19,8 @@ jest.mock('@repo/backend-lib/config/logging', () => {
   }
   return actual;
 });
-jest.mock('@repo/common-lib/config/utils', () => ({ getConfigValue: () => appConfig }));
-jest.mock('../utils/cron-lock', () => ({ getLockClient: async () => lockClient }));
+vi.mock('@repo/common-lib/config/utils', () => ({ getConfigValue: () => appConfig }));
+vi.mock('../utils/cron-lock', () => ({ getLockClient: async () => lockClient }));
 
 import { logBuffer } from '@repo/backend-lib/config/logging';
 import {
@@ -32,7 +33,7 @@ import {
 
 let clock = 0;
 const order: string[] = [];
-const exitMock = jest.fn();
+const exitMock = vi.fn();
 
 class TestWatchdog extends ConsumerWatchdog {
   protected now() {
@@ -48,23 +49,23 @@ class TestWatchdog extends ConsumerWatchdog {
 }
 
 type Health = {
-  checkConsumers: jest.Mock;
-  pingRedis: jest.Mock;
-  consumerHosts: jest.Mock;
+  checkConsumers: Mock;
+  pingRedis: Mock;
+  consumerHosts: Mock;
 };
 
 const failingStatus = [{ queue: 'stripe-webhooks', ok: false, reason: 'worker is not running' }];
 
 const setup = () => {
-  const closeHealthy = jest.fn(async () => {
+  const closeHealthy = vi.fn(async () => {
     order.push('close');
   });
-  const closeBroken = jest.fn();
-  const host = (name: string, close: jest.Mock) => ({ worker: { name, close } });
+  const closeBroken = vi.fn();
+  const host = (name: string, close: Mock) => ({ worker: { name, close } });
   const health: Health = {
-    checkConsumers: jest.fn(async () => failingStatus),
-    pingRedis: jest.fn(async () => true),
-    consumerHosts: jest.fn(() => [host('stripe-webhooks', closeBroken), host('mail', closeHealthy)]),
+    checkConsumers: vi.fn(async () => failingStatus),
+    pingRedis: vi.fn(async () => true),
+    consumerHosts: vi.fn(() => [host('stripe-webhooks', closeBroken), host('mail', closeHealthy)]),
   };
   const watchdog = new TestWatchdog(health as never);
   watchdog.onApplicationBootstrap();
@@ -85,11 +86,11 @@ describe('ConsumerWatchdog', () => {
     mockSet.mockReset().mockResolvedValue('OK');
     lockClient = { set: mockSet };
     appConfig = { env: 'production', url: 'https://dev.a11studio.com' };
-    jest.spyOn(logBuffer, 'flush').mockImplementation(async () => {
+    vi.spyOn(logBuffer, 'flush').mockImplementation(async () => {
       order.push('flush');
     });
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-8: ticks inside the 60 s boot grace do nothing', async () => {
     const { watchdog, health } = setup();
@@ -165,16 +166,16 @@ describe('ConsumerWatchdog', () => {
   });
 
   it('AC-10: still exits when closing workers hangs past 10 s', async () => {
-    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    vi.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
     try {
       const { watchdog, health } = setup();
       health.consumerHosts.mockReturnValue([{ worker: { name: 'mail', close: () => new Promise(() => undefined) } }]);
       const run = ticks(watchdog, 4);
-      await jest.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(10_000);
       await run;
       expect(exitMock).toHaveBeenCalledWith(1);
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 
@@ -233,13 +234,13 @@ describe('ConsumerWatchdog', () => {
   it('AC-12: a throwing logger does not escape the tick', async () => {
     const { watchdog } = setup();
     mockLog.error.mockImplementationOnce(() => { throw new Error('log down'); });
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await expect(watchdog.tick()).resolves.toBeUndefined();
   });
 
   it('AC-10: the real settleLogs waits on logBuffer.settle() and never flushes', async () => {
-    const settle = jest.spyOn(logBuffer, 'settle').mockResolvedValue(undefined);
-    const flush = jest.spyOn(logBuffer, 'flush');
+    const settle = vi.spyOn(logBuffer, 'settle').mockResolvedValue(undefined);
+    const flush = vi.spyOn(logBuffer, 'flush');
     const watchdog = new ConsumerWatchdog({} as never);
     await (watchdog as unknown as { settleLogs(): Promise<void> }).settleLogs();
     expect(settle).toHaveBeenCalledTimes(1);

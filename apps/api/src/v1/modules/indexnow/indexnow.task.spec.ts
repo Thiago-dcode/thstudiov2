@@ -1,7 +1,7 @@
-const mockLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+const mockLog = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-jest.mock('./indexnow.service', () => ({ IndexNowService: class {} }));
-jest.mock('src/common/utils/cron-lock', () => ({
+vi.mock('./indexnow.service', () => ({ IndexNowService: class {} }));
+vi.mock('src/common/utils/cron-lock', () => ({
   CRON_LOCK_TTL: { hourly: 1 },
   runCronExclusive: async (_name: string, _ttl: number, job: () => Promise<void>) => job(),
 }));
@@ -11,16 +11,18 @@ import type { ApiLogger } from 'src/common/services/request.service';
 import { IndexNowTask } from './indexnow.task';
 
 const build = (result: unknown | Error) => {
-  jest.spyOn(logService, 'api').mockReturnValue(mockLog as unknown as ApiLogger);
+  vi.spyOn(logService, 'api').mockReturnValue(mockLog as unknown as ApiLogger);
   const service = {
-    submitChangedSince: result instanceof Error ? jest.fn().mockRejectedValue(result) : jest.fn().mockResolvedValue(result),
+    submitChangedSince: result instanceof Error ? vi.fn().mockRejectedValue(result) : vi.fn().mockResolvedValue(result),
   };
   return new IndexNowTask(service as never);
 };
 
 describe('IndexNowTask logging', () => {
-  beforeEach(() => Object.values(mockLog).forEach((fn) => fn.mockReset()));
-  afterEach(() => jest.restoreAllMocks());
+  beforeEach(() => {
+    Object.values(mockLog).forEach((fn) => fn.mockReset());
+  });
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-33: a 200 logs info "IndexNow submitted" with urls, http_status, warmed_images and duration_ms', async () => {
     const task = build({ status: 'submitted', urls: 12, httpStatus: 200, warmedImages: 3, durationMs: 250 });

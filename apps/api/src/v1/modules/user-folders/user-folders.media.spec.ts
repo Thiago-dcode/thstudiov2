@@ -32,17 +32,17 @@ const NON_OWNER_CALLERS: { callerId: number | null }[] = [{ callerId: null }, { 
 
 const makeService = (userId: number | null = USER_ID) => {
   const repository = {
-    getOwned: jest.fn().mockResolvedValue(FOLDER),
-    getSubtreeIds: jest.fn().mockResolvedValue([FOLDER_ID, 50, 51]),
-    getContents: jest.fn().mockResolvedValue({ ...FOLDER, is_root: false, children: [] }),
-    getParents: jest.fn().mockResolvedValue(PARENTS),
+    getOwned: vi.fn().mockResolvedValue(FOLDER),
+    getSubtreeIds: vi.fn().mockResolvedValue([FOLDER_ID, 50, 51]),
+    getContents: vi.fn().mockResolvedValue({ ...FOLDER, is_root: false, children: [] }),
+    getParents: vi.fn().mockResolvedValue(PARENTS),
   };
-  const mediaService = { findAll: jest.fn().mockResolvedValue(PAGE) };
-  const mediaRepository = { countByFolders: jest.fn().mockResolvedValue(new Map()) };
-  const logger = { info: jest.fn(), success: jest.fn(), warn: jest.fn(), error: jest.fn() };
+  const mediaService = { findAll: vi.fn().mockResolvedValue(PAGE) };
+  const mediaRepository = { countByFolders: vi.fn().mockResolvedValue(new Map()) };
+  const logger = { info: vi.fn(), success: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const requestService = {
     user: userId === null ? null : { id: userId },
-    log: jest.fn(() => logger),
+    log: vi.fn(() => logger),
   };
   const service = new UserFoldersService(
     repository as never,
@@ -247,7 +247,7 @@ describe('GET users/:id/folders/:public_id/media', () => {
 
 describe('strict folder-media owner pipe in the Nest route', () => {
   let app: INestApplication;
-  const getFolderMedia = jest.fn();
+  const getFolderMedia = vi.fn();
   const admin = { id: OTHER_USER_ID, role: { name: 'ADMIN' } };
 
   beforeAll(async () => {
@@ -268,16 +268,18 @@ describe('strict folder-media owner pipe in the Nest route', () => {
     }).compile();
 
     app = moduleRef.createNestApplication({ logger: false });
-    jest.spyOn(ModelExistPipe.prototype, 'transform').mockImplementation(async (value: unknown) => value);
+    vi.spyOn(ModelExistPipe.prototype, 'transform').mockImplementation(async (value: unknown) => value);
     await app.init();
   });
 
   afterAll(async () => {
     await app?.close();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
-  beforeEach(() => getFolderMedia.mockReset());
+  beforeEach(() => {
+    getFolderMedia.mockReset();
+  });
 
   it('AC-1: resolves the registered strict pipe and rejects ADMIN targeting another user before service', async () => {
     await request(app.getHttpServer() as never)

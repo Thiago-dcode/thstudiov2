@@ -2,23 +2,23 @@ import { BadRequestException } from '@nestjs/common';
 import type { StorageService } from '@repo/backend-lib/services/storage-service';
 
 const privateStorage = {
-  getUploadUrl: jest.fn(),
-  head: jest.fn(),
-  getBuffer: jest.fn(),
-  delete: jest.fn(),
-  deleteDirectory: jest.fn(),
+  getUploadUrl: vi.fn(),
+  head: vi.fn(),
+  getBuffer: vi.fn(),
+  delete: vi.fn(),
+  deleteDirectory: vi.fn(),
 };
 
-jest.mock('@repo/backend-lib/config/storage', () => ({
+vi.mock('@repo/backend-lib/config/storage', () => ({
   s3PrivateStorageConfig: () => ({ driver: 's3', bucket: 'private-bucket' }),
 }));
-jest.mock('@repo/backend-lib/services/storage-service', () => {
+vi.mock('@repo/backend-lib/services/storage-service', async () => {
   // Patch the real class so backend-lib's internal imports see the mock too.
-  const actual = jest.requireActual('@repo/backend-lib/services/storage-service');
+  const actual = (await vi.importActual<any>('@repo/backend-lib/services/storage-service'));
   Object.assign(actual.FactoryStorageService, { create: () => privateStorage });
   return actual;
 });
-jest.mock('@repo/common-lib/utils/uuid', () => ({
+vi.mock('@repo/common-lib/utils/uuid', () => ({
   generateUUID: async () => '11111111-1111-4111-8111-111111111111',
 }));
 
@@ -31,7 +31,7 @@ describe('TempUploadService', () => {
   let service: TempUploadService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     service = new TempUploadService();
   });
 
@@ -77,7 +77,7 @@ describe('TempUploadService', () => {
   });
 
   it('promotes from the private bucket onto the destination key', async () => {
-    const destination = { promoteFrom: jest.fn().mockResolvedValue(true) };
+    const destination = { promoteFrom: vi.fn().mockResolvedValue(true) };
 
     await expect(
       service.promote(USER, U1, destination as unknown as StorageService, 'users/x/media/y.webp'),

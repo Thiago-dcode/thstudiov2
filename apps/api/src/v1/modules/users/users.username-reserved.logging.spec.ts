@@ -1,17 +1,17 @@
 // `users.service` builds a Stripe client at import time; CI has no key to build it with.
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/backend-lib/utils', () => ({
-  ...jest.requireActual('@repo/backend-lib/utils'),
+vi.mock('@repo/backend-lib/utils', async () => ({
+  ...(await vi.importActual<any>('@repo/backend-lib/utils')),
   QueueHelper: {
-    createGenerateSingleEntityMetadataJob: jest.fn(),
-    createOrUpdateEmailPreferenceJob: jest.fn(),
+    createGenerateSingleEntityMetadataJob: vi.fn(),
+    createOrUpdateEmailPreferenceJob: vi.fn(),
   },
 }));
-jest.mock('src/common/utils/user-lock', () => ({
-  withUserLock: jest.fn(async (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn()),
+vi.mock('src/common/utils/user-lock', () => ({
+  withUserLock: vi.fn(async (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn()),
 }));
 
 import { buildLogEntry } from '@repo/backend-lib/config/logging';
@@ -31,30 +31,30 @@ const buildService = () => {
     id: 5, username: 'oldname', name: 'Ana', surname: 'Lopez', profession: null,
     username_reset_count: 0, next_username_reset: null,
   };
-  const logService = { error: jest.fn(), info: jest.fn(), warn: jest.fn(), critical: jest.fn(), success: jest.fn() };
+  const logService = { error: vi.fn(), info: vi.fn(), warn: vi.fn(), critical: vi.fn(), success: vi.fn() };
   const userRepository = {
-    findById: jest.fn().mockResolvedValue(user),
-    usernameExists: jest.fn().mockResolvedValue(false),
-    updateById: jest.fn(),
+    findById: vi.fn().mockResolvedValue(user),
+    usernameExists: vi.fn().mockResolvedValue(false),
+    updateById: vi.fn(),
   };
   const service = new UserService(
     userRepository as never,
-    { emit: jest.fn() } as never,
+    { emit: vi.fn() } as never,
     {} as never,
-    { deleteManyCached: jest.fn(), cacheRemember: jest.fn() } as never,
+    { deleteManyCached: vi.fn(), cacheRemember: vi.fn() } as never,
     { user: { id: 5 }, log: () => logService, traceCarrier: () => ({ service: 'api' }) } as never,
     {} as never, {} as never, {} as never, {} as never, {} as never,
-    { isReservedForOtherUser: jest.fn().mockResolvedValue(false), reserve: jest.fn(), release: jest.fn() } as never,
+    { isReservedForOtherUser: vi.fn().mockResolvedValue(false), reserve: vi.fn(), release: vi.fn() } as never,
   );
   return { service, logService };
 };
 
 const runThroughFilter = (error: unknown) => {
-  const apiLogger = { warn: jest.fn(), error: jest.fn(), critical: jest.fn(), info: jest.fn() };
-  const create = jest.fn().mockReturnValue(apiLogger);
+  const apiLogger = { warn: vi.fn(), error: vi.fn(), critical: vi.fn(), info: vi.fn() };
+  const create = vi.fn().mockReturnValue(apiLogger);
   const filter = new ResponseExceptionFilter({ log: create } as unknown as RequestService);
-  const json = jest.fn();
-  const response = { status: jest.fn().mockReturnValue({ json }) };
+  const json = vi.fn();
+  const response = { status: vi.fn().mockReturnValue({ json }) };
   const request = {
     path: '/v1/users/5', route: { path: '/v1/users/:id' }, headers: {}, params: { id: '5' }, query: {},
     body: { username: 'Atelier', password: SECRET },

@@ -1,14 +1,15 @@
+import type { Mock } from 'vitest';
 import { Query } from '@repo/database/facades';
 import { MediaRepository as BaseMediaRepository } from '@repo/database/repositories/media';
 import { RequestService } from 'src/common/services/request.service';
 import { IndexNowRepository } from '../indexnow/indexnow.repository';
 import { MediaRepository } from './media.repository';
 
-jest.mock('@repo/database/facades', () => ({
-  Query: { raw: jest.fn(), table: jest.fn() },
+vi.mock('@repo/database/facades', () => ({
+  Query: { raw: vi.fn(), table: vi.fn() },
 }));
 
-const raw = Query.raw as jest.Mock;
+const raw = Query.raw as Mock;
 /** Every SQL string passed to `Query.raw` so far. */
 const sqlCalls = (): string[] => raw.mock.calls.map(([query]) => String(query));
 

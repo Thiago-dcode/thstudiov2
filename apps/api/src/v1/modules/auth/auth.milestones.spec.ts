@@ -1,12 +1,12 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
-  stripe: { customers: { create: jest.fn() } },
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+  stripe: { customers: { create: vi.fn() } },
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/common-lib/utils/uuid', () => ({
-  generateUUID: jest.fn(async () => 'public-uuid'),
+vi.mock('@repo/common-lib/utils/uuid', () => ({
+  generateUUID: vi.fn(async () => 'public-uuid'),
 }));
-jest.mock('src/common/utils/user-lock', () => ({
-  ...jest.requireActual('src/common/utils/user-lock'),
+vi.mock('src/common/utils/user-lock', async () => ({
+  ...(await vi.importActual<any>('src/common/utils/user-lock')),
   withUserLock: async (_key: string, _ttlMs: number, fn: () => Promise<unknown>) => fn(),
 }));
 
@@ -38,7 +38,7 @@ import { UsernameHistoryRepository } from '../username-history/username-history.
 /** AC-5, AC-6, AC-11: when AuthService records `sign_up`, and that it can never cost the login. */
 describe('AuthService sign_up milestone', () => {
   let service: AuthService;
-  const logService = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), success: jest.fn(), critical: jest.fn() };
+  const logService = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), success: vi.fn(), critical: vi.fn() };
 
   const user = { id: 7, email: 'ana@example.com', language: 'EN', twofa_enabled: true, email_validated: false };
   const waitList = { id: 3, email: 'ana@example.com', validated_at: new Date(), status: 'INVITED' };
@@ -46,26 +46,26 @@ describe('AuthService sign_up milestone', () => {
   const device = { id: 21, user_id: 7, user_agent: 'UA', ip_address: '1.2.3.4', disabled: false, blocked_at: null };
 
   const userRepository = {
-    create: jest.fn(),
-    updateById: jest.fn(),
-    findOneByWithSecrets: jest.fn(),
-    findOneBy: jest.fn(),
-    importProviderAvatar: jest.fn(),
-    generateUniqueUsername: jest.fn(),
-    findOneCompacted: jest.fn(),
-    deleteAccount: jest.fn(),
+    create: vi.fn(),
+    updateById: vi.fn(),
+    findOneByWithSecrets: vi.fn(),
+    findOneBy: vi.fn(),
+    importProviderAvatar: vi.fn(),
+    generateUniqueUsername: vi.fn(),
+    findOneCompacted: vi.fn(),
+    deleteAccount: vi.fn(),
   };
-  const userAuthDevicesService = { claimPreValidated: jest.fn(), getOneOrCreate: jest.fn(), update: jest.fn(), getOneByAuthDevice: jest.fn() };
-  const userSessionsService = { handleSessionProcess: jest.fn(), sessionExists: jest.fn() };
+  const userAuthDevicesService = { claimPreValidated: vi.fn(), getOneOrCreate: vi.fn(), update: vi.fn(), getOneByAuthDevice: vi.fn() };
+  const userSessionsService = { handleSessionProcess: vi.fn(), sessionExists: vi.fn() };
   const requestService: Record<string, unknown> = {};
-  const invitationLinkService = { validateCode: jest.fn(), updateById: jest.fn(), claimUse: jest.fn(), releaseUse: jest.fn() };
-  const waitListService = { findByInvitationLinkId: jest.fn(), findByEmail: jest.fn(), updateById: jest.fn() };
-  const googleOauth2Service = { getUserInfo: jest.fn() };
-  const userOauthProvidersService = { findByProviderUserId: jest.fn(), upsert: jest.fn() };
-  const milestones = { recordSignUp: jest.fn() };
+  const invitationLinkService = { validateCode: vi.fn(), updateById: vi.fn(), claimUse: vi.fn(), releaseUse: vi.fn() };
+  const waitListService = { findByInvitationLinkId: vi.fn(), findByEmail: vi.fn(), updateById: vi.fn() };
+  const googleOauth2Service = { getUserInfo: vi.fn() };
+  const userOauthProvidersService = { findByProviderUserId: vi.fn(), upsert: vi.fn() };
+  const milestones = { recordSignUp: vi.fn() };
 
   beforeEach(async () => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     for (const key of Object.keys(requestService)) delete requestService[key];
     Object.assign(requestService, {
       user_agent: 'UA',
@@ -92,21 +92,21 @@ describe('AuthService sign_up milestone', () => {
         { provide: GoogleOauth2Service, useValue: googleOauth2Service },
         { provide: UserOauthProvidersService, useValue: userOauthProvidersService },
         { provide: UserMilestonesService, useValue: milestones },
-        { provide: JwtService, useValue: { signAsync: jest.fn().mockResolvedValue('jwt-token') } },
-        { provide: ConfigService, useValue: { get: jest.fn() } },
+        { provide: JwtService, useValue: { signAsync: vi.fn().mockResolvedValue('jwt-token') } },
+        { provide: ConfigService, useValue: { get: vi.fn() } },
         { provide: UserAuthDevicesService, useValue: userAuthDevicesService },
         { provide: RequestService, useValue: requestService },
         { provide: UserSessionsService, useValue: userSessionsService },
-        { provide: MailService, useValue: { send: jest.fn().mockResolvedValue(undefined) } },
-        { provide: TwoFAMail, useValue: { setUser: jest.fn() } },
+        { provide: MailService, useValue: { send: vi.fn().mockResolvedValue(undefined) } },
+        { provide: TwoFAMail, useValue: { setUser: vi.fn() } },
         { provide: PasswordRecoveryMail, useValue: {} },
         { provide: PasswordRecoveryAttemptsService, useValue: {} },
-        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
-        { provide: RoleService, useValue: { getByName: jest.fn().mockResolvedValue({ id: 2 }) } },
+        { provide: EventEmitter2, useValue: { emit: vi.fn() } },
+        { provide: RoleService, useValue: { getByName: vi.fn().mockResolvedValue({ id: 2 }) } },
         { provide: InvitationLinkService, useValue: invitationLinkService },
-        { provide: UserBenefitService, useValue: { create: jest.fn() } },
+        { provide: UserBenefitService, useValue: { create: vi.fn() } },
         { provide: WaitListService, useValue: waitListService },
-        { provide: UsernameHistoryRepository, useValue: { isReservedForOtherUser: jest.fn() } },
+        { provide: UsernameHistoryRepository, useValue: { isReservedForOtherUser: vi.fn() } },
       ],
     }).compile();
     service = module.get(AuthService);
@@ -158,7 +158,7 @@ describe('AuthService sign_up milestone', () => {
     it('AC-11/AC-32: with the REAL recorder over a failing repository, verify still returns its token and logs exactly one warn line', async () => {
       const lines: any[] = [];
       for (const method of ['log', 'warn', 'error', 'debug'] as const) {
-        jest.spyOn(console, method).mockImplementation((line: unknown) => {
+        vi.spyOn(console, method).mockImplementation((line: unknown) => {
           try {
             lines.push(JSON.parse(String(line)));
           } catch {
@@ -166,7 +166,7 @@ describe('AuthService sign_up milestone', () => {
           }
         });
       }
-      const failingRepository = { record: jest.fn().mockRejectedValue(new Error(`insert failed for ${user.email}`)) };
+      const failingRepository = { record: vi.fn().mockRejectedValue(new Error(`insert failed for ${user.email}`)) };
       const real = new UserMilestonesService(failingRepository as never, consoleRequestService());
       milestones.recordSignUp.mockImplementation((...args: Parameters<UserMilestonesService['recordSignUp']>) =>
         real.recordSignUp(...args),
@@ -187,7 +187,7 @@ describe('AuthService sign_up milestone', () => {
       expect(dumped).not.toContain(user.email);
       expect(dumped).not.toContain('123456');
       expect(dumped).not.toContain('jwt-token');
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
   });
 

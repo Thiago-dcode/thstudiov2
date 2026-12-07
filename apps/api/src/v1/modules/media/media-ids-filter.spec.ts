@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import type { MediaIndexRequest } from '@repo/common-lib/types/media';
 import type { QueryBuilder } from '@repo/database/queryBuilder';
 import { RequestService } from 'src/common/services/request.service';
@@ -8,16 +9,16 @@ import { MediaRepository } from './media.repository';
  * tombstone clause, and names `media.id` because `search` joins `user_folders` (its own `id`).
  */
 describe('MediaRepository.applyFilters — ids', () => {
-    let query: { [K in 'where' | 'whereIn' | 'select' | 'orderBy' | 'whereGroup' | 'join']: jest.Mock };
+    let query: { [K in 'where' | 'whereIn' | 'select' | 'orderBy' | 'whereGroup' | 'join']: Mock };
 
     beforeEach(() => {
         query = {
-            where: jest.fn().mockReturnThis(),
-            whereIn: jest.fn().mockReturnThis(),
-            select: jest.fn().mockReturnThis(),
-            orderBy: jest.fn().mockReturnThis(),
-            whereGroup: jest.fn().mockReturnThis(),
-            join: jest.fn().mockReturnThis(),
+            where: vi.fn().mockReturnThis(),
+            whereIn: vi.fn().mockReturnThis(),
+            select: vi.fn().mockReturnThis(),
+            orderBy: vi.fn().mockReturnThis(),
+            whereGroup: vi.fn().mockReturnThis(),
+            join: vi.fn().mockReturnThis(),
         };
     });
 

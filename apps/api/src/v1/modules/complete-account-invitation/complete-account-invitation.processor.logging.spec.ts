@@ -1,6 +1,6 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
-jest.mock('@repo/common-lib/config/utils', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/common-lib/config/utils', () => ({
   getConfigValue: () => ({ url: 'https://a11studio.test' }),
 }));
 
@@ -37,18 +37,18 @@ const build = () => {
       /* not a log line */
     }
   };
-  jest.spyOn(console, 'log').mockImplementation(capture);
-  jest.spyOn(console, 'warn').mockImplementation(capture);
-  jest.spyOn(console, 'error').mockImplementation(capture);
-  jest.spyOn(console, 'debug').mockImplementation(capture);
+  vi.spyOn(console, 'log').mockImplementation(capture);
+  vi.spyOn(console, 'warn').mockImplementation(capture);
+  vi.spyOn(console, 'error').mockImplementation(capture);
+  vi.spyOn(console, 'debug').mockImplementation(capture);
 
   const userRepository = {
-    getCompleteAccountInvitationState: jest.fn().mockResolvedValue(state()),
-    claimCompleteAccountInvitationStep: jest.fn().mockResolvedValue(true),
-    releaseCompleteAccountInvitationStep: jest.fn().mockResolvedValue(true),
+    getCompleteAccountInvitationState: vi.fn().mockResolvedValue(state()),
+    claimCompleteAccountInvitationStep: vi.fn().mockResolvedValue(true),
+    releaseCompleteAccountInvitationStep: vi.fn().mockResolvedValue(true),
   };
-  const mailService = { sendAsync: jest.fn().mockResolvedValue({ id: 'm' }) };
-  const mail = { setData: jest.fn((data, lang) => ({ data, lang })) };
+  const mailService = { sendAsync: vi.fn().mockResolvedValue({ id: 'm' }) };
+  const mail = { setData: vi.fn((data, lang) => ({ data, lang })) };
   const requestService = consoleRequestService();
   requestService.traceCarrier = () => ({ service: 'api' }) as never;
   const processor = new CompleteAccountInvitationProcessor(
@@ -77,7 +77,7 @@ const expectNoPii = (raw: string[]) => {
 };
 
 describe('CompleteAccountInvitationProcessor logging', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-13: success writes exactly one success line with user_id, invitation_step and final', async () => {
     const { run, lines, raw, userRepository } = build();

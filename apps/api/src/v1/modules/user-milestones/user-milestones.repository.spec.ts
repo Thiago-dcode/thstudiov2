@@ -1,4 +1,5 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+import type { MockInstance } from 'vitest';
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
@@ -10,11 +11,11 @@ import { UserMilestonesRepository } from './user-milestones.repository';
 const squash = (sql: string) => sql.replace(/\s+/g, ' ');
 
 describe('UserMilestonesRepository.recordFirstCollectionCreated (AC-7)', () => {
-  let raw: jest.SpyInstance;
+  let raw: MockInstance;
   beforeEach(() => {
-    raw = jest.spyOn(Query, 'raw').mockResolvedValue([[{ id: 1 }]] as never);
+    raw = vi.spyOn(Query, 'raw').mockResolvedValue([[{ id: 1 }]] as never);
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   const run = async () => {
     const repo = new UserMilestonesRepository();

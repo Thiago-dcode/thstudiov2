@@ -1,21 +1,21 @@
-const mockCronLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+const mockCronLog = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
 const store = new Map<string, string>();
 
-jest.mock('redis', () => ({
+vi.mock('redis', () => ({
   createClient: () => ({
-    on: jest.fn(),
-    connect: jest.fn(async () => undefined),
-    set: jest.fn(async (key: string, value: string, opts: { condition?: string }) => {
+    on: vi.fn(),
+    connect: vi.fn(async () => undefined),
+    set: vi.fn(async (key: string, value: string, opts: { condition?: string }) => {
       if (opts.condition === 'NX' && store.has(key)) return null;
       store.set(key, value);
       return 'OK';
     }),
   }),
 }));
-jest.mock('@repo/common-lib/config/utils', () => ({ getConfigValue: () => ({ url: 'redis://test' }) }));
-jest.mock('@repo/backend-lib/config/logging', () => {
+vi.mock('@repo/common-lib/config/utils', () => ({ getConfigValue: () => ({ url: 'redis://test' }) }));
+vi.mock('@repo/backend-lib/config/logging', async () => {
   // Patch the real factories so backend-lib's internal loggers see the mock too.
-  const actual = jest.requireActual('@repo/backend-lib/config/logging');
+  const actual = (await vi.importActual<any>('@repo/backend-lib/config/logging'));
   const create = () => mockCronLog;
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
     (create as (buffer: unknown, cfg: any) => unknown)(undefined, { service, ...overrides });
@@ -42,10 +42,10 @@ describe('runCronExclusive audit lines', () => {
     store.clear();
     Object.values(mockCronLog).forEach((fn) => fn.mockReset());
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-15: the job runs in a store with a UUID trace id; started and completed lines carry the operation and {cron}; nothing is flushed', async () => {
-    const flush = jest.spyOn(logBuffer, 'flush');
+    const flush = vi.spyOn(logBuffer, 'flush');
     let seen: string | null = null;
     await runCronExclusive('nightly', CRON_LOCK_TTL.daily, async () => {
       seen = currentRequestId();
@@ -81,7 +81,7 @@ describe('runCronExclusive audit lines', () => {
 
   it('AC-15: a lock held elsewhere logs "Cron run skipped" {reason:lock_held} and never calls the job', async () => {
     store.set('cron-lock:held', 'other');
-    const job = jest.fn();
+    const job = vi.fn();
     await expect(runCronExclusive('held', CRON_LOCK_TTL.daily, job)).resolves.toBe(false);
     expect(job).not.toHaveBeenCalled();
     const [message, extra] = mockCronLog.info.mock.calls[0];

@@ -1,6 +1,6 @@
 // The processor imports UserService, which loads the payment clients.
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
 
 import { consoleRequestService } from 'src/common/testing/console-logger';
 import {
@@ -11,14 +11,14 @@ import { AccountDeletionProcessor } from './account-deletion.processor';
 
 describe('AccountDeletionProcessor', () => {
   const userRepository = {
-    findById: jest.fn(),
-    getDeletionState: jest.fn(),
-    markDeletionWarningSent: jest.fn(),
+    findById: vi.fn(),
+    getDeletionState: vi.fn(),
+    markDeletionWarningSent: vi.fn(),
   };
-  const userService = { deleteAccount: jest.fn() };
-  const mailService = { sendAsync: jest.fn() };
-  const warningMail = { setData: jest.fn((data) => ({ data })) };
-  const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn() };
+  const userService = { deleteAccount: vi.fn() };
+  const mailService = { sendAsync: vi.fn() };
+  const warningMail = { setData: vi.fn((data) => ({ data })) };
+  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
 
   const user = {
     id: 7,
@@ -41,7 +41,7 @@ describe('AccountDeletionProcessor', () => {
   const run = (name: string) => processor.process({ name, data: { user_id: 7 } } as never);
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     userRepository.findById.mockResolvedValue(user);
     processor = new AccountDeletionProcessor(
       userRepository as never,

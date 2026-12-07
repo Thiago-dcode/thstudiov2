@@ -1,9 +1,11 @@
+import type { MockInstance } from 'vitest';
 import { UnrecoverableError } from 'bullmq';
 import { consoleRequestService } from 'src/common/testing/console-logger';
 import { QueueHelper } from '@repo/backend-lib/utils';
 import { EdgeCacheService, EdgePurgeTarget, MAX_PREFIXES_PER_REQUEST } from './edge-cache.service';
 import { ArtistPublicPagesChangedEvent } from './events/artist-public-pages-changed.event';
 import { HomepageChangedEvent } from './events/homepage-changed.event';
+import { RESERVED_USERNAMES } from '@repo/common-lib/constants/reserved-usernames';
 
 /** Never a real token: the specs assert it never leaks into a message or a log line. */
 const TOKEN = 'cf-test-token-should-never-be-logged';
@@ -28,10 +30,10 @@ const productionEnv = {
 
 const buildLogger = () => {
   const logger = {
-    name: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
+    name: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
   };
   logger.name.mockReturnValue(logger);
   return logger;
@@ -41,7 +43,7 @@ const jsonResponse = (status: number, body: unknown) =>
   ({
     status,
     ok: status >= 200 && status < 300,
-    json: jest.fn().mockResolvedValue(body),
+    json: vi.fn().mockResolvedValue(body),
   }) as unknown as Response;
 
 /** Every string a logger mock or an error received, to prove the token is in none of them. */
@@ -52,19 +54,19 @@ describe('EdgeCacheService', () => {
   const savedEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
   let logger: ReturnType<typeof buildLogger>;
   let service: EdgeCacheService;
-  let fetchMock: jest.SpyInstance;
+  let fetchMock: MockInstance;
 
   beforeEach(() => {
     logger = buildLogger();
     service = new EdgeCacheService(consoleRequestService(logger as never));
     // Never the real Cloudflare API.
-    fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(() => {
+    fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
       throw new Error('fetch must be stubbed per test');
     });
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     for (const key of ENV_KEYS) {
       if (savedEnv[key] === undefined) delete process.env[key];
       else process.env[key] = savedEnv[key];
@@ -137,8 +139,6 @@ describe('EdgeCacheService', () => {
     });
 
     it('AC-23: every reserved name in the map is dropped', () => {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { RESERVED_USERNAMES } = require('@repo/common-lib/constants/reserved-usernames');
       const reserved = Object.keys(RESERVED_USERNAMES);
       const { chunks, names, dropped } = service.buildPrefixes('a11studio.com', reserved);
 
@@ -290,7 +290,7 @@ describe('EdgeCacheService', () => {
       fetchMock.mockResolvedValue({
         status: 200,
         ok: true,
-        json: jest.fn().mockRejectedValue(new SyntaxError('bad json')),
+        json: vi.fn().mockRejectedValue(new SyntaxError('bad json')),
       } as unknown as Response);
 
       await expect(service.purgePrefixes(target, prefixes)).rejects.toBeInstanceOf(UnrecoverableError);
@@ -413,7 +413,7 @@ describe('EdgeCacheService', () => {
 
   describe('handleHomepageChanged (the listener, AC-7)', () => {
     it('AC-7: enqueues the homepage purge with the portfolio id and the trace carrier', async () => {
-      const enqueue = jest.spyOn(QueueHelper, 'createPurgeHomepageEdgeCacheJob').mockResolvedValue(undefined);
+      const enqueue = vi.spyOn(QueueHelper, 'createPurgeHomepageEdgeCacheJob').mockResolvedValue(undefined);
 
       await service.handleHomepageChanged(new HomepageChangedEvent(5));
 
@@ -422,7 +422,7 @@ describe('EdgeCacheService', () => {
     });
 
     it('AC-7: swallows an enqueue failure and logs one error line with step and error_name, no raw message', async () => {
-      jest
+      vi
         .spyOn(QueueHelper, 'createPurgeHomepageEdgeCacheJob')
         .mockRejectedValue(Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:6379'), { name: 'ConnError' }));
 
@@ -444,7 +444,7 @@ describe('EdgeCacheService', () => {
 
   describe('handleArtistPublicPagesChanged (the listener)', () => {
     it('enqueues a debounced purge job for the user', async () => {
-      const enqueue = jest
+      const enqueue = vi
         .spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob')
         .mockResolvedValue(undefined);
 
@@ -454,7 +454,7 @@ describe('EdgeCacheService', () => {
     });
 
     it('passes the payload names through', async () => {
-      const enqueue = jest
+      const enqueue = vi
         .spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob')
         .mockResolvedValue(undefined);
 
@@ -466,7 +466,7 @@ describe('EdgeCacheService', () => {
     });
 
     it('swallows and logs an enqueue failure, so the request that changed the page still succeeds', async () => {
-      jest
+      vi
         .spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob')
         .mockRejectedValue(new Error('connect ECONNREFUSED 127.0.0.1:6379'));
 

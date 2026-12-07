@@ -1,18 +1,19 @@
-jest.mock('src/common/utils/user-lock', () => ({
+import type { MockedFunction } from 'vitest';
+vi.mock('src/common/utils/user-lock', () => ({
   ENTITY_CREATE_LOCK_TTL_MS: 1000,
   withUserLock: (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn(),
 }));
 // The ownership lookup is the DB boundary of this flow.
-jest.mock('src/common/utils/owned-ids.util', () => ({
-  assertOwnedIds: jest.fn().mockResolvedValue(undefined),
-  classifyOwnedIds: jest.fn(),
+vi.mock('src/common/utils/owned-ids.util', () => ({
+  assertOwnedIds: vi.fn().mockResolvedValue(undefined),
+  classifyOwnedIds: vi.fn(),
 }));
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/common-lib/utils/uuid', () => ({
-  generateUUID: jest.fn(async () => 'uuid'),
+vi.mock('@repo/common-lib/utils/uuid', () => ({
+  generateUUID: vi.fn(async () => 'uuid'),
 }));
 
 import { BadRequestException } from '@nestjs/common';
@@ -24,12 +25,12 @@ import { ArtistPublicPagesChangedEvent } from '../edge-cache/events/artist-publi
 import { PortfolioService } from './portfolio.service';
 
 const OWNER = 7;
-const classify = classifyOwnedIds as jest.MockedFunction<typeof classifyOwnedIds>;
+const classify = classifyOwnedIds as MockedFunction<typeof classifyOwnedIds>;
 
 const build = (updatedCount = 2) => {
   const lines: any[] = [];
   for (const method of ['log', 'warn', 'error', 'debug'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try {
         lines.push(JSON.parse(String(line)));
       } catch {
@@ -37,8 +38,8 @@ const build = (updatedCount = 2) => {
       }
     });
   }
-  const emitter = { emit: jest.fn() };
-  const repository = { updatePositions: jest.fn().mockResolvedValue(updatedCount) };
+  const emitter = { emit: vi.fn() };
+  const repository = { updatePositions: vi.fn().mockResolvedValue(updatedCount) };
   const requestService = consoleRequestService();
   Object.defineProperty(requestService, 'user', { value: { id: OWNER }, configurable: true });
   const service = new PortfolioService(
@@ -50,7 +51,7 @@ const build = (updatedCount = 2) => {
     {} as never,
     {} as never,
     {} as never,
-    { recordFirstPortfolioPublished: jest.fn().mockResolvedValue(false) } as never,
+    { recordFirstPortfolioPublished: vi.fn().mockResolvedValue(false) } as never,
   );
   return { service, repository, emitter, lines };
 };
@@ -63,7 +64,7 @@ describe('PortfolioService.updatePositions', () => {
     classify.mockReset();
     classify.mockResolvedValue({ missing: [], foreign: [] });
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-1: returns { updated_count } from the repository and writes for the caller only', async () => {
     const { service, repository } = build(2);

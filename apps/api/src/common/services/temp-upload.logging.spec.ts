@@ -1,9 +1,9 @@
-const mockUploadLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
-const privateStorage = { getUploadUrl: jest.fn() };
+const mockUploadLog = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+const privateStorage = { getUploadUrl: vi.fn() };
 
-jest.mock('@repo/backend-lib/config/logging', () => {
+vi.mock('@repo/backend-lib/config/logging', async () => {
   // Patch the real factories so backend-lib's internal loggers see the mock too.
-  const actual = jest.requireActual('@repo/backend-lib/config/logging');
+  const actual = (await vi.importActual<any>('@repo/backend-lib/config/logging'));
   const create = () => mockUploadLog;
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
     (create as (buffer: unknown, cfg: any) => unknown)(undefined, { service, ...overrides });
@@ -16,16 +16,16 @@ jest.mock('@repo/backend-lib/config/logging', () => {
   }
   return actual;
 });
-jest.mock('@repo/backend-lib/config/storage', () => ({
+vi.mock('@repo/backend-lib/config/storage', () => ({
   s3PrivateStorageConfig: () => ({ driver: 's3', bucket: 'private-bucket' }),
 }));
-jest.mock('@repo/backend-lib/services/storage-service', () => {
+vi.mock('@repo/backend-lib/services/storage-service', async () => {
   // Patch the real class so backend-lib's internal imports see the mock too.
-  const actual = jest.requireActual('@repo/backend-lib/services/storage-service');
+  const actual = (await vi.importActual<any>('@repo/backend-lib/services/storage-service'));
   Object.assign(actual.FactoryStorageService, { create: () => privateStorage });
   return actual;
 });
-jest.mock('@repo/common-lib/utils/uuid', () => ({
+vi.mock('@repo/common-lib/utils/uuid', () => ({
   generateUUID: async () => '11111111-1111-4111-8111-111111111111',
 }));
 

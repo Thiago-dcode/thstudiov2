@@ -1,5 +1,5 @@
 // `users.service` builds a Stripe client at import time; CI has no key to build it with.
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
@@ -17,17 +17,17 @@ const imageResponse = (body: Uint8Array, headers: Record<string, string> = {}) =
 const build = ({ currentAvatar = null as string | null, setResult = true, moderation = { is_allowed: true } } = {}) => {
   const optimized = Buffer.from('webp-bytes');
   const userRepository = {
-    getAvatar: jest.fn().mockResolvedValue(currentAvatar),
-    setAvatarIfEmpty: jest.fn().mockResolvedValue(setResult),
+    getAvatar: vi.fn().mockResolvedValue(currentAvatar),
+    setAvatarIfEmpty: vi.fn().mockResolvedValue(setResult),
   };
-  const eventEmitter = { emit: jest.fn() };
-  const logService = { info: jest.fn(), success: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn() };
+  const eventEmitter = { emit: vi.fn() };
+  const logService = { info: vi.fn(), success: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
   const helpers = {
-    optimizeImage: jest.fn().mockResolvedValue(optimized),
-    writeAsset: jest.fn(async (_buffer: Buffer, path: string) => path),
-    deleteAsset: jest.fn().mockResolvedValue(undefined),
+    optimizeImage: vi.fn().mockResolvedValue(optimized),
+    writeAsset: vi.fn(async (_buffer: Buffer, path: string) => path),
+    deleteAsset: vi.fn().mockResolvedValue(undefined),
   };
-  const aiService = { moderateContent: jest.fn().mockResolvedValue({ moderation }) };
+  const aiService = { moderateContent: vi.fn().mockResolvedValue({ moderation }) };
   const service = new UserService(
     userRepository as never,
     eventEmitter as never,
@@ -48,7 +48,7 @@ const build = ({ currentAvatar = null as string | null, setResult = true, modera
 };
 
 describe('UserService.importProviderAvatar', () => {
-  const fetchMock = jest.fn();
+  const fetchMock = vi.fn();
   const realFetch = global.fetch;
 
   beforeEach(() => {
@@ -113,7 +113,7 @@ describe('UserService.importProviderAvatar', () => {
     const body = new Uint8Array([1]);
     fetchMock.mockResolvedValue(imageResponse(body, { 'content-length': String(MAX_IMAGE_UPLOAD_BYTES + 1) }));
     const { run, helpers } = build();
-    const getReader = jest.spyOn(ReadableStream.prototype, 'getReader');
+    const getReader = vi.spyOn(ReadableStream.prototype, 'getReader');
 
     await run();
 

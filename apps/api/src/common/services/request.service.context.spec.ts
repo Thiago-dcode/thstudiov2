@@ -3,13 +3,13 @@ import { RequestService } from './request.service';
 import { currentRequestId, requestStorage } from './request-storage';
 
 describe('RequestService log context', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-7: inside run, an api logger carries the request id and request object; outside, neither', async () => {
     const service = new RequestService(requestStorage);
     const logger = consoleLogger({ defaultOptions: { channel: 'users' } });
     const lines: any[] = [];
-    jest.spyOn(console, 'log').mockImplementation((line: unknown) => { lines.push(JSON.parse(String(line))); });
+    vi.spyOn(console, 'log').mockImplementation((line: unknown) => { lines.push(JSON.parse(String(line))); });
     let requestId: string | null = null;
     await service.run(() => {
       service.method = 'POST';
@@ -36,7 +36,7 @@ describe('RequestService log context', () => {
     const service = new RequestService(requestStorage);
     const logger = consoleLogger({ defaultOptions: { channel: 'users' } });
     const lines: any[] = [];
-    jest.spyOn(console, 'log').mockImplementation((line: unknown) => { lines.push(JSON.parse(String(line))); });
+    vi.spyOn(console, 'log').mockImplementation((line: unknown) => { lines.push(JSON.parse(String(line))); });
     const seen: Record<string, string | null> = {};
     const one = (name: string, delay: number) =>
       service.run(async () => {
@@ -52,9 +52,9 @@ describe('RequestService log context', () => {
 
   it('routes warn, error and critical lines to console.warn / console.error, others to console.log', () => {
     const logger = consoleLogger({ defaultOptions: { channel: 'users' } });
-    const out = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const err = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const out = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     logger.info('i');
     logger.warn('w');
     logger.error('e');

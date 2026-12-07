@@ -2,9 +2,9 @@ import type { MediaIndexRequest } from '@repo/common-lib/types/media';
 import { RequestService } from 'src/common/services/request.service';
 import { MediaRepository } from './media.repository';
 
-const mockDbQuery = jest.fn();
-jest.mock('../../../../../../packages/database/dist/src/lib/client', () => ({
-    ...jest.requireActual('../../../../../../packages/database/dist/src/lib/client'),
+const mockDbQuery = vi.fn();
+vi.mock('../../../../../../packages/database/src/lib/client', async () => ({
+    ...(await vi.importActual<any>('../../../../../../packages/database/src/lib/client')),
     getClient: () => ({
         config: { client: 'postgres', settings: {} },
         query: (...args: unknown[]) => mockDbQuery(...args),

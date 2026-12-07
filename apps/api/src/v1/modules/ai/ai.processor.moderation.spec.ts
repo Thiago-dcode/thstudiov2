@@ -1,8 +1,8 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
-jest.mock('@repo/backend-lib/utils', () => ({
-  ...jest.requireActual('@repo/backend-lib/utils'),
-  QueueHelper: { createComputeUserMetricsJob: jest.fn().mockResolvedValue(undefined) },
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/backend-lib/utils', async () => ({
+  ...(await vi.importActual<any>('@repo/backend-lib/utils')),
+  QueueHelper: { createComputeUserMetricsJob: vi.fn().mockResolvedValue(undefined) },
 }));
 
 import { logService } from '@repo/backend-lib/config/logging';
@@ -16,25 +16,25 @@ const REASON = 'SECRETMODERATIONREASON the model described the image';
 const build = (extra: { account_strikes: number; ban_count: number }, row: Record<string, unknown>) => {
   const lines: any[] = [];
   for (const method of ['log', 'warn', 'error'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try { lines.push(JSON.parse(String(line))); } catch { /* not a log line */ }
     });
   }
-  jest.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger(cfg));
+  vi.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger(cfg));
   const moderation = { id: 77, is_allowed: true, severity: 1, reason: REASON, ...row };
   const deps = {
-    mediaModerationRepository: { create: jest.fn().mockResolvedValue(moderation) },
+    mediaModerationRepository: { create: vi.fn().mockResolvedValue(moderation) },
     userExtraDataService: {
-      findOneByUserId: jest.fn().mockResolvedValue({ id: 3, ...extra }),
-      update: jest.fn().mockResolvedValue(undefined),
+      findOneByUserId: vi.fn().mockResolvedValue({ id: 3, ...extra }),
+      update: vi.fn().mockResolvedValue(undefined),
     },
-    mailService: { send: jest.fn().mockResolvedValue(undefined) },
-    userAccountBannedMail: { setUser: jest.fn().mockReturnValue({}) },
+    mailService: { send: vi.fn().mockResolvedValue(undefined) },
+    userAccountBannedMail: { setUser: vi.fn().mockReturnValue({}) },
     userService: {
-      banUser: jest.fn().mockResolvedValue(undefined),
-      findOneCompacted: jest.fn().mockResolvedValue({ id: 9, language: 'EN', email: 'victim@example.com' }),
+      banUser: vi.fn().mockResolvedValue(undefined),
+      findOneCompacted: vi.fn().mockResolvedValue({ id: 9, language: 'EN', email: 'victim@example.com' }),
     },
-    planSubscriptionsService: { cancel: jest.fn().mockResolvedValue(undefined) },
+    planSubscriptionsService: { cancel: vi.fn().mockResolvedValue(undefined) },
   };
   const processor = new AiProcessor(
     {} as never,
@@ -51,7 +51,7 @@ const build = (extra: { account_strikes: number; ban_count: number }, row: Recor
     {} as never,
     {} as never,
     {} as never,
-    { emit: jest.fn() } as never,
+    { emit: vi.fn() } as never,
   );
   return { processor, lines, deps };
 };
@@ -69,7 +69,7 @@ const named = (lines: any[], message: string) => lines.filter((l) => l.message =
 
 describe('AiProcessor moderation lines', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('AC-29: an allowed moderation logs "Moderation recorded" with only the listed keys and no strike', async () => {

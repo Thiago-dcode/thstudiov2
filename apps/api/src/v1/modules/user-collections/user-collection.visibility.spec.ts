@@ -7,12 +7,12 @@ import { Helpers } from 'src/common/services/helpers.service';
 import { PublicViewerService } from 'src/common/services/public-viewer.service';
 
 const build = (canSeeHidden: boolean) => {
-  const collectionRepository = { getAll: jest.fn().mockResolvedValue([]) };
+  const collectionRepository = { getAll: vi.fn().mockResolvedValue([]) };
   const svc = new UserCollectionService(
     collectionRepository as unknown as CollectionRepository,
-    { findByUsernameCompact: jest.fn().mockResolvedValue({ id: 7, username: 'ana' }) } as unknown as UserRepository,
-    { getAsset: jest.fn() } as unknown as Helpers,
-    { canSeeHidden: jest.fn().mockResolvedValue(canSeeHidden) } as unknown as PublicViewerService,
+    { findByUsernameCompact: vi.fn().mockResolvedValue({ id: 7, username: 'ana' }) } as unknown as UserRepository,
+    { getAsset: vi.fn() } as unknown as Helpers,
+    { canSeeHidden: vi.fn().mockResolvedValue(canSeeHidden) } as unknown as PublicViewerService,
   );
   return { svc, collectionRepository };
 };

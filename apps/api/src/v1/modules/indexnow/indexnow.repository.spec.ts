@@ -7,10 +7,10 @@ import { IndexNowRepository } from './indexnow.repository';
  * real client returns.
  */
 describe('IndexNowRepository.changedPathsSince (AC-19)', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-19: every kind selects a root path and none builds /artists/', async () => {
-    const raw = jest.spyOn(Query, 'raw').mockResolvedValue({ rows: [] } as never);
+    const raw = vi.spyOn(Query, 'raw').mockResolvedValue({ rows: [] } as never);
 
     await new IndexNowRepository().changedPathsSince(new Date('2026-01-01T00:00:00Z'), 50);
 
@@ -25,7 +25,7 @@ describe('IndexNowRepository.changedPathsSince (AC-19)', () => {
   });
 
   it('AC-19: returns the paths the database produced, in order', async () => {
-    jest.spyOn(Query, 'raw').mockResolvedValue({
+    vi.spyOn(Query, 'raw').mockResolvedValue({
       rows: [{ path: '/thsworld' }, { path: '/thsworld/portfolios/x' }, { path: '/thsworld/media/abc' }],
     } as never);
 

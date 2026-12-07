@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { ConflictException, INestApplication, UnauthorizedException, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { QueueHelper } from '@repo/backend-lib/utils';
@@ -14,9 +15,9 @@ import { MediaRepository } from './media.repository';
 import { MediaService } from './media.service';
 
 /** The database client is the boundary: the real query builder writes the SQL it receives. */
-const mockDbQuery = jest.fn();
-jest.mock('../../../../../../packages/database/dist/src/lib/client', () => ({
-  ...jest.requireActual('../../../../../../packages/database/dist/src/lib/client'),
+const mockDbQuery = vi.fn();
+vi.mock('../../../../../../packages/database/src/lib/client', async () => ({
+  ...(await vi.importActual<any>('../../../../../../packages/database/src/lib/client')),
   getClient: () => ({
     config: { client: 'postgres', settings: {} },
     query: (...args: unknown[]) => mockDbQuery(...args),
@@ -76,31 +77,31 @@ const fakeDb = async (sql: string, values: unknown[] = []) => {
   return { rows: [{ exists: true }], rowCount: 1 };
 };
 
-const helpers = { getAsset: jest.fn(), deleteCached: jest.fn(), moveAsset: jest.fn() };
-const events = { emit: jest.fn() };
-const locations = { resolve: jest.fn() };
+const helpers = { getAsset: vi.fn(), deleteCached: vi.fn(), moveAsset: vi.fn() };
+const events = { emit: vi.fn() };
+const locations = { resolve: vi.fn() };
 
 let repository: MediaRepository;
-let notify: jest.SpyInstance;
-let enqueue: jest.SpyInstance;
-let updateById: jest.SpyInstance;
-let attach: jest.SpyInstance;
-let updateFields: jest.SpyInstance;
+let notify: MockInstance;
+let enqueue: MockInstance;
+let updateById: MockInstance;
+let attach: MockInstance;
+let updateFields: MockInstance;
 let output: { method: string; text: string }[] = [];
 
 const buildRepository = () => {
   const instance = new MediaRepository({ pagination: null } as unknown as RequestService);
-  jest.spyOn(instance, 'findById').mockImplementation(async () => ({ ...row }) as never);
-  jest.spyOn(instance, 'findOneByColumn').mockImplementation(async () => ({ ...row }) as never);
-  updateById = jest.spyOn(instance, 'updateById').mockImplementation(async (_id: unknown, data: unknown) => {
+  vi.spyOn(instance, 'findById').mockImplementation(async () => ({ ...row }) as never);
+  vi.spyOn(instance, 'findOneByColumn').mockImplementation(async () => ({ ...row }) as never);
+  updateById = vi.spyOn(instance, 'updateById').mockImplementation(async (_id: unknown, data: unknown) => {
     Object.assign(row, data);
     return { ...row } as never;
   });
-  jest.spyOn(instance, 'findManyByIds').mockImplementation(async () => [{ ...row }] as never);
-  jest.spyOn(instance, 'findManyByIdsWithCategories').mockImplementation(async () => [{ ...row, categories: [] }] as never);
-  jest.spyOn(instance, 'selectableCategoryIds').mockImplementation(async (ids: number[]) => ids);
-  attach = jest.spyOn(instance, 'attach').mockResolvedValue(undefined as never);
-  updateFields = jest.spyOn(instance, 'updateFieldsByIds').mockResolvedValue(undefined as never);
+  vi.spyOn(instance, 'findManyByIds').mockImplementation(async () => [{ ...row }] as never);
+  vi.spyOn(instance, 'findManyByIdsWithCategories').mockImplementation(async () => [{ ...row, categories: [] }] as never);
+  vi.spyOn(instance, 'selectableCategoryIds').mockImplementation(async (ids: number[]) => ids);
+  attach = vi.spyOn(instance, 'attach').mockResolvedValue(undefined as never);
+  updateFields = vi.spyOn(instance, 'updateFieldsByIds').mockResolvedValue(undefined as never);
   return instance;
 };
 
@@ -128,12 +129,12 @@ const updateMany = (ids: number[], changes: Record<string, unknown>) =>
   asOwner(() => build().updateMany({ media: ids, update: changes } as never));
 
 beforeEach(() => {
-  jest.restoreAllMocks();
-  jest.resetAllMocks();
+  vi.restoreAllMocks();
+  vi.resetAllMocks();
   output = [];
   statements = [];
   for (const method of ['log', 'warn', 'error', 'debug'] as const) {
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       output.push({ method, text: args.map(String).join(' ') });
     });
   }
@@ -143,11 +144,11 @@ beforeEach(() => {
   helpers.deleteCached.mockResolvedValue(undefined);
   locations.resolve.mockResolvedValue({ id: 55 });
   repository = buildRepository();
-  notify = jest.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
-  enqueue = jest.spyOn(QueueHelper, 'createUpdateMediaJob').mockResolvedValue(undefined as never);
+  notify = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+  enqueue = vi.spyOn(QueueHelper, 'createUpdateMediaJob').mockResolvedValue(undefined as never);
 });
 
-afterAll(() => jest.restoreAllMocks());
+afterAll(() => vi.restoreAllMocks());
 
 const expectNothingHappened = () => {
   expect(updateById).not.toHaveBeenCalled();
@@ -234,7 +235,7 @@ describe('updateAsync: failure after the claim', () => {
 
   it.each(cases)('AC-2: a %s failure on %s releases the row, rethrows and accepts a retry', async (step, _label, status, over, expected) => {
     row = makeRow(status, over);
-    const restore = jest.spyOn(repository, 'restoreStatus');
+    const restore = vi.spyOn(repository, 'restoreStatus');
     const boom = new Error('redis down');
     failAt(step, boom);
 
@@ -280,7 +281,7 @@ describe('updateAsync: failure after the claim', () => {
   });
 
   it('AC-2: the "job already queued" branch still succeeds without releasing the row', async () => {
-    const restore = jest.spyOn(repository, 'restoreStatus');
+    const restore = vi.spyOn(repository, 'restoreStatus');
     enqueue.mockRejectedValueOnce(new Error('Job already exists'));
 
     await expect(updateAsync()).resolves.toMatchObject({ status: 'UPDATING' });
@@ -322,7 +323,7 @@ describe('updateMany (PATCH batch)', () => {
   const everything = { title: 'x', category_ids: [10], location: PLACE, is_active: false };
   const batch = (busy: Partial<Row>) => {
     const rows = [makeRow('COMPLETED', { id: 1 }), makeRow('FAILED', { id: 2 }), makeRow('COMPLETED', { id: 3, ...busy })];
-    jest.spyOn(repository, 'findManyByIds').mockResolvedValue(rows as never);
+    vi.spyOn(repository, 'findManyByIds').mockResolvedValue(rows as never);
   };
 
   it.each(BUSY)('AC-3: one %s media in the list is a 409 and nothing is written to any item', async (status) => {
@@ -343,7 +344,7 @@ describe('updateMany (PATCH batch)', () => {
 
   it('AC-3: a list of COMPLETED and FAILED media is written as before', async () => {
     batch({});
-    jest.spyOn(repository, 'findManyByIdsWithCategories').mockResolvedValue([1, 2, 3].map((id) => makeRow('COMPLETED', { id })) as never);
+    vi.spyOn(repository, 'findManyByIdsWithCategories').mockResolvedValue([1, 2, 3].map((id) => makeRow('COMPLETED', { id })) as never);
 
     await expect(updateMany([1, 2, 3], everything)).resolves.toHaveLength(3);
 

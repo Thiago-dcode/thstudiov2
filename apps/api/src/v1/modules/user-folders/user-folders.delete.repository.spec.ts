@@ -2,8 +2,8 @@ import { RequestService } from 'src/common/services/request.service';
 import { MediaRepository } from '../media/media.repository';
 import { UserFoldersRepository } from './user-folders.repository';
 
-const mockRaw = jest.fn();
-jest.mock('@repo/database/facades', () => ({ Query: { raw: (...args: unknown[]) => mockRaw(...args) } }));
+const mockRaw = vi.fn();
+vi.mock('@repo/database/facades', () => ({ Query: { raw: (...args: unknown[]) => mockRaw(...args) } }));
 
 const USER_ID = 7;
 const FOLDER_ID = 42;
@@ -18,27 +18,29 @@ const makeChain = (updateResult: unknown = { rowCount: 0 }, deleteResult = true)
   const chain = {
     wheres: [] as unknown[][],
     whereIns: [] as unknown[][],
-    where: jest.fn((...args: unknown[]) => {
+    where: vi.fn((...args: unknown[]) => {
       chain.wheres.push(args.length === 2 ? [args[0], '=', args[1]] : args);
       return chain;
     }),
-    whereIn: jest.fn((...args: unknown[]) => {
+    whereIn: vi.fn((...args: unknown[]) => {
       chain.whereIns.push(args);
       return chain;
     }),
-    update: jest.fn().mockResolvedValue(updateResult),
-    delete: jest.fn().mockResolvedValue(deleteResult),
+    update: vi.fn().mockResolvedValue(updateResult),
+    delete: vi.fn().mockResolvedValue(deleteResult),
   };
   return chain;
 };
 
 const withChain = <T extends object>(repository: T, chain: ReturnType<typeof makeChain>) => {
-  const query = jest.spyOn(repository as never, 'query').mockReturnValue(chain as never);
+  const query = vi.spyOn(repository as never, 'query').mockReturnValue(chain as never);
   return { repository, query };
 };
 
 describe('folder delete: SQL scoping', () => {
-  beforeEach(() => mockRaw.mockReset().mockResolvedValue({ rows: [] }));
+  beforeEach(() => {
+    mockRaw.mockReset().mockResolvedValue({ rows: [] });
+  });
 
   const expectScopedSubtree = (sql: string) => {
     expect(sql).toMatch(/WITH RECURSIVE subtree AS \( SELECT id FROM user_folders WHERE id = \$1 AND user_id = \$2 UNION SELECT/);

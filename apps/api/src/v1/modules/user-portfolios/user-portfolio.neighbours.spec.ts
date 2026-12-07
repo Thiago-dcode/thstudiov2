@@ -25,18 +25,18 @@ const build = (opts: {
   neighbours?: { next: unknown; prev: unknown };
 }) => {
   const portfolioRepository = {
-    getBySlug: jest.fn().mockResolvedValue(opts.portfolio ?? null),
-    getNeighbours: jest.fn().mockResolvedValue(opts.neighbours ?? { next: null, prev: null }),
+    getBySlug: vi.fn().mockResolvedValue(opts.portfolio ?? null),
+    getNeighbours: vi.fn().mockResolvedValue(opts.neighbours ?? { next: null, prev: null }),
   };
-  const helpers = { getAsset: jest.fn(async (p: string) => `signed:${p}`) };
+  const helpers = { getAsset: vi.fn(async (p: string) => `signed:${p}`) };
   const svc = new UserPortfolioService(
     portfolioRepository as unknown as PortfolioRepository,
     {
-      findByUsernameCompact: jest.fn().mockResolvedValue(opts.user === undefined ? { id: 7 } : opts.user),
+      findByUsernameCompact: vi.fn().mockResolvedValue(opts.user === undefined ? { id: 7 } : opts.user),
     } as unknown as UserRepository,
-    { findPortfolioCollections: jest.fn().mockResolvedValue([]) } as unknown as CollectionService,
+    { findPortfolioCollections: vi.fn().mockResolvedValue([]) } as unknown as CollectionService,
     helpers as unknown as Helpers,
-    { canSeeHidden: jest.fn().mockResolvedValue(opts.canSeeHidden ?? false) } as unknown as PublicViewerService,
+    { canSeeHidden: vi.fn().mockResolvedValue(opts.canSeeHidden ?? false) } as unknown as PublicViewerService,
   );
   return { svc, portfolioRepository, helpers };
 };

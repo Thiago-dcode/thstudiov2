@@ -1,12 +1,12 @@
 const store = new Map<string, string>();
-const connect = jest.fn(async () => undefined);
+const connect = vi.fn(async () => undefined);
 let failSet = false;
 
-jest.mock('redis', () => ({
+vi.mock('redis', () => ({
   createClient: () => ({
-    on: jest.fn(),
+    on: vi.fn(),
     connect,
-    set: jest.fn(async (key: string, value: string, opts: { condition?: string }) => {
+    set: vi.fn(async (key: string, value: string, opts: { condition?: string }) => {
       if (failSet) throw new Error('redis down');
       if (opts.condition === 'NX' && store.has(key)) return null;
       store.set(key, value);
@@ -15,13 +15,13 @@ jest.mock('redis', () => ({
   }),
 }));
 
-jest.mock('@repo/common-lib/config/utils', () => ({
+vi.mock('@repo/common-lib/config/utils', () => ({
   getConfigValue: () => ({ url: 'redis://test' }),
 }));
 
 import { CRON_LOCK_TTL, runCronExclusive } from './cron-lock';
 
-/** A job that only counts its runs (the lint setup here cannot type `jest.fn`). */
+/** A job that only counts its runs (the lint setup here cannot type `vi.fn`). */
 const countingJob = () => {
   const job = async () => {
     job.calls++;

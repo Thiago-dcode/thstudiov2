@@ -1,10 +1,11 @@
-const retrieve = jest.fn();
-const list = jest.fn();
-const cancel = jest.fn();
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+import type { MockInstance } from 'vitest';
+const retrieve = vi.hoisted(() => (vi.fn()));
+const list = vi.hoisted(() => (vi.fn()));
+const cancel = vi.hoisted(() => (vi.fn()));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: { subscriptions: { retrieve, list, cancel } },
 }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -47,32 +48,32 @@ const jobOf = (event: any, { attempt = 1, max = 5, traceId }: { attempt?: number
 
 const build = (opts: { planPrice?: unknown; user?: unknown } = {}) => {
   const lines: any[] = [];
-  const push = (spy: jest.SpyInstance) =>
+  const push = (spy: MockInstance) =>
     spy.mockImplementation((line: unknown) => {
       try { lines.push(JSON.parse(String(line))); } catch { /* not a log line */ }
     });
-  push(jest.spyOn(console, 'log'));
-  push(jest.spyOn(console, 'warn'));
-  push(jest.spyOn(console, 'error'));
+  push(vi.spyOn(console, 'log'));
+  push(vi.spyOn(console, 'warn'));
+  push(vi.spyOn(console, 'error'));
   const logger = consoleLogger({ defaultOptions: { channel: 'webhooks', operation: 'stripe-webhook' } });
   const planSubscriptionService = {
-    findActiveSubscription: jest.fn().mockResolvedValue(null),
-    findLatestSubscription: jest.fn().mockResolvedValue(null),
-    create: jest.fn().mockResolvedValue({ id: 9, stripe_id: 'sub_1', user_id: 7 }),
-    update: jest.fn(),
-    desactivateAllUserSubscriptions: jest.fn().mockResolvedValue(undefined),
-    setFreeSubscription: jest.fn().mockResolvedValue({ id: 11 }),
+    findActiveSubscription: vi.fn().mockResolvedValue(null),
+    findLatestSubscription: vi.fn().mockResolvedValue(null),
+    create: vi.fn().mockResolvedValue({ id: 9, stripe_id: 'sub_1', user_id: 7 }),
+    update: vi.fn(),
+    desactivateAllUserSubscriptions: vi.fn().mockResolvedValue(undefined),
+    setFreeSubscription: vi.fn().mockResolvedValue({ id: 11 }),
   };
-  const subscriptionQueue = { name: 'plan-subscriptions', add: jest.fn().mockResolvedValue({ id: 'ps-1' }) };
+  const subscriptionQueue = { name: 'plan-subscriptions', add: vi.fn().mockResolvedValue({ id: 'ps-1' }) };
   const processor = new WebhookProcessor(
     planSubscriptionService as any,
-    { findOneByStripeId: jest.fn().mockResolvedValue(opts.planPrice === undefined ? { id: 3, price: 10 } : opts.planPrice) } as any,
-    { findOneByStripeId: jest.fn().mockResolvedValue(opts.user ?? { id: 7, stripe_customer_id: 'cus_1', email: 'victim@example.com', name: 'Ana' }) } as any,
-    { redeem: jest.fn().mockResolvedValue(undefined) } as any,
-    { deleteCached: jest.fn(), deleteManyCached: jest.fn().mockResolvedValue(undefined) } as any,
+    { findOneByStripeId: vi.fn().mockResolvedValue(opts.planPrice === undefined ? { id: 3, price: 10 } : opts.planPrice) } as any,
+    { findOneByStripeId: vi.fn().mockResolvedValue(opts.user ?? { id: 7, stripe_customer_id: 'cus_1', email: 'victim@example.com', name: 'Ana' }) } as any,
+    { redeem: vi.fn().mockResolvedValue(undefined) } as any,
+    { deleteCached: vi.fn(), deleteManyCached: vi.fn().mockResolvedValue(undefined) } as any,
     { log: () => logger, traceCarrier: () => ({ service: 'api' }) } as any,
     subscriptionQueue as unknown as Queue,
-    { recordSubscriptionStarted: jest.fn().mockResolvedValue(false) } as any,
+    { recordSubscriptionStarted: vi.fn().mockResolvedValue(false) } as any,
   );
   return { processor, lines, planSubscriptionService, subscriptionQueue };
 };
@@ -86,7 +87,7 @@ describe('WebhookProcessor logging', () => {
     cancel.mockReset().mockResolvedValue({});
   });
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('AC-24: the processor source never calls this.logger.name( or this.logger.id(', () => {

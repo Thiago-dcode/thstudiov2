@@ -1,9 +1,9 @@
-const mockCronRuns = jest.fn();
+const mockCronRuns = vi.fn();
 const mockQueueJobs = new Map<string, { name: string; data: unknown; state: string }[]>();
 const mockDeterministicJobs = new Map<string, { name: string; data: unknown; state: string }>();
-const mockNotification = jest.fn();
-const mockMetrics = jest.fn();
-const mockCreateQueue = jest.fn((queueName: string) => ({
+const mockNotification = vi.fn();
+const mockMetrics = vi.fn();
+const mockCreateQueue = vi.fn((queueName: string) => ({
   getJob: async (jobId: string) => {
     const job = mockDeterministicJobs.get(`${queueName}:${jobId}`);
     return job ? { getState: async () => job.state } : undefined;
@@ -14,12 +14,12 @@ const mockCreateQueue = jest.fn((queueName: string) => ({
   close: async () => undefined,
 }));
 
-jest.mock('src/common/utils/cron-lock', () => ({
+vi.mock('src/common/utils/cron-lock', () => ({
   CRON_LOCK_TTL: { hourly: 3600, daily: 86400 },
   runCronExclusive: (...args: unknown[]) => mockCronRuns(...args),
 }));
 
-jest.mock('@repo/backend-lib/utils', () => ({
+vi.mock('@repo/backend-lib/utils', () => ({
   QueueHelper: {
     createQueue: (...args: unknown[]) => mockCreateQueue(...args),
     createOrUpdateUserNotificationJob: (...args: unknown[]) => mockNotification(...args),
@@ -60,26 +60,26 @@ let output: CapturedLine[] = [];
 let effects: string[] = [];
 
 const repository = {
-  findDeletionRecordById: jest.fn(),
-  findDeletionRecordsByIds: jest.fn(),
-  markForDeletion: jest.fn(),
-  hasLiveMedia: jest.fn(),
-  findOneByColumn: jest.fn(),
-  isTombstonedByPublicId: jest.fn(),
-  findDueDeletionCandidates: jest.fn(),
-  incrementDeleteTries: jest.fn(),
-  touchDeleteLastAttemptAt: jest.fn(),
-  deleteTombstoneById: jest.fn(),
+  findDeletionRecordById: vi.fn(),
+  findDeletionRecordsByIds: vi.fn(),
+  markForDeletion: vi.fn(),
+  hasLiveMedia: vi.fn(),
+  findOneByColumn: vi.fn(),
+  isTombstonedByPublicId: vi.fn(),
+  findDueDeletionCandidates: vi.fn(),
+  incrementDeleteTries: vi.fn(),
+  touchDeleteLastAttemptAt: vi.fn(),
+  deleteTombstoneById: vi.fn(),
 };
-const storage = { deleteDirectory: jest.fn() };
-const helpers = { deleteCached: jest.fn(), getAsset: jest.fn(), cacheRemember: jest.fn() };
-const events = { emit: jest.fn() };
+const storage = { deleteDirectory: vi.fn() };
+const helpers = { deleteCached: vi.fn(), getAsset: vi.fn(), cacheRemember: vi.fn() };
+const events = { emit: vi.fn() };
 const requestService = consoleRequestService();
 
 const captureConsole = () => {
   output = [];
   for (const method of ['log', 'warn', 'error', 'debug'] as const) {
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       const text = args.map(String).join(' ');
       let entry: Record<string, unknown> = {};
       try {
@@ -139,7 +139,7 @@ const asOwner = <T>(fn: () => Promise<T>) => requestStorage.run(
 );
 
 beforeEach(() => {
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
   rows.clear();
   notificationRows.clear();
   effects = [];
@@ -240,7 +240,7 @@ beforeEach(() => {
   });
 });
 
-afterAll(() => jest.restoreAllMocks());
+afterAll(() => vi.restoreAllMocks());
 
 describe('media deletion lifecycle and nightly cleanup', () => {
   it('AC-1/AC-6: request marking retains the row, initializes retries, and upserts the existing DELETE_MEDIA notification', async () => {

@@ -9,7 +9,7 @@ describe('UserMilestonesController (AC-12, AC-13)', () => {
   const proto = UserMilestonesController.prototype;
 
   const build = (userId: number) => {
-    const service = { claim: jest.fn().mockResolvedValue({ milestones: [] }) };
+    const service = { claim: vi.fn().mockResolvedValue({ milestones: [] }) };
     const requestService = { user: { id: userId } };
     const controller = new UserMilestonesController(service as never, requestService as never);
     return { controller, service };

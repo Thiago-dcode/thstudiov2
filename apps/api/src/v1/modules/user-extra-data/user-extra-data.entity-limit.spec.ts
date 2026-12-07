@@ -8,12 +8,12 @@ import { Helpers } from 'src/common/services/helpers.service';
 const plan = { max_collections: 3, max_portfolios: 2, max_services: -1 };
 
 const build = (liveCount: number) => {
-  const repo = { countLiveEntities: jest.fn().mockResolvedValue(liveCount) };
-  const helpers = { cacheRemember: jest.fn() };
+  const repo = { countLiveEntities: vi.fn().mockResolvedValue(liveCount) };
+  const helpers = { cacheRemember: vi.fn() };
   const service = new UserExtraDataService(
     repo as unknown as UserExtraDataRepository,
     {} as UserStorageRequestService,
-    { findUserActivePlan: jest.fn().mockResolvedValue(plan) } as unknown as PlansService,
+    { findUserActivePlan: vi.fn().mockResolvedValue(plan) } as unknown as PlansService,
     helpers as unknown as Helpers,
   );
   return { service, repo, helpers };

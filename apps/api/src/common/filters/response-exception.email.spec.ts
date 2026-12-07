@@ -7,12 +7,12 @@ const ADDRESSES = ['login@example.com', 'nested@example.com', 'array@example.com
 const setup = (request: Record<string, unknown>) => {
   const out: string[] = [];
   for (const method of ['log', 'warn', 'error'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => { out.push(String(line)); });
+    vi.spyOn(console, method).mockImplementation((line: unknown) => { out.push(String(line)); });
   }
   const requestService = consoleRequestService();
   const filter = new ResponseExceptionFilter(requestService);
-  const json = jest.fn();
-  const response: any = { status: jest.fn().mockReturnValue({ json }) };
+  const json = vi.fn();
+  const response: any = { status: vi.fn().mockReturnValue({ json }) };
   const host: any = { switchToHttp: () => ({ getResponse: () => response, getRequest: () => request }) };
   return { filter, host, out, json };
 };
@@ -35,7 +35,7 @@ const baseRequest = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('ResponseExceptionFilter email handling', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('drops email keys and redacts address-shaped values at any depth in the logged body/query/params', () => {
     const { filter, host, out } = setup(baseRequest({ params: { who: ADDRESSES[5] } }));

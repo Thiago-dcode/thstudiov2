@@ -1,13 +1,14 @@
-const mockLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn() };
+import type { Mock } from 'vitest';
+const mockLog = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
 const redisStore = new Map<string, string>();
 let redisDown = false;
 let lockClient: unknown;
-const mockRunCron = jest.fn();
+const mockRunCron = vi.fn();
 let appConfig: { env: string; url: string };
 
-jest.mock('@repo/backend-lib/config/logging', () => {
+vi.mock('@repo/backend-lib/config/logging', async () => {
   // Patch the real factories so backend-lib's internal loggers see the mock too.
-  const actual = jest.requireActual('@repo/backend-lib/config/logging');
+  const actual = (await vi.importActual<any>('@repo/backend-lib/config/logging'));
   const create = () => mockLog;
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
     (create as (buffer: unknown, cfg: any) => unknown)(undefined, { service, ...overrides });
@@ -20,8 +21,8 @@ jest.mock('@repo/backend-lib/config/logging', () => {
   }
   return actual;
 });
-jest.mock('@repo/common-lib/config/utils', () => ({ getConfigValue: () => appConfig }));
-jest.mock('../utils/cron-lock', () => ({
+vi.mock('@repo/common-lib/config/utils', () => ({ getConfigValue: () => appConfig }));
+vi.mock('../utils/cron-lock', () => ({
   CRON_LOCK_TTL: { minute: 50_000 },
   getLockClient: async () => {
     if (redisDown) throw new Error('redis down');
@@ -59,13 +60,13 @@ type FakeQueueState = {
 const makeQueue = (name: string, state: FakeQueueState = {}) => ({
   name,
   state,
-  getJobCounts: jest.fn(async () => ({ wait: 0, prioritized: 0, delayed: 0, active: 0, failed: 0 })),
+  getJobCounts: vi.fn(async () => ({ wait: 0, prioritized: 0, delayed: 0, active: 0, failed: 0 })),
   // Honours the requested states, so a check that skips `prioritized` sees nothing.
-  getJobs: jest.fn(async (types: string[]) =>
+  getJobs: vi.fn(async (types: string[]) =>
     types.flatMap((t) => (state as Record<string, FakeJob[] | undefined>)[t] ?? []),
   ),
-  getDelayed: jest.fn(async () => state.delayed ?? []),
-  getFailed: jest.fn(async () => state.failed ?? []),
+  getDelayed: vi.fn(async () => state.delayed ?? []),
+  getFailed: vi.fn(async () => state.failed ?? []),
 });
 
 class TestTask extends QueueStuckJobsTask {
@@ -245,8 +246,8 @@ describe('QueueStuckJobsTask', () => {
       return true;
     });
     lockClient = {
-      get: jest.fn(async (key: string) => redisStore.get(key) ?? null),
-      set: jest.fn(async (key: string, value: string, opts?: { condition?: string }) => {
+      get: vi.fn(async (key: string) => redisStore.get(key) ?? null),
+      set: vi.fn(async (key: string, value: string, opts?: { condition?: string }) => {
         if (opts?.condition === 'NX' && redisStore.has(key)) return null;
         redisStore.set(key, value);
         return 'OK';
@@ -255,7 +256,7 @@ describe('QueueStuckJobsTask', () => {
     seedWatermark('stripe-webhooks');
     seedWatermark('plan-subscriptions');
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-14: monitors exactly stripe-webhooks and plan-subscriptions', () => {
     expect([...MONITORED_QUEUES]).toEqual(['stripe-webhooks', 'plan-subscriptions']);
@@ -344,7 +345,7 @@ describe('QueueStuckJobsTask', () => {
     const { task } = build({ wait: [{ id: 'x', timestamp: NOW - 3 * MIN }] });
     await task.run();
     expect(STUCK_ALERT_COOLDOWN_MS).toBe(1_800_000);
-    expect((lockClient as { set: jest.Mock }).set).toHaveBeenCalledWith('queue-health:alert:stripe-webhooks:stuck', '1', {
+    expect((lockClient as { set: Mock }).set).toHaveBeenCalledWith('queue-health:alert:stripe-webhooks:stuck', '1', {
       condition: 'NX',
       expiration: { type: 'PX', value: 1_800_000 },
     });
@@ -469,7 +470,7 @@ describe('QueueStuckJobsTask', () => {
 
   it('AC-18: never flushes at the end of a run (the worker writes the lines)', async () => {
     const { task } = build();
-    const flush = jest.spyOn(logBuffer, 'flush');
+    const flush = vi.spyOn(logBuffer, 'flush');
     await task.run();
     expect(flush).not.toHaveBeenCalled();
   });
