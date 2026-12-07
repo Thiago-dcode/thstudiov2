@@ -36,6 +36,15 @@ const okResponse = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+describe('OpenAILLMService message input', () => {
+  it('fails with a clear error when a message has no content, before any OpenAI call', async () => {
+    const bad = { messages: [{ role: 'system', content: undefined }, { role: 'user', content: 'hi' }], temperature: 0 } as any;
+
+    await expect(service().complete(bad)).rejects.toThrow('LLM system message has no content');
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+});
+
 describe('OpenAILLMService logging', () => {
   it('AC-5: the LLM logger is a lib logger on channel ai, operation llm-call', () => {
     expect(mockFactoryCalls).toEqual([{ service: null, cfg: { defaultOptions: { channel: 'ai', operation: 'llm-call' } } }]);

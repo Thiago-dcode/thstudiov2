@@ -78,3 +78,11 @@ export const contentModerationFormat: LLMJsonSchemaFormat = {
     reason: text('Empty when severity is 6 or lower.'),
   }),
 };
+
+export const reviewValidationFormat: LLMJsonSchemaFormat = {
+  name: 'review_validation',
+  schema: object({
+    is_valid: { type: 'boolean' },
+    not_valid_reason: text('Very short English note for developers. Empty string when is_valid is true.'),
+  }),
+};

@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { readStorage, writeStorage } from "@/lib/utils/browser-storage";
 import { useOnboardingOverlays } from "../providers/onboarding-overlays.provider";
-import { useUserMetrics } from "../providers/user-metrics.provider";
+import { useUserData } from "../providers/user-data.provider";
 import { closeProfileStatusAction } from "../server-actions/close-profile-status.action";
 
 const STEP_HREFS: Record<ProfileStatusFlag, string> = {
@@ -50,7 +50,7 @@ const SHRUNK_STORAGE_KEY = "setup-guide-shrunk";
 
 export const ProfileSetupGuide = () => {
   const t = useTranslations("atelier.common.setupGuide");
-  const { metrics, isLoading, refresh } = useUserMetrics();
+  const { metrics, isLoading, refresh } = useUserData();
   const { dialogOpen } = useOnboardingOverlays();
   const [dismissed, setDismissed] = useState(false);
   // null until read in the browser, so a phone never flashes the full panel first.

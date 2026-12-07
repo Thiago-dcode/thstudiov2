@@ -12,7 +12,7 @@ Use whenever a select joins tables. Read `.agents/skills/collision-prevention/SK
 
 - Main table columns keep original names.
 - Prefix only colliding columns from joined tables.
-- Avoid schema intersections (`&`) when collisions exist.
+- Avoid intersecting schemas that share a key. Build the aliased half with `PrefixKeys` from the generated table schemas so no key repeats (`collision-prevention` has the pattern).
 - Select only needed columns; keep formatter output aligned.
 
 ## Related skills

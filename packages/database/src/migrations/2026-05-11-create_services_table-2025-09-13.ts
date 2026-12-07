@@ -58,7 +58,7 @@ const up = async () => {
   //     onDelete: 'CASCADE',
   //   }),
   //   Column.smallInteger('position'),
-  //   Column.uniques('UC_service_media', ['service_id', 'media_id'])
+  //   Column.uniques(['service_id', 'media_id'], 'UC_service_media')
   // ]);
 
   await Schema.table('service_translations').createIfNotExists([
@@ -71,7 +71,7 @@ const up = async () => {
     Column.foreignKey('service_id', 'services', 'id', {
       onDelete: 'CASCADE',
     }),
-    Column.uniques('UC_service_translation', ['language_code', 'service_id'])
+    Column.uniques(['language_code', 'service_id'], 'UC_service_translation')
   ]);
 
   await Schema.table('service_features').withTimestamps(true).createIfNotExists([

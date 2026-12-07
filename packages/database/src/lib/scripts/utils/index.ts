@@ -53,6 +53,8 @@ const requireCompiledMigrationsDirectory = () => {
 export type MigrationModule = {
   up: () => Promise<void>;
   down: () => Promise<void>;
+  /** Set by `make:migration --gen-types <entity>`: `dbcli migrate` runs `gen:all <entity>` after it. */
+  gen?: { entity: string };
 };
 
 /**

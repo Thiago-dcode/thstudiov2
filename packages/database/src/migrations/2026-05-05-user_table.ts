@@ -136,7 +136,7 @@ const up = async () => {
     ColumnBuilder.foreignKey('user_id', 'users', 'id', {
       onDelete: 'CASCADE',
     }),
-    ColumnBuilder.uniques('UC_user_translation', ['language_code', 'user_id']),
+    ColumnBuilder.uniques(['language_code', 'user_id'], 'UC_user_translation'),
   ]);
 };
 

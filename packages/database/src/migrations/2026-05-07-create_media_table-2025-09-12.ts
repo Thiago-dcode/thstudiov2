@@ -78,7 +78,7 @@ const up = async () => {
       onUpdate: 'CASCADE',
       nullable: false,
     }),
-    Column.uniques('UC_media_translation', ['language_code', 'media_id'])
+    Column.uniques(['language_code', 'media_id'], 'UC_media_translation')
   ]);
 };
 

@@ -16,7 +16,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
-import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
+import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { setAccountActiveAction } from "@/modules/users/server-actions/set-account-active.action";
 
 type Props = {
@@ -31,7 +31,7 @@ type Props = {
 export const AccountVisibilityDialog = ({ userId, isActive }: Props) => {
   const t = useTranslations("atelier.settings.dangerZone.deactivate");
   const router = useRouter();
-  const { refresh: refreshMetrics } = useUserMetrics();
+  const { refresh: refreshMetrics } = useUserData();
   const [open, setOpen] = useState(false);
 
   const { handleAction, isPending, errors, reset } = useHandleAction({

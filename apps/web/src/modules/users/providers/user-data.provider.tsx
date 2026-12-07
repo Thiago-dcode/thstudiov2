@@ -1,7 +1,10 @@
 "use client";
 
 import type { EnumType } from "@repo/common-lib/constants/enums";
+import type { BenefitWithRedeemed } from "@repo/common-lib/types/benefit";
 import type { UserMetrics } from "@repo/common-lib/types/user";
+import type { UserData } from "@repo/common-lib/types/user-data";
+import type { UserReviewStatus } from "@repo/common-lib/types/user-review";
 import { AiCreditsHelper } from "@repo/common-lib/utils/ai-credits";
 import {
   createContext,
@@ -14,7 +17,7 @@ import {
   useState,
 } from "react";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
-import { getUserMetricsAction } from "@/modules/users/server-actions/get-user-metrics.action";
+import { getUserDataAction } from "@/modules/users/server-actions/get-user-data.action";
 
 export type AiCreditsInfo = {
   consumed: number;
@@ -26,9 +29,17 @@ export type AiCreditsInfo = {
   /** Whether `remaining` covers the cost of generating metadata for a given media type. */
   canAfford: (mediaType: EnumType<"MEDIA_TYPE"> | null | undefined) => boolean;
 };
-// Context type
-type UserMetricsContextType = {
+
+const NO_REVIEW_STATUS: UserReviewStatus = {
+  has_review: false,
+  should_ask: false,
+};
+
+type UserDataContextType = {
   metrics: UserMetrics | null;
+  /** The benefit to claim. `null` when there is none, or it is redeemed or inactive. */
+  benefit: BenefitWithRedeemed | null;
+  review: UserReviewStatus;
   isLoading: boolean;
   isPending: boolean;
   errors?: string[] | null;
@@ -39,30 +50,28 @@ type UserMetricsContextType = {
   isUserAccountBanned: boolean;
 };
 
-const UserMetricsContext = createContext<UserMetricsContextType | null>(null);
+const UserDataContext = createContext<UserDataContextType | null>(null);
 
-// Hook to use user metrics context
-export const useUserMetrics = () => {
-  const context = useContext(UserMetricsContext);
+export const useUserData = () => {
+  const context = useContext(UserDataContext);
   if (!context) {
-    throw new Error("useUserMetrics must be used within a UserMetricsProvider");
+    throw new Error("useUserData must be used within a UserDataProvider");
   }
   return context;
 };
 
-// Provider component
-export const UserMetricsProvider = ({
+/**
+ * Loads the signed-in user's atelier data (metrics, benefit, review prompt) from one endpoint.
+ * Replaces the former metrics and benefit providers.
+ */
+export const UserDataProvider = ({
   children,
   userId,
-  defaultMetrics,
 }: {
   children: ReactNode;
   userId: number;
-  defaultMetrics?: UserMetrics | null;
 }) => {
-  const [metrics, setMetrics] = useState<UserMetrics | null>(
-    defaultMetrics || null,
-  );
+  const [data, setData] = useState<UserData | null>(null);
   const hasLoadedRef = useRef(false);
 
   const {
@@ -75,11 +84,11 @@ export const UserMetricsProvider = ({
     result,
   } = useHandleAction({
     action: async () => {
-      return await getUserMetricsAction(userId);
+      return await getUserDataAction(userId);
     },
     afterAction: async (result) => {
       if (result.data) {
-        setMetrics(result.data);
+        setData(result.data);
       }
     },
     beforeAction: async () => {
@@ -98,22 +107,32 @@ export const UserMetricsProvider = ({
     await handleAction();
   }, [handleAction]);
 
-  // Initial load if no default metrics provided
+  // Initial load, once per mount.
   useEffect(() => {
-    if (!defaultMetrics && userId && !hasLoadedRef.current) {
+    if (userId && !hasLoadedRef.current) {
       hasLoadedRef.current = true;
       handleAction();
     }
-  }, [userId, defaultMetrics, handleAction]);
+  }, [userId, handleAction]);
 
-  // Update metrics when result changes
+  // Update the data when the result changes
   useEffect(() => {
     if (result?.data) {
-      setMetrics(result.data);
+      setData(result.data);
     }
   }, [result]);
 
-  const isLoading = !metrics && isPending;
+  const metrics = data?.metrics ?? null;
+  const isLoading = !data && isPending;
+
+  const benefit = useMemo(() => {
+    const candidate = data?.benefit;
+    return candidate && !candidate.redeemed && candidate.active
+      ? candidate
+      : null;
+  }, [data]);
+
+  const review = data?.review ?? NO_REVIEW_STATUS;
 
   // Calculate AI credits
   const aiCreditsInfo: AiCreditsInfo = useMemo(() => {
@@ -150,9 +169,11 @@ export const UserMetricsProvider = ({
   }, [metrics]);
 
   return (
-    <UserMetricsContext.Provider
+    <UserDataContext.Provider
       value={{
         metrics,
+        benefit,
+        review,
         isLoading,
         isPending,
         errors,
@@ -164,8 +185,8 @@ export const UserMetricsProvider = ({
       }}
     >
       {children}
-    </UserMetricsContext.Provider>
+    </UserDataContext.Provider>
   );
 };
 
-export default UserMetricsProvider;
+export default UserDataProvider;

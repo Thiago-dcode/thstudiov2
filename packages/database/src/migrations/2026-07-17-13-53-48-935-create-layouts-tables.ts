@@ -12,7 +12,7 @@ const up = async () => {
     Column.id(),
     Column.enum('name', 'LAYOUT_TYPE'),
     Column.boolean('is_active', { default: true }),
-    Column.uniques('UC_layouts_name', ['name']),
+    Column.uniques(['name'], 'UC_layouts_name'),
   ]);
 
   await Schema.table(LAYOUT_CONFIG).withTimestamps(true).createIfNotExists([
@@ -22,7 +22,7 @@ const up = async () => {
       onDelete: 'CASCADE',
     }),
     Column.jsonb('config', { nullable: true }),
-    Column.uniques('UC_layout_config_portfolio', ['portfolio_id']),
+    Column.uniques(['portfolio_id'], 'UC_layout_config_portfolio'),
   ]);
 
   // FK columns aren't auto-indexed by Postgres (only the referenced side is);

@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useSession } from "@/lib/providers/session.provider";
 import { useMedia } from "@/modules/media/providers/media.provider";
-import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
+import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { creditsSpentBy } from "./staged-media.utils";
 import { StagedMediaGrid } from "./staged-media-grid";
 import { useFolderPath, useUploadFolder } from "./upload-folder";
@@ -47,7 +47,7 @@ export function CreateMediaDialog({
   } = useMedia();
   const { files } = useInputFile();
   const { session } = useSession();
-  const { metrics, aiCreditsInfo } = useUserMetrics();
+  const { metrics, aiCreditsInfo } = useUserData();
   const uploadFolder = useUploadFolder();
   // Where the files really go: the staged files' common folder (they can be changed, or have been
   // staged in another folder), else the open one. Mixed folders say so.

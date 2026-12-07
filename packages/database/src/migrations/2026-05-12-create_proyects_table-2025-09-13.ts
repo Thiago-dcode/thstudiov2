@@ -67,7 +67,7 @@ const up = async () => {
       onDelete: 'CASCADE',
     }),
     Column.enum('language_code', 'LANGUAGE_CODE'),
-    Column.uniques('UC_project_translation',['language_code','project_id'])
+    Column.uniques(['language_code','project_id'], 'UC_project_translation')
   ]);
   await Schema.table('project_media').createIfNotExists([
     Column.id(),
@@ -78,7 +78,7 @@ const up = async () => {
       onDelete: 'CASCADE',
     }),
     Column.smallInteger('position'),
-    Column.uniques('UC_project_media',['project_id','media_id'])
+    Column.uniques(['project_id','media_id'], 'UC_project_media')
   ]);
 };
 

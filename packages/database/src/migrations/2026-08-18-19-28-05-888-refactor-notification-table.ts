@@ -24,7 +24,7 @@ const up = async () => {
     Column.timestamp('read_at', {
       nullable: true,
     }),
-    Column.uniques('UC_notifications_type_entity_id', ['type', 'entity_id']),
+    Column.uniques(['type', 'entity_id'], 'UC_notifications_type_entity_id'),
   ]);
 };
 

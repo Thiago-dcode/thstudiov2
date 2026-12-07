@@ -10,21 +10,29 @@ description: >-
 
 Use when a folder/module is missing and some other recipe needs to register providers.
 
-`apps/api/src/v1/modules/<entity>/`
+`apps/api/src/v1/modules/<module>/`
 
-Add **only** files required by the requested recipes:
+## Generate the shell (new entity with a table)
 
-- `<entity>.module.ts` — always if registering providers
-- `<entity>.controller.ts` / `requests/*.request.ts` — HTTP recipe
-- `<entity>.service.ts` — service recipe
-- `<entity>.repository.ts` — repository recipe
-- `<entity>.processor.ts` / `mails/*` — queue / mail recipes
+Add the entity to `packages/database/gen.config.ts`, then:
+
+```bash
+pnpm --filter @repo/database gen:all --register          # or: dbcli gen:module <entity> --register
+```
+
+This scaffolds `<module>.module.ts` (`@Module({ providers: [<Module>Repository] })`) and `<module>.repository.ts` **once** (an existing file is skipped, never overwritten; you own them afterwards), and inserts one import and one `<Module>Module,` entry between the `// gen:imports:*` and `// gen:modules:*` markers in `apps/api/src/app.module.ts`. The module markers sit inside `API_V1_MODULES`, so a controller added later mounts under `api/v1`. Without `--register` it prints the two lines instead. It never creates a controller, service, DTO, processor or mail. Never edit the `generated/` folder it relies on.
+
+## Add the rest by hand, only when requested
+
+- `<module>.controller.ts` / `requests/*.request.ts` — HTTP recipe
+- `<module>.service.ts` — service recipe
+- `<module>.processor.ts` / `mails/*` — queue / mail recipes
 
 Module rules:
 
 - Register only required providers/imports/queues.
 - Export a provider only if another module needs it.
-- Wire into `app.module.ts` (or admin/auth) only when this module must be loaded.
+- Wire into `app.module.ts` (or admin/auth) only when this module must be loaded; `--register` does it for `API_V1_MODULES`. A module that belongs elsewhere (admin, `ALL_APP_MODULES`) is moved by hand.
 
 Reference module: `apps/api/src/v1/modules/wait-list/`. Copy structure from it; do not copy unused files (processor, mails, tasks) unless that recipe was requested.
 

@@ -1,24 +1,24 @@
 "use server";
 
 import type { ActionReturn } from "@repo/common-lib/types/response";
-import type { UserMetrics } from "@repo/common-lib/types/user";
+import type { UserData } from "@repo/common-lib/types/user-data";
 import { getFriendlyApiErrors } from "@/modules/auth/helpers";
 import usersService from "../users.service";
 
-export const getUserMetricsAction = async (
+export const getUserDataAction = async (
   id: number,
-): Promise<ActionReturn<UserMetrics, undefined>> => {
-  const metrics = await usersService.metrics(id);
+): Promise<ActionReturn<UserData, undefined>> => {
+  const result = await usersService.data(id);
 
-  if (metrics.data) {
+  if (result.data) {
     return {
-      data: metrics.data,
+      data: result.data,
       errors: null,
       inputErrors: undefined,
     };
   }
   return {
     data: null,
-    errors: await getFriendlyApiErrors(metrics),
+    errors: await getFriendlyApiErrors(result),
   };
 };

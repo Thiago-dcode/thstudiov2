@@ -35,7 +35,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useMedia } from "@/modules/media/providers/media.provider";
 import { useSelectMedia } from "@/modules/media/providers/select-media.provider";
-import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
+import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { BatchEditMediaDialog } from "./batch-edit-media-dialog";
 
 // Controlled so the dialogs can be opened from the actions dropdown, whose items
@@ -52,7 +52,7 @@ function GenerateManyMediaMetadataDialog({
   const t = useTranslations("atelier.media.grid");
   const { generateManySeoMedia, isQueuingManyMetadata } = useMedia();
   const { selectedMedia, unSelectMany, unSelectAll } = useSelectMedia();
-  const { aiCreditsInfo } = useUserMetrics();
+  const { aiCreditsInfo } = useUserData();
   // One run takes at most MAX_MEDIA_METADATA_BATCH items; the rest stay selected for the next.
   const batch = selectedMedia.slice(0, MAX_MEDIA_METADATA_BATCH);
   const remaining = selectedMedia.length - batch.length;

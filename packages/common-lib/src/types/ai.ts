@@ -126,6 +126,15 @@ export type ContentModerationFields = {
     reason: string;
 };
 
+/**
+ * Verdict on a user review. `not_valid_reason` is a short internal note for debugging, never shown
+ * to the reviewer or the public.
+ */
+export type ReviewValidation = {
+    is_valid: boolean;
+    not_valid_reason?: string;
+};
+
 export type ContentModerationResponse = {
     moderation: ContentModerationFields;
     usage?: LLMUsage;

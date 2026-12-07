@@ -74,7 +74,7 @@ import {
   type MediaDraft,
 } from "@/modules/media/utils/media-draft";
 import { useSubscribeToUserNotification } from "@/modules/user-notifications/hooks/useSubscribeToUserNotification";
-import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
+import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { MediaStatusIcons } from "./media-status-icons";
 import { MediaDrawerFooter, MediaTab, type MediaTabs } from "./media-tab";
 
@@ -184,7 +184,7 @@ export function EditMediaCard({
   const [urlCopied, setUrlCopied] = useState(false);
   const [isCoverDialogOpen, setIsCoverDialogOpen] = useState(false);
   const [pendingCover, setPendingCover] = useState<PendingCover | null>(null);
-  const { aiCreditsInfo } = useUserMetrics();
+  const { aiCreditsInfo } = useUserData();
   const {
     upsertMediaUpload,
     removeMediaUpload,

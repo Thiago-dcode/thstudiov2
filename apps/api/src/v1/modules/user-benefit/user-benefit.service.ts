@@ -23,6 +23,15 @@ export class UserBenefitService {
 
   }
 
+  /** Same lookup as `getByUserId`, but `null` instead of a 422 when the user has no benefit. */
+  async findCurrentByUserId(userId: number): Promise<BenefitWithRedeemed | null> {
+    const user = await this.userService.getCompactedById(userId);
+    if (!user?.benefit_id) return null;
+    return await this.helpers.cacheRemember(`user-benefit-${userId}`, this.getByIdAndUser(user.benefit_id, user.id), {
+      ttl: 1000 * 60 * 60 * 24,
+    });
+  }
+
   async getByIdAndUser(id: number, userId: number): Promise<BenefitWithRedeemed> {
     return await this.benefitRepository.findByIdAndUser(id, userId);
   }

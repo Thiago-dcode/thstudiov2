@@ -16,7 +16,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
-import { useUserMetrics } from "@/modules/users/providers/user-metrics.provider";
+import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { deleteAboutPageAction } from "../server-actions/delete-about-page.action";
 
 /** Trash icon + confirmation for the about page, same pattern as DeleteCollectionDialog. */
@@ -27,7 +27,7 @@ export const DeleteAboutPageDialog = ({
 }) => {
   const t = useTranslations("atelier.about.deleteAboutPage");
   const router = useRouter();
-  const { refresh: refreshMetrics } = useUserMetrics();
+  const { refresh: refreshMetrics } = useUserData();
   const [open, setOpen] = useState(false);
 
   const { handleAction, isPending } = useHandleAction({

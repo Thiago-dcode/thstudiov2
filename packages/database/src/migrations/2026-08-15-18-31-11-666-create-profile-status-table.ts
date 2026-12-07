@@ -17,7 +17,7 @@ const up = async () => {
     Column.boolean('has_categories', { default: false }),
     Column.boolean('has_portfolio', { default: false }),
     Column.boolean('has_about_page', { default: false }),
-    Column.uniques('UC_profile_status_user', ['user_id']),
+    Column.uniques(['user_id'], 'UC_profile_status_user'),
   ]);
 };
 
