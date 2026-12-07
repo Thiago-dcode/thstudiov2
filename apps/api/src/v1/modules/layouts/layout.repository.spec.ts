@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
 import { DbException } from '@repo/database/exceptions';
@@ -5,10 +6,10 @@ import { Query } from '@repo/database/facades';
 import { RequestService } from 'src/common/services/request.service';
 import { LayoutRepository } from './layout.repository';
 
-jest.mock('@repo/database/facades', () => ({
+vi.mock('@repo/database/facades', () => ({
   Query: {
-    table: jest.fn(),
-    raw: jest.fn(),
+    table: vi.fn(),
+    raw: vi.fn(),
   },
 }));
 
@@ -18,19 +19,19 @@ const sql = (query: string) => query.replace(/\s+/g, ' ').trim();
 describe('LayoutRepository', () => {
   let repository: LayoutRepository;
   let configQuery: {
-    select: jest.Mock;
-    where: jest.Mock;
-    first: jest.Mock;
+    select: Mock;
+    where: Mock;
+    first: Mock;
   };
 
   beforeEach(async () => {
     configQuery = {
-      select: jest.fn().mockReturnThis(),
-      where: jest.fn().mockReturnThis(),
-      first: jest.fn(),
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      first: vi.fn(),
     };
-    (Query.table as jest.Mock).mockReturnValue(configQuery);
-    (Query.raw as jest.Mock).mockResolvedValue(undefined);
+    (Query.table as Mock).mockReturnValue(configQuery);
+    (Query.raw as Mock).mockResolvedValue(undefined);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -46,7 +47,7 @@ describe('LayoutRepository', () => {
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('writes the config in a single ON CONFLICT statement', async () => {
@@ -60,7 +61,7 @@ describe('LayoutRepository', () => {
     const result = await repository.upsertConfigForPortfolio(50, 2, { layout: { columns: 2 }, items: { show_title: false } });
 
     expect(Query.raw).toHaveBeenCalledTimes(1);
-    const [query, values] = (Query.raw as jest.Mock).mock.calls[0] as [
+    const [query, values] = (Query.raw as Mock).mock.calls[0] as [
       string,
       unknown[],
     ];
@@ -92,7 +93,7 @@ describe('LayoutRepository', () => {
     const result = await repository.upsertConfigForPortfolio(50, 3, { layout: { columns: 4 }, items: { show_title: false } });
 
     expect(Query.raw).toHaveBeenCalledTimes(1);
-    expect((Query.raw as jest.Mock).mock.calls[0][1]).toEqual([
+    expect((Query.raw as Mock).mock.calls[0][1]).toEqual([
       3,
       50,
       JSON.stringify({ layout: { columns: 4 }, items: { show_title: false } }),
@@ -115,7 +116,7 @@ describe('LayoutRepository', () => {
 
     const result = await repository.upsertConfigForPortfolio(50, 1, null);
 
-    expect((Query.raw as jest.Mock).mock.calls[0][1]).toEqual([1, 50, null]);
+    expect((Query.raw as Mock).mock.calls[0][1]).toEqual([1, 50, null]);
     expect(result).toEqual({
       id: 1,
       layout_id: 1,
@@ -134,7 +135,7 @@ describe('LayoutRepository', () => {
 
   it('propagates write failures', async () => {
     const boom = new Error('connection lost');
-    (Query.raw as jest.Mock).mockRejectedValueOnce(boom);
+    (Query.raw as Mock).mockRejectedValueOnce(boom);
 
     await expect(
       repository.upsertConfigForPortfolio(50, 1, null),

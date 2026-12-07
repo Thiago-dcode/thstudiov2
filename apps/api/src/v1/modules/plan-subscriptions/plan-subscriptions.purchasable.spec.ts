@@ -1,16 +1,16 @@
-const mockStripe = {
-  checkout: { sessions: { create: jest.fn() } },
-  subscriptions: { retrieve: jest.fn(), update: jest.fn() },
-  paymentMethods: { list: jest.fn() },
-  billingPortal: { sessions: { create: jest.fn() } },
-};
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+const mockStripe = vi.hoisted(() => ({
+  checkout: { sessions: { create: vi.fn() } },
+  subscriptions: { retrieve: vi.fn(), update: vi.fn() },
+  paymentMethods: { list: vi.fn() },
+  billingPortal: { sessions: { create: vi.fn() } },
+}));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: mockStripe,
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
-jest.mock('@repo/common-lib/config/utils', () => {
-  const actual = jest.requireActual('@repo/common-lib/config/utils');
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/common-lib/config/utils', async () => {
+  const actual = (await vi.importActual<any>('@repo/common-lib/config/utils'));
   return { ...actual, getConfigValue: (key: string) => (key === 'app' ? { url: 'https://app.test' } : actual.getConfigValue(key)) };
 });
 
@@ -24,33 +24,33 @@ const user = { id: 9, email: EMAIL, name: 'Ana', stripe_customer_id: 'cus_1' };
 const build = () => {
   const lines: any[] = [];
   for (const method of ['log', 'warn', 'error'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try { lines.push(JSON.parse(String(line))); } catch { /* not a log line */ }
     });
   }
   const logger = consoleLogger({ defaultOptions: { channel: 'plan-subscriptions' } });
   const requestService = { user, log: () => logger, traceCarrier: () => ({ service: 'api' }) };
   const planSubscriptionsRepository = {
-    findActiveSubscription: jest.fn(),
-    findLatestSubscription: jest.fn().mockResolvedValue(null),
-    update: jest.fn().mockResolvedValue(undefined),
-    create: jest.fn(async (data: any) => ({ id: 77, ...data })),
+    findActiveSubscription: vi.fn(),
+    findLatestSubscription: vi.fn().mockResolvedValue(null),
+    update: vi.fn().mockResolvedValue(undefined),
+    create: vi.fn(async (data: any) => ({ id: 77, ...data })),
   };
-  const planPriceService = { findOne: jest.fn() };
-  const planService = { findFreePlan: jest.fn() };
+  const planPriceService = { findOne: vi.fn() };
+  const planService = { findFreePlan: vi.fn() };
   const helpers = {
-    deleteManyCached: jest.fn().mockResolvedValue(undefined),
-    cacheRemember: jest.fn(),
-    getNextBillingDate: jest.fn(() => new Date('2099-01-01')),
+    deleteManyCached: vi.fn().mockResolvedValue(undefined),
+    cacheRemember: vi.fn(),
+    getNextBillingDate: vi.fn(() => new Date('2099-01-01')),
   };
   const service = new PlanSubscriptionsService(
     planSubscriptionsRepository as any,
     planPriceService as any,
     requestService as any,
     planService as any,
-    { getOne: jest.fn().mockResolvedValue({ enabled: true }) } as any,
-    { redeemed: jest.fn().mockResolvedValue(false), getByIdAndUser: jest.fn() } as any,
-    { findOneBy: jest.fn() } as any,
+    { getOne: vi.fn().mockResolvedValue({ enabled: true }) } as any,
+    { redeemed: vi.fn().mockResolvedValue(false), getByIdAndUser: vi.fn() } as any,
+    { findOneBy: vi.fn() } as any,
     helpers as any,
   );
   return { service, lines, planPriceService, planSubscriptionsRepository, planService };
@@ -83,7 +83,7 @@ describe('PlanSubscriptionsService.initiate: only active MONTHLY/YEARLY prices c
     mockStripe.checkout.sessions.create.mockReset();
     mockStripe.paymentMethods.list.mockResolvedValue({ data: [] });
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-12: an inactive (retired QUARTERLY) price returns the existing failure, with one warn reason inactive-price', async () => {
     const { service, lines, planPriceService, planSubscriptionsRepository } = build();
@@ -143,7 +143,7 @@ describe('PlanSubscriptionsService.initiate: only active MONTHLY/YEARLY prices c
 });
 
 describe('PlanSubscriptionsService.setFreeSubscription', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-13: still creates a free LIFETIME subscription on the free plan\'s LIFETIME price', async () => {
     const { service, planService, planSubscriptionsRepository } = build();
@@ -172,7 +172,7 @@ describe('PlanSubscriptionsService checkout: VAT ID collection (Addendum A)', ()
     mockStripe.checkout.sessions.create.mockReset();
     mockStripe.paymentMethods.list.mockResolvedValue({ data: [] });
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-24: the subscription checkout session collects tax IDs and lets Stripe update the customer address and name', async () => {
     const { service, planPriceService, planSubscriptionsRepository } = build();
@@ -191,9 +191,9 @@ describe('PlanSubscriptionsService checkout: VAT ID collection (Addendum A)', ()
     expect(params.customer_update).toEqual({ address: 'auto', name: 'auto' });
   });
 
-  it('AC-24: the repo has exactly one checkout session creation site, and it carries the tax params', () => {
-    const fs = jest.requireActual<typeof import('node:fs')>('node:fs');
-    const path = jest.requireActual<typeof import('node:path')>('node:path');
+  it('AC-24: the repo has exactly one checkout session creation site, and it carries the tax params', async () => {
+    const fs = (await vi.importActual<typeof import('node:fs')>('node:fs'));
+    const path = (await vi.importActual<typeof import('node:path')>('node:path'));
     const source = fs.readFileSync(path.join(__dirname, 'plan-subscriptions.service.ts'), 'utf8');
     const sites = source.split('checkout.sessions.create(').length - 1;
     expect(sites).toBe(1);

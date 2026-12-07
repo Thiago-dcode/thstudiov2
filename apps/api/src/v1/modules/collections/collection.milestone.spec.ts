@@ -1,17 +1,18 @@
-jest.mock('src/common/utils/user-lock', () => ({
+import type { Mock } from 'vitest';
+vi.mock('src/common/utils/user-lock', () => ({
   ENTITY_CREATE_LOCK_TTL_MS: 1000,
   withUserLock: (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn(),
 }));
-jest.mock('src/common/utils/owned-ids.util', () => ({
-  assertOwnedIds: jest.fn().mockResolvedValue(undefined),
-  classifyOwnedIds: jest.fn(),
+vi.mock('src/common/utils/owned-ids.util', () => ({
+  assertOwnedIds: vi.fn().mockResolvedValue(undefined),
+  classifyOwnedIds: vi.fn(),
 }));
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/common-lib/utils/uuid', () => ({
-  generateUUID: jest.fn(async () => 'uuid'),
+vi.mock('@repo/common-lib/utils/uuid', () => ({
+  generateUUID: vi.fn(async () => 'uuid'),
 }));
 
 import { QueueHelper } from '@repo/backend-lib/utils';
@@ -28,12 +29,12 @@ const build = (
     created?: Record<string, unknown>;
     current?: Current;
     status?: unknown;
-    realRecorderRepo?: { recordFirstCollectionCreated: jest.Mock };
+    realRecorderRepo?: { recordFirstCollectionCreated: Mock };
   } = {},
 ) => {
   const lines: any[] = [];
   for (const method of ['log', 'warn', 'error', 'debug'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try {
         lines.push(JSON.parse(String(line)));
       } catch {
@@ -47,29 +48,29 @@ const build = (
       ? { id: 5, user_id: OWNER, slug: 'work', is_highlight: false, is_active: true }
       : opts.current;
   const repository = {
-    slugExists: jest.fn().mockResolvedValue(false),
-    titleExists: jest.fn().mockResolvedValue(false),
-    countHighlights: jest.fn().mockResolvedValue(0),
-    create: jest.fn().mockResolvedValue(created),
-    getOneCompact: jest.fn().mockResolvedValue(current),
-    updateById: jest.fn().mockResolvedValue({ id: 5 }),
-    updateStatus: jest
+    slugExists: vi.fn().mockResolvedValue(false),
+    titleExists: vi.fn().mockResolvedValue(false),
+    countHighlights: vi.fn().mockResolvedValue(0),
+    create: vi.fn().mockResolvedValue(created),
+    getOneCompact: vi.fn().mockResolvedValue(current),
+    updateById: vi.fn().mockResolvedValue({ id: 5 }),
+    updateStatus: vi
       .fn()
       .mockResolvedValue(opts.status === undefined ? { id: 5, is_highlight: false, is_active: true } : opts.status),
   };
   const requestService = consoleRequestService();
   Object.defineProperty(requestService, 'user', { value: { id: OWNER }, configurable: true });
-  const stub = { recordFirstCollectionCreated: jest.fn().mockResolvedValue(false) };
+  const stub = { recordFirstCollectionCreated: vi.fn().mockResolvedValue(false) };
   const recorder = opts.realRecorderRepo
     ? new UserMilestonesService(opts.realRecorderRepo as never, requestService)
     : stub;
   const service = new CollectionService(
     repository as never,
     requestService,
-    { enforceEntityLimit: jest.fn().mockResolvedValue(undefined) } as never,
-    { deleteCached: jest.fn().mockResolvedValue(undefined) } as never,
+    { enforceEntityLimit: vi.fn().mockResolvedValue(undefined) } as never,
+    { deleteCached: vi.fn().mockResolvedValue(undefined) } as never,
     {} as never,
-    { emit: jest.fn() } as never,
+    { emit: vi.fn() } as never,
     recorder as never,
   );
   return { service, repository, recorder: stub, lines };
@@ -82,10 +83,10 @@ const milestoneLines = (lines: any[]) => lines.filter((l) => l.channel === 'user
 
 describe('CollectionService first_collection_created', () => {
   beforeEach(() => {
-    jest.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
-    jest.spyOn(QueueHelper, 'createGenerateSingleEntityMetadataJob').mockResolvedValue(undefined as never);
+    vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
+    vi.spyOn(QueueHelper, 'createGenerateSingleEntityMetadataJob').mockResolvedValue(undefined as never);
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   describe('create', () => {
     it('AC-2: an active collection asks the recorder once with owner, new id and the create step', async () => {
@@ -119,12 +120,12 @@ describe('CollectionService first_collection_created', () => {
       const { service, recorder } = build();
       // Re-point the limit stub of this service through a fresh build with a rejecting limiter.
       const limited = new CollectionService(
-        { slugExists: jest.fn().mockResolvedValue(false), titleExists: jest.fn().mockResolvedValue(false), countHighlights: jest.fn().mockResolvedValue(0) } as never,
+        { slugExists: vi.fn().mockResolvedValue(false), titleExists: vi.fn().mockResolvedValue(false), countHighlights: vi.fn().mockResolvedValue(0) } as never,
         consoleRequestService(),
-        { enforceEntityLimit: jest.fn().mockRejectedValue(new Error('cap')) } as never,
+        { enforceEntityLimit: vi.fn().mockRejectedValue(new Error('cap')) } as never,
         {} as never,
         {} as never,
-        { emit: jest.fn() } as never,
+        { emit: vi.fn() } as never,
         recorder as never,
       );
       await expect(limited.create(createRequest())).rejects.toBeDefined();
@@ -219,7 +220,7 @@ describe('CollectionService first_collection_created', () => {
   describe('failure and logging with the real recorder (AC-8, AC-9)', () => {
     const SECRET = 'victim@example.com';
     const failing = () => ({
-      recordFirstCollectionCreated: jest.fn().mockRejectedValue(new TypeError(`bad sql for ${SECRET}`)),
+      recordFirstCollectionCreated: vi.fn().mockRejectedValue(new TypeError(`bad sql for ${SECRET}`)),
     });
 
     it('AC-8: create still resolves with the collection and logs one warn line', async () => {
@@ -265,7 +266,7 @@ describe('CollectionService first_collection_created', () => {
     });
 
     it('AC-9: an inserted row writes exactly one info "Milestone recorded" line', async () => {
-      const repo = { recordFirstCollectionCreated: jest.fn().mockResolvedValue(true) };
+      const repo = { recordFirstCollectionCreated: vi.fn().mockResolvedValue(true) };
       const { service, lines } = build({ created: { id: 41 }, realRecorderRepo: repo });
       await service.create(createRequest());
       expect(repo.recordFirstCollectionCreated).toHaveBeenCalledWith(OWNER, 41);
@@ -281,7 +282,7 @@ describe('CollectionService first_collection_created', () => {
     });
 
     it('AC-4, AC-9: a conflict (false) writes no milestone line', async () => {
-      const repo = { recordFirstCollectionCreated: jest.fn().mockResolvedValue(false) };
+      const repo = { recordFirstCollectionCreated: vi.fn().mockResolvedValue(false) };
       const { service, lines } = build({ realRecorderRepo: repo });
       await service.create(createRequest());
       expect(milestoneLines(lines)).toHaveLength(0);

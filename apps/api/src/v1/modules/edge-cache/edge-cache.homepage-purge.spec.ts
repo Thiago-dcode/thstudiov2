@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { consoleRequestService } from 'src/common/testing/console-logger';
 import { RATE_LIMIT_ERROR, UnrecoverableError } from 'bullmq';
 import { EDGE_HTML_MAX_STALE_MS } from '@repo/common-lib/constants/edge-cache';
@@ -10,7 +11,7 @@ const TARGET: EdgePurgeTarget = { host: 'a11studio.com', zoneId: 'zone-123', tok
 const FILES = ['https://a11studio.com/', 'https://a11studio.com/es', 'https://a11studio.com/pt'];
 
 const buildLogger = () => {
-  const logger = { name: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn(), success: jest.fn() };
+  const logger = { name: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), success: vi.fn() };
   logger.name.mockReturnValue(logger);
   return logger;
 };
@@ -23,25 +24,25 @@ const build = ({
 } = {}) => {
   const logger = buildLogger();
   const edgeCacheService = new EdgeCacheService(consoleRequestService(logger as never));
-  jest.spyOn(edgeCacheService, 'purgeTarget').mockReturnValue(target);
+  vi.spyOn(edgeCacheService, 'purgeTarget').mockReturnValue(target);
   const calls: string[] = [];
-  const purgeFiles = jest.spyOn(edgeCacheService, 'purgeFiles').mockImplementation(async () => {
+  const purgeFiles = vi.spyOn(edgeCacheService, 'purgeFiles').mockImplementation(async () => {
     calls.push('purge');
     return { http_status: 200, duration_ms: 3, cf_ray: 'ray-1' };
   });
-  const purgePrefixes = jest.spyOn(edgeCacheService, 'purgePrefixes').mockResolvedValue(undefined as never);
-  const userRepository = { findByIdCompact: jest.fn() };
-  const usernameHistoryRepository = { findReservedByUser: jest.fn() };
+  const purgePrefixes = vi.spyOn(edgeCacheService, 'purgePrefixes').mockResolvedValue(undefined as never);
+  const userRepository = { findByIdCompact: vi.fn() };
+  const usernameHistoryRepository = { findReservedByUser: vi.fn() };
   const ledger = {
-    lastPurgedAt: jest.fn().mockResolvedValue(lastPurgedAt),
-    markPurged: jest.fn(async () => {
+    lastPurgedAt: vi.fn().mockResolvedValue(lastPurgedAt),
+    markPurged: vi.fn(async () => {
       calls.push('mark');
     }),
-    takeSlots: jest.fn().mockResolvedValue(slot),
+    takeSlots: vi.fn().mockResolvedValue(slot),
   };
-  const queue = { rateLimit: jest.fn().mockResolvedValue(undefined) };
+  const queue = { rateLimit: vi.fn().mockResolvedValue(undefined) };
   const helpers = {
-    deleteCached: jest.fn(async () => {
+    deleteCached: vi.fn(async () => {
       calls.push('drop');
       if (deleteRejects) throw Object.assign(new Error('redis secret-detail'), { name: 'ReplyError' });
     }),
@@ -62,7 +63,7 @@ const homepageJob = ({ ageMs = 5_000 } = {}) =>
   ({ name: JOB_PURGE_HOMEPAGE_EDGE_CACHE, data: { portfolio_id: 5 }, timestamp: Date.now() - ageMs }) as never;
 
 describe('EdgeCacheProcessor: homepage purge job', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-11f: drops the key, takes one slot, makes one purgeFiles call with the 3 URLs, then stamps the ledger', async () => {
     const { processor, purgeFiles, purgePrefixes, ledger, helpers, calls, logger } = build();
@@ -136,7 +137,7 @@ describe('EdgeCacheProcessor: homepage purge job', () => {
     const triggeredAt = Date.now() - 20_000;
     const { processor, purgeFiles, ledger } = build({ lastPurgedAt: triggeredAt + EDGE_PURGE_COVER_SKEW_MS });
 
-    jest.spyOn(Date, 'now').mockReturnValue(triggeredAt + 20_000);
+    vi.spyOn(Date, 'now').mockReturnValue(triggeredAt + 20_000);
     const job = { name: JOB_PURGE_HOMEPAGE_EDGE_CACHE, data: {}, timestamp: triggeredAt } as never;
     await expect(processor.process(job)).resolves.toEqual({ purged: false, reason: 'covered' });
 
@@ -149,7 +150,7 @@ describe('EdgeCacheProcessor: homepage purge job', () => {
     const triggeredAt = Date.now() - 20_000;
     const { processor, purgeFiles } = build({ lastPurgedAt: triggeredAt + EDGE_PURGE_COVER_SKEW_MS - 1 });
 
-    jest.spyOn(Date, 'now').mockReturnValue(triggeredAt + 20_000);
+    vi.spyOn(Date, 'now').mockReturnValue(triggeredAt + 20_000);
     const job = { name: JOB_PURGE_HOMEPAGE_EDGE_CACHE, data: {}, timestamp: triggeredAt } as never;
     await expect(processor.process(job)).resolves.toMatchObject({ purged: true });
     expect(purgeFiles).toHaveBeenCalledTimes(1);
@@ -186,7 +187,7 @@ describe('EdgeCacheProcessor: homepage purge job', () => {
   it('AC-13: an artist job never drops the featured key or calls purgeFiles', async () => {
     const { processor, purgeFiles, purgePrefixes, helpers, ledger, userRepository } = build();
     userRepository.findByIdCompact.mockResolvedValue({ id: 7, username: 'ana' });
-    (processor as unknown as { usernameHistoryRepository: { findReservedByUser: jest.Mock } })
+    (processor as unknown as { usernameHistoryRepository: { findReservedByUser: Mock } })
       .usernameHistoryRepository.findReservedByUser.mockResolvedValue([]);
 
     const job = { name: JOB_PURGE_ARTIST_EDGE_CACHE, data: { user_id: 7 }, timestamp: Date.now() - 5_000 } as never;

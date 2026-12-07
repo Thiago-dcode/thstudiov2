@@ -1,5 +1,6 @@
-jest.mock('@repo/database/facades', () => ({
-  Query: { table: jest.fn(), raw: jest.fn() },
+import type { Mock } from 'vitest';
+vi.mock('@repo/database/facades', () => ({
+  Query: { table: vi.fn(), raw: vi.fn() },
 }));
 
 import { Query } from '@repo/database/facades';
@@ -26,7 +27,7 @@ const PROFILE_ROW = {
 };
 
 describe('UserRepository profile sections (counts + about flag)', () => {
-  const raw = Query.raw as jest.Mock;
+  const raw = Query.raw as Mock;
   let repository: UserRepository;
 
   beforeEach(() => {
@@ -34,8 +35,8 @@ describe('UserRepository profile sections (counts + about flag)', () => {
     repository = new UserRepository({ language: 'en' } as never);
     // Stub the profile select: the chain returns itself and `.get()` resolves one row.
     const chain: Record<string, unknown> = {};
-    for (const m of ['select', 'where', 'join']) chain[m] = jest.fn(() => chain);
-    chain.get = jest.fn().mockResolvedValue([PROFILE_ROW]);
+    for (const m of ['select', 'where', 'join']) chain[m] = vi.fn(() => chain);
+    chain.get = vi.fn().mockResolvedValue([PROFILE_ROW]);
     (repository as unknown as { query: () => unknown }).query = () => chain;
   });
 

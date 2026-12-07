@@ -1,8 +1,8 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { RequestService } from 'src/common/services/request.service';
@@ -19,14 +19,14 @@ describe('PlanSubscriptionsService', () => {
   let service: PlanSubscriptionsService;
   const requestService: { user: Record<string, unknown> | null; log: () => unknown } = {
     user: null,
-    log: () => ({ info: jest.fn(), error: jest.fn() }),
+    log: () => ({ info: vi.fn(), error: vi.fn() }),
   };
-  const userRepository = { findOneBy: jest.fn() };
+  const userRepository = { findOneBy: vi.fn() };
   const resolve = () =>
     (service as unknown as { resolveStripeCustomerId: () => Promise<string | null> }).resolveStripeCustomerId();
 
   beforeEach(async () => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PlanSubscriptionsService,

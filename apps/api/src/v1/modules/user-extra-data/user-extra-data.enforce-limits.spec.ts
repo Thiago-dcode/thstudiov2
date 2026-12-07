@@ -20,15 +20,15 @@ const build = () => {
   const service = new UserExtraDataService(
     {} as unknown as UserExtraDataRepository,
     {} as UserStorageRequestService,
-    { findUserActivePlan: jest.fn().mockResolvedValue(plan) } as unknown as PlansService,
-    { cacheRemember: jest.fn() } as unknown as Helpers,
+    { findUserActivePlan: vi.fn().mockResolvedValue(plan) } as unknown as PlansService,
+    { cacheRemember: vi.fn() } as unknown as Helpers,
   );
-  jest.spyOn(service, 'findOneByUserId').mockResolvedValue(extra as any);
+  vi.spyOn(service, 'findOneByUserId').mockResolvedValue(extra as any);
   return service;
 };
 
 describe('UserExtraDataService.enforceUserLimits', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-15: a projects_count option is ignored (projects are no longer a plan limit)', async () => {
     const service = build();

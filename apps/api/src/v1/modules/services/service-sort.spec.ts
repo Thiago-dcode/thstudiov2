@@ -1,18 +1,19 @@
-jest.mock('src/common/utils/user-lock', () => ({
+import type { MockedFunction } from 'vitest';
+vi.mock('src/common/utils/user-lock', () => ({
   ENTITY_CREATE_LOCK_TTL_MS: 1000,
   withUserLock: (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn(),
 }));
 // The ownership lookup is the DB boundary of this flow.
-jest.mock('src/common/utils/owned-ids.util', () => ({
-  assertOwnedIds: jest.fn().mockResolvedValue(undefined),
-  classifyOwnedIds: jest.fn(),
+vi.mock('src/common/utils/owned-ids.util', () => ({
+  assertOwnedIds: vi.fn().mockResolvedValue(undefined),
+  classifyOwnedIds: vi.fn(),
 }));
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/common-lib/utils/uuid', () => ({
-  generateUUID: jest.fn(async () => 'uuid'),
+vi.mock('@repo/common-lib/utils/uuid', () => ({
+  generateUUID: vi.fn(async () => 'uuid'),
 }));
 
 import { BadRequestException } from '@nestjs/common';
@@ -25,12 +26,12 @@ import { serviceCacheKeys } from '../user-services/user-service.service';
 import { ServiceService } from './service.service';
 
 const OWNER = 7;
-const classify = classifyOwnedIds as jest.MockedFunction<typeof classifyOwnedIds>;
+const classify = classifyOwnedIds as MockedFunction<typeof classifyOwnedIds>;
 
 const build = (updatedCount = 2) => {
   const lines: any[] = [];
   for (const method of ['log', 'warn', 'error', 'debug'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try {
         lines.push(JSON.parse(String(line)));
       } catch {
@@ -38,11 +39,11 @@ const build = (updatedCount = 2) => {
       }
     });
   }
-  const emitter = { emit: jest.fn() };
-  const repository = { updatePositions: jest.fn().mockResolvedValue(updatedCount) };
+  const emitter = { emit: vi.fn() };
+  const repository = { updatePositions: vi.fn().mockResolvedValue(updatedCount) };
   const helpers = {
-    deleteCached: jest.fn().mockResolvedValue(undefined),
-    deleteManyCached: jest.fn().mockResolvedValue(undefined),
+    deleteCached: vi.fn().mockResolvedValue(undefined),
+    deleteManyCached: vi.fn().mockResolvedValue(undefined),
   };
   const requestService = consoleRequestService();
   Object.defineProperty(requestService, 'user', { value: { id: OWNER }, configurable: true });
@@ -66,7 +67,7 @@ describe('ServiceService.updatePositions', () => {
     classify.mockReset();
     classify.mockResolvedValue({ missing: [], foreign: [] });
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-1: returns { updated_count } and writes for the caller only', async () => {
     const { service, repository } = build(2);

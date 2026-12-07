@@ -1,17 +1,17 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {} }));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {} }));
 const store = new Map<string, string>();
-jest.mock('redis', () => ({
+vi.mock('redis', () => ({
   createClient: () => ({
-    on: jest.fn(),
-    connect: jest.fn(async () => undefined),
-    set: jest.fn(async (key: string, value: string, opts: { condition?: string }) => {
+    on: vi.fn(),
+    connect: vi.fn(async () => undefined),
+    set: vi.fn(async (key: string, value: string, opts: { condition?: string }) => {
       if (opts.condition === 'NX' && store.has(key)) return null;
       store.set(key, value);
       return 'OK';
     }),
   }),
 }));
-jest.mock('@repo/common-lib/config/utils', () => ({ getConfigValue: () => ({ url: 'redis://test' }) }));
+vi.mock('@repo/common-lib/config/utils', () => ({ getConfigValue: () => ({ url: 'redis://test' }) }));
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -194,9 +194,9 @@ describe('AC-16: apiLogger', () => {
   let added: LogEntry[];
   beforeEach(() => {
     added = [];
-    jest.spyOn(logBuffer, 'add').mockImplementation((_context, entry) => void added.push(entry));
+    vi.spyOn(logBuffer, 'add').mockImplementation((_context, entry) => void added.push(entry));
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-16: the process buffer is in memory under Jest (no Redis handle)', () => {
     expect(logBuffer).toBeInstanceOf(InMemoryLogBuffer);
@@ -237,10 +237,10 @@ describe('AC-17: processor jobs and cron runs', () => {
   beforeEach(() => {
     added = [];
     store.clear();
-    jest.spyOn(logBuffer, 'add').mockImplementation((_context, entry) => void added.push(entry));
-    jest.spyOn(logBuffer, 'flush');
+    vi.spyOn(logBuffer, 'add').mockImplementation((_context, entry) => void added.push(entry));
+    vi.spyOn(logBuffer, 'flush');
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   // A DI logger is shared and built once, outside any job.
   const diLogger = apiLogger('media');

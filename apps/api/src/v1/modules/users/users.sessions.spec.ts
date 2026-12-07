@@ -1,10 +1,10 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
-  stripe: { customers: { create: jest.fn() } },
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+  stripe: { customers: { create: vi.fn() } },
   stripeWebhookSecret: '',
 }));
 // The real helper dynamic-imports `uuid`, which Jest can't run without VM modules.
-jest.mock('@repo/common-lib/utils/uuid', () => ({
-  generateUUID: jest.fn(async () => 'public-uuid'),
+vi.mock('@repo/common-lib/utils/uuid', () => ({
+  generateUUID: vi.fn(async () => 'public-uuid'),
 }));
 
 import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT } from '@repo/common-lib/constants/events';
@@ -15,12 +15,12 @@ import { UserService } from './users.service';
 // holds a session; sessions issued before it must stop working.
 describe('UserService — session revocation', () => {
   const userRepository = {
-    findOneByWithSecrets: jest.fn(),
-    updateById: jest.fn(),
+    findOneByWithSecrets: vi.fn(),
+    updateById: vi.fn(),
   };
-  const userSessionsService = { expireAllForUser: jest.fn() };
-  const eventEmitter = { emit: jest.fn() };
-  const logService = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+  const userSessionsService = { expireAllForUser: vi.fn() };
+  const eventEmitter = { emit: vi.fn() };
+  const logService = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const requestService: { user: unknown; log: () => typeof logService } = { user: null, log: () => logService };
 
   let service: UserService;
@@ -31,7 +31,7 @@ describe('UserService — session revocation', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     userRepository.updateById.mockImplementation(async (id, data) => ({ id, ...data }));
     userSessionsService.expireAllForUser.mockResolvedValue(undefined);
     service = new UserService(

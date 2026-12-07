@@ -1,12 +1,12 @@
 const query = {
-  whereIn: jest.fn(),
-  where: jest.fn(),
-  count: jest.fn(),
-  select: jest.fn(),
-  get: jest.fn(),
+  whereIn: vi.fn(),
+  where: vi.fn(),
+  count: vi.fn(),
+  select: vi.fn(),
+  get: vi.fn(),
 };
-jest.mock('@repo/database/facades', () => ({
-  Query: { table: jest.fn(() => query) },
+vi.mock('@repo/database/facades', () => ({
+  Query: { table: vi.fn(() => query) },
 }));
 
 import { BadRequestException } from '@nestjs/common';
@@ -15,7 +15,7 @@ import { assertOwnedIds, classifyOwnedIds } from './owned-ids.util';
 
 describe('assertOwnedIds', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     query.whereIn.mockReturnValue(query);
     query.where.mockReturnValue(query);
   });
@@ -48,7 +48,7 @@ describe('assertOwnedIds', () => {
 
 describe('classifyOwnedIds', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     query.select.mockReturnValue(query);
     query.whereIn.mockReturnValue(query);
   });

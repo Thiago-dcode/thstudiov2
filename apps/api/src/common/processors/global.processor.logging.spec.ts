@@ -1,14 +1,15 @@
-const mockLoggers: Record<string, Record<string, jest.Mock>> = {};
+import type { Mock } from 'vitest';
+const mockLoggers: Record<string, Record<string, Mock>> = {};
 const mockConfigs: Record<string, Record<string, unknown>> = {};
 
-jest.mock('@repo/backend-lib/config/logging', () => {
+vi.mock('@repo/backend-lib/config/logging', async () => {
   // Patch the real factories so backend-lib's internal loggers see the mock too.
-  const actual = jest.requireActual('@repo/backend-lib/config/logging');
+  const actual = (await vi.importActual<any>('@repo/backend-lib/config/logging'));
   // The api loggers carry the channel as a default option; backend-lib's job loggers still pass it top-level.
   const create = (_t: unknown, cfg: { channel?: string; defaultOptions?: { channel?: string } }) => {
       const channel = (cfg.defaultOptions?.channel ?? cfg.channel) as string;
       mockConfigs[channel] = cfg;
-      mockLoggers[channel] ??= { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn(), name: jest.fn() };
+      mockLoggers[channel] ??= { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn(), name: vi.fn() };
       return mockLoggers[channel];
     };
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
@@ -57,7 +58,7 @@ describe('GlobalProcessor', () => {
   beforeEach(() => {
     for (const channel of Object.values(mockLoggers)) Object.values(channel).forEach((fn) => fn.mockReset());
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-13: process runs in a store with the carrier id (the wrapper is applied in the constructor)', async () => {
     const p: any = new TestProcessor();

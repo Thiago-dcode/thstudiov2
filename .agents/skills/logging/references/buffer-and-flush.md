@@ -7,5 +7,5 @@ Read when touching the buffer, flush, shutdown or deploy of logging.
 - **The list is capped** at 50,000 lines (`DEFAULT_LOG_REDIS_MAX_LENGTH`, ~50 MB). Redis is also the BullMQ broker (256 MB, `noeviction`), so past the cap the oldest lines are dropped (`LTRIM`) and stderr warns at most once a minute per process. Critical alerts are unaffected (the mail callback bypasses the buffer).
 - Before `process.exit`, await `logBuffer.settle()` (bounded by `withTimeout`): it waits for in-flight pushes and callbacks (the critical mail) and never flushes.
 - Redis down: a push falls back to writing directly through the file driver. No worker running: lines wait in Redis. Run the worker locally to see files.
-- Under Jest (`NODE_ENV=test`) the process buffer is an `InMemoryLogBuffer`. A spec that needs Redis builds its own `RedisLogBuffer` over a fake.
+- Under Jest or Vitest (both set `NODE_ENV=test`) the process buffer is an `InMemoryLogBuffer`. A spec that needs Redis builds its own `RedisLogBuffer` over a fake.
 - api, worker, web and the dbcli image ship in one deploy: the stored shape changed, and an old consumer drops new lines (and the reverse), reporting "not a log entry" on stderr.

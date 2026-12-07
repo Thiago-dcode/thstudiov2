@@ -38,14 +38,14 @@ describe('shouldAskForReview', () => {
 
 describe('UserReviewPromptsService.askLater', () => {
   it('schedules the next ask from the stored ask_count', async () => {
-    const recordAskLater = jest.fn(async () => undefined);
+    const recordAskLater = vi.fn(async () => undefined);
     const service = new UserReviewPromptsService(
       {
-        findByUserId: jest.fn(async () => ({ user_id: 7, ask_count: 1, next_ask_at: null, dismissed_at: null })),
+        findByUserId: vi.fn(async () => ({ user_id: 7, ask_count: 1, next_ask_at: null, dismissed_at: null })),
         recordAskLater,
-        recordDismissed: jest.fn(),
+        recordDismissed: vi.fn(),
       } as never,
-      { log: () => ({ info: jest.fn(), error: jest.fn(), warn: jest.fn() }) } as never,
+      { log: () => ({ info: vi.fn(), error: vi.fn(), warn: vi.fn() }) } as never,
     );
 
     const before = Date.now();

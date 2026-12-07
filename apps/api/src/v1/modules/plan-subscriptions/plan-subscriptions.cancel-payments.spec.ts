@@ -1,12 +1,13 @@
-const paypalCancel = jest.fn();
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+import type { Mock } from 'vitest';
+const paypalCancel = vi.fn();
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {
-    subscriptions: { cancel: jest.fn() },
-    customers: { del: jest.fn() },
+    subscriptions: { cancel: vi.fn() },
+    customers: { del: vi.fn() },
   },
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({
   paypal: Promise.resolve({ subscription: { cancel: (...args: unknown[]) => paypalCancel(...args) } }),
 }));
 
@@ -14,12 +15,12 @@ import { stripe } from '@repo/backend-lib/services/payment-service/stripe';
 import { PlanSubscriptionsService } from './plan-subscriptions.service';
 
 describe('PlanSubscriptionsService.cancelPayments', () => {
-  const planSubscriptionsRepository = { findActiveSubscription: jest.fn() };
-  const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn() };
+  const planSubscriptionsRepository = { findActiveSubscription: vi.fn() };
+  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
   let service: PlanSubscriptionsService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     planSubscriptionsRepository.findActiveSubscription.mockResolvedValue(null);
     service = new PlanSubscriptionsService(
       planSubscriptionsRepository as never,
@@ -65,7 +66,7 @@ describe('PlanSubscriptionsService.cancelPayments', () => {
 
   it('AC-28: treats an already-cancelled Stripe subscription as done, reported as not cancelled', async () => {
     planSubscriptionsRepository.findActiveSubscription.mockResolvedValue({ stripe_id: 'sub_1', paypal_id: null });
-    (stripe.subscriptions.cancel as jest.Mock).mockRejectedValueOnce({ code: 'resource_missing' });
+    (stripe.subscriptions.cancel as Mock).mockRejectedValueOnce({ code: 'resource_missing' });
 
     await expect(service.cancelPayments(7, 'cus_1')).resolves.toBeUndefined();
 
@@ -74,14 +75,14 @@ describe('PlanSubscriptionsService.cancelPayments', () => {
   });
 
   it('treats an already-deleted Stripe customer as done', async () => {
-    (stripe.customers.del as jest.Mock).mockRejectedValueOnce({ statusCode: 404 });
+    (stripe.customers.del as Mock).mockRejectedValueOnce({ statusCode: 404 });
 
     await expect(service.cancelPayments(7, 'cus_1')).resolves.toBeUndefined();
   });
 
   it('rethrows any other Stripe failure so the job retries', async () => {
     planSubscriptionsRepository.findActiveSubscription.mockResolvedValue({ stripe_id: 'sub_1', paypal_id: null });
-    (stripe.subscriptions.cancel as jest.Mock).mockRejectedValueOnce(Object.assign(new Error('down'), { statusCode: 500 }));
+    (stripe.subscriptions.cancel as Mock).mockRejectedValueOnce(Object.assign(new Error('down'), { statusCode: 500 }));
 
     await expect(service.cancelPayments(7, 'cus_1')).rejects.toThrow('down');
     expect(stripe.customers.del).not.toHaveBeenCalled();
@@ -111,7 +112,7 @@ describe('PlanSubscriptionsService CANCEL_ACCOUNT_PAYMENTS_EVENT listener', () =
     expect(meta).toEqual([expect.objectContaining({ event: CANCEL_ACCOUNT_PAYMENTS_EVENT, options: expect.objectContaining({ suppressErrors: false }) })]);
 
     const service = Object.create(PlanSubscriptionsService.prototype) as PlanSubscriptionsService;
-    const cancelPayments = jest.spyOn(service, 'cancelPayments').mockRejectedValue(new Error('stripe down'));
+    const cancelPayments = vi.spyOn(service, 'cancelPayments').mockRejectedValue(new Error('stripe down'));
     await expect(service.handleCancelAccountPayments({ userId: 7, stripeCustomerId: 'cus_1' })).rejects.toThrow('stripe down');
     expect(cancelPayments).toHaveBeenCalledWith(7, 'cus_1');
   });

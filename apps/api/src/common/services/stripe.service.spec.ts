@@ -1,4 +1,4 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {} }));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {} }));
 
 import { requestStorage, runWithTraceId } from './request-storage';
 import { STRIPE_TRACE_MAX_AGE_SECONDS, StripeService } from './stripe.service';
@@ -6,8 +6,10 @@ import { STRIPE_TRACE_MAX_AGE_SECONDS, StripeService } from './stripe.service';
 const NOW = 1_800_000_000;
 
 describe('StripeService trace helpers', () => {
-  beforeEach(() => jest.spyOn(Date, 'now').mockReturnValue(NOW * 1000));
-  afterEach(() => jest.restoreAllMocks());
+  beforeEach(() => {
+    vi.spyOn(Date, 'now').mockReturnValue(NOW * 1000);
+  });
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-17: traceMetadata in context R has user_id, requestId and requestAt', () => {
     runWithTraceId('R', () => {

@@ -1,17 +1,17 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
-  stripe: { customers: { create: jest.fn() } },
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+  stripe: { customers: { create: vi.fn() } },
   stripeWebhookSecret: '',
 }));
 // The real helper dynamic-imports `uuid`, which Jest can't run without VM modules.
-jest.mock('@repo/common-lib/utils/uuid', () => ({
-  generateUUID: jest.fn(async () => 'public-uuid'),
+vi.mock('@repo/common-lib/utils/uuid', () => ({
+  generateUUID: vi.fn(async () => 'public-uuid'),
 }));
 
 // A real per-key mutex, like the Redis lock: concurrency specs must see calls serialized.
-jest.mock('src/common/utils/user-lock', () => {
+vi.mock('src/common/utils/user-lock', () => {
   const chains = new Map<string, Promise<unknown>>();
   return {
-    withUserLock: jest.fn((key: string, _ttl: number, fn: () => Promise<unknown>) => {
+    withUserLock: vi.fn((key: string, _ttl: number, fn: () => Promise<unknown>) => {
       const run = (chains.get(key) ?? Promise.resolve()).then(fn, fn);
       chains.set(key, run.catch(() => undefined));
       return run;
@@ -33,24 +33,24 @@ import { UserService } from './users.service';
 
 describe('UserService — account deletion / deactivation', () => {
   const userRepository = {
-    findOneBy: jest.fn(),
-    findById: jest.fn(),
-    flagForDeletion: jest.fn(),
-    unflagDeletion: jest.fn(),
-    getDeletionState: jest.fn(),
-    setActive: jest.fn(),
-    isPublicAccount: jest.fn(),
-    hasPassword: jest.fn(),
+    findOneBy: vi.fn(),
+    findById: vi.fn(),
+    flagForDeletion: vi.fn(),
+    unflagDeletion: vi.fn(),
+    getDeletionState: vi.fn(),
+    setActive: vi.fn(),
+    isPublicAccount: vi.fn(),
+    hasPassword: vi.fn(),
   };
-  const eventEmitter = { emitAsync: jest.fn(), emit: jest.fn() };
+  const eventEmitter = { emitAsync: vi.fn(), emit: vi.fn() };
   /** The edge purge of the artist's cached pages (see `EdgeCacheService`). */
   const purgeEmitted = (userId: number) =>
     expect(eventEmitter.emit).toHaveBeenCalledWith(
       ARTIST_PUBLIC_PAGES_CHANGED_EVENT,
       expect.objectContaining({ userId }),
     );
-  const logger = { info: jest.fn() };
-  const logService = { name: jest.fn(() => logger), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+  const logger = { info: vi.fn() };
+  const logService = { name: vi.fn(() => logger), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const requestService: { user: unknown; log: () => typeof logService; traceCarrier: () => unknown } = {
     user: null,
     log: () => logService,
@@ -59,28 +59,28 @@ describe('UserService — account deletion / deactivation', () => {
   // Redis stand-in: the deletion code lives in the cache.
   const cache = new Map<string, unknown>();
   const helpers = {
-    getAsset: jest.fn(),
-    getCached: jest.fn(async (key: string) => cache.get(key)),
-    setCached: jest.fn(async (key: string, value: unknown) => {
+    getAsset: vi.fn(),
+    getCached: vi.fn(async (key: string) => cache.get(key)),
+    setCached: vi.fn(async (key: string, value: unknown) => {
       cache.set(key, JSON.parse(JSON.stringify(value)));
     }),
-    deleteCached: jest.fn(async (key: string) => {
+    deleteCached: vi.fn(async (key: string) => {
       cache.delete(key);
     }),
-    deleteManyCached: jest.fn(async (keys: string[]) => {
+    deleteManyCached: vi.fn(async (keys: string[]) => {
       keys.forEach((key) => cache.delete(key));
     }),
   };
-  const mailService = { send: jest.fn() };
+  const mailService = { send: vi.fn() };
   /** Captures the plain code handed to the mail, as the user would read it in the inbox. */
-  const accountDeletionCodeMail = { setData: jest.fn((data: { code: string }) => data) };
+  const accountDeletionCodeMail = { setData: vi.fn((data: { code: string }) => data) };
   const sentCode = () => accountDeletionCodeMail.setData.mock.calls.at(-1)![0].code as string;
   const KEY = CACHE_KEY_ACCOUNT_DELETION_CODE(7);
 
   let service: UserService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     cache.clear();
     requestService.user = null;
     mailService.send.mockResolvedValue(undefined);

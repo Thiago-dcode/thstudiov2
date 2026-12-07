@@ -1,6 +1,6 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
-jest.mock('@repo/common-lib/config/utils', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/common-lib/config/utils', () => ({
   getConfigValue: () => ({ url: 'https://a11studio.test', address: 'Street 1', social: {} }),
 }));
 
@@ -63,7 +63,7 @@ const viewService = FactoryViewService.createViewService('ejs', {
 
 const UNSUB = 'https://a11studio.test/email-preferences/unsubscribe?token=tok';
 const preferences = (canSend: boolean, unsuscribeUrl = UNSUB) => ({
-  getDeliveryStatus: jest.fn().mockResolvedValue({ canSend, unsuscribeUrl }),
+  getDeliveryStatus: vi.fn().mockResolvedValue({ canSend, unsuscribeUrl }),
 });
 
 const build = (prefs = preferences(true)) =>

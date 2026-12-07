@@ -15,11 +15,11 @@ import { MediaRepository } from './media.repository';
 import { MediaService } from './media.service';
 
 const repository = {
-  findManyByIds: jest.fn(),
-  findManyByIdsWithCategories: jest.fn(),
-  selectableCategoryIds: jest.fn(),
-  updateFieldsByIds: jest.fn(),
-  attach: jest.fn(),
+  findManyByIds: vi.fn(),
+  findManyByIdsWithCategories: vi.fn(),
+  selectableCategoryIds: vi.fn(),
+  updateFieldsByIds: vi.fn(),
+  attach: vi.fn(),
 };
 
 /** The real controller, service and global ValidationPipe options; only the boundaries are mocked. */
@@ -27,7 +27,7 @@ describe('PATCH /media/batch', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    for (const method of ['log', 'warn', 'error', 'debug'] as const) jest.spyOn(console, method).mockImplementation(() => undefined);
+    for (const method of ['log', 'warn', 'error', 'debug'] as const) vi.spyOn(console, method).mockImplementation(() => undefined);
     const moduleRef = await Test.createTestingModule({
       controllers: [MediaController],
       providers: [
@@ -37,8 +37,8 @@ describe('PATCH /media/batch', () => {
         { provide: RequestService, useValue: { user: { id: 7 }, log: () => consoleLogger({ defaultOptions: { channel: 'media' } }) } },
         { provide: StorageService, useValue: {} },
         { provide: Helpers, useValue: { getAsset: async (path: string) => path, deleteCached: async () => undefined } },
-        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
-        { provide: LocationService, useValue: { resolve: jest.fn().mockResolvedValue({ id: 55 }) } },
+        { provide: EventEmitter2, useValue: { emit: vi.fn() } },
+        { provide: LocationService, useValue: { resolve: vi.fn().mockResolvedValue({ id: 55 }) } },
         { provide: TempUploadService, useValue: {} },
       ],
     })
@@ -52,7 +52,7 @@ describe('PATCH /media/batch', () => {
 
   afterAll(async () => {
     await app?.close();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   beforeEach(() => {

@@ -1,20 +1,33 @@
+import type { Mock } from 'vitest';
 // `users.service` builds a Stripe client at import time; CI has no key to build it with.
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/backend-lib/utils', () => ({
-  ...jest.requireActual('@repo/backend-lib/utils'),
+vi.mock('@repo/backend-lib/utils', async () => ({
+  ...(await vi.importActual<any>('@repo/backend-lib/utils')),
   QueueHelper: {
-    createGenerateSingleEntityMetadataJob: jest.fn(),
-    createOrUpdateEmailPreferenceJob: jest.fn(),
+    createGenerateSingleEntityMetadataJob: vi.fn(),
+    createOrUpdateEmailPreferenceJob: vi.fn(),
   },
 }));
+// `users.service` reads `randomInt` through its ESM import binding, which a spy on `require('crypto')`
+// cannot reach; route it through a module mock that runs the real function unless a test scripts it.
+const cryptoMock = vi.hoisted(() => ({
+  randomInt: vi.fn(),
+  real: undefined as unknown as (...args: unknown[]) => number,
+}));
+vi.mock('crypto', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('crypto')>();
+  cryptoMock.real = actual.randomInt as unknown as (...args: unknown[]) => number;
+  cryptoMock.randomInt.mockImplementation(cryptoMock.real);
+  return { ...actual, randomInt: cryptoMock.randomInt };
+});
 // Runs the critical sections one after another (like the Redis lock would) and records the key.
 const lockKeys: string[] = [];
 let lockTail: Promise<unknown> = Promise.resolve();
-jest.mock('src/common/utils/user-lock', () => ({
-  withUserLock: jest.fn((key: string, _ttl: number, fn: () => Promise<unknown>) => {
+vi.mock('src/common/utils/user-lock', () => ({
+  withUserLock: vi.fn((key: string, _ttl: number, fn: () => Promise<unknown>) => {
     lockKeys.push(key);
     const run = lockTail.then(fn, fn);
     lockTail = run.catch(() => undefined);
@@ -64,22 +77,22 @@ const build = (
   // The "database": updateById writes into it, so a second PATCH sees the first one's result.
   const db: Row = { ...baseUser, ...user };
   const userRepository = {
-    findById: jest.fn(async () => ({ ...db })),
-    hasPassword: jest.fn().mockResolvedValue(true),
-    usernameExists: jest.fn().mockResolvedValue(false),
-    updateById: jest.fn(async (_id: number, data: Partial<Row>) => {
+    findById: vi.fn(async () => ({ ...db })),
+    hasPassword: vi.fn().mockResolvedValue(true),
+    usernameExists: vi.fn().mockResolvedValue(false),
+    updateById: vi.fn(async (_id: number, data: Partial<Row>) => {
       Object.assign(db, data);
       return { ...db };
     }),
   };
   const usernameHistoryRepository = {
-    isReservedForOtherUser: jest.fn().mockResolvedValue(false),
-    reserve: jest.fn(),
-    release: jest.fn(),
+    isReservedForOtherUser: vi.fn().mockResolvedValue(false),
+    reserve: vi.fn(),
+    release: vi.fn(),
   };
-  const helpers = { deleteManyCached: jest.fn().mockResolvedValue(undefined), deleteCached: jest.fn() };
-  const logService = { error: jest.fn(), info: jest.fn() };
-  const eventEmitter = { emit: jest.fn() };
+  const helpers = { deleteManyCached: vi.fn().mockResolvedValue(undefined), deleteCached: vi.fn() };
+  const logService = { error: vi.fn(), info: vi.fn() };
+  const eventEmitter = { emit: vi.fn() };
   const service = new UserService(
     userRepository as never,
     eventEmitter as never,
@@ -97,7 +110,7 @@ const build = (
   return { db, service, save, userRepository, usernameHistoryRepository, helpers, logService, eventEmitter };
 };
 
-const lastUpdateData = (updateById: jest.Mock) =>
+const lastUpdateData = (updateById: Mock) =>
   updateById.mock.calls[updateById.mock.calls.length - 1][1] as Record<string, unknown>;
 
 describe('UserService.update: free first rename of a generated username', () => {
@@ -224,7 +237,10 @@ describe('UserService.usernameBase', () => {
 });
 
 describe('UserService.generateUniqueUsername: reserved names', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cryptoMock.randomInt.mockImplementation(cryptoMock.real);
+  });
 
   // Alphabet is a-z then 0-9, so the suffix `1studios` is these indexes. With base `a1` the first
   // candidate is `a1` + `1studios` = `a11studios`, a reserved brand name.
@@ -233,8 +249,7 @@ describe('UserService.generateUniqueUsername: reserved names', () => {
 
   const scriptRandomInt = (...suffixes: string[]) => {
     const queue = suffixes.flatMap(indexes);
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return jest.spyOn(require('crypto'), 'randomInt').mockImplementation(() => queue.shift() ?? 0);
+    return cryptoMock.randomInt.mockImplementation(() => queue.shift() ?? 0);
   };
 
   it('AC-13: skips a reserved first candidate and returns the second', async () => {

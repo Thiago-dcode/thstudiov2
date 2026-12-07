@@ -1,17 +1,18 @@
-jest.mock('src/common/utils/user-lock', () => ({
+import type { Mock } from 'vitest';
+vi.mock('src/common/utils/user-lock', () => ({
   ENTITY_CREATE_LOCK_TTL_MS: 1000,
   withUserLock: (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn(),
 }));
-jest.mock('src/common/utils/owned-ids.util', () => ({
-  assertOwnedIds: jest.fn().mockResolvedValue(undefined),
-  classifyOwnedIds: jest.fn(),
+vi.mock('src/common/utils/owned-ids.util', () => ({
+  assertOwnedIds: vi.fn().mockResolvedValue(undefined),
+  classifyOwnedIds: vi.fn(),
 }));
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/common-lib/utils/uuid', () => ({
-  generateUUID: jest.fn(async () => 'uuid'),
+vi.mock('@repo/common-lib/utils/uuid', () => ({
+  generateUUID: vi.fn(async () => 'uuid'),
 }));
 
 import { QueueHelper } from '@repo/backend-lib/utils';
@@ -56,38 +57,38 @@ const build = (opts: { featured: boolean; deleteRejects?: boolean; statusWrite?:
 
   const order: string[] = [];
   const repository = {
-    getOneCompact: jest.fn().mockResolvedValue(row(opts.featured)),
-    updateById: jest.fn(async () => {
+    getOneCompact: vi.fn().mockResolvedValue(row(opts.featured)),
+    updateById: vi.fn(async () => {
       order.push('write');
       return { id: ID };
     }),
-    updateStatus: jest.fn(async () => {
+    updateStatus: vi.fn(async () => {
       order.push('write');
       return opts.statusWrite === undefined ? { id: ID, is_highlight: false, is_active: false } : opts.statusWrite;
     }),
-    delete: jest.fn(async () => {
+    delete: vi.fn(async () => {
       order.push('write');
     }),
-    exists: jest.fn().mockResolvedValue(true),
-    countHighlights: jest.fn().mockResolvedValue(0),
+    exists: vi.fn().mockResolvedValue(true),
+    countHighlights: vi.fn().mockResolvedValue(0),
   };
   const helpers = {
-    deleteCached: jest.fn(async (key: string) => {
+    deleteCached: vi.fn(async (key: string) => {
       if (key === FEATURED_KEY) {
         order.push('drop');
         if (opts.deleteRejects) throw Object.assign(new Error('redis down: secret-detail'), { name: 'ReplyError' });
       }
     }),
-    deleteAsset: jest.fn().mockResolvedValue(undefined),
+    deleteAsset: vi.fn().mockResolvedValue(undefined),
   };
   const emitter = {
-    emit: jest.fn((name: string) => {
+    emit: vi.fn((name: string) => {
       order.push(`emit:${name}`);
     }),
   };
   const layoutService = {
-    resolveLayoutConfig: jest.fn().mockResolvedValue({ layout: 'L', config: {} }),
-    persistConfig: jest.fn(async () => {
+    resolveLayoutConfig: vi.fn().mockResolvedValue({ layout: 'L', config: {} }),
+    persistConfig: vi.fn(async () => {
       order.push('layout');
     }),
   };
@@ -100,24 +101,24 @@ const build = (opts: { featured: boolean; deleteRejects?: boolean; statusWrite?:
     {} as never,
     layoutService as never,
     {} as never,
-    { recordFirstPortfolioPublished: jest.fn().mockResolvedValue(false) } as never,
+    { recordFirstPortfolioPublished: vi.fn().mockResolvedValue(false) } as never,
   );
   return { service, repository, helpers, emitter, lines, order, layoutService };
 };
 
 const updateBody = { title: undefined, media: [{ id: 1, position: 1 }], layout: { layout_id: 1, config: {} } } as never;
 
-const homepageEmits = (emitter: { emit: jest.Mock }) =>
+const homepageEmits = (emitter: { emit: Mock }) =>
   emitter.emit.mock.calls.filter(([name]) => name === HOMEPAGE_CHANGED_EVENT);
-const featuredDrops = (helpers: { deleteCached: jest.Mock }) =>
+const featuredDrops = (helpers: { deleteCached: Mock }) =>
   helpers.deleteCached.mock.calls.filter(([key]) => key === FEATURED_KEY);
 const featuredLines = (lines: Line[]) => lines.filter((l) => l.operation === OPERATION);
 
 describe('PortfolioService featured-portfolio cache invalidation', () => {
   beforeEach(() => {
-    jest.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
+    vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('the shared key constant is the exact live key, with no language suffix', () => {
     expect(CACHE_KEY_FEATURED_PORTFOLIO).toBe(FEATURED_KEY);

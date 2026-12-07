@@ -7,8 +7,8 @@ import type { RequestService } from './request.service';
 const build = () => {
   const store = new Map<string, unknown>();
   const cache = {
-    get: jest.fn(async (key: string) => store.get(key)),
-    set: jest.fn(async (key: string, value: unknown) => { store.set(key, value); }),
+    get: vi.fn(async (key: string) => store.get(key)),
+    set: vi.fn(async (key: string, value: unknown) => { store.set(key, value); }),
   } as unknown as Cache;
   const helpers = new Helpers(
     { language: 'EN' } as unknown as RequestService,
@@ -24,7 +24,7 @@ describe('Helpers.cacheRemember', () => {
     const { helpers, cache } = build();
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
-    const producer = jest.fn(async () => {
+    const producer = vi.fn(async () => {
       await gate;
       return { id: 1 };
     });
@@ -42,7 +42,7 @@ describe('Helpers.cacheRemember', () => {
 
   it('lets the next miss retry after the producer fails', async () => {
     const { helpers } = build();
-    const failing = jest.fn().mockRejectedValue(new Error('db down'));
+    const failing = vi.fn().mockRejectedValue(new Error('db down'));
     await expect(helpers.cacheRemember('k', failing, { ttl: 1000 })).rejects.toThrow('db down');
 
     await expect(helpers.cacheRemember('k', async () => 'ok', { ttl: 1000 })).resolves.toBe('ok');
@@ -51,7 +51,7 @@ describe('Helpers.cacheRemember', () => {
   it('serves a hit without running the producer', async () => {
     const { helpers } = build();
     await helpers.cacheRemember('k', async () => null, { ttl: 1000 });
-    const producer = jest.fn();
+    const producer = vi.fn();
 
     await expect(helpers.cacheRemember('k', producer, { ttl: 1000 })).resolves.toBeNull();
     expect(producer).not.toHaveBeenCalled();

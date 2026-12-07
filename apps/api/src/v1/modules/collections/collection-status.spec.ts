@@ -1,17 +1,18 @@
-jest.mock('src/common/utils/user-lock', () => ({
+import type { Mock } from 'vitest';
+vi.mock('src/common/utils/user-lock', () => ({
   ENTITY_CREATE_LOCK_TTL_MS: 1000,
   withUserLock: (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn(),
 }));
-jest.mock('src/common/utils/owned-ids.util', () => ({
-  assertOwnedIds: jest.fn().mockResolvedValue(undefined),
-  classifyOwnedIds: jest.fn(),
+vi.mock('src/common/utils/owned-ids.util', () => ({
+  assertOwnedIds: vi.fn().mockResolvedValue(undefined),
+  classifyOwnedIds: vi.fn(),
 }));
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/common-lib/utils/uuid', () => ({
-  generateUUID: jest.fn(async () => 'uuid'),
+vi.mock('@repo/common-lib/utils/uuid', () => ({
+  generateUUID: vi.fn(async () => 'uuid'),
 }));
 
 import { BadRequestException } from '@nestjs/common';
@@ -31,7 +32,7 @@ type Current = { id: number; user_id: number; slug: string; is_highlight: boolea
 const build = (opts: { current?: Current; highlightCount?: number; updated?: unknown } = {}) => {
   const lines: any[] = [];
   for (const method of ['log', 'warn', 'error', 'debug'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try {
         lines.push(JSON.parse(String(line)));
       } catch {
@@ -43,16 +44,16 @@ const build = (opts: { current?: Current; highlightCount?: number; updated?: unk
     opts.current === undefined
       ? { id: 5, user_id: OWNER, slug: SLUG, is_highlight: false, is_active: true }
       : opts.current;
-  const emitter = { emit: jest.fn() };
+  const emitter = { emit: vi.fn() };
   const repository = {
-    getOneCompact: jest.fn().mockResolvedValue(current),
-    countHighlights: jest.fn().mockResolvedValue(opts.highlightCount ?? 0),
-    updateStatus: jest
+    getOneCompact: vi.fn().mockResolvedValue(current),
+    countHighlights: vi.fn().mockResolvedValue(opts.highlightCount ?? 0),
+    updateStatus: vi
       .fn()
       .mockResolvedValue(opts.updated === undefined ? { id: 5, is_highlight: true, is_active: true } : opts.updated),
-    updateById: jest.fn(),
+    updateById: vi.fn(),
   };
-  const helpers = { deleteCached: jest.fn().mockResolvedValue(undefined) };
+  const helpers = { deleteCached: vi.fn().mockResolvedValue(undefined) };
   const requestService = consoleRequestService();
   Object.defineProperty(requestService, 'user', { value: { id: OWNER }, configurable: true });
   const service = new CollectionService(
@@ -62,17 +63,17 @@ const build = (opts: { current?: Current; highlightCount?: number; updated?: unk
     helpers as never,
     {} as never,
     emitter as never,
-    { recordFirstCollectionCreated: jest.fn().mockResolvedValue(false) } as never,
+    { recordFirstCollectionCreated: vi.fn().mockResolvedValue(false) } as never,
   );
   return { service, repository, emitter, helpers, lines };
 };
 
 const criticals = (lines: any[]) => lines.filter((l) => String(l.level).toUpperCase() === 'CRITICAL');
-const purges = (emitter: { emit: jest.Mock }) =>
+const purges = (emitter: { emit: Mock }) =>
   emitter.emit.mock.calls.filter(([name]) => name === ARTIST_PUBLIC_PAGES_CHANGED_EVENT);
 
 describe('CollectionService.updateStatus', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-11: passes only the sent keys to the repository and returns { id, is_highlight, is_active }', async () => {
     const { service, repository } = build({ updated: { id: 5, is_highlight: false, is_active: false } });

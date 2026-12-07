@@ -1,6 +1,6 @@
 // The real helper dynamic-imports `uuid`, which Jest can't run without VM modules.
-jest.mock('@repo/common-lib/utils/uuid', () => ({
-  generateUUID: jest.fn(async () => 'new-token'),
+vi.mock('@repo/common-lib/utils/uuid', () => ({
+  generateUUID: vi.fn(async () => 'new-token'),
 }));
 
 import { EmailPreferencesRepository } from './email-preferences.repository';
@@ -10,12 +10,12 @@ import { EmailPreferencesRepository } from './email-preferences.repository';
 describe('EmailPreferencesRepository.upsertByEmail', () => {
   const setup = (existing: Record<string, unknown> | null) => {
     const repository = new EmailPreferencesRepository();
-    const query = { where: jest.fn(), update: jest.fn() };
+    const query = { where: vi.fn(), update: vi.fn() };
     query.where.mockReturnValue(query);
     query.update.mockResolvedValue(undefined);
     Object.assign(repository, {
-      findOneByEmail: jest.fn().mockResolvedValue(existing),
-      query: jest.fn(() => query),
+      findOneByEmail: vi.fn().mockResolvedValue(existing),
+      query: vi.fn(() => query),
     });
     return { repository, query };
   };

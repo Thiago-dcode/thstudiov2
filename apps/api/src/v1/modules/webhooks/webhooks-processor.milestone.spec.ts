@@ -1,10 +1,10 @@
-const retrieve = jest.fn();
-const list = jest.fn();
-const cancel = jest.fn();
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+const retrieve = vi.hoisted(() => (vi.fn()));
+const list = vi.hoisted(() => (vi.fn()));
+const cancel = vi.hoisted(() => (vi.fn()));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: { subscriptions: { retrieve, list, cancel } },
 }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
 
 import type { Queue } from 'bullmq';
 import { consoleRequestService } from 'src/common/testing/console-logger';
@@ -36,7 +36,7 @@ type Opts = { planPrice?: unknown; existing?: unknown };
 const build = (opts: Opts = {}) => {
   const lines: any[] = [];
   for (const method of ['log', 'warn', 'error', 'debug'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try {
         lines.push(JSON.parse(String(line)));
       } catch {
@@ -46,35 +46,35 @@ const build = (opts: Opts = {}) => {
   }
   const stored = new Map<string, Record<string, unknown>>();
   const repository = {
-    record: jest.fn(async (userId: number, key: string, params: Record<string, unknown>) => {
+    record: vi.fn(async (userId: number, key: string, params: Record<string, unknown>) => {
       const id = `${userId}|${key}`;
       if (stored.has(id)) return false;
       stored.set(id, params);
       return true;
     }),
-    recordFirstPortfolioPublished: jest.fn(),
-    claim: jest.fn(),
+    recordFirstPortfolioPublished: vi.fn(),
+    claim: vi.fn(),
   };
   const recorder = new UserMilestonesService(repository as never, consoleRequestService());
 
   const planSubscriptionService = {
-    findActiveSubscription: jest.fn().mockResolvedValue(opts.existing ?? null),
-    findLatestSubscription: jest.fn().mockResolvedValue(null),
-    create: jest.fn().mockResolvedValue({ id: 9, stripe_id: 'sub_1' }),
-    update: jest.fn().mockResolvedValue({ id: 9, stripe_id: 'sub_1' }),
-    desactivateAllUserSubscriptions: jest.fn().mockResolvedValue(undefined),
+    findActiveSubscription: vi.fn().mockResolvedValue(opts.existing ?? null),
+    findLatestSubscription: vi.fn().mockResolvedValue(null),
+    create: vi.fn().mockResolvedValue({ id: 9, stripe_id: 'sub_1' }),
+    update: vi.fn().mockResolvedValue({ id: 9, stripe_id: 'sub_1' }),
+    desactivateAllUserSubscriptions: vi.fn().mockResolvedValue(undefined),
   };
   const processor = new WebhookProcessor(
     planSubscriptionService as never,
-    { findOneByStripeId: jest.fn().mockResolvedValue(opts.planPrice === undefined ? PLAN_PRICE : opts.planPrice) } as never,
-    { findOneByStripeId: jest.fn().mockResolvedValue({ id: 7, stripe_customer_id: 'cus_1' }) } as never,
+    { findOneByStripeId: vi.fn().mockResolvedValue(opts.planPrice === undefined ? PLAN_PRICE : opts.planPrice) } as never,
+    { findOneByStripeId: vi.fn().mockResolvedValue({ id: 7, stripe_customer_id: 'cus_1' }) } as never,
     {} as never,
-    { deleteCached: jest.fn(), deleteManyCached: jest.fn() } as never,
-    { log: () => ({ debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }), traceCarrier: () => ({ service: 'api' }) } as never,
-    { add: jest.fn() } as unknown as Queue,
+    { deleteCached: vi.fn(), deleteManyCached: vi.fn() } as never,
+    { log: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }), traceCarrier: () => ({ service: 'api' }) } as never,
+    { add: vi.fn() } as unknown as Queue,
     recorder,
   );
-  const log = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn(), with: () => log };
+  const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn(), with: () => log };
   const handle = (sub: unknown) =>
     (processor as unknown as { handleSubscriptionUpdate(s: unknown, l: unknown): Promise<void> }).handleSubscriptionUpdate(sub, log);
   return { handle, repository, planSubscriptionService, lines, stored };
@@ -86,7 +86,7 @@ describe('WebhookProcessor subscription_started milestone (AC-10, AC-11)', () =>
     list.mockReset().mockResolvedValue({ data: [] });
     cancel.mockReset().mockResolvedValue({});
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-10: an active subscription records subscription_started:<sub id> with the EUR params', async () => {
     retrieve.mockResolvedValue(stripeSubscription('active'));

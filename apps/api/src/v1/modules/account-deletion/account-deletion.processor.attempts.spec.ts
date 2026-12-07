@@ -1,5 +1,5 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
 
 import { consoleLogger, consoleRequestService } from 'src/common/testing/console-logger';
 import { JOB_DELETE_USER_ACCOUNT, JOB_SEND_ACCOUNT_DELETION_WARNING } from '@repo/common-lib/constants/queues';
@@ -8,21 +8,21 @@ import { AccountDeletionProcessor } from './account-deletion.processor';
 const build = (throwing: boolean) => {
   const lines: any[] = [];
   for (const method of ['log', 'warn', 'error'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try { lines.push(JSON.parse(String(line))); } catch { /* not a log line */ }
     });
   }
   const logger = consoleLogger({ defaultOptions: { channel: 'account-deletion' } });
   const userRepository = {
-    findById: jest.fn().mockImplementation(async () => {
+    findById: vi.fn().mockImplementation(async () => {
       if (throwing) throw new Error('db down');
       return null;
     }),
-    getDeletionState: jest.fn().mockResolvedValue(null),
+    getDeletionState: vi.fn().mockResolvedValue(null),
   };
   const processor = new AccountDeletionProcessor(
     userRepository as never,
-    { deleteAccount: jest.fn().mockResolvedValue({ deleted: false, reason: 'not-found' }) } as never,
+    { deleteAccount: vi.fn().mockResolvedValue({ deleted: false, reason: 'not-found' }) } as never,
     {} as never,
     {} as never,
     consoleRequestService(logger),
@@ -43,7 +43,7 @@ describe('AccountDeletionProcessor job failure alerting', () => {
   beforeEach(() => {
   });
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('AC-28: a failure on attempt 1/3 logs error {will_retry:true}, no critical, with the user in extraInfo', async () => {

@@ -1,7 +1,7 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
 // The real helper dynamic-imports `uuid`, which Jest can't run without VM modules.
-jest.mock('@repo/common-lib/utils/uuid', () => ({ generateUUID: jest.fn(async () => 'public-uuid') }));
+vi.mock('@repo/common-lib/utils/uuid', () => ({ generateUUID: vi.fn(async () => 'public-uuid') }));
 
 import { HttpException } from '@nestjs/common';
 import {
@@ -12,16 +12,16 @@ import { UserService } from './users.service';
 
 describe('UserService.deleteAccount', () => {
   const userRepository = {
-    findById: jest.fn(),
-    getDeletionState: jest.fn(),
-    hardDeleteById: jest.fn(),
+    findById: vi.fn(),
+    getDeletionState: vi.fn(),
+    hardDeleteById: vi.fn(),
   };
-  const eventEmitter = { emit: jest.fn(), emitAsync: jest.fn() };
-  const logService = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), success: jest.fn() };
-  const helpers = { deleteManyCached: jest.fn() };
-  const tempUploads = { deleteUser: jest.fn() };
-  const usernameHistoryRepository = { findReservedByUser: jest.fn() };
-  const storageService = { deleteDirectory: jest.fn() };
+  const eventEmitter = { emit: vi.fn(), emitAsync: vi.fn() };
+  const logService = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), success: vi.fn() };
+  const helpers = { deleteManyCached: vi.fn() };
+  const tempUploads = { deleteUser: vi.fn() };
+  const usernameHistoryRepository = { findReservedByUser: vi.fn() };
+  const storageService = { deleteDirectory: vi.fn() };
   const requestService: { log: () => typeof logService; user?: { id: number } } = { log: () => logService };
 
   const user = {
@@ -35,7 +35,7 @@ describe('UserService.deleteAccount', () => {
   let service: UserService;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     requestService.user = undefined;
     userRepository.getDeletionState.mockResolvedValue(state());
     userRepository.findById.mockResolvedValue(user);

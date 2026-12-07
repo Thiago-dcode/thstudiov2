@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { QueueHelper } from '@repo/backend-lib/utils';
 import { CACHE_KEY_MEDIA_SEO } from '@repo/common-lib/constants/cache';
@@ -25,33 +26,33 @@ const seed = (count: number, first = 1) => {
 };
 
 const mediaRepository = {
-  findById: jest.fn(),
-  findManyByIds: jest.fn(),
-  findDeletionRecordById: jest.fn(),
-  findDeletionRecordsByIds: jest.fn(),
-  markForDeletion: jest.fn(),
-  hasLiveMedia: jest.fn(),
-  deleteById: jest.fn(),
-  exists: jest.fn(),
-  moveFromFolders: jest.fn(),
+  findById: vi.fn(),
+  findManyByIds: vi.fn(),
+  findDeletionRecordById: vi.fn(),
+  findDeletionRecordsByIds: vi.fn(),
+  markForDeletion: vi.fn(),
+  hasLiveMedia: vi.fn(),
+  deleteById: vi.fn(),
+  exists: vi.fn(),
+  moveFromFolders: vi.fn(),
 };
 const foldersRepository = {
-  getOwned: jest.fn(),
-  getRoot: jest.fn(),
-  getSubtreeIds: jest.fn(),
-  getSubtreeMediaIds: jest.fn(),
-  markSnapshotMediaForDeletion: jest.fn(),
-  deleteById: jest.fn(),
-  deleteIfEmpty: jest.fn(),
+  getOwned: vi.fn(),
+  getRoot: vi.fn(),
+  getSubtreeIds: vi.fn(),
+  getSubtreeMediaIds: vi.fn(),
+  markSnapshotMediaForDeletion: vi.fn(),
+  deleteById: vi.fn(),
+  deleteIfEmpty: vi.fn(),
 };
-const storage = { deleteDirectory: jest.fn() };
-const helpers = { deleteCached: jest.fn() };
-const events = { emit: jest.fn() };
+const storage = { deleteDirectory: vi.fn() };
+const helpers = { deleteCached: vi.fn() };
+const events = { emit: vi.fn() };
 const requestService = consoleRequestService();
 
-let notify: jest.SpyInstance;
-let metrics: jest.SpyInstance;
-let enqueue: jest.SpyInstance;
+let notify: MockInstance;
+let metrics: MockInstance;
+let enqueue: MockInstance;
 
 const buildMedia = () =>
   new MediaService(
@@ -86,9 +87,9 @@ const runJob = (media_ids: number[], attemptsMade = 0) => {
 };
 
 beforeEach(() => {
-  jest.restoreAllMocks();
-  jest.resetAllMocks();
-  for (const method of ['log', 'warn', 'error', 'debug'] as const) jest.spyOn(console, method).mockImplementation(() => undefined);
+  vi.restoreAllMocks();
+  vi.resetAllMocks();
+  for (const method of ['log', 'warn', 'error', 'debug'] as const) vi.spyOn(console, method).mockImplementation(() => undefined);
   rows = [];
   folderExists = true;
 
@@ -149,12 +150,12 @@ beforeEach(() => {
 
   storage.deleteDirectory.mockResolvedValue(true);
   helpers.deleteCached.mockResolvedValue(undefined);
-  notify = jest.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
-  metrics = jest.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
-  enqueue = jest.spyOn(QueueHelper, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
+  notify = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+  metrics = vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
+  enqueue = vi.spyOn(QueueHelper, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
 });
 
-afterAll(() => jest.restoreAllMocks());
+afterAll(() => vi.restoreAllMocks());
 
 const expectFullDelete = (ids: number[]) => {
   expect(storage.deleteDirectory).not.toHaveBeenCalled();

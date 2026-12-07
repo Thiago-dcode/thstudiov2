@@ -1,5 +1,5 @@
-const raw = jest.fn();
-jest.mock('@repo/database/facades', () => ({ Query: { raw } }));
+const raw = vi.hoisted(() => (vi.fn()));
+vi.mock('@repo/database/facades', () => ({ Query: { raw } }));
 
 import { ForbiddenException } from '@nestjs/common';
 import { AdminGuard } from './admin.guard';
@@ -11,7 +11,9 @@ const guardFor = (roleName: string | null) =>
   } as unknown as RequestService);
 
 describe('AdminGuard', () => {
-  beforeEach(() => raw.mockReset());
+  beforeEach(() => {
+    raw.mockReset();
+  });
 
   it('lets an admin through when the database agrees', async () => {
     raw.mockResolvedValue({ rows: [{ name: 'ADMIN' }] });

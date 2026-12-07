@@ -1,5 +1,6 @@
+import type { MockInstance } from 'vitest';
 // `media.processor` imports `media.service` -> `users.service`, which builds a Stripe client at import time.
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
@@ -39,10 +40,10 @@ const setEnv = (env: Env) => {
 
 const buildLogger = () => {
   const logger = {
-    name: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
+    name: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
   };
   logger.name.mockReturnValue(logger);
   return logger;
@@ -52,26 +53,26 @@ const everythingLogged = (logger: ReturnType<typeof buildLogger>) =>
   JSON.stringify([logger.info.mock.calls, logger.warn.mock.calls, logger.error.mock.calls]);
 
 const cfResponse = (status: number, body: unknown = { success: status < 300, errors: [] }) =>
-  ({ status, ok: status < 300, json: jest.fn().mockResolvedValue(body) }) as unknown as Response;
+  ({ status, ok: status < 300, json: vi.fn().mockResolvedValue(body) }) as unknown as Response;
 
 const build = ({ current = 'ana', reserved = [] as string[] } = {}) => {
   const logger = buildLogger();
   const service = new EdgeCacheService(consoleRequestService(logger as never));
   const userRepository = {
-    findByIdCompact: jest.fn(async () => {
+    findByIdCompact: vi.fn(async () => {
       if (current === null) throw new HttpException('nf', HttpStatus.NOT_FOUND);
       return { id: 7, username: current };
     }),
   };
-  const history = { findReservedByUser: jest.fn().mockResolvedValue(reserved) };
+  const history = { findReservedByUser: vi.fn().mockResolvedValue(reserved) };
   // No earlier purge of this artist and a free rate slot (the Redis ledger is covered by
   // `edge-purge-ledger.redis.spec.ts`; coalescing and the rate by `edge-cache.burst.spec.ts`).
   const ledger = {
-    lastPurgedAt: jest.fn().mockResolvedValue(null),
-    markPurged: jest.fn().mockResolvedValue(undefined),
-    takeSlots: jest.fn().mockResolvedValue({ ok: true }),
+    lastPurgedAt: vi.fn().mockResolvedValue(null),
+    markPurged: vi.fn().mockResolvedValue(undefined),
+    takeSlots: vi.fn().mockResolvedValue({ ok: true }),
   };
-  const queue = { rateLimit: jest.fn() };
+  const queue = { rateLimit: vi.fn() };
   const processor = new EdgeCacheProcessor(
     service,
     userRepository as never,
@@ -89,16 +90,16 @@ const job = (data: object = {}, ageMs = 1_000) =>
 
 describe('edge purge acceptance (service + processor together)', () => {
   const saved = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
-  let fetchMock: jest.SpyInstance;
+  let fetchMock: MockInstance;
 
   beforeEach(() => {
-    fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(() => {
+    fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
       throw new Error('fetch must be stubbed per test');
     });
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     for (const key of ENV_KEYS) {
       if (saved[key] === undefined) delete process.env[key];
       else process.env[key] = saved[key];
@@ -243,7 +244,7 @@ describe('edge purge acceptance (service + processor together)', () => {
     it('AC-19: the real @OnEvent listener is wired to the event name and a Redis failure never reaches the emitter', async () => {
       const logger = buildLogger();
       const service = new EdgeCacheService(consoleRequestService(logger as never));
-      const enqueue = jest.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob').mockRejectedValue(new Error('redis down'));
+      const enqueue = vi.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob').mockRejectedValue(new Error('redis down'));
       const emitter = new EventEmitter2();
       emitter.on(ARTIST_PUBLIC_PAGES_CHANGED_EVENT, (event: ArtistPublicPagesChangedEvent) =>
         service.handleArtistPublicPagesChanged(event),
@@ -264,12 +265,12 @@ describe('edge purge acceptance (service + processor together)', () => {
 
   describe('AC-16 async completion triggers', () => {
     it('AC-16: JOB_UPDATE_MEDIA emits for the owner after success, and not after a failure', async () => {
-      jest.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
-      const emitter = { emit: jest.fn() };
-      const mediaService = { updateForUser: jest.fn() };
+      vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+      const emitter = { emit: vi.fn() };
+      const mediaService = { updateForUser: vi.fn() };
       const mediaRepository = {
-        findOneByColumn: jest.fn().mockResolvedValue({ id: 5 }),
-        restoreStatus: jest.fn().mockResolvedValue({ id: 5 }),
+        findOneByColumn: vi.fn().mockResolvedValue({ id: 5 }),
+        restoreStatus: vi.fn().mockResolvedValue({ id: 5 }),
       };
       const logger = buildLogger();
       const processor = new MediaProcessor(mediaService as never, mediaRepository as never, consoleRequestService(logger as never), emitter as never);

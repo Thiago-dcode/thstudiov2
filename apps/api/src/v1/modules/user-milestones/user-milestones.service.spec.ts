@@ -6,7 +6,7 @@ const SECRET_EMAIL = 'victim@example.com';
 const build = () => {
   const lines: any[] = [];
   for (const method of ['log', 'warn', 'error', 'debug'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try {
         lines.push(JSON.parse(String(line)));
       } catch {
@@ -15,10 +15,10 @@ const build = () => {
     });
   }
   const repository = {
-    record: jest.fn().mockResolvedValue(true),
-    recordFirstPortfolioPublished: jest.fn().mockResolvedValue(true),
-    recordFirstCollectionCreated: jest.fn().mockResolvedValue(true),
-    claim: jest.fn().mockResolvedValue([]),
+    record: vi.fn().mockResolvedValue(true),
+    recordFirstPortfolioPublished: vi.fn().mockResolvedValue(true),
+    recordFirstCollectionCreated: vi.fn().mockResolvedValue(true),
+    claim: vi.fn().mockResolvedValue([]),
   };
   const service = new UserMilestonesService(repository as never, consoleRequestService());
   const milestoneLines = () => lines.filter((l) => l.channel === 'user-milestones');
@@ -26,7 +26,7 @@ const build = () => {
 };
 
 describe('UserMilestonesService', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   describe('claim (AC-12, AC-33)', () => {
     it('AC-12: maps keys to names, keeps params, and returns achieved_at as an ISO string', async () => {

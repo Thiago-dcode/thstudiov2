@@ -8,18 +8,18 @@ import { PublicViewerService } from 'src/common/services/public-viewer.service';
 
 const build = (canSeeHidden: boolean, service: Record<string, unknown> | null = null) => {
   const serviceRepository = {
-    getAll: jest.fn().mockResolvedValue([]),
-    getBySlug: jest.fn().mockResolvedValue(service),
+    getAll: vi.fn().mockResolvedValue([]),
+    getBySlug: vi.fn().mockResolvedValue(service),
   };
   const helpers = {
-    cacheRemember: jest.fn((_key: string, value: Promise<unknown>) => value),
-    getAsset: jest.fn(),
+    cacheRemember: vi.fn((_key: string, value: Promise<unknown>) => value),
+    getAsset: vi.fn(),
   };
   const svc = new UserServiceService(
     serviceRepository as unknown as ServiceRepository,
-    { findByUsernameCompact: jest.fn().mockResolvedValue({ id: 7, username: 'ana' }) } as unknown as UserRepository,
+    { findByUsernameCompact: vi.fn().mockResolvedValue({ id: 7, username: 'ana' }) } as unknown as UserRepository,
     helpers as unknown as Helpers,
-    { canSeeHidden: jest.fn().mockResolvedValue(canSeeHidden) } as unknown as PublicViewerService,
+    { canSeeHidden: vi.fn().mockResolvedValue(canSeeHidden) } as unknown as PublicViewerService,
   );
   return { svc, serviceRepository, helpers };
 };

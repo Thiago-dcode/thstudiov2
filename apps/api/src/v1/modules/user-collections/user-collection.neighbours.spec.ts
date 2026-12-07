@@ -25,17 +25,17 @@ const build = (opts: {
   neighbours?: { next: unknown; prev: unknown };
 }) => {
   const collectionRepository = {
-    getBySlug: jest.fn().mockResolvedValue(opts.collection ?? null),
-    getTagsByCollectionId: jest.fn().mockResolvedValue([]),
-    getNeighbours: jest.fn().mockResolvedValue(opts.neighbours ?? { next, prev }),
+    getBySlug: vi.fn().mockResolvedValue(opts.collection ?? null),
+    getTagsByCollectionId: vi.fn().mockResolvedValue([]),
+    getNeighbours: vi.fn().mockResolvedValue(opts.neighbours ?? { next, prev }),
   };
   const svc = new UserCollectionService(
     collectionRepository as unknown as CollectionRepository,
     {
-      findByUsernameCompact: jest.fn().mockResolvedValue(opts.user === undefined ? { id: 7, username: 'ana' } : opts.user),
+      findByUsernameCompact: vi.fn().mockResolvedValue(opts.user === undefined ? { id: 7, username: 'ana' } : opts.user),
     } as unknown as UserRepository,
-    { getAsset: jest.fn(async (p: string) => `signed:${p}`) } as unknown as Helpers,
-    { canSeeHidden: jest.fn().mockResolvedValue(opts.canSeeHidden ?? false) } as unknown as PublicViewerService,
+    { getAsset: vi.fn(async (p: string) => `signed:${p}`) } as unknown as Helpers,
+    { canSeeHidden: vi.fn().mockResolvedValue(opts.canSeeHidden ?? false) } as unknown as PublicViewerService,
   );
   return { svc, collectionRepository };
 };

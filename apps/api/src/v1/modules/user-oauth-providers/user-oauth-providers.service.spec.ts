@@ -24,14 +24,14 @@ const safeRow = {
 
 describe('UserOauthProvidersService', () => {
   const repository = {
-    upsert: jest.fn(),
-    findByUserAndProvider: jest.fn(),
-    findByProviderUserId: jest.fn(),
-    listByUser: jest.fn(),
-    findEncryptedRefreshToken: jest.fn(),
+    upsert: vi.fn(),
+    findByUserAndProvider: vi.fn(),
+    findByProviderUserId: vi.fn(),
+    listByUser: vi.fn(),
+    findEncryptedRefreshToken: vi.fn(),
   };
-  const configService = { get: jest.fn() };
-  const logger = { info: jest.fn(), error: jest.fn(), warn: jest.fn() };
+  const configService = { get: vi.fn() };
+  const logger = { info: vi.fn(), error: vi.fn(), warn: vi.fn() };
 
   const build = (secret: unknown = SECRET) => {
     configService.get.mockImplementation(() => {
@@ -58,7 +58,7 @@ describe('UserOauthProvidersService', () => {
     JSON.stringify([...logger.info.mock.calls, ...logger.error.mock.calls, ...logger.warn.mock.calls]);
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     repository.upsert.mockResolvedValue(safeRow);
   });
 

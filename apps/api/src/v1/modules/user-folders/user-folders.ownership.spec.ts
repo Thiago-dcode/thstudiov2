@@ -6,9 +6,9 @@ import { UserFoldersRepository } from './user-folders.repository';
 import { UserFoldersService } from './user-folders.service';
 
 /** The database client is the boundary: only the first-visit tests reach it. */
-const mockDbQuery = jest.fn();
-jest.mock('../../../../../../packages/database/dist/src/lib/client', () => ({
-  ...jest.requireActual('../../../../../../packages/database/dist/src/lib/client'),
+const mockDbQuery = vi.fn();
+vi.mock('../../../../../../packages/database/src/lib/client', async () => ({
+  ...(await vi.importActual<any>('../../../../../../packages/database/src/lib/client')),
   getClient: () => ({
     config: { client: 'postgres', settings: {} },
     query: (...args: unknown[]) => mockDbQuery(...args),
@@ -23,12 +23,12 @@ const PAGINATION = { total_count: 7, current_page: 2, per_page: 5, last_page: 2 
 
 const makeService = (contents: unknown = null) => {
   const repository = {
-    getContents: jest.fn().mockResolvedValue(contents),
-    getRoot: jest.fn().mockResolvedValue({ id: 1 }),
-    getOwned: jest.fn().mockResolvedValue(null),
-    create: jest.fn().mockResolvedValue({ id: 99, public_id: 'new' }),
-    updateById: jest.fn().mockResolvedValue({ id: 42, name: 'New' }),
-    getParents: jest.fn().mockResolvedValue([{
+    getContents: vi.fn().mockResolvedValue(contents),
+    getRoot: vi.fn().mockResolvedValue({ id: 1 }),
+    getOwned: vi.fn().mockResolvedValue(null),
+    create: vi.fn().mockResolvedValue({ id: 99, public_id: 'new' }),
+    updateById: vi.fn().mockResolvedValue({ id: 42, name: 'New' }),
+    getParents: vi.fn().mockResolvedValue([{
       id: 1,
       public_id: 'root-uuid',
       name: 'root',
@@ -39,15 +39,15 @@ const makeService = (contents: unknown = null) => {
       folder_id: null,
       depth: 0,
     }]),
-    createRoot: jest.fn().mockResolvedValue({ id: 1 }),
+    createRoot: vi.fn().mockResolvedValue({ id: 1 }),
   };
-  const mediaService = { findAll: jest.fn().mockResolvedValue([{ id: 900 }]) };
+  const mediaService = { findAll: vi.fn().mockResolvedValue([{ id: 900 }]) };
   const mediaRepository = {
-    countByFolders: jest.fn().mockResolvedValue(new Map([[50, 3]])),
-    moveToFolder: jest.fn().mockResolvedValue(2),
+    countByFolders: vi.fn().mockResolvedValue(new Map([[50, 3]])),
+    moveToFolder: vi.fn().mockResolvedValue(2),
   };
-  const logger = { info: jest.fn(), success: jest.fn() };
-  const requestService = { log: jest.fn(() => logger), pagination: null as Pagination | null };
+  const logger = { info: vi.fn(), success: vi.fn() };
+  const requestService = { log: vi.fn(() => logger), pagination: null as Pagination | null };
   const service = new UserFoldersService(
     repository as never,
     mediaService as never,
@@ -83,17 +83,17 @@ describe('user folders: first visit', () => {
 
   const build = () => {
     const repository = new UserFoldersRepository();
-    jest.spyOn(repository, 'getContents').mockImplementation(async () => {
+    vi.spyOn(repository, 'getContents').mockImplementation(async () => {
       const root = table.find((row) => row.is_root);
       return (root ? { ...root, children: [] } : null) as never;
     });
-    jest.spyOn(repository, 'getParents').mockResolvedValue([] as never);
-    const logger = { info: jest.fn(), success: jest.fn() };
-    const log = jest.fn(() => logger);
+    vi.spyOn(repository, 'getParents').mockResolvedValue([] as never);
+    const logger = { info: vi.fn(), success: vi.fn() };
+    const log = vi.fn(() => logger);
     const service = new UserFoldersService(
       repository,
-      { findAll: jest.fn().mockResolvedValue([]) } as never,
-      { countByFolders: jest.fn().mockResolvedValue(new Map()) } as never,
+      { findAll: vi.fn().mockResolvedValue([]) } as never,
+      { countByFolders: vi.fn().mockResolvedValue(new Map()) } as never,
       { log } as never,
     );
     return { controller: new UserFoldersController(service), logger, log };

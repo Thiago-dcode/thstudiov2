@@ -1,12 +1,13 @@
+import type { Mock } from 'vitest';
 import type { MediaIndexRequest } from '@repo/common-lib/types/media';
 import type { QueryBuilder } from '@repo/database/queryBuilder';
 import { RequestService } from 'src/common/services/request.service';
 import { MediaRepository } from './media.repository';
 import { MediaService } from './media.service';
 
-const mockDbQuery = jest.fn();
-jest.mock('../../../../../../packages/database/dist/src/lib/client', () => ({
-    ...jest.requireActual('../../../../../../packages/database/dist/src/lib/client'),
+const mockDbQuery = vi.fn();
+vi.mock('../../../../../../packages/database/src/lib/client', async () => ({
+    ...(await vi.importActual<any>('../../../../../../packages/database/src/lib/client')),
     getClient: () => ({
         config: { client: 'postgres', settings: {} },
         query: (...args: unknown[]) => mockDbQuery(...args),
@@ -20,18 +21,18 @@ jest.mock('../../../../../../packages/database/dist/src/lib/client', () => ({
 describe('MediaRepository.applyFilters — order', () => {
     let repository: MediaRepository;
     let query: {
-        [K in 'where' | 'select' | 'orderBy' | 'whereGroup' | 'count' | 'limit' | 'offset']: jest.Mock;
+        [K in 'where' | 'select' | 'orderBy' | 'whereGroup' | 'count' | 'limit' | 'offset']: Mock;
     };
 
     beforeEach(() => {
         query = {
-            where: jest.fn().mockReturnThis(),
-            select: jest.fn().mockReturnThis(),
-            orderBy: jest.fn().mockReturnThis(),
-            whereGroup: jest.fn().mockReturnThis(),
-            count: jest.fn().mockResolvedValue(0),
-            limit: jest.fn().mockReturnThis(),
-            offset: jest.fn().mockReturnThis(),
+            where: vi.fn().mockReturnThis(),
+            select: vi.fn().mockReturnThis(),
+            orderBy: vi.fn().mockReturnThis(),
+            whereGroup: vi.fn().mockReturnThis(),
+            count: vi.fn().mockResolvedValue(0),
+            limit: vi.fn().mockReturnThis(),
+            offset: vi.fn().mockReturnThis(),
         };
         repository = new MediaRepository({ pagination: null } as unknown as RequestService);
     });
@@ -87,10 +88,10 @@ describe('owner folder-media row bounds', () => {
     });
 
     it.each([45, 125])('limits to %i in the ordered SQL before formatting and signing', async (limit: number) => {
-        const context = { pagination: null, log: jest.fn() } as unknown as RequestService;
+        const context = { pagination: null, log: vi.fn() } as unknown as RequestService;
         const repository = new MediaRepository(context);
-        const format = jest.spyOn(repository as never, 'formatMedia');
-        const getAsset = jest.fn((path: string) => Promise.resolve(`signed:${path}`));
+        const format = vi.spyOn(repository as never, 'formatMedia');
+        const getAsset = vi.fn((path: string) => Promise.resolve(`signed:${path}`));
         const service = new MediaService(repository, {} as never, context, {} as never, { getAsset } as never,
             {} as never, {} as never, {} as never);
 

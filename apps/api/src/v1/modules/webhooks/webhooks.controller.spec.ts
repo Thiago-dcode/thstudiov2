@@ -1,6 +1,7 @@
-const constructEvent = jest.fn();
+import type { MockInstance } from 'vitest';
+const constructEvent = vi.hoisted(() => (vi.fn()));
 
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: { webhooks: { constructEvent } },
   stripeWebhookSecret: 'whsec_SECRETWEBHOOK',
 }));
@@ -27,14 +28,14 @@ const eventOf = (metadata: Record<string, string> | undefined): any => ({
 
 const setup = () => {
   const lines: any[] = [];
-  const capture = (spy: jest.SpyInstance) => spy.mockImplementation((line: unknown) => {
+  const capture = (spy: MockInstance) => spy.mockImplementation((line: unknown) => {
     try { lines.push(JSON.parse(String(line))); } catch { /* not a log line */ }
   });
-  capture(jest.spyOn(console, 'log'));
-  capture(jest.spyOn(console, 'warn'));
-  capture(jest.spyOn(console, 'error'));
-  jest.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger(cfg));
-  const queue = { getJob: jest.fn().mockResolvedValue(null), add: jest.fn().mockResolvedValue({ id: 'stripe-evt_1' }), name: 'stripe-webhooks' };
+  capture(vi.spyOn(console, 'log'));
+  capture(vi.spyOn(console, 'warn'));
+  capture(vi.spyOn(console, 'error'));
+  vi.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger(cfg));
+  const queue = { getJob: vi.fn().mockResolvedValue(null), add: vi.fn().mockResolvedValue({ id: 'stripe-evt_1' }), name: 'stripe-webhooks' };
   const controller = new WebhooksController(queue as any);
   const call = (signature: string | undefined, rawBody: Buffer | undefined, body?: unknown) =>
     runWithTraceId('HTTP-1', () => controller.stripe(signature as string, { rawBody, body }));
@@ -48,7 +49,7 @@ describe('WebhooksController logging', () => {
     constructEvent.mockReset();
   });
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('AC-23: no signature gives warn "Stripe webhook rejected" {missing_signature} and 400', async () => {

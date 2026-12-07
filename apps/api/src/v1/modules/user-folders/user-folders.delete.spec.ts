@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { BadRequestException, INestApplication, NotFoundException, UnauthorizedException, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { QueueHelper } from '@repo/backend-lib/utils';
@@ -83,25 +84,25 @@ const removeTree = (userId: number, folderId: number) => {
 };
 
 const repository = {
-  getOwned: jest.fn(),
-  getRoot: jest.fn(),
-  createRoot: jest.fn(),
-  getSubtreeIds: jest.fn(),
-  getSubtreeMediaIds: jest.fn(),
-  markSnapshotMediaForDeletion: jest.fn(),
-  deleteById: jest.fn(),
-  deleteIfEmpty: jest.fn(),
+  getOwned: vi.fn(),
+  getRoot: vi.fn(),
+  createRoot: vi.fn(),
+  getSubtreeIds: vi.fn(),
+  getSubtreeMediaIds: vi.fn(),
+  markSnapshotMediaForDeletion: vi.fn(),
+  deleteById: vi.fn(),
+  deleteIfEmpty: vi.fn(),
 };
-const mediaRepository = { moveFromFolders: jest.fn() };
+const mediaRepository = { moveFromFolders: vi.fn() };
 const mediaService = {
-  deleteManyForOwner: jest.fn(),
-  delete: jest.fn(),
-  deleteMany: jest.fn(),
-  announceDeletionMarks: jest.fn(),
+  deleteManyForOwner: vi.fn(),
+  delete: vi.fn(),
+  deleteMany: vi.fn(),
+  announceDeletionMarks: vi.fn(),
 };
 /** Ids whose delete fails and whose row stays. */
 const failing = new Set<number>();
-let enqueue: jest.SpyInstance;
+let enqueue: MockInstance;
 
 const wireWorld = () => {
   mediaService.announceDeletionMarks.mockResolvedValue(undefined);
@@ -194,7 +195,7 @@ const named = (message: string) => deleteLines().filter((line) => line.text.incl
 const captureConsole = () => {
   output = [];
   for (const method of ['log', 'warn', 'error', 'debug'] as const) {
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       const text = args.map(String).join(' ');
       let entry: Record<string, unknown> = {};
       try {
@@ -220,16 +221,16 @@ const remove = (publicId: string, deleteItems: boolean, userId = USER_ID) =>
   as(OWNER, async () => buildController().remove(userId, publicId, { delete_items: deleteItems }));
 
 beforeEach(() => {
-  jest.restoreAllMocks();
-  jest.resetAllMocks();
+  vi.restoreAllMocks();
+  vi.resetAllMocks();
   seed();
   failing.clear();
   wireWorld();
   captureConsole();
-  enqueue = jest.spyOn(QueueHelper, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
+  enqueue = vi.spyOn(QueueHelper, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
 });
 
-afterAll(() => jest.restoreAllMocks());
+afterAll(() => vi.restoreAllMocks());
 
 const expectNothingDone = () => {
   expect(repository.getSubtreeIds).not.toHaveBeenCalled();
@@ -245,7 +246,7 @@ const expectNothingDone = () => {
 
 describe('DELETE /users/:id/folders/:public_id over HTTP', () => {
   let app: INestApplication;
-  const remover = jest.fn();
+  const remover = vi.fn();
   let caller: unknown = OWNER;
 
   /** The real controller, `IsUserAuthPipe` and the app's ValidationPipe and query parser options. */
@@ -271,7 +272,7 @@ describe('DELETE /users/:id/folders/:public_id over HTTP', () => {
     caller = OWNER;
     remover.mockReset().mockResolvedValue({ status: 'deleted' });
     // The database boundary behind the `:id` existence check.
-    jest.spyOn(ModelExistPipe.prototype, 'transform').mockImplementation(async (value: unknown) => value);
+    vi.spyOn(ModelExistPipe.prototype, 'transform').mockImplementation(async (value: unknown) => value);
   });
 
   const del = (query: string, publicId = uuid(TARGET_ID)) =>

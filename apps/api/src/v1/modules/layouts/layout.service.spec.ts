@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Helpers } from 'src/common/services/helpers.service';
@@ -7,13 +8,13 @@ import { LayoutRepository } from './layout.repository';
 describe('LayoutService', () => {
   let service: LayoutService;
   let layoutRepository: {
-    findAll: jest.Mock;
-    findById: jest.Mock;
-    findByName: jest.Mock;
-    upsertConfigForPortfolio: jest.Mock;
+    findAll: Mock;
+    findById: Mock;
+    findByName: Mock;
+    upsertConfigForPortfolio: Mock;
   };
   let helpers: {
-    cacheRemember: jest.Mock;
+    cacheRemember: Mock;
   };
 
   const masonryLayout = { id: 1, name: 'MASONRY' as const, is_active: true };
@@ -26,13 +27,13 @@ describe('LayoutService', () => {
 
   beforeEach(async () => {
     layoutRepository = {
-      findAll: jest.fn(),
-      findById: jest.fn(),
-      findByName: jest.fn(),
-      upsertConfigForPortfolio: jest.fn(),
+      findAll: vi.fn(),
+      findById: vi.fn(),
+      findByName: vi.fn(),
+      upsertConfigForPortfolio: vi.fn(),
     };
     helpers = {
-      cacheRemember: jest.fn((_key, promise) => promise),
+      cacheRemember: vi.fn((_key, promise) => promise),
     };
 
     const module: TestingModule = await Test.createTestingModule({

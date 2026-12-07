@@ -1,37 +1,40 @@
+import type { Mock } from 'vitest';
 import { DbException } from '@repo/database/exceptions';
 import { UserFoldersRepository } from './user-folders.repository';
 
-const mockRaw = jest.fn();
-jest.mock('@repo/database/facades', () => ({ Query: { raw: (...args: unknown[]) => mockRaw(...args) } }));
+const mockRaw = vi.fn();
+vi.mock('@repo/database/facades', () => ({ Query: { raw: (...args: unknown[]) => mockRaw(...args) } }));
 
 const ROW = { id: 5, public_id: 'p', name: 'n', description: null, color: null, is_root: false, user_id: 7, folder_id: 1 };
 
 /** A query builder that records every `where` and answers `first`/`exists` from the test. */
 const makeChain = (answers: { first?: unknown; exists?: boolean; count?: number }) => {
   const wheres: unknown[][] = [];
-  const chain: Record<string, jest.Mock> = {};
-  for (const name of ['select', 'orderBy', 'update']) chain[name] = jest.fn().mockReturnValue(chain);
-  chain.where = jest.fn((...args: unknown[]) => {
+  const chain: Record<string, Mock> = {};
+  for (const name of ['select', 'orderBy', 'update']) chain[name] = vi.fn().mockReturnValue(chain);
+  chain.where = vi.fn((...args: unknown[]) => {
     wheres.push(args);
     return chain;
   });
-  chain.first = jest.fn().mockResolvedValue(answers.first ?? null);
-  chain.exists = jest.fn().mockResolvedValue(answers.exists ?? false);
-  chain.count = jest.fn().mockResolvedValue(answers.count ?? 0);
-  chain.get = jest.fn().mockResolvedValue([]);
-  chain.insertAndGet = jest.fn().mockResolvedValue(ROW);
+  chain.first = vi.fn().mockResolvedValue(answers.first ?? null);
+  chain.exists = vi.fn().mockResolvedValue(answers.exists ?? false);
+  chain.count = vi.fn().mockResolvedValue(answers.count ?? 0);
+  chain.get = vi.fn().mockResolvedValue([]);
+  chain.insertAndGet = vi.fn().mockResolvedValue(ROW);
   return { chain, wheres };
 };
 
 const repositoryWith = (answers: Parameters<typeof makeChain>[0]) => {
   const repository = new UserFoldersRepository();
   const { chain, wheres } = makeChain(answers);
-  jest.spyOn(repository as never, 'query').mockReturnValue(chain as never);
+  vi.spyOn(repository as never, 'query').mockReturnValue(chain as never);
   return { repository, chain, wheres };
 };
 
 describe('UserFoldersRepository: ownership', () => {
-  beforeEach(() => mockRaw.mockReset().mockResolvedValue({ rows: [] }));
+  beforeEach(() => {
+    mockRaw.mockReset().mockResolvedValue({ rows: [] });
+  });
 
   it('looks a folder up by public_id only inside the caller\'s own folders', async () => {
     const { repository, wheres } = repositoryWith({ first: ROW });
@@ -136,7 +139,9 @@ describe('UserFoldersRepository: ownership', () => {
 });
 
 describe('UserFoldersRepository: parents', () => {
-  beforeEach(() => mockRaw.mockReset());
+  beforeEach(() => {
+    mockRaw.mockReset();
+  });
 
   it('walks up from the folder inside the user\'s own folders, root first, with full folder rows and depth', async () => {
     mockRaw.mockResolvedValue({

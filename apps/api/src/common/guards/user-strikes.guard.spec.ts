@@ -10,7 +10,7 @@ describe('UserStrikesGuard', () => {
   const canActivate = (extraData: { account_strikes: number; ban_lift: Date | null }, method = 'POST') => {
     const guard = new UserStrikesGuard(
       { user: { id: 7 } } as unknown as RequestService,
-      { findOneByUserId: jest.fn().mockResolvedValue(extraData) } as unknown as UserExtraDataService,
+      { findOneByUserId: vi.fn().mockResolvedValue(extraData) } as unknown as UserExtraDataService,
       new Reflector(),
     );
     const context = {

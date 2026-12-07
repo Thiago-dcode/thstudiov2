@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import type { MediaIndexRequest } from '@repo/common-lib/types/media';
 import type { QueryBuilder } from '@repo/database/queryBuilder';
 import { RequestService } from 'src/common/services/request.service';
@@ -13,14 +14,14 @@ import { MediaRepository } from './media.repository';
  */
 describe('MediaRepository.applyFilters — completed', () => {
     let repository: MediaRepository;
-    let query: { [K in 'where' | 'select' | 'orderBy' | 'whereGroup']: jest.Mock };
+    let query: { [K in 'where' | 'select' | 'orderBy' | 'whereGroup']: Mock };
 
     beforeEach(() => {
         query = {
-            where: jest.fn().mockReturnThis(),
-            select: jest.fn().mockReturnThis(),
-            orderBy: jest.fn().mockReturnThis(),
-            whereGroup: jest.fn().mockReturnThis(),
+            where: vi.fn().mockReturnThis(),
+            select: vi.fn().mockReturnThis(),
+            orderBy: vi.fn().mockReturnThis(),
+            whereGroup: vi.fn().mockReturnThis(),
         };
         repository = new MediaRepository({ pagination: null } as unknown as RequestService);
     });
@@ -86,10 +87,10 @@ describe('MediaRepository.applyFilters — completed', () => {
 describe('MediaRepository.applyFilters — folder_id', () => {
     const run = async (filters: Partial<MediaIndexRequest>) => {
         const query = {
-            where: jest.fn().mockReturnThis(),
-            select: jest.fn().mockReturnThis(),
-            orderBy: jest.fn().mockReturnThis(),
-            whereGroup: jest.fn().mockReturnThis(),
+            where: vi.fn().mockReturnThis(),
+            select: vi.fn().mockReturnThis(),
+            orderBy: vi.fn().mockReturnThis(),
+            whereGroup: vi.fn().mockReturnThis(),
         };
         const repository = new MediaRepository({ pagination: null } as unknown as RequestService);
         await repository.applyFilters(filters as MediaIndexRequest, query as unknown as QueryBuilder);

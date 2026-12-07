@@ -7,20 +7,20 @@ import { UserNotificationsGateway } from './user-notifications.gateway';
 describe('UserNotificationsGateway.notifyUser', () => {
   const socket = (token: string | undefined) => ({
     data: { token },
-    emit: jest.fn(),
-    disconnect: jest.fn(),
+    emit: vi.fn(),
+    disconnect: vi.fn(),
   });
 
   const setup = (sockets: ReturnType<typeof socket>[], validTokens: string[]) => {
     const authHelper = {
-      resolveUserAuth: jest.fn(async (token: string) => {
+      resolveUserAuth: vi.fn(async (token: string) => {
         if (!validTokens.includes(token)) throw new Error('Invalid session');
         return { id: 1 };
       }),
     };
     const gateway = new UserNotificationsGateway(authHelper as never, {} as never);
     gateway.server = {
-      in: jest.fn(() => ({ fetchSockets: jest.fn().mockResolvedValue(sockets) })),
+      in: vi.fn(() => ({ fetchSockets: vi.fn().mockResolvedValue(sockets) })),
     } as never;
     return gateway;
   };

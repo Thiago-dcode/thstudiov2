@@ -22,8 +22,8 @@ const PUBLIC_ID = '3f0c7a52-6d0e-4c0e-9a55-0d6f6d1b2a11';
  */
 describe('ids is only accepted by GET /users/:id/media', () => {
   let app: INestApplication;
-  const mediaService = { findAll: jest.fn() };
-  const foldersService = { getContents: jest.fn(), getAllFolderMedia: jest.fn() };
+  const mediaService = { findAll: vi.fn() };
+  const foldersService = { getContents: vi.fn(), getAllFolderMedia: vi.fn() };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -41,14 +41,14 @@ describe('ids is only accepted by GET /users/:id/media', () => {
     app = moduleRef.createNestApplication({ logger: false });
     app.getHttpAdapter().getInstance().set('query parser', 'extended');
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: false, transform: true }));
-    jest.spyOn(ModelExistPipe.prototype, 'transform').mockImplementation(async (value: unknown) => value);
-    jest.spyOn(ModelExistValidator.prototype, 'validate').mockResolvedValue(true);
+    vi.spyOn(ModelExistPipe.prototype, 'transform').mockImplementation(async (value: unknown) => value);
+    vi.spyOn(ModelExistValidator.prototype, 'validate').mockResolvedValue(true);
     await app.init();
   });
 
   afterAll(async () => {
     await app?.close();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   beforeEach(() => {

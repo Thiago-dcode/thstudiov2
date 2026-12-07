@@ -1,4 +1,4 @@
-jest.mock('src/common/utils/cron-lock', () => ({
+vi.mock('src/common/utils/cron-lock', async () => ({
   CRON_LOCK_TTL: { hourly: 1, daily: 86400 },
   runCronExclusive: async (_name: string, _ttl: number, job: () => Promise<void>) => {
     cronCalls.push({ name: _name, ttl: _ttl });
@@ -8,15 +8,15 @@ jest.mock('src/common/utils/cron-lock', () => ({
 }));
 
 // The task gets fakes below; stubbing these keeps their import graph (Stripe needs a key at load) out.
-jest.mock('./media.repository', () => ({ MediaRepository: class {} }));
-jest.mock('./media.service', () => ({ MediaService: class {} }));
+vi.mock('./media.repository', () => ({ MediaRepository: class {} }));
+vi.mock('./media.service', () => ({ MediaService: class {} }));
 
 /** Job states by job id; anything absent has no job at all. */
 const jobStates = new Map<string, string>();
 const cronCalls: { name: string; ttl: number }[] = [];
 const nightlyJobs = new Map<string, { id: string; name: string; data: unknown; state: string }[]>();
 
-jest.mock('@repo/backend-lib/utils', () => ({
+vi.mock('@repo/backend-lib/utils', () => ({
   QueueHelper: {
     createQueue: (queueName: string) => ({
       getJob: async (id: string) =>
@@ -26,8 +26,8 @@ jest.mock('@repo/backend-lib/utils', () => ({
         .map((job) => ({ ...job, getState: async () => job.state })),
       close: async () => undefined,
     }),
-    createOrUpdateUserNotificationJob: jest.fn().mockResolvedValue(undefined),
-    createComputeUserMetricsJob: jest.fn().mockResolvedValue(undefined),
+    createOrUpdateUserNotificationJob: vi.fn().mockResolvedValue(undefined),
+    createComputeUserMetricsJob: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -43,7 +43,7 @@ import type { MediaService } from './media.service';
 
 type StaleMedia = Pick<Media, 'id' | 'user_id' | 'public_id'>;
 
-/** Records which media reached the service delete (the lint setup here cannot type `jest.fn`). */
+/** Records which media reached the service delete (the lint setup here cannot type `vi.fn`). */
 const createTask = (candidates: StaleMedia[], stillStale = true) => {
   const deleteCalls: number[] = [];
   const repository = { findStaleProcessing: async () => candidates };
@@ -72,7 +72,7 @@ describe('MediaCleanupTask', () => {
     nightlyJobs.clear();
     cronCalls.length = 0;
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('removes stale media that no queue is working on', async () => {
     const { task, deleteCalls } = createTask([media(1), media(2)]);
@@ -125,20 +125,20 @@ describe('MediaCleanupTask', () => {
     const pickedCounts: number[] = [];
     const deleteCalls: number[] = [];
     const repository = {
-      findDueDeletionCandidates: jest.fn(async (limit: number) => {
+      findDueDeletionCandidates: vi.fn(async (limit: number) => {
         const batch = pending.slice(0, limit);
         pickedCounts.push(batch.length);
         return batch;
       }),
     };
     const service = {
-      hardDeleteTombstone: jest.fn(async (candidate: { id: number }) => {
+      hardDeleteTombstone: vi.fn(async (candidate: { id: number }) => {
         deleteCalls.push(candidate.id);
         pending.splice(pending.findIndex((item) => item.id === candidate.id), 1);
         return 'deleted' as const;
       }),
     };
-    const scoped = { info: jest.fn(), success: jest.fn(), error: jest.fn(), critical: jest.fn() };
+    const scoped = { info: vi.fn(), success: vi.fn(), error: vi.fn(), critical: vi.fn() };
     const task = new MediaCleanupTask(
       repository as never,
       service as never,
@@ -167,9 +167,9 @@ describe('MediaCleanupTask', () => {
       { id: 11, user_id: 2, public_id: 'media-11', user_public_id: 'owner', delete_tries: 0 },
       { id: 12, user_id: 2, public_id: 'media-12', user_public_id: 'owner', delete_tries: 0 },
     ];
-    const repository = { findDueDeletionCandidates: jest.fn().mockResolvedValue(candidates) };
-    const service = { hardDeleteTombstone: jest.fn().mockResolvedValue('deleted') };
-    const scoped = { info: jest.fn(), success: jest.fn(), error: jest.fn(), critical: jest.fn() };
+    const repository = { findDueDeletionCandidates: vi.fn().mockResolvedValue(candidates) };
+    const service = { hardDeleteTombstone: vi.fn().mockResolvedValue('deleted') };
+    const scoped = { info: vi.fn(), success: vi.fn(), error: vi.fn(), critical: vi.fn() };
     if (String(queue) === MEDIA_QUEUE) {
       jobStates.set(String(id), 'active');
     } else {
@@ -212,7 +212,7 @@ describe('MediaCleanupTask', () => {
     }
     let clock = 0;
     const sql: string[] = [];
-    const raw = jest.spyOn(Query, 'raw');
+    const raw = vi.spyOn(Query, 'raw');
     raw.mockImplementation(async (statement: string, params?: unknown[]) => {
       const query = String(statement);
       sql.push(query);
@@ -260,21 +260,21 @@ describe('MediaCleanupTask', () => {
       })));
     }
 
-    const logger = { info: jest.fn(), success: jest.fn(), error: jest.fn(), critical: jest.fn() };
+    const logger = { info: vi.fn(), success: vi.fn(), error: vi.fn(), critical: vi.fn() };
     const storage = {
-      deleteDirectory: jest.fn(async (prefix: string) => {
+      deleteDirectory: vi.fn(async (prefix: string) => {
         const mediaId = Number(/media-(\d+)$/.exec(prefix)?.[1]);
         return keepLiveJobs || mediaId === 101;
       }),
     };
-    const actual = jest.requireActual('./media.service') as typeof import('./media.service');
+    const actual = (await vi.importActual<any>('./media.service')) as typeof import('./media.service');
     const service = new actual.MediaService(
       new DatabaseMediaRepository() as never,
       {} as never,
       { log: () => logger, traceCarrier: () => ({ id: () => 'rotation-trace' }) } as never,
       storage as unknown as StorageService,
-      { deleteCached: jest.fn().mockResolvedValue(undefined) } as never,
-      { emit: jest.fn() } as never,
+      { deleteCached: vi.fn().mockResolvedValue(undefined) } as never,
+      { emit: vi.fn() } as never,
       {} as never,
       {} as never,
     );
@@ -326,21 +326,21 @@ describe('MediaCleanupTask', () => {
   });
 
   it('AC-14: overlapping cleanup runs use one atomic counter transition and emit the third-attempt critical once', async () => {
-    const actual = jest.requireActual('./media.service') as typeof import('./media.service');
+    const actual = (await vi.importActual<any>('./media.service')) as typeof import('./media.service');
     const databaseRepository = new DatabaseMediaRepository();
     let failedAttempts = 2;
     const sql: string[] = [];
-    jest.spyOn(Query, 'raw').mockImplementation(async (query: string) => {
+    vi.spyOn(Query, 'raw').mockImplementation(async (query: string) => {
       sql.push(String(query));
       failedAttempts += 1;
       return { rows: [{ delete_tries: failedAttempts }] } as never;
     });
 
     const logger = {
-      info: jest.fn(),
-      success: jest.fn(),
-      error: jest.fn(),
-      critical: jest.fn(),
+      info: vi.fn(),
+      success: vi.fn(),
+      error: vi.fn(),
+      critical: vi.fn(),
     };
     const requestService = {
       log: () => logger,
@@ -350,9 +350,9 @@ describe('MediaCleanupTask', () => {
       databaseRepository as never,
       {} as never,
       requestService as never,
-      { deleteDirectory: jest.fn().mockResolvedValue(false) } as never,
-      { deleteCached: jest.fn() } as never,
-      { emit: jest.fn() } as never,
+      { deleteDirectory: vi.fn().mockResolvedValue(false) } as never,
+      { deleteCached: vi.fn() } as never,
+      { emit: vi.fn() } as never,
       {} as never,
       {} as never,
     );
@@ -363,7 +363,7 @@ describe('MediaCleanupTask', () => {
       public_id: 'media-77',
       delete_tries: 2,
     };
-    const taskRepository = { findDueDeletionCandidates: jest.fn().mockResolvedValue([candidate]) };
+    const taskRepository = { findDueDeletionCandidates: vi.fn().mockResolvedValue([candidate]) };
     const task = new MediaCleanupTask(
       taskRepository as never,
       service,

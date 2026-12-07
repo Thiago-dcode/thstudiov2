@@ -7,10 +7,10 @@ import { requestStorage } from 'src/common/services/request-storage';
 import { ACCESS_LOG_CHANNEL, RequestMiddleware } from './request.middleware';
 
 const setup = () => {
-  const fake = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
-  const create = jest.spyOn(logService, 'api').mockReturnValue(fake as unknown as ApiLogger);
+  const fake = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const create = vi.spyOn(logService, 'api').mockReturnValue(fake as unknown as ApiLogger);
   const requestService = new RequestService(requestStorage);
-  const middleware = new RequestMiddleware(requestService, { get: jest.fn() } as unknown as ConfigService);
+  const middleware = new RequestMiddleware(requestService, { get: vi.fn() } as unknown as ConfigService);
   return { fake, create, middleware };
 };
 
@@ -32,12 +32,12 @@ const makeRes = (statusCode: number) => {
   const res: any = new EventEmitter();
   res.statusCode = statusCode;
   res.writableFinished = true;
-  res.setHeader = jest.fn();
+  res.setHeader = vi.fn();
   return res;
 };
 
 describe('RequestMiddleware access line fields', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-24: ACCESS_LOG_CHANNEL is api.access and the dedicated logger uses it', () => {
     const { create } = setup();
@@ -52,7 +52,7 @@ describe('RequestMiddleware access line fields', () => {
   ] as const)('AC-24: a %i access line passes status_code in the options', async (status, level) => {
     const { middleware, fake } = setup();
     const res = makeRes(status);
-    await middleware.use(makeReq(), res, jest.fn());
+    await middleware.use(makeReq(), res, vi.fn());
     res.emit('close');
     const call = fake[level].mock.calls[0];
     expect(call).toHaveLength(2);

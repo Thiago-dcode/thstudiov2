@@ -6,12 +6,12 @@ import { UserFoldersService } from './user-folders.service';
 const DATA = { user_id: 7, user_public_id: 'user-public-uuid', folder_id: 10, media_ids: [91001, 91002] };
 
 const repository = {
-  getSubtreeMediaIds: jest.fn(),
-  markSnapshotMediaForDeletion: jest.fn(),
-  deleteIfEmpty: jest.fn(),
-  getOwned: jest.fn(),
+  getSubtreeMediaIds: vi.fn(),
+  markSnapshotMediaForDeletion: vi.fn(),
+  deleteIfEmpty: vi.fn(),
+  getOwned: vi.fn(),
 };
-const mediaService = { announceDeletionMarks: jest.fn(), deleteManyForOwner: jest.fn() };
+const mediaService = { announceDeletionMarks: vi.fn(), deleteManyForOwner: vi.fn() };
 const requestService = consoleRequestService();
 
 type Line = { level: string; text: string; entry: Record<string, unknown> };
@@ -47,11 +47,11 @@ const failedMedia = () => {
 };
 
 beforeEach(() => {
-  jest.restoreAllMocks();
-  jest.resetAllMocks();
+  vi.restoreAllMocks();
+  vi.resetAllMocks();
   output = [];
   for (const method of ['log', 'warn', 'error', 'debug'] as const) {
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       const text = args.map(String).join(' ');
       let entry: Record<string, unknown> = {};
       try {
@@ -79,7 +79,7 @@ beforeEach(() => {
   mediaService.deleteManyForOwner.mockResolvedValue({ deleted: [91001, 91002], errors: [] });
 });
 
-afterAll(() => jest.restoreAllMocks());
+afterAll(() => vi.restoreAllMocks());
 
 describe('UserFoldersProcessor', () => {
   it('AC-16: a successful job writes one success line and nothing at error or critical', async () => {

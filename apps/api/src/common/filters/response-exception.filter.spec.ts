@@ -5,20 +5,20 @@ import { RequestService } from '../services/request.service';
 
 const setup = () => {
   // The channel is set in the config now (`api.error`), so the level methods are on the logger itself.
-  const logger: any = { warn: jest.fn(), error: jest.fn(), critical: jest.fn() };
+  const logger: any = { warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
   const channelLogger = logger;
-  const create = jest.fn().mockReturnValue(logger);
+  const create = vi.fn().mockReturnValue(logger);
   const requestService = { log: create } as unknown as RequestService;
   const filter = new ResponseExceptionFilter(requestService);
-  const json = jest.fn();
-  const response: any = { status: jest.fn().mockReturnValue({ json }) };
+  const json = vi.fn();
+  const response: any = { status: vi.fn().mockReturnValue({ json }) };
   const request: any = { path: '/v1/x', headers: {}, body: { a: 1 }, params: {}, query: {} };
   const host: any = { switchToHttp: () => ({ getResponse: () => response, getRequest: () => request }) };
   return { filter, create, requestService, channelLogger, logger, response, json, host };
 };
 
 describe('ResponseExceptionFilter request binding', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-13: the logger is the request logger on api.error (id and context read per line by RequestService)', () => {
     const { filter, create, host } = setup();
@@ -67,7 +67,7 @@ describe('ResponseExceptionFilter request binding', () => {
     const { filter, create, host } = setup();
     // Real logger (console driver): key redaction of params/query happens inside LogService.
     create.mockImplementation(consoleRequestService().log);
-    const out = [jest.spyOn(console, 'warn'), jest.spyOn(console, 'error'), jest.spyOn(console, 'log')];
+    const out = [vi.spyOn(console, 'warn'), vi.spyOn(console, 'error'), vi.spyOn(console, 'log')];
     out.forEach((s) => s.mockImplementation(() => undefined));
     const request = host.switchToHttp().getRequest();
     request.path = '/api/v1/email-preferences/SECRETP/token';

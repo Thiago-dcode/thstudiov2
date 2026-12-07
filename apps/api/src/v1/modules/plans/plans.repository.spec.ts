@@ -11,12 +11,12 @@ const mockClient = {
     return { rows: mockClient.rows, rowCount: mockClient.rows.length };
   },
 };
-// The database package's compiled client (what `@repo/database/*` resolves to at runtime).
-jest.mock('../../../../../../packages/database/dist/src/lib/client', () => ({
+// The database package's client (tests load `@repo/database/*` from source; see @repo/vitest-config).
+vi.mock('../../../../../../packages/database/src/lib/client', () => ({
   __esModule: true,
   getClient: () => mockClient,
-  initClient: jest.fn(),
-  killClient: jest.fn(),
+  initClient: vi.fn(),
+  killClient: vi.fn(),
 }));
 
 import { PlansRepository } from './plans.repository';

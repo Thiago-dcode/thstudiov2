@@ -41,15 +41,15 @@ const saved = (id: number) => ({
 });
 
 const repository = {
-  findManyByIds: jest.fn(),
-  findManyByIdsWithCategories: jest.fn(),
-  selectableCategoryIds: jest.fn(),
-  updateFieldsByIds: jest.fn(),
-  attach: jest.fn(),
+  findManyByIds: vi.fn(),
+  findManyByIdsWithCategories: vi.fn(),
+  selectableCategoryIds: vi.fn(),
+  updateFieldsByIds: vi.fn(),
+  attach: vi.fn(),
 };
-const locations = { resolve: jest.fn() };
-const helpers = { getAsset: jest.fn(), deleteCached: jest.fn() };
-const events = { emit: jest.fn() };
+const locations = { resolve: vi.fn() };
+const helpers = { getAsset: vi.fn(), deleteCached: vi.fn() };
+const events = { emit: vi.fn() };
 const requestService = {
   user: { id: USER_ID },
   log: (channel: string, { operation }: { operation?: string } = {}) =>
@@ -76,10 +76,10 @@ const run = (media: number[], update: Record<string, unknown>) =>
 let output: { method: string; text: string }[] = [];
 
 beforeEach(() => {
-  jest.resetAllMocks();
+  vi.resetAllMocks();
   output = [];
   for (const method of ['log', 'warn', 'error', 'debug'] as const) {
-    jest.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+    vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
       output.push({ method, text: args.map(String).join(' ') });
     });
   }
@@ -94,7 +94,7 @@ beforeEach(() => {
   helpers.deleteCached.mockResolvedValue(undefined);
 });
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 const expectNoWrite = () => {
   expect(repository.updateFieldsByIds).not.toHaveBeenCalled();
@@ -466,12 +466,12 @@ describe('MediaService.updateMany: logging', () => {
 describe('MediaRepository.updateFieldsByIds', () => {
   const setup = () => {
     const query = {
-      whereIn: jest.fn().mockReturnThis(),
-      where: jest.fn().mockReturnThis(),
-      update: jest.fn().mockResolvedValue(undefined),
+      whereIn: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      update: vi.fn().mockResolvedValue(undefined),
     };
     const instance = new MediaRepository({ pagination: null } as unknown as RequestService);
-    const factory = jest.spyOn(instance as unknown as { query: () => unknown }, 'query').mockReturnValue(query);
+    const factory = vi.spyOn(instance as unknown as { query: () => unknown }, 'query').mockReturnValue(query);
     return { instance, query, factory };
   };
 

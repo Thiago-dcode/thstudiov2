@@ -4,56 +4,56 @@ import { AiMediaProcessor } from './ai-media.processor';
 
 describe('AI metadata jobs and tombstones', () => {
   const logger = {
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    critical: jest.fn(),
-    success: jest.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    critical: vi.fn(),
+    success: vi.fn(),
   };
   const requestService = {
-    log: jest.fn(() => logger),
-    traceCarrier: jest.fn(() => ({ id: () => 'tombstone-ai-trace' })),
+    log: vi.fn(() => logger),
+    traceCarrier: vi.fn(() => ({ id: () => 'tombstone-ai-trace' })),
   };
   const boundary = {
-    findOneByColumn: jest.fn(),
-    findById: jest.fn(),
-    findManyByIds: jest.fn(),
-    categoryIdsByMediaId: jest.fn(),
-    updateById: jest.fn(),
-    restoreStatus: jest.fn(),
-    reserveMetadataGeneration: jest.fn(),
+    findOneByColumn: vi.fn(),
+    findById: vi.fn(),
+    findManyByIds: vi.fn(),
+    categoryIdsByMediaId: vi.fn(),
+    updateById: vi.fn(),
+    restoreStatus: vi.fn(),
+    reserveMetadataGeneration: vi.fn(),
   };
   const mediaService = {
-    getAsset: jest.fn(),
-    updateForUser: jest.fn(),
-    attachCategoriesForUser: jest.fn(),
-    upsertSeoTranslations: jest.fn(),
-    invalidateSeoCache: jest.fn(),
+    getAsset: vi.fn(),
+    updateForUser: vi.fn(),
+    attachCategoriesForUser: vi.fn(),
+    upsertSeoTranslations: vi.fn(),
+    invalidateSeoCache: vi.fn(),
   };
-  const aiService = { generateMediaMetadata: jest.fn() };
-  const categoriesService = { findAllActive: jest.fn() };
-  const queueNotification = jest.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob');
+  const aiService = { generateMediaMetadata: vi.fn() };
+  const categoriesService = { findAllActive: vi.fn() };
+  const queueNotification = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob');
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     boundary.findOneByColumn.mockResolvedValue(null); // The DB's live-media read excludes tombstones.
     queueNotification.mockResolvedValue(undefined as never);
   });
 
-  afterAll(() => jest.restoreAllMocks());
+  afterAll(() => vi.restoreAllMocks());
 
   it('AC-10: a queued metadata job skips before signing assets, calling the model, or persisting/notifying', async () => {
     const processor = new AiMediaProcessor(
       aiService as never,
-      { generateMediaMetadataAndNotify: jest.fn() } as never,
+      { generateMediaMetadataAndNotify: vi.fn() } as never,
       mediaService as never,
       boundary as never,
       categoriesService as never,
-      { markSeoStaleByMediaId: jest.fn() } as never,
-      { markSeoStaleByMediaId: jest.fn() } as never,
+      { markSeoStaleByMediaId: vi.fn() } as never,
+      { markSeoStaleByMediaId: vi.fn() } as never,
       {} as never,
       requestService as never,
-      { emit: jest.fn() } as never,
+      { emit: vi.fn() } as never,
     );
 
     await expect(processor.process({
