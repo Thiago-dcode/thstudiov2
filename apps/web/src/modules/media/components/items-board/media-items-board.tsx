@@ -23,18 +23,33 @@ import {
   MIN_COLUMN_BASE_COLUMNS,
 } from "@repo/common-lib/constants/limits";
 import type { PortfolioLayout } from "@repo/common-lib/types/layout";
-import type { PortfolioItem } from "@repo/common-lib/types/portfolio";
+import type {
+  MediaPortfolioItem,
+  PortfolioItem,
+} from "@repo/common-lib/types/portfolio";
 import { aspectRatioToCss } from "@repo/common-lib/utils/aspect-ratio";
+import { CollectionStackCard } from "@repo/ui/components/custom/collections/collection-card";
 import { GalleryGridContainer } from "@repo/ui/components/custom/gallery/gallery-grid";
 import { MediaGalleryCardContent } from "@repo/ui/components/custom/gallery/media-gallery-card-content";
+import { Spinner } from "@repo/ui/components/shadcn/spinner";
 import { cn } from "@repo/ui/lib/utils";
 import { GalleryProvider } from "@repo/ui/providers/gallery.provider";
-import { GripVertical, X } from "lucide-react";
+import { GripVertical, Pencil, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type CSSProperties, useId } from "react";
-import { CollectionCover } from "@/modules/collections/components/collection-card";
+import {
+  isPrivateMedia,
+  PrivateMediaMarker,
+} from "@/modules/media/components/private-media-marker";
 
 const DEFAULT_LAYOUT: PortfolioLayout = { name: "MASONRY", config: null };
+
+/**
+ * The board's width: full up to a cap, so wide screens don't blow every tile up. The editors'
+ * empty state and loading placeholder use it too, so nothing jumps when the board appears.
+ * Left-aligned, like the editor controls above it.
+ */
+export const MEDIA_ITEMS_BOARD_WIDTH_CLASS = "w-full max-w-[120rem]";
 
 /** Media fit per layout, as the published grid (`gallery-layout.ts` in packages/ui). */
 const MEDIA_CLASS: Record<PortfolioLayout["name"], string> = {
@@ -43,10 +58,9 @@ const MEDIA_CLASS: Record<PortfolioLayout["name"], string> = {
   COLUMN_BASE: "h-full w-full object-cover",
 };
 
-export const portfolioItemId = (item: PortfolioItem) =>
-  `${item.item}-${item.id}`;
+export const boardItemId = (item: PortfolioItem) => `${item.item}-${item.id}`;
 
-export function portfolioItemLabel(
+export function boardItemLabel(
   row: PortfolioItem,
   untitledLabel: string,
 ): string {
@@ -74,20 +88,35 @@ function isSingleColumn(layout: PortfolioLayout): boolean {
 }
 
 /**
- * The portfolio's items, drawn in the picked layout with the published grid's own CSS (shapes,
- * columns, titles), and sorted by dragging each tile's handle. Picking a layout or changing its
- * options redraws the board, so it is the preview too.
+ * An editor's items (a portfolio's media and collections, or a collection's media), drawn in the
+ * layout the published page uses with the published grid's own CSS (shapes, columns, titles), and
+ * sorted by dragging each tile. In the portfolio editor, picking a layout or changing its options
+ * redraws the board, so it is the preview too; a collection always draws its fixed layout. With
+ * `onEdit`, each media tile also gets an edit button (collections don't), and a media still
+ * processing shows a small spinner.
  */
-export function PortfolioItemsBoard({
+export function MediaItemsBoard({
   items,
   layout = DEFAULT_LAYOUT,
   onReorder,
   onRemove,
+  onEdit,
+  editingLoadingId = null,
+  pendingMediaIds,
+  privateHint,
 }: {
   items: PortfolioItem[];
   layout?: PortfolioLayout;
   onReorder: (items: PortfolioItem[]) => void;
   onRemove: (item: PortfolioItem) => void;
+  /** Opens the media editor for a media tile. */
+  onEdit?: (item: MediaPortfolioItem) => void;
+  /** The media whose record is loading for the editor; every edit button waits on it. */
+  editingLoadingId?: number | null;
+  /** Media still processing (upload, save, AI metadata, cover change). */
+  pendingMediaIds?: ReadonlySet<number>;
+  /** What a private media's marker says about the published page, in the editor's words. */
+  privateHint: string;
 }) {
   const dndId = useId();
   const sensors = useSensors(
@@ -101,7 +130,7 @@ export function PortfolioItemsBoard({
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
-  const ids = items.map(portfolioItemId);
+  const ids = items.map(boardItemId);
   const tGallery = useTranslations("artists.gallery");
   // The shared gallery is English by default; its alt fallback is the only label the tiles use.
   const labels = {
@@ -132,17 +161,29 @@ export function PortfolioItemsBoard({
         onDragEnd={onDragEnd}
       >
         <SortableContext items={ids} strategy={rectSortingStrategy}>
-          <GalleryGridContainer layout={layout}>
-            {items.map((item, index) => (
-              <SortableTile
-                key={portfolioItemId(item)}
-                item={item}
-                index={index}
-                layout={layout}
-                onRemove={() => onRemove(item)}
-              />
-            ))}
-          </GalleryGridContainer>
+          <div className={MEDIA_ITEMS_BOARD_WIDTH_CLASS}>
+            <GalleryGridContainer layout={layout}>
+              {items.map((item, index) => (
+                <SortableTile
+                  key={boardItemId(item)}
+                  item={item}
+                  index={index}
+                  layout={layout}
+                  onRemove={() => onRemove(item)}
+                  onEdit={
+                    onEdit && item.item === "media"
+                      ? () => onEdit(item)
+                      : undefined
+                  }
+                  editingLoadingId={editingLoadingId}
+                  isPending={
+                    item.item === "media" && !!pendingMediaIds?.has(item.id)
+                  }
+                  privateHint={privateHint}
+                />
+              ))}
+            </GalleryGridContainer>
+          </div>
         </SortableContext>
       </DndContext>
     </GalleryProvider>
@@ -154,13 +195,21 @@ function SortableTile({
   index,
   layout,
   onRemove,
+  onEdit,
+  editingLoadingId,
+  isPending,
+  privateHint,
 }: {
   item: PortfolioItem;
   index: number;
   layout: PortfolioLayout;
   onRemove: () => void;
+  onEdit?: () => void;
+  editingLoadingId: number | null;
+  isPending: boolean;
+  privateHint: string;
 }) {
-  const t = useTranslations("atelier.portfolios.items");
+  const t = useTranslations("atelier.itemsBoard");
   const tCommon = useTranslations("atelier.common");
   const {
     attributes,
@@ -170,16 +219,32 @@ function SortableTile({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: portfolioItemId(item) });
+  } = useSortable({ id: boardItemId(item) });
 
-  const label = portfolioItemLabel(item, t("untitled"));
+  const label = boardItemLabel(item, t("untitled"));
   const title = showsTitles(layout) ? (item.title ?? "") : null;
   // Mouse and touch start a drag anywhere on the tile; the keyboard uses the grip button.
   const { onKeyDown, ...pointerListeners } = listeners ?? {};
   const isMedia = item.item === "media";
   // Collections are square tiles in every layout, as on the published page.
   const ratio = isMedia ? aspectRatioToCss(item.aspect_ratio) : "1 / 1";
-  const singleColumn = isMedia && isSingleColumn(layout);
+  // Collections too (as a square): uncapped, a collection filled a single column's whole width.
+  const singleColumn = isSingleColumn(layout);
+  const isLoadingEditor = editingLoadingId === item.id && isMedia;
+  const isEditBlocked = editingLoadingId !== null;
+  // Listed and kept like any media, but the published page leaves it out: said on the tile.
+  const privateMarker =
+    isMedia && isPrivateMedia(item) ? (
+      <PrivateMediaMarker
+        label={t("privateLabel")}
+        hint={privateHint}
+        className={
+          title !== null
+            ? "ml-auto shrink-0 self-end pr-0 text-text-muted"
+            : "absolute top-1.5 right-1.5 z-10 bg-bg/85 text-text-muted backdrop-blur-sm"
+        }
+      />
+    ) : null;
 
   // Mirrors MediaGalleryCard: masonry and a single column size the tile from the media's ratio
   // (read by gallery-grid.css). The transform is always inline so the card's CSS hover lift and
@@ -200,6 +265,7 @@ function SortableTile({
       style={style}
       data-single-column={singleColumn || undefined}
       data-show-title={title !== null || undefined}
+      aria-busy={isPending || undefined}
       {...pointerListeners}
       className={cn(
         "media-gallery-card group relative block w-full cursor-grab select-none overflow-hidden [-webkit-touch-callout:none] [&_img]:pointer-events-none [&_video]:pointer-events-none active:cursor-grabbing motion-reduce:transition-none!",
@@ -222,8 +288,12 @@ function SortableTile({
           >
             {title || t("untitled")}
           </span>
+          {/* In the caption row when there is one, so it never covers the caption. */}
+          {privateMarker}
         </span>
-      ) : null}
+      ) : (
+        privateMarker
+      )}
       {isMedia ? (
         <MediaGalleryCardContent
           media={item}
@@ -231,15 +301,31 @@ function SortableTile({
           mediaClassName={MEDIA_CLASS[layout.name]}
         />
       ) : (
-        <div className="media-gallery-card__frame aspect-square w-full">
-          <CollectionCover
+        // The published page's collection tile (CollectionGalleryCard), so the board matches it.
+        // pointer-events-none: the card's own link cursor and hover zoom read as clickable, but on the
+        // board the tile only drags.
+        <div className="pointer-events-none aspect-square w-full">
+          <CollectionStackCard
             className="h-full w-full"
             collection={item}
-            isBlocked={Boolean(item.blocked_at)}
+            hideHoverTitle={title !== null}
             blockedLabel={tCommon("blocked")}
           />
         </div>
       )}
+
+      {isPending ? (
+        // Centred, so it never covers the caption or the bottom controls; it never blocks a drag.
+        <span className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <span
+            aria-hidden="true"
+            className="flex size-7 items-center justify-center bg-bg/85 text-text backdrop-blur-sm"
+          >
+            <Spinner className="size-3.5" />
+          </span>
+          <span className="sr-only">{t("itemProcessing", { label })}</span>
+        </span>
+      ) : null}
 
       {/* The controls sit on the bottom corners, always over the media: a caption (on top) and a
           collection's "Blocked" badge (top-left) stay readable. The grip is the keyboard handle
@@ -260,6 +346,32 @@ function SortableTile({
           </span>
         </span>
       </button>
+
+      {onEdit ? (
+        <button
+          type="button"
+          aria-label={t("editItem", { label })}
+          aria-busy={isLoadingEditor || undefined}
+          // One record loads at a time: every edit button waits for it. aria-disabled rather
+          // than disabled, so the focused button keeps focus for the drawer to return it to.
+          aria-disabled={isEditBlocked || undefined}
+          onClick={() => {
+            if (!isEditBlocked) onEdit();
+          }}
+          // Pressing the button never lifts the tile.
+          onMouseDown={(event) => event.stopPropagation()}
+          onTouchStart={(event) => event.stopPropagation()}
+          className="group/edit absolute bottom-0 right-11 z-10 flex size-11 cursor-pointer items-end justify-end p-1.5 outline-none aria-disabled:cursor-not-allowed"
+        >
+          <span className="flex size-7 items-center justify-center bg-bg/85 text-text-muted backdrop-blur-sm transition-colors hover:text-text group-focus-visible/edit:ring-2 group-focus-visible/edit:ring-text">
+            {isLoadingEditor ? (
+              <Spinner className="size-3.5" />
+            ) : (
+              <Pencil aria-hidden="true" className="size-3.5" />
+            )}
+          </span>
+        </button>
+      ) : null}
 
       <button
         type="button"

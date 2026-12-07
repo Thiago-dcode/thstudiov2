@@ -138,6 +138,11 @@ export class MediaRepository extends BaseMediaRepository {
     if (filters.user_id) {
       query.where('user_id', filters.user_id);
     }
+    // AND-ed with the owner clause above, never grouped with it. Qualified because `search` joins
+    // `user_folders`, which has its own `id`.
+    if (filters.ids?.length) {
+      query.whereIn('media.id', filters.ids);
+    }
     if (filters.folder_id) {
       const filter = filters.folder_id;
       const isNumber = typeof filter === 'number';

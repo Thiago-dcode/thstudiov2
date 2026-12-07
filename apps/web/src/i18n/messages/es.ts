@@ -2483,6 +2483,16 @@ const messages = {
           "Tu servicio se creará y se guardará en tu cuenta.",
       },
     },
+    itemsBoard: {
+      untitled: "Sin título",
+      reorderItem: "Mover {label}, posición {position}",
+      removeItem: "Eliminar {label}",
+      editItem: "Editar {label}",
+      itemProcessing: "Procesando {label}",
+      privateLabel: "Privado",
+      editLoadFailed:
+        "No pudimos cargar este contenido. Revisa tu conexión e inténtalo de nuevo.",
+    },
     portfolios: {
       pageTitle: "Portafolios",
       pageInfo:
@@ -2550,9 +2560,8 @@ const messages = {
         dragToReorder: "· Arrastra para reordenar",
         countInfo:
           "Este conteo incluye cada contenido que añadas directamente, más cada elemento dentro de cualquier colección que añadas. Por ejemplo, una colección con 10 imágenes cuenta como 10 elementos del límite de {limit}.",
-        removeItem: "Eliminar {label}",
-        reorderItem: "Mover {label}, posición {position}",
-        untitled: "Sin título",
+        mediaDeleted: "Contenido eliminado y quitado de este portafolio",
+        privateHint: "Privado: no se mostrará en el portafolio publicado",
       },
       layout: {
         label: "Diseño",
@@ -2692,9 +2701,8 @@ const messages = {
           "Cada elemento multimedia que añadas a esta colección cuenta para este límite. Puedes incluir hasta {limit} elementos en total.",
         countLabel: "{count} / {limit} contenidos",
         noMedia: "Aún no se ha añadido contenido",
-        removeMedia: "Eliminar {label}",
-        mediaFallback: "contenido",
-        untitled: "Sin título",
+        privateHint: "Privado: no se mostrará en la colección publicada",
+        mediaDeleted: "Contenido eliminado y quitado de esta colección",
       },
     },
     library: {
@@ -3213,6 +3221,8 @@ const messages = {
         availableHeading: "Disponibles",
         allSelected: "Todo lo cargado ya está seleccionado",
         addToPortfolio: "Añadir al portafolio",
+        privateLabel: "Privado",
+        privateHint: "Privado: no se mostrará en el portafolio publicado",
         emptyTitle: "Aún no hay contenido",
         emptySubtitle: "Sube tu primera imagen para empezar",
         itemsSelected:

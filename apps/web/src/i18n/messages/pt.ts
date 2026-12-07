@@ -2481,6 +2481,16 @@ const messages = {
           "Seu serviço será criado e salvo na sua conta.",
       },
     },
+    itemsBoard: {
+      untitled: "Sem título",
+      reorderItem: "Mover {label}, posição {position}",
+      removeItem: "Remover {label}",
+      editItem: "Editar {label}",
+      itemProcessing: "Processando {label}",
+      privateLabel: "Privada",
+      editLoadFailed:
+        "Não foi possível carregar esta mídia. Verifique sua conexão e tente novamente.",
+    },
     portfolios: {
       pageTitle: "Portfólios",
       pageInfo:
@@ -2548,9 +2558,8 @@ const messages = {
         dragToReorder: "· Arraste para reordenar",
         countInfo:
           "Esta contagem inclui cada mídia que você adicionar diretamente, mais cada item de mídia dentro de qualquer coleção que você adicionar. Por exemplo, uma coleção com 10 imagens conta como 10 itens do limite de {limit}.",
-        removeItem: "Remover {label}",
-        reorderItem: "Mover {label}, posição {position}",
-        untitled: "Sem título",
+        mediaDeleted: "Mídia excluída e removida deste portfólio",
+        privateHint: "Privada: não aparecerá no portfólio publicado",
       },
       layout: {
         label: "Layout",
@@ -2690,9 +2699,8 @@ const messages = {
           "Cada item de mídia que você adiciona a esta coleção conta para este limite. Você pode incluir até {limit} itens no total.",
         countLabel: "{count} / {limit} mídias",
         noMedia: "Nenhuma mídia adicionada ainda",
-        removeMedia: "Remover {label}",
-        mediaFallback: "mídia",
-        untitled: "Sem título",
+        privateHint: "Privada: não aparecerá na coleção publicada",
+        mediaDeleted: "Mídia excluída e removida desta coleção",
       },
     },
     library: {
@@ -3209,6 +3217,8 @@ const messages = {
         availableHeading: "Disponíveis",
         allSelected: "Tudo o que foi carregado já está selecionado",
         addToPortfolio: "Adicionar ao portfólio",
+        privateLabel: "Privada",
+        privateHint: "Privada: não aparecerá no portfólio publicado",
         emptyTitle: "Ainda não há mídia",
         emptySubtitle: "Envie sua primeira imagem para começar",
         itemsSelected:

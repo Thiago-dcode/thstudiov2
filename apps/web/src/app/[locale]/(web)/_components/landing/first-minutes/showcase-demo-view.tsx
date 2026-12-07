@@ -50,7 +50,8 @@ const PORTFOLIO_LAYOUT: Record<DemoLayout, PortfolioLayout> = {
 
 /**
  * The real gallery tiles load their thumbnail as-is, and these are full-size CDN photos, so they
- * go through Next's optimizer (quality 90 is the one the app allows).
+ * go through Next's optimizer (quality 90 is the one the app allows). Grid tiles only: never
+ * hand one of these to a component that renders it with `next/image`.
  */
 const resized = (url: string, width: number) =>
   `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=90`;
@@ -84,7 +85,8 @@ export function ShowcaseDemoView({
 
   const media: GalleryGridMedia[] = ordered.map(({ photo, n }) => ({
     id: n,
-    thumbnail: resized(photo.url, 640),
+    // Masonry tiles run up to ~500px wide, so 1080 stays sharp on 2x screens.
+    thumbnail: resized(photo.url, 1080),
     video_preview: null,
     title: undefined,
     seo_alt: altFor(n),
@@ -142,14 +144,18 @@ export function ShowcaseDemoView({
         <GalleryProvider
           labels={labels}
           items={ordered.map(({ photo, n }) => ({
-            url: resized(photo.url, 1920),
+            // Raw CDN URL, as on the real portfolio page: the lightbox's thumbnail strip runs it
+            // through `next/image`, which rejects an already-optimized `/_next/image?…` src.
+            url: photo.url,
             alt: altFor(n),
             mediaType: "IMAGE",
           }))}
         >
           {/* A glimpse, not the whole page: the real grid is cut to a fixed height and fades out,
               like the featured portfolio further down the homepage. */}
-          <div className="relative max-h-80 overflow-hidden tablet:max-h-96">
+          {/* Masonry rows match step 3's board (`portfolio-demo-board.tsx`), a bit shorter than a
+              real portfolio's so the narrow frame fits about one more photo per row. */}
+          <div className="relative max-h-80 overflow-hidden tablet:max-h-96 [&_.layout-masonry]:[--masonry-row:8rem] tablet:[&_.layout-masonry]:[--masonry-row:11rem] laptop:[&_.layout-masonry]:[--masonry-row:13.5rem] desktop-lg:[&_.layout-masonry]:[--masonry-row:16rem] ultrawide:[&_.layout-masonry]:[--masonry-row:18rem]">
             <GalleryGrid
               media={media}
               layout={PORTFOLIO_LAYOUT[layout]}

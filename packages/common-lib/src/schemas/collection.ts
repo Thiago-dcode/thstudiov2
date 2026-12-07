@@ -53,6 +53,7 @@ export type CollectionFullSchema = CollectionCompactSchema & {
   m_seo_description?: string | null;      // COLLISION: collections.seo_description
   seo_alt?: string | null;                // media only — no collision
   seo_filename: string;                   // media only — no collision
+  m_is_active?: boolean | null;           // COLLISION: collections.is_active (media.is_active)
 };
 
 const tablesCollectionFull = [

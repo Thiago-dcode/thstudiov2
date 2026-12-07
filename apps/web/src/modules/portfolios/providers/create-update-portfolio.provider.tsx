@@ -9,7 +9,7 @@ import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/r
 import type { CategoryBase } from "@repo/common-lib/types/category";
 import type { CollectionPortfolio } from "@repo/common-lib/types/collection";
 import type { PortfolioLayoutInput } from "@repo/common-lib/types/layout";
-import type { MediaPortfolio } from "@repo/common-lib/types/media";
+import type { Media, MediaPortfolio } from "@repo/common-lib/types/media";
 import type {
   CreatePortfolioInputWithFile,
   CreatePortfolioPayload,
@@ -45,6 +45,12 @@ import { trackEvent } from "@/lib/analytics/track";
 import { toastErrorThrottled } from "@/lib/utils/throttled-toast";
 import type { UserAuth } from "@/modules/auth/auth.types";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
+import { BoardMediaLandingSync } from "@/modules/media/components/items-board/board-media-landing-sync";
+import {
+  type BoardMediaEditing,
+  useBoardMediaEditing,
+} from "@/modules/media/hooks/use-board-media-editing";
+import { mergeBoardMedia } from "@/modules/media/utils/board-media";
 import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { createOrUpdatePortfolioAction } from "../server-actions/create-update-portfolio.action";
 
@@ -158,6 +164,16 @@ type PortfolioContextType = {
   handleSetPortfolioItems: (items: PortfolioItem[]) => void;
   handleShiftPortfolioItem: (item: Omit<PortfolioItem, "position">) => void;
   handleRemovePortfolioItem: (id: number, kind: PortfolioItem["item"]) => void;
+  /**
+   * Shows a media's newly saved fields on its board item; its place and position stay. A no-op
+   * when the item already shows them. Landed saves, AI runs and cover changes call it already.
+   */
+  handleUpdatePortfolioMedia: (media: Media) => void;
+  /**
+   * The board editor's state (loaded records, queued cover changes), kept for the whole draft:
+   * the steps mount and unmount, this provider doesn't.
+   */
+  mediaEditing: BoardMediaEditing;
   setCategorySelected: (category: CategoryBase) => void;
   removeCategorySelected: (category: CategoryBase) => void;
   setLayout: (layout: PortfolioLayoutInput) => void;
@@ -421,6 +437,41 @@ export const PortfolioProvider = ({
     [],
   );
 
+  // A media deleted anywhere leaves the draft (the API won't save one pending deletion). No-op,
+  // same state, when the draft doesn't hold it.
+  const handleDeletedPortfolioMedia = useCallback((mediaId: number) => {
+    setPortfolioInput((prev) =>
+      prev.portfolioItems.some((x) => x.item === "media" && x.id === mediaId)
+        ? {
+            ...prev,
+            portfolioItems: prev.portfolioItems.filter(
+              (x) => !(x.item === "media" && x.id === mediaId),
+            ),
+          }
+        : prev,
+    );
+  }, []);
+
+  const handleUpdatePortfolioMedia = useCallback((media: Media) => {
+    setPortfolioInput((prev) => {
+      let changed = false;
+      const portfolioItems = prev.portfolioItems.map((x) => {
+        if (x.item !== "media" || x.id !== media.id) return x;
+        const next = mergeBoardMedia(x, media);
+        if (next !== x) changed = true;
+        return next;
+      });
+      return changed ? { ...prev, portfolioItems } : prev;
+    });
+  }, []);
+
+  const mediaEditing = useBoardMediaEditing({
+    userId: user.id,
+    callbackId: "portfolio-board-media",
+    onLanded: handleUpdatePortfolioMedia,
+    onDeleted: handleDeletedPortfolioMedia,
+  });
+
   const handleSetFormData = useCallback(
     (key: keyof CreatePortfolioInputWithFile, value: any) => {
       setPortfolioInput((prev) => ({
@@ -548,6 +599,8 @@ export const PortfolioProvider = ({
     handleSetPortfolioItems,
     handleShiftPortfolioItem,
     handleRemovePortfolioItem,
+    handleUpdatePortfolioMedia,
+    mediaEditing,
     setCategorySelected,
     removeCategorySelected,
     setLayout,
@@ -556,6 +609,10 @@ export const PortfolioProvider = ({
   return (
     <PortfolioContext.Provider value={contextValue}>
       {children}
+      <BoardMediaLandingSync
+        onLanded={handleUpdatePortfolioMedia}
+        updateMediaRecord={mediaEditing.mediaRecords.update}
+      />
     </PortfolioContext.Provider>
   );
 };

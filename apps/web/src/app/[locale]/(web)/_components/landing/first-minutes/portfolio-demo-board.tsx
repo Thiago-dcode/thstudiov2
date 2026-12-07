@@ -44,10 +44,13 @@ const LAYOUTS: DemoLayout[] = ["masonry", "uniform", "columns"];
  * square, columns crops every photo to a square in a fixed number of columns (3, or 4 from tablet).
  */
 const GRID_CLASS: Record<DemoLayout, string> = {
-  // The ::after filler soaks up the last row's spare width, as in the real layout, so a lone
-  // last photo keeps its shape instead of stretching across the row.
+  // Gaps mirror `.layout-masonry`; row heights are a bit shorter than a real portfolio's (the
+  // demo frame is narrow, so this fits about one more photo per row). Step 4 overrides the real
+  // grid to these same rows (`showcase-demo-view.tsx`): change both together. The ::after filler
+  // soaks up the last row's spare width, as in the real layout, so a lone last photo keeps its
+  // shape instead of stretching across the row.
   masonry:
-    "flex flex-wrap gap-1.5 [--row:4.5rem] tablet:[--row:6rem] after:grow-[1000000] after:basis-0 after:content-['']",
+    "flex flex-wrap gap-(--size-base) tablet:gap-(--size-sm) [--row:8rem] tablet:[--row:11rem] laptop:[--row:13.5rem] desktop-lg:[--row:16rem] ultrawide:[--row:18rem] after:grow-[1000000] after:basis-0 after:content-['']",
   uniform: "grid grid-cols-3 gap-2 phone-lg:grid-cols-4",
   columns: "grid grid-cols-3 gap-1.5 tablet:grid-cols-4",
 };
@@ -176,6 +179,8 @@ function SortablePhoto({
           flexGrow: photo.ratio * 100,
           flexBasis: `calc(var(--row) * ${photo.ratio})`,
           aspectRatio: String(photo.ratio),
+          // Same safety cap as the real layout.
+          maxHeight: "calc(var(--row) * 1.75)",
         }
       : {};
 
@@ -199,7 +204,7 @@ function SortablePhoto({
           src={photo.url}
           alt={alt}
           fill
-          sizes="(min-width: 1280px) 12vw, (min-width: 768px) 20vw, 30vw"
+          sizes="(min-width: 1280px) 25vw, (min-width: 768px) 35vw, 60vw"
           className={layout === "uniform" ? "object-contain" : "object-cover"}
         />
       </span>

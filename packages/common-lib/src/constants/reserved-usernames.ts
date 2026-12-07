@@ -19,7 +19,7 @@
 const ROUTES = [
   '2fa', '_next', 'about', 'android-chrome', 'api', 'apple-touch-icon', 'artists', 'atelier',
   'auth', 'callback', 'cookies', 'email-preferences', 'faqs', 'favicon', 'for', 'get-started',
-  'icons', 'indexnow', 'indexnow-key', 'landing', 'legal', 'llms', 'login', 'logo', 'manifest',
+  'icons', 'images', 'indexnow', 'indexnow-key', 'landing', 'legal', 'llms', 'login', 'logo', 'manifest',
   'next', 'notice', 'oauth', 'oauth2', 'og', 'og-image', 'password', 'password-recovery',
   'portfolios', 'privacy', 'recover', 'recovery', 'register', 'report', 'robots', 'session',
   'sitemap', 'sitemap_index', 'static', 'support', 'terms', 'wait-list',

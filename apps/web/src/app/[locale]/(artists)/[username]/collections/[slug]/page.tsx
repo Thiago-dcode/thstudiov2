@@ -3,7 +3,6 @@ import {
   artistCollectionPath,
   artistListPath,
 } from "@repo/common-lib/utils/artist-path";
-import { readUniformLayoutConfig } from "@repo/common-lib/utils/layout";
 import { Gallery } from "@repo/ui/components/custom/gallery/gallery";
 import { GalleryGrid } from "@repo/ui/components/custom/gallery/gallery-grid";
 import type { Metadata } from "next";
@@ -24,6 +23,7 @@ import {
   JsonLd,
 } from "@/lib/seo/json-ld";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
+import { COLLECTION_GALLERY_LAYOUT } from "@/modules/collections/collection-layout";
 import userCollectionService from "@/modules/user-collections/user-collection.service";
 import { getArtistProfile } from "@/modules/users/get-artist-share-ready";
 
@@ -187,10 +187,7 @@ export default async function Page({ params, searchParams }: Props) {
           >
             <GalleryGrid
               media={collection.media}
-              layout={{
-                name: "UNIFORM",
-                config: readUniformLayoutConfig(null),
-              }}
+              layout={COLLECTION_GALLERY_LAYOUT}
             />
             <div className="hidden tablet:block">
               <Gallery />

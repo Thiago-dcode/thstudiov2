@@ -2475,6 +2475,16 @@ const messages = {
           "Your service will be created and saved to your account.",
       },
     },
+    itemsBoard: {
+      untitled: "Untitled",
+      reorderItem: "Move {label}, position {position}",
+      removeItem: "Remove {label}",
+      editItem: "Edit {label}",
+      itemProcessing: "Processing {label}",
+      privateLabel: "Private",
+      editLoadFailed:
+        "We couldn't load this media. Check your connection and try again.",
+    },
     portfolios: {
       pageTitle: "Portfolios",
       pageInfo:
@@ -2541,9 +2551,8 @@ const messages = {
         dragToReorder: "· Drag to reorder",
         countInfo:
           "This count includes each media you add directly, plus every media item inside any collection you add. For example, one collection with 10 images counts as 10 items toward the limit of {limit}.",
-        removeItem: "Remove {label}",
-        reorderItem: "Move {label}, position {position}",
-        untitled: "Untitled",
+        mediaDeleted: "Media deleted and removed from this portfolio",
+        privateHint: "Private: won't show on the published portfolio",
       },
       layout: {
         label: "Layout",
@@ -2683,9 +2692,8 @@ const messages = {
           "Each media item you add to this collection counts toward this limit. You can include up to {limit} media items in total.",
         countLabel: "{count} / {limit} media",
         noMedia: "No media added yet",
-        removeMedia: "Remove {label}",
-        mediaFallback: "media",
-        untitled: "Untitled",
+        privateHint: "Private: won't show on the published collection",
+        mediaDeleted: "Media deleted and removed from this collection",
       },
     },
     library: {
@@ -3196,6 +3204,8 @@ const messages = {
         availableHeading: "Available",
         allSelected: "Everything loaded is already selected",
         addToPortfolio: "Add to portfolio",
+        privateLabel: "Private",
+        privateHint: "Private: won't show on the published portfolio",
         emptyTitle: "No media yet",
         emptySubtitle: "Upload your first image to get started",
         itemsSelected:
