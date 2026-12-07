@@ -11,10 +11,10 @@ import type { StateRepository } from './state.repository';
  * upserts are exercised against Postgres by the migration's verification, not here.
  */
 describe('LocationService', () => {
-  const countryRepository = { upsertCountry: jest.fn() };
-  const stateRepository = { upsertState: jest.fn() };
-  const cityRepository = { upsertCity: jest.fn() };
-  const locationRepository = { upsertByPlaceId: jest.fn(), getSummaryById: jest.fn() };
+  const countryRepository = { upsertCountry: vi.fn() };
+  const stateRepository = { upsertState: vi.fn() };
+  const cityRepository = { upsertCity: vi.fn() };
+  const locationRepository = { upsertByPlaceId: vi.fn(), getSummaryById: vi.fn() };
 
   const service = new LocationService(
     countryRepository as unknown as CountryRepository,
@@ -38,7 +38,7 @@ describe('LocationService', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     countryRepository.upsertCountry.mockResolvedValue({ id: 1 });
     stateRepository.upsertState.mockResolvedValue({ id: 2 });
     cityRepository.upsertCity.mockResolvedValue({ id: 3 });

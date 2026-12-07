@@ -1,4 +1,4 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
@@ -33,7 +33,7 @@ const build = (nextRow: unknown, prevRow: unknown) => {
   const next = recorder(nextRow);
   const prev = recorder(prevRow);
   const queue = [next, prev];
-  jest.spyOn(repository as unknown as { query: () => unknown }, 'query').mockImplementation(() => queue.shift()!.query);
+  vi.spyOn(repository as unknown as { query: () => unknown }, 'query').mockImplementation(() => queue.shift()!.query);
   return { repository, next: next.calls, prev: prev.calls };
 };
 

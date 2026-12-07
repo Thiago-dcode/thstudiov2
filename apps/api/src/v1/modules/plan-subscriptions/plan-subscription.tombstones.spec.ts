@@ -1,8 +1,9 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+import type { Mock } from 'vitest';
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
 
-const mockTable = jest.fn();
-jest.mock('@repo/database/facades', () => ({ Query: { table: (...args: unknown[]) => mockTable(...args) } }));
+const mockTable = vi.fn();
+vi.mock('@repo/database/facades', () => ({ Query: { table: (...args: unknown[]) => mockTable(...args) } }));
 
 import { JOB_ON_SUBSCRIPTION_CHANGES } from '@repo/common-lib/constants/queues';
 import { RequestService } from 'src/common/services/request.service';
@@ -38,15 +39,15 @@ const runScenario = async (scenario: Scenario) => {
   mockTable.mockImplementation((table: string) => {
     const call = { table, wheres: [] as unknown[][], whereIns: [] as unknown[][], selected: undefined as unknown, updates: [] as unknown[][] };
     calls.push(call);
-    const query: Record<string, jest.Mock> = {};
-    query.select = jest.fn((columns: unknown) => { call.selected = columns; return query; });
-    query.rawSelect = jest.fn(() => query);
-    query.where = jest.fn((...args: unknown[]) => { call.wheres.push(args); return query; });
-    query.whereIn = jest.fn((...args: unknown[]) => { call.whereIns.push(args); return query; });
-    query.orderBy = jest.fn(() => query);
-    query.softDeletes = jest.fn(() => query);
-    query.first = jest.fn().mockResolvedValue({ blocked_bytes: String(scenario.blockedBytes) });
-    query.get = jest.fn(async () => {
+    const query: Record<string, Mock> = {};
+    query.select = vi.fn((columns: unknown) => { call.selected = columns; return query; });
+    query.rawSelect = vi.fn(() => query);
+    query.where = vi.fn((...args: unknown[]) => { call.wheres.push(args); return query; });
+    query.whereIn = vi.fn((...args: unknown[]) => { call.whereIns.push(args); return query; });
+    query.orderBy = vi.fn(() => query);
+    query.softDeletes = vi.fn(() => query);
+    query.first = vi.fn().mockResolvedValue({ blocked_bytes: String(scenario.blockedBytes) });
+    query.get = vi.fn(async () => {
       if (table !== 'media') return [];
       const deletionGuarded = call.wheres.some((where) => where[0] === 'requested_to_delete_at');
       const blockedFilter = call.wheres.find((where) => where[0] === 'blocked_at');
@@ -57,8 +58,8 @@ const runScenario = async (scenario: Scenario) => {
         return true;
       });
     });
-    query.count = jest.fn().mockResolvedValue(0);
-    query.update = jest.fn((...args: unknown[]) => {
+    query.count = vi.fn().mockResolvedValue(0);
+    query.update = vi.fn((...args: unknown[]) => {
       call.updates.push(args);
       return Promise.resolve({ rowCount: 1 });
     });
@@ -73,22 +74,22 @@ const runScenario = async (scenario: Scenario) => {
     max_collections: -1,
     max_services: -1,
   };
-  const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn(), success: jest.fn() };
+  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn(), success: vi.fn() };
   const processor = new PlanSubscriptionProcessor(
     { log: () => logger, traceCarrier: () => ({ id: () => 'quota-tombstone-trace' }) } as unknown as RequestService,
-    { findUserActivePlan: jest.fn().mockResolvedValue(plan) } as never,
+    { findUserActivePlan: vi.fn().mockResolvedValue(plan) } as never,
     {
-      findOneByUserId: jest.fn().mockResolvedValue({
+      findOneByUserId: vi.fn().mockResolvedValue({
         storage_used_mb: scenario.userStorageMb,
         portfolios_count: 0,
         collections_count: 0,
         services_count: 0,
       }),
     } as never,
-    { deleteManyCached: jest.fn().mockResolvedValue(undefined) } as never,
+    { deleteManyCached: vi.fn().mockResolvedValue(undefined) } as never,
     {} as never,
     {} as never,
-    { emit: jest.fn() } as never,
+    { emit: vi.fn() } as never,
   );
   const job = {
     id: 'quota-change',
@@ -123,8 +124,10 @@ const media = (id: number, tombstone: boolean, blocked: boolean, mb: number): St
 });
 
 describe('plan subscription quota and tombstones', () => {
-  beforeEach(() => mockTable.mockReset());
-  afterEach(() => jest.restoreAllMocks());
+  beforeEach(() => {
+    mockTable.mockReset();
+  });
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-16: physical storage overage may block live media, but never selects tombstones as candidates', async () => {
     const { calls } = await runScenario({

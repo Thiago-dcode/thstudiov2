@@ -1,12 +1,12 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
-  stripe: { customers: { create: jest.fn() } },
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+  stripe: { customers: { create: vi.fn() } },
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/common-lib/utils/uuid', () => ({
-  generateUUID: jest.fn(async () => 'public-uuid'),
+vi.mock('@repo/common-lib/utils/uuid', () => ({
+  generateUUID: vi.fn(async () => 'public-uuid'),
 }));
-jest.mock('src/common/utils/user-lock', () => ({
-  ...jest.requireActual('src/common/utils/user-lock'),
+vi.mock('src/common/utils/user-lock', async () => ({
+  ...(await vi.importActual<any>('src/common/utils/user-lock')),
   withUserLock: async (_key: string, _ttlMs: number, fn: () => Promise<unknown>) => fn(),
 }));
 
@@ -39,11 +39,11 @@ const TWOFA = '654321';
 const RECOVERY_CODE = 'RECOVERYCODESECRET';
 const JWT = 'JWTSECRETTOKEN';
 
-const userRepository = { findOneByWithSecrets: jest.fn(), findOneBy: jest.fn(), updateById: jest.fn() };
-const devices = { getOneOrCreate: jest.fn(), update: jest.fn(), getOneByAuthDevice: jest.fn() };
-const sessions = { handleSessionProcess: jest.fn(), expireAllForUser: jest.fn(), findOneBySession: jest.fn(), update: jest.fn() };
-const recoveryAttempts = { findOneByCode: jest.fn(), update: jest.fn() };
-const mailSend = jest.fn();
+const userRepository = { findOneByWithSecrets: vi.fn(), findOneBy: vi.fn(), updateById: vi.fn() };
+const devices = { getOneOrCreate: vi.fn(), update: vi.fn(), getOneByAuthDevice: vi.fn() };
+const sessions = { handleSessionProcess: vi.fn(), expireAllForUser: vi.fn(), findOneBySession: vi.fn(), update: vi.fn() };
+const recoveryAttempts = { findOneByCode: vi.fn(), update: vi.fn() };
+const mailSend = vi.fn();
 const requestService: Record<string, unknown> = {};
 
 let lines: any[] = [];
@@ -53,7 +53,7 @@ const buildService = async () => {
   lines = [];
   stray = [];
   for (const method of ['log', 'warn', 'error'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try { lines.push(JSON.parse(String(line))); } catch { stray.push(line); }
     });
   }
@@ -66,17 +66,17 @@ const buildService = async () => {
       { provide: UserService, useValue: userRepository },
       { provide: GoogleOauth2Service, useValue: {} },
       { provide: UserOauthProvidersService, useValue: {} },
-      { provide: UserMilestonesService, useValue: { recordSignUp: jest.fn().mockResolvedValue(true) } },
-      { provide: JwtService, useValue: { signAsync: jest.fn().mockResolvedValue(JWT) } },
-      { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue(undefined) } },
+      { provide: UserMilestonesService, useValue: { recordSignUp: vi.fn().mockResolvedValue(true) } },
+      { provide: JwtService, useValue: { signAsync: vi.fn().mockResolvedValue(JWT) } },
+      { provide: ConfigService, useValue: { get: vi.fn().mockReturnValue(undefined) } },
       { provide: UserAuthDevicesService, useValue: devices },
       { provide: RequestService, useValue: requestService },
       { provide: UserSessionsService, useValue: sessions },
       { provide: MailService, useValue: { send: mailSend } },
-      { provide: TwoFAMail, useValue: { setUser: jest.fn() } },
+      { provide: TwoFAMail, useValue: { setUser: vi.fn() } },
       { provide: PasswordRecoveryMail, useValue: {} },
       { provide: PasswordRecoveryAttemptsService, useValue: recoveryAttempts },
-      { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+      { provide: EventEmitter2, useValue: { emit: vi.fn() } },
       { provide: RoleService, useValue: {} },
       { provide: InvitationLinkService, useValue: {} },
       { provide: UserBenefitService, useValue: {} },
@@ -101,7 +101,7 @@ describe('AuthService audit lines', () => {
   });
 
   beforeEach(async () => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     for (const key of Object.keys(requestService)) delete requestService[key];
     Object.assign(requestService, { user_agent: 'UA', ip_address: '1.2.3.4', language: 'EN' });
     userRepository.updateById.mockImplementation(async (_id: number, data: object) => ({ id: 7, email: EMAIL, email_validated: true, ...data }));
@@ -111,7 +111,7 @@ describe('AuthService audit lines', () => {
     service = await buildService();
   });
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   const dbUser = (over: Record<string, unknown> = {}) => ({

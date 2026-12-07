@@ -1,19 +1,20 @@
+import type { Mock } from 'vitest';
 // Same reasons as the collection slug specs: no Redis lock, no real DB ownership query.
-jest.mock('src/common/utils/user-lock', () => ({
+vi.mock('src/common/utils/user-lock', () => ({
   ENTITY_CREATE_LOCK_TTL_MS: 1000,
   withUserLock: (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn(),
 }));
-jest.mock('src/common/utils/owned-ids.util', () => ({
-  assertOwnedIds: jest.fn().mockResolvedValue(undefined),
-  classifyOwnedIds: jest.fn().mockResolvedValue({ missing: [], foreign: [] }),
+vi.mock('src/common/utils/owned-ids.util', () => ({
+  assertOwnedIds: vi.fn().mockResolvedValue(undefined),
+  classifyOwnedIds: vi.fn().mockResolvedValue({ missing: [], foreign: [] }),
 }));
 // `media.service` imports `users.service`, which builds a Stripe client at import time.
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/common-lib/utils/uuid', () => ({
-  generateUUID: jest.fn(async () => 'uuid'),
+vi.mock('@repo/common-lib/utils/uuid', () => ({
+  generateUUID: vi.fn(async () => 'uuid'),
 }));
 
 import { QueueHelper } from '@repo/backend-lib/utils';
@@ -31,7 +32,7 @@ import { ArtistPublicPagesChangedEvent } from './events/artist-public-pages-chan
 const requestServiceFor = (user: Record<string, unknown>) =>
   ({
     user,
-    log: () => new Proxy({}, { get: () => jest.fn() }),
+    log: () => new Proxy({}, { get: () => vi.fn() }),
     traceCarrier: () => ({ service: 'api' }),
   }) as never;
 
@@ -41,7 +42,7 @@ const requestServiceFor = (user: Record<string, unknown>) =>
  */
 const OWNER = 7;
 
-const buildEmitter = () => ({ emit: jest.fn() });
+const buildEmitter = () => ({ emit: vi.fn() });
 
 const purgeCalls = (emitter: ReturnType<typeof buildEmitter>) =>
   emitter.emit.mock.calls.filter(([name]) => name === ARTIST_PUBLIC_PAGES_CHANGED_EVENT);
@@ -62,12 +63,12 @@ const purgeOrder = (emitter: ReturnType<typeof buildEmitter>) => {
 };
 
 const helpers = () => ({
-  deleteCached: jest.fn().mockResolvedValue(undefined),
-  deleteManyCached: jest.fn().mockResolvedValue(undefined),
-  deleteAsset: jest.fn().mockResolvedValue(undefined),
-  deleteDirectory: jest.fn().mockResolvedValue(undefined),
-  getAsset: jest.fn(async (path: string) => path),
-  cacheRemember: jest.fn(),
+  deleteCached: vi.fn().mockResolvedValue(undefined),
+  deleteManyCached: vi.fn().mockResolvedValue(undefined),
+  deleteAsset: vi.fn().mockResolvedValue(undefined),
+  deleteDirectory: vi.fn().mockResolvedValue(undefined),
+  getAsset: vi.fn(async (path: string) => path),
+  cacheRemember: vi.fn(),
 });
 
 describe('edge purge triggers', () => {
@@ -80,34 +81,34 @@ describe('edge purge triggers', () => {
       'createSetVideoThumbnailJob',
       'createPurgeArtistEdgeCacheJob',
     ] as const) {
-      jest.spyOn(QueueHelper, method).mockResolvedValue(undefined);
+      vi.spyOn(QueueHelper, method).mockResolvedValue(undefined);
     }
   });
 
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   describe('CollectionService', () => {
     const build = () => {
       const emitter = buildEmitter();
       const repository = {
-        slugExists: jest.fn().mockResolvedValue(false),
-        titleExists: jest.fn().mockResolvedValue(false),
-        create: jest.fn(async (input) => ({ id: 42, ...input })),
-        updateById: jest.fn(async (id, input) => ({ id, ...input })),
-        getOneCompact: jest
+        slugExists: vi.fn().mockResolvedValue(false),
+        titleExists: vi.fn().mockResolvedValue(false),
+        create: vi.fn(async (input) => ({ id: 42, ...input })),
+        updateById: vi.fn(async (id, input) => ({ id, ...input })),
+        getOneCompact: vi
           .fn()
           .mockResolvedValue({ id: 42, user_id: OWNER, slug: 'work', is_highlight: false }),
-        countHighlights: jest.fn().mockResolvedValue(0),
-        delete: jest.fn().mockResolvedValue(undefined),
+        countHighlights: vi.fn().mockResolvedValue(0),
+        delete: vi.fn().mockResolvedValue(undefined),
       };
       const service = new CollectionService(
         repository as never,
         requestServiceFor({ id: OWNER }),
-        { enforceEntityLimit: jest.fn() } as never,
+        { enforceEntityLimit: vi.fn() } as never,
         helpers() as never,
         {} as never,
         emitter as never,
-        { recordFirstCollectionCreated: jest.fn().mockResolvedValue(false) } as never,
+        { recordFirstCollectionCreated: vi.fn().mockResolvedValue(false) } as never,
       );
       return { service, repository, emitter };
     };
@@ -142,23 +143,23 @@ describe('edge purge triggers', () => {
 
     it('AC-7: updatePositions purges the owner once, after the write; not on a no-op', async () => {
       const { service, repository, emitter } = build();
-      const updatePositions = jest.fn().mockResolvedValue(2);
+      const updatePositions = vi.fn().mockResolvedValue(2);
       Object.assign(repository, { updatePositions });
-      (classifyOwnedIds as jest.Mock).mockResolvedValueOnce({ missing: [], foreign: [] });
+      (classifyOwnedIds as Mock).mockResolvedValueOnce({ missing: [], foreign: [] });
       await service.updatePositions({ items: [{ module_id: 42, position: 0 }] } as never);
       expectPurgeFor(emitter, OWNER);
       expect(purgeOrder(emitter)).toBeGreaterThan(updatePositions.mock.invocationCallOrder[0]);
 
       const noop = build();
-      Object.assign(noop.repository, { updatePositions: jest.fn().mockResolvedValue(0) });
+      Object.assign(noop.repository, { updatePositions: vi.fn().mockResolvedValue(0) });
       await noop.service.updatePositions({ items: [{ module_id: 42, position: 0 }] } as never);
       expect(purgeCalls(noop.emitter)).toHaveLength(0);
     });
 
     it('AC-7: updatePositions does not purge on a refused (foreign) request', async () => {
       const { service, repository, emitter } = build();
-      Object.assign(repository, { updatePositions: jest.fn() });
-      (classifyOwnedIds as jest.Mock).mockResolvedValueOnce({ missing: [], foreign: [42] });
+      Object.assign(repository, { updatePositions: vi.fn() });
+      (classifyOwnedIds as Mock).mockResolvedValueOnce({ missing: [], foreign: [42] });
       await expect(
         service.updatePositions({ items: [{ module_id: 42, position: 0 }] } as never),
       ).rejects.toThrow();
@@ -167,14 +168,14 @@ describe('edge purge triggers', () => {
 
     it('AC-15: updateStatus purges the owner once when changed, never on a no-op', async () => {
       const { service, repository, emitter } = build();
-      const updateStatus = jest.fn().mockResolvedValue({ id: 42, is_highlight: false, is_active: false });
+      const updateStatus = vi.fn().mockResolvedValue({ id: 42, is_highlight: false, is_active: false });
       Object.assign(repository, { updateStatus });
       await service.updateStatus(42, { is_active: false } as never);
       expectPurgeFor(emitter, OWNER);
       expect(purgeOrder(emitter)).toBeGreaterThan(updateStatus.mock.invocationCallOrder[0]);
 
       const noop = build();
-      Object.assign(noop.repository, { updateStatus: jest.fn().mockResolvedValue(null) });
+      Object.assign(noop.repository, { updateStatus: vi.fn().mockResolvedValue(null) });
       await noop.service.updateStatus(42, { is_active: true } as never);
       expect(purgeCalls(noop.emitter)).toHaveLength(0);
     });
@@ -184,9 +185,9 @@ describe('edge purge triggers', () => {
     it('delete', async () => {
       const emitter = buildEmitter();
       const repository = {
-        getOneCompact: jest.fn().mockResolvedValue({ id: 3, user_id: OWNER, thumbnail: null }),
-        delete: jest.fn().mockResolvedValue(undefined),
-        exists: jest.fn().mockResolvedValue(false),
+        getOneCompact: vi.fn().mockResolvedValue({ id: 3, user_id: OWNER, thumbnail: null }),
+        delete: vi.fn().mockResolvedValue(undefined),
+        exists: vi.fn().mockResolvedValue(false),
       };
       const service = new PortfolioService(
         repository as never,
@@ -197,7 +198,7 @@ describe('edge purge triggers', () => {
         {} as never,
         {} as never,
         {} as never,
-        { recordFirstPortfolioPublished: jest.fn().mockResolvedValue(false) } as never,
+        { recordFirstPortfolioPublished: vi.fn().mockResolvedValue(false) } as never,
       );
 
       await service.delete(3);
@@ -209,16 +210,16 @@ describe('edge purge triggers', () => {
     const buildSortable = (repositoryOverrides: Record<string, unknown> = {}) => {
       const emitter = buildEmitter();
       const repository = {
-        updatePositions: jest.fn().mockResolvedValue(2),
-        updateStatus: jest.fn().mockResolvedValue({ id: 3, is_highlight: false, is_active: false }),
-        getOneCompact: jest.fn().mockResolvedValue({
+        updatePositions: vi.fn().mockResolvedValue(2),
+        updateStatus: vi.fn().mockResolvedValue({ id: 3, is_highlight: false, is_active: false }),
+        getOneCompact: vi.fn().mockResolvedValue({
           id: 3,
           user_id: OWNER,
           slug: 'work',
           is_highlight: false,
           is_active: true,
         }),
-        countHighlights: jest.fn().mockResolvedValue(0),
+        countHighlights: vi.fn().mockResolvedValue(0),
         ...repositoryOverrides,
       };
       const service = new PortfolioService(
@@ -230,7 +231,7 @@ describe('edge purge triggers', () => {
         {} as never,
         {} as never,
         {} as never,
-        { recordFirstPortfolioPublished: jest.fn().mockResolvedValue(false) } as never,
+        { recordFirstPortfolioPublished: vi.fn().mockResolvedValue(false) } as never,
       );
       return { service, repository, emitter };
     };
@@ -248,13 +249,13 @@ describe('edge purge triggers', () => {
     });
 
     it('AC-8: updatePositions does not purge on a no-op (nothing changed)', async () => {
-      const { service, emitter } = buildSortable({ updatePositions: jest.fn().mockResolvedValue(0) });
+      const { service, emitter } = buildSortable({ updatePositions: vi.fn().mockResolvedValue(0) });
       await service.updatePositions({ items: [{ module_id: 3, position: 0 }] } as never);
       expect(purgeCalls(emitter)).toHaveLength(0);
     });
 
     it('AC-8: updatePositions does not purge on a refused (foreign id) request', async () => {
-      const { classifyOwnedIds } = jest.requireMock('src/common/utils/owned-ids.util');
+      const { classifyOwnedIds } = ((await import('src/common/utils/owned-ids.util')) as any);
       classifyOwnedIds.mockResolvedValueOnce({ missing: [], foreign: [3] });
       const { service, repository, emitter } = buildSortable();
       await expect(
@@ -272,12 +273,12 @@ describe('edge purge triggers', () => {
     });
 
     it('AC-17: updateStatus does not purge on a no-op, a refused or an empty request', async () => {
-      const noop = buildSortable({ updateStatus: jest.fn().mockResolvedValue(null) });
+      const noop = buildSortable({ updateStatus: vi.fn().mockResolvedValue(null) });
       await noop.service.updateStatus(3, { is_active: true } as never);
       expect(purgeCalls(noop.emitter)).toHaveLength(0);
 
       const foreign = buildSortable({
-        getOneCompact: jest.fn().mockResolvedValue({ id: 3, user_id: 999, slug: 'work', is_highlight: false }),
+        getOneCompact: vi.fn().mockResolvedValue({ id: 3, user_id: 999, slug: 'work', is_highlight: false }),
       });
       await expect(foreign.service.updateStatus(3, { is_active: false } as never)).rejects.toThrow();
       expect(purgeCalls(foreign.emitter)).toHaveLength(0);
@@ -292,12 +293,12 @@ describe('edge purge triggers', () => {
     it('update', async () => {
       const emitter = buildEmitter();
       const repository = {
-        getOneCompact: jest
+        getOneCompact: vi
           .fn()
           .mockResolvedValue({ id: 5, user_id: OWNER, slug: 'shoot', is_highlight: false }),
-        titleExists: jest.fn().mockResolvedValue(false),
-        countHighlights: jest.fn().mockResolvedValue(0),
-        updateById: jest.fn(async (id, input) => ({ id, ...input })),
+        titleExists: vi.fn().mockResolvedValue(false),
+        countHighlights: vi.fn().mockResolvedValue(0),
+        updateById: vi.fn(async (id, input) => ({ id, ...input })),
       };
       const service = new ServiceService(
         repository as never,
@@ -317,16 +318,16 @@ describe('edge purge triggers', () => {
     const buildSortable = (repositoryOverrides: Record<string, unknown> = {}) => {
       const emitter = buildEmitter();
       const repository = {
-        updatePositions: jest.fn().mockResolvedValue(2),
-        updateStatus: jest.fn().mockResolvedValue({ id: 5, is_highlight: false, is_active: false }),
-        getOneCompact: jest.fn().mockResolvedValue({
+        updatePositions: vi.fn().mockResolvedValue(2),
+        updateStatus: vi.fn().mockResolvedValue({ id: 5, is_highlight: false, is_active: false }),
+        getOneCompact: vi.fn().mockResolvedValue({
           id: 5,
           user_id: OWNER,
           slug: 'shoot',
           is_highlight: false,
           is_active: true,
         }),
-        countHighlights: jest.fn().mockResolvedValue(0),
+        countHighlights: vi.fn().mockResolvedValue(0),
         ...repositoryOverrides,
       };
       const service = new ServiceService(
@@ -353,11 +354,11 @@ describe('edge purge triggers', () => {
     });
 
     it('AC-7: updatePositions does not purge on a no-op or a refused (foreign id) request', async () => {
-      const noop = buildSortable({ updatePositions: jest.fn().mockResolvedValue(0) });
+      const noop = buildSortable({ updatePositions: vi.fn().mockResolvedValue(0) });
       await noop.service.updatePositions({ items: [{ module_id: 5, position: 0 }] } as never);
       expect(purgeCalls(noop.emitter)).toHaveLength(0);
 
-      const { classifyOwnedIds } = jest.requireMock('src/common/utils/owned-ids.util');
+      const { classifyOwnedIds } = ((await import('src/common/utils/owned-ids.util')) as any);
       classifyOwnedIds.mockResolvedValueOnce({ missing: [], foreign: [5] });
       const refused = buildSortable();
       await expect(
@@ -375,12 +376,12 @@ describe('edge purge triggers', () => {
     });
 
     it('AC-15: updateStatus does not purge on a no-op, a refused or an empty request', async () => {
-      const noop = buildSortable({ updateStatus: jest.fn().mockResolvedValue(null) });
+      const noop = buildSortable({ updateStatus: vi.fn().mockResolvedValue(null) });
       await noop.service.updateStatus(5, { is_active: true } as never);
       expect(purgeCalls(noop.emitter)).toHaveLength(0);
 
       const foreign = buildSortable({
-        getOneCompact: jest.fn().mockResolvedValue({ id: 5, user_id: 999, slug: 'shoot', is_highlight: false }),
+        getOneCompact: vi.fn().mockResolvedValue({ id: 5, user_id: 999, slug: 'shoot', is_highlight: false }),
       });
       await expect(foreign.service.updateStatus(5, { is_active: false } as never)).rejects.toThrow();
       expect(purgeCalls(foreign.emitter)).toHaveLength(0);
@@ -395,8 +396,8 @@ describe('edge purge triggers', () => {
     it('update', async () => {
       const emitter = buildEmitter();
       const repository = {
-        getOneById: jest.fn().mockResolvedValue({ id: 9, user_id: OWNER, photo: null }),
-        updateAndGet: jest.fn(async (id, data) => ({ id, ...data })),
+        getOneById: vi.fn().mockResolvedValue({ id: 9, user_id: OWNER, photo: null }),
+        updateAndGet: vi.fn(async (id, data) => ({ id, ...data })),
       };
       const service = new AboutPageService(
         repository as never,
@@ -417,8 +418,8 @@ describe('edge purge triggers', () => {
       const emitter = buildEmitter();
       const before = { id: 1, city: 'Madrid', state: null, country: null, ...address };
       const repository = {
-        getOneById: jest.fn().mockResolvedValue(before),
-        updateAndGet: jest.fn(async (_id, patch) => ({ ...before, ...patch })),
+        getOneById: vi.fn().mockResolvedValue(before),
+        updateAndGet: vi.fn(async (_id, patch) => ({ ...before, ...patch })),
       };
       const service = new AddressService(
         repository as never,
@@ -444,19 +445,19 @@ describe('edge purge triggers', () => {
         { id: 2, user_id: OWNER, public_id: 'p2', blocked_at: null, requested_to_delete_at: null },
       ];
       const repository = {
-        findById: jest.fn(async (id: number) => rows.find((row) => row.id === id)),
-        findManyByIds: jest.fn().mockResolvedValue(rows),
-        findDeletionRecordById: jest.fn(async (id: number) => {
+        findById: vi.fn(async (id: number) => rows.find((row) => row.id === id)),
+        findManyByIds: vi.fn().mockResolvedValue(rows),
+        findDeletionRecordById: vi.fn(async (id: number) => {
           const row = rows.find((item) => item.id === id);
           return row ? { id: row.id, user_id: row.user_id, public_id: row.public_id, requested_to_delete_at: row.requested_to_delete_at } : null;
         }),
-        findDeletionRecordsByIds: jest.fn(async (ids: number[]) => rows.filter((row) => ids.includes(row.id)).map((row) => ({
+        findDeletionRecordsByIds: vi.fn(async (ids: number[]) => rows.filter((row) => ids.includes(row.id)).map((row) => ({
           id: row.id,
           user_id: row.user_id,
           public_id: row.public_id,
           requested_to_delete_at: row.requested_to_delete_at,
         }))),
-        markForDeletion: jest.fn(async (id: number) => {
+        markForDeletion: vi.fn(async (id: number) => {
           const row = rows.find((item) => item.id === id);
           if (!row) return null;
           const newly_marked = !row.requested_to_delete_at;
@@ -466,16 +467,16 @@ describe('edge purge triggers', () => {
             newly_marked,
           };
         }),
-        hasLiveMedia: jest.fn(async () => rows.some((row) => !row.requested_to_delete_at)),
-        deleteById: jest.fn().mockResolvedValue(undefined),
-        exists: jest.fn().mockResolvedValue(true),
-        updateById: jest.fn(async (id, data) => ({ id, ...data })),
+        hasLiveMedia: vi.fn(async () => rows.some((row) => !row.requested_to_delete_at)),
+        deleteById: vi.fn().mockResolvedValue(undefined),
+        exists: vi.fn().mockResolvedValue(true),
+        updateById: vi.fn(async (id, data) => ({ id, ...data })),
       };
       const service = new MediaService(
         repository as never,
         {} as never,
         requestServiceFor({ id: OWNER, public_id: 'owner' }),
-        { deleteDirectory: jest.fn().mockResolvedValue(true) } as never,
+        { deleteDirectory: vi.fn().mockResolvedValue(true) } as never,
         helpers() as never,
         emitter as never,
         {} as never,

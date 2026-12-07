@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { EventEmitter } from 'events';
 import { ConfigService } from '@nestjs/config';
 import type { ApiLogger } from 'src/common/services/request.service';
@@ -11,14 +12,14 @@ import {
   RequestMiddleware,
 } from './request.middleware';
 
-type Fake = { info: jest.Mock; warn: jest.Mock; error: jest.Mock };
+type Fake = { info: Mock; warn: Mock; error: Mock };
 
 const setup = () => {
-  const fake: Fake = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
-  const create = jest.spyOn(logService, 'api').mockReturnValue(fake as unknown as ApiLogger);
-  const flush = jest.spyOn(logBuffer, 'flush');
+  const fake: Fake = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const create = vi.spyOn(logService, 'api').mockReturnValue(fake as unknown as ApiLogger);
+  const flush = vi.spyOn(logBuffer, 'flush');
   const requestService = new RequestService(requestStorage);
-  const config = { get: jest.fn().mockReturnValue('app-token') } as unknown as ConfigService;
+  const config = { get: vi.fn().mockReturnValue('app-token') } as unknown as ConfigService;
   const middleware = new RequestMiddleware(requestService, config);
   return { fake, create, flush, requestService, middleware };
 };
@@ -42,19 +43,19 @@ const makeRes = (over: Record<string, unknown> = {}) => {
   const res: any = new EventEmitter();
   res.statusCode = 200;
   res.writableFinished = true;
-  res.setHeader = jest.fn();
+  res.setHeader = vi.fn();
   Object.assign(res, over);
   return res;
 };
 
 const run = async (middleware: RequestMiddleware, req: any, res: any) => {
-  const next = jest.fn();
+  const next = vi.fn();
   await middleware.use(req, res, next);
   return next;
 };
 
 describe('RequestMiddleware', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-14: builds one dedicated api.access api logger in the constructor, reading the request per line', () => {
     const { create, requestService } = setup();
@@ -73,7 +74,7 @@ describe('RequestMiddleware', () => {
     let seen: { method: string | null; path: string | null } | null = null;
     // The path is only resolved once a route is matched (null before), so give it one.
     const req = makeReq({ method: 'POST', originalUrl: '/v1/auth/verify?token=abc', route: { path: '/v1/auth/verify' } });
-    const next = jest.fn(() => {
+    const next = vi.fn(() => {
       seen = { method: requestService.method, path: requestService.path };
     });
     await middleware.use(req, makeRes(), next);
@@ -313,7 +314,7 @@ describe('RequestMiddleware', () => {
 
   it('AC-18: a throwing logger is caught and never throws', async () => {
     const { middleware, fake } = setup();
-    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     fake.info.mockImplementation(() => {
       throw new Error('boom');
     });
@@ -339,7 +340,7 @@ describe('RequestMiddleware', () => {
 });
 
 describe('RequestMiddleware secret path params', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   const SECRET_ROUTES: Array<[string, string, Record<string, string>, string]> = [
     ['/api/v1/email-preferences/SECRETP/token', '/api/v1/email-preferences/:token/token', { token: 'SECRETP' }, '/api/v1/email-preferences/:token/token'],

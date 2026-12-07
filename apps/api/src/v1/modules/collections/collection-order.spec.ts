@@ -1,4 +1,4 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
@@ -45,7 +45,7 @@ const buildRepo = () => {
       recorder([]),
     ];
     let i = 0;
-    jest.spyOn(repository as any, 'query').mockImplementation(() => phases[i++].query);
+    vi.spyOn(repository as any, 'query').mockImplementation(() => phases[i++].query);
     await repository.getAll({ paginated: true, per_page: 5, ...filters } as never);
     return { phase1: orderBys(phases[0].calls), phase2: orderBys(phases[1].calls), phases };
   };
@@ -53,7 +53,7 @@ const buildRepo = () => {
 };
 
 describe('CollectionRepository ordering', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-1/AC-8: a single-artist unpaged list orders by position, created_at, id, then pivot position last', async () => {
     const { applyFilters } = buildRepo();
@@ -173,11 +173,11 @@ describe('CollectionRepository column collision', () => {
 });
 
 describe('CollectionRepository writes', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-6: updatePositions delegates to the owner-scoped helper and keeps a fresh SEO stamp', async () => {
     const { repository } = buildRepo();
-    const spy = jest.spyOn(repository as any, 'updatePositionsForOwner').mockResolvedValue(2);
+    const spy = vi.spyOn(repository as any, 'updatePositionsForOwner').mockResolvedValue(2);
     const items = [{ module_id: 1, position: 0 }];
     await expect(repository.updatePositions(9, items)).resolves.toBe(2);
     expect(spy).toHaveBeenCalledWith(9, items, { seoStampColumn: 'seo_generated_at' });
@@ -186,7 +186,7 @@ describe('CollectionRepository writes', () => {
   it('AC-11/AC-15: updateStatus delegates to the owner-scoped helper and keeps a fresh SEO stamp', async () => {
     const { repository } = buildRepo();
     const result = { id: 5, is_highlight: true, is_active: true };
-    const spy = jest.spyOn(repository as any, 'updateStatusForOwner').mockResolvedValue(result);
+    const spy = vi.spyOn(repository as any, 'updateStatusForOwner').mockResolvedValue(result);
     await expect(repository.updateStatus(5, 9, { is_highlight: true })).resolves.toEqual(result);
     expect(spy).toHaveBeenCalledWith(5, 9, { is_highlight: true }, { seoStampColumn: 'seo_generated_at' });
   });

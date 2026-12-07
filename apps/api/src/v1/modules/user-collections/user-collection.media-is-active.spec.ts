@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import type { CollectionFullSchema } from '@repo/common-lib/schemas/collection';
 import { RequestService } from 'src/common/services/request.service';
 import { Helpers } from 'src/common/services/helpers.service';
@@ -52,28 +53,28 @@ const PRIVATE = row({ m_id: 12, m_is_active: false, cm_position: 2, m_title: 'B'
  */
 const setup = ({ canSeeHidden }: { canSeeHidden: boolean }) => {
   const wheres: unknown[][] = [];
-  const query: Record<string, jest.Mock> = {};
-  query.where = jest.fn((...args: unknown[]) => {
+  const query: Record<string, Mock> = {};
+  query.where = vi.fn((...args: unknown[]) => {
     wheres.push(args);
     return query;
   });
   for (const method of ['select', 'join', 'orderBy', 'whereIn']) {
-    query[method] = jest.fn(() => query);
+    query[method] = vi.fn(() => query);
   }
-  query.get = jest.fn(async () => {
+  query.get = vi.fn(async () => {
     const filtered = wheres.some(([c, op, v]) => c === 'media.is_active' && op === '=' && v === true);
     return [ACTIVE, PRIVATE].filter((r) => !filtered || r.m_is_active);
   });
 
   const repository = new CollectionRepository({ pagination: null, language: 'en' } as unknown as RequestService);
-  jest.spyOn(repository as never, 'query').mockReturnValue(query as never);
-  jest.spyOn(repository, 'getTagsByCollectionId').mockResolvedValue([] as never);
+  vi.spyOn(repository as never, 'query').mockReturnValue(query as never);
+  vi.spyOn(repository, 'getTagsByCollectionId').mockResolvedValue([] as never);
 
   const svc = new UserCollectionService(
     repository,
-    { findByUsernameCompact: jest.fn().mockResolvedValue({ id: 7, username: 'ana' }) } as unknown as UserRepository,
-    { getAsset: jest.fn(async (path: string) => `https://cdn/${path}`) } as unknown as Helpers,
-    { canSeeHidden: jest.fn().mockResolvedValue(canSeeHidden) } as unknown as PublicViewerService,
+    { findByUsernameCompact: vi.fn().mockResolvedValue({ id: 7, username: 'ana' }) } as unknown as UserRepository,
+    { getAsset: vi.fn(async (path: string) => `https://cdn/${path}`) } as unknown as Helpers,
+    { canSeeHidden: vi.fn().mockResolvedValue(canSeeHidden) } as unknown as PublicViewerService,
   );
   const mediaActiveFilters = () => wheres.filter(([column]) => column === 'media.is_active');
   return { svc, mediaActiveFilters };

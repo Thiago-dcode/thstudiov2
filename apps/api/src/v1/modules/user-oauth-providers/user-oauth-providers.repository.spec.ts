@@ -1,12 +1,13 @@
+import type { Mock } from 'vitest';
 import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
 import { DbException } from '@repo/database/exceptions';
 import { Query } from '@repo/database/facades';
 import { UserOauthProvidersRepository } from './user-oauth-providers.repository';
 
-jest.mock('@repo/database/facades', () => ({
+vi.mock('@repo/database/facades', () => ({
   Query: {
-    table: jest.fn(),
-    raw: jest.fn(),
+    table: vi.fn(),
+    raw: vi.fn(),
   },
 }));
 
@@ -32,12 +33,12 @@ const mentionsBareToken = (text: string) => text.replace(SAFE_FLAG, '').includes
 describe('UserOauthProvidersRepository', () => {
   let repository: UserOauthProvidersRepository;
   let chain: {
-    rawSelect: jest.Mock;
-    select: jest.Mock;
-    where: jest.Mock;
-    orderBy: jest.Mock;
-    first: jest.Mock;
-    get: jest.Mock;
+    rawSelect: Mock;
+    select: Mock;
+    where: Mock;
+    orderBy: Mock;
+    first: Mock;
+    get: Mock;
   };
 
   const record = {
@@ -50,19 +51,19 @@ describe('UserOauthProvidersRepository', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     chain = {
-      rawSelect: jest.fn().mockReturnThis(),
-      select: jest.fn().mockReturnThis(),
-      where: jest.fn().mockReturnThis(),
-      orderBy: jest.fn().mockReturnThis(),
-      first: jest.fn(),
-      get: jest.fn(),
+      rawSelect: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      orderBy: vi.fn().mockReturnThis(),
+      first: vi.fn(),
+      get: vi.fn(),
     };
     repository = new UserOauthProvidersRepository();
     // The query builder is the DB boundary: replace it, not the repository.
-    jest.spyOn(repository as never, 'query').mockReturnValue(chain as never);
-    (Query.raw as jest.Mock).mockResolvedValue({ rows: [{ ...row, scopes: '["openid","email"]' }] });
+    vi.spyOn(repository as never, 'query').mockReturnValue(chain as never);
+    (Query.raw as Mock).mockResolvedValue({ rows: [{ ...row, scopes: '["openid","email"]' }] });
   });
 
   describe('upsert', () => {
@@ -70,7 +71,7 @@ describe('UserOauthProvidersRepository', () => {
       await repository.upsert(record);
 
       expect(Query.raw).toHaveBeenCalledTimes(1);
-      const [query, values] = (Query.raw as jest.Mock).mock.calls[0] as [string, unknown[]];
+      const [query, values] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
       const text = sql(query);
       expect(text).toContain(`INSERT INTO ${TABLE}`);
       expect(text).toContain('VALUES ($1, $2, $3, $4, $5::jsonb, $6)');
@@ -90,7 +91,7 @@ describe('UserOauthProvidersRepository', () => {
 
     it('AC-6/AC-7: keeps the token only for the same provider account, via CASE + COALESCE', async () => {
       await repository.upsert(record);
-      const text = sql((Query.raw as jest.Mock).mock.calls[0][0]);
+      const text = sql((Query.raw as Mock).mock.calls[0][0]);
       expect(text).toContain(
         `refresh_token = CASE WHEN ${TABLE}.provider_user_id = EXCLUDED.provider_user_id ` +
           `THEN COALESCE(EXCLUDED.refresh_token, ${TABLE}.refresh_token) ` +
@@ -100,12 +101,12 @@ describe('UserOauthProvidersRepository', () => {
 
     it('AC-6: binds a null ciphertext as null', async () => {
       await repository.upsert({ ...record, encrypted_refresh_token: null });
-      expect((Query.raw as jest.Mock).mock.calls[0][1][5]).toBeNull();
+      expect((Query.raw as Mock).mock.calls[0][1][5]).toBeNull();
     });
 
     it('AC-11: RETURNING uses the safe list and never the bare refresh_token column', async () => {
       await repository.upsert(record);
-      const text = sql((Query.raw as jest.Mock).mock.calls[0][0]);
+      const text = sql((Query.raw as Mock).mock.calls[0][0]);
       const returning = text.slice(text.indexOf('RETURNING'));
       expect(returning).toContain(SAFE_FLAG);
       expect(mentionsBareToken(returning)).toBe(false);
@@ -119,18 +120,18 @@ describe('UserOauthProvidersRepository', () => {
     });
 
     it('accepts the array result shape too', async () => {
-      (Query.raw as jest.Mock).mockResolvedValue([[row]]);
+      (Query.raw as Mock).mockResolvedValue([[row]]);
       await expect(repository.upsert(record)).resolves.toMatchObject({ id: 1 });
     });
 
     it('throws DbException when no row is returned', async () => {
-      (Query.raw as jest.Mock).mockResolvedValue({ rows: [] });
+      (Query.raw as Mock).mockResolvedValue({ rows: [] });
       await expect(repository.upsert(record)).rejects.toThrow(DbException);
     });
 
     it('AC-8: does not swallow a unique violation (the service maps it)', async () => {
       const err = new Error('dup');
-      (Query.raw as jest.Mock).mockRejectedValue(err);
+      (Query.raw as Mock).mockRejectedValue(err);
       await expect(repository.upsert(record)).rejects.toBe(err);
     });
   });

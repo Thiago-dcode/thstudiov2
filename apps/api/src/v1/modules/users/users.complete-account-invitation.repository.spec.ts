@@ -1,5 +1,6 @@
-jest.mock('@repo/database/facades', () => ({
-  Query: { table: jest.fn(), raw: jest.fn() },
+import type { Mock } from 'vitest';
+vi.mock('@repo/database/facades', () => ({
+  Query: { table: vi.fn(), raw: vi.fn() },
 }));
 
 import { Query } from '@repo/database/facades';
@@ -37,7 +38,7 @@ const expectEligibility = (sql: string) => {
 };
 
 describe('UserRepository complete-account-invitation queries', () => {
-  const raw = Query.raw as jest.Mock;
+  const raw = Query.raw as Mock;
   const repository = new UserRepository({} as never);
 
   beforeEach(() => {
@@ -227,7 +228,7 @@ describe('UserRepository complete-account-invitation queries', () => {
   });
 
   describe('CreateUserInput contract', () => {
-    it('AC-2: CreateUserInput / UpdateUserInput reject the drip columns (type-checked by ts-jest)', () => {
+    it('AC-2: CreateUserInput / UpdateUserInput reject the drip columns (enforced by the @ts-expect-error lines under tsc)', () => {
       const base = {} as CreateUserInput;
       // @ts-expect-error drip state is set by DB defaults only
       const a: CreateUserInput = { ...base, complete_account_invitation_started_at: new Date() };

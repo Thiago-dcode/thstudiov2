@@ -3,7 +3,7 @@
 // "Neither apiKey nor config.authenticator provided" wherever STRIPE_SECRET_KEY is unset - CI
 // has no such key, so the suite failed to load there while passing locally. Same mock as
 // `auth.service.spec.ts`, for the same reason.
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
@@ -75,7 +75,7 @@ describe('public artist reads use PUBLIC_READ_THROTTLE', () => {
     ['UserServiceController', UserServiceController, 'getByUsername'],
   ];
 
-  // A plain loop rather than `it.each`: jest types the `each` callback's parameters as `any`,
+  // A plain loop rather than `it.each`: the test runner types the `each` callback's parameters as `any`,
   // which would discard the checking that `publicArtistReads` is annotated for.
   for (const [name, controller, method] of publicArtistReads) {
     it(`${name}.${method} resolves to the wider public-read budget`, () => {

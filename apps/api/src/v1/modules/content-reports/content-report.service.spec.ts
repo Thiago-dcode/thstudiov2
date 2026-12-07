@@ -1,4 +1,4 @@
-jest.mock('@repo/common-lib/config/utils', () => ({
+vi.mock('@repo/common-lib/config/utils', () => ({
   getConfigValue: (key: string) => (key === 'app' ? { url: 'https://a11studio.com' } : {}),
 }));
 
@@ -6,11 +6,11 @@ import { BadRequestException } from '@nestjs/common';
 import { ContentReportService } from './content-report.service';
 
 describe('ContentReportService', () => {
-  const repository = { create: jest.fn() };
-  const mailService = { sendAsync: jest.fn() };
-  const adminMail = { setReport: jest.fn((report) => ({ admin: report.id })) };
-  const receivedMail = { setReport: jest.fn((report, lang) => ({ received: report.id, lang })) };
-  const logger = { info: jest.fn() };
+  const repository = { create: vi.fn() };
+  const mailService = { sendAsync: vi.fn() };
+  const adminMail = { setReport: vi.fn((report) => ({ admin: report.id })) };
+  const receivedMail = { setReport: vi.fn((report, lang) => ({ received: report.id, lang })) };
+  const logger = { info: vi.fn() };
   const requestService = { language: 'ES', log: () => logger, traceCarrier: () => ({ service: 'api' }) };
 
   const service = new ContentReportService(
@@ -31,7 +31,7 @@ describe('ContentReportService', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     repository.create.mockImplementation(async (data) => ({
       id: 42,
       status: 'RECEIVED',

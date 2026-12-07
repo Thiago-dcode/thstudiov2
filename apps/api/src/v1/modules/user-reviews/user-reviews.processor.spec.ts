@@ -1,8 +1,8 @@
 import { UserReviewsProcessor } from './user-reviews.processor';
 
-jest.mock('src/common/processors/global.processor', () => ({ GlobalProcessor: class {} }));
+vi.mock('src/common/processors/global.processor', () => ({ GlobalProcessor: class {} }));
 
-const logger = { info: jest.fn(), error: jest.fn(), warn: jest.fn() };
+const logger = { info: vi.fn(), error: vi.fn(), warn: vi.fn() };
 const requestService = { log: () => logger } as never;
 const review = (overrides: Record<string, unknown> = {}) => ({
   id: 7,
@@ -17,11 +17,13 @@ const build = (repo: Record<string, unknown>, ai: Record<string, unknown>) =>
   new UserReviewsProcessor(repo as never, ai as never, requestService);
 
 describe('UserReviewsProcessor', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('marks a review valid when the AI passes it', async () => {
-    const repo = { findById: jest.fn(async () => review()), markValid: jest.fn(async () => undefined) };
-    const ai = { validateReview: jest.fn(async () => ({ is_valid: true })) };
+    const repo = { findById: vi.fn(async () => review()), markValid: vi.fn(async () => undefined) };
+    const ai = { validateReview: vi.fn(async () => ({ is_valid: true })) };
 
     const result = await build(repo, ai).process(job('validate-user-review', { review_id: 7, user_id: 3 }));
 
@@ -31,8 +33,8 @@ describe('UserReviewsProcessor', () => {
   });
 
   it('leaves an invalid review not valid and does not throw', async () => {
-    const repo = { findById: jest.fn(async () => review({ review: 'sdofijsdfkj' })), markValid: jest.fn() };
-    const ai = { validateReview: jest.fn(async () => ({ is_valid: false, not_valid_reason: 'keyboard mash' })) };
+    const repo = { findById: vi.fn(async () => review({ review: 'sdofijsdfkj' })), markValid: vi.fn() };
+    const ai = { validateReview: vi.fn(async () => ({ is_valid: false, not_valid_reason: 'keyboard mash' })) };
 
     const result = await build(repo, ai).process(job('validate-user-review', { review_id: 7, user_id: 3 }));
 
@@ -41,8 +43,8 @@ describe('UserReviewsProcessor', () => {
   });
 
   it('does not pay for a check again when the review is already valid', async () => {
-    const repo = { findById: jest.fn(async () => review({ is_valid: true })), markValid: jest.fn() };
-    const ai = { validateReview: jest.fn() };
+    const repo = { findById: vi.fn(async () => review({ is_valid: true })), markValid: vi.fn() };
+    const ai = { validateReview: vi.fn() };
 
     const result = await build(repo, ai).process(job('validate-user-review', { review_id: 7, user_id: 3 }));
 
@@ -51,8 +53,8 @@ describe('UserReviewsProcessor', () => {
   });
 
   it('skips a review that no longer exists', async () => {
-    const repo = { findById: jest.fn(async () => null), markValid: jest.fn() };
-    const ai = { validateReview: jest.fn() };
+    const repo = { findById: vi.fn(async () => null), markValid: vi.fn() };
+    const ai = { validateReview: vi.fn() };
 
     const result = await build(repo, ai).process(job('validate-user-review', { review_id: 99, user_id: 3 }));
 
@@ -61,8 +63,8 @@ describe('UserReviewsProcessor', () => {
   });
 
   it('rethrows an AI failure so BullMQ retries, and publishes nothing', async () => {
-    const repo = { findById: jest.fn(async () => review()), markValid: jest.fn() };
-    const ai = { validateReview: jest.fn(async () => { throw new Error('LLM down'); }) };
+    const repo = { findById: vi.fn(async () => review()), markValid: vi.fn() };
+    const ai = { validateReview: vi.fn(async () => { throw new Error('LLM down'); }) };
 
     await expect(build(repo, ai).process(job('validate-user-review', { review_id: 7, user_id: 3 }))).rejects.toThrow('LLM down');
     expect(repo.markValid).not.toHaveBeenCalled();
@@ -70,10 +72,10 @@ describe('UserReviewsProcessor', () => {
 
   it('treats a second valid review (unique violation) as skipped, not as a retry', async () => {
     const repo = {
-      findById: jest.fn(async () => review()),
-      markValid: jest.fn(async () => { throw Object.assign(new Error('dup'), { code: '23505' }); }),
+      findById: vi.fn(async () => review()),
+      markValid: vi.fn(async () => { throw Object.assign(new Error('dup'), { code: '23505' }); }),
     };
-    const ai = { validateReview: jest.fn(async () => ({ is_valid: true })) };
+    const ai = { validateReview: vi.fn(async () => ({ is_valid: true })) };
 
     await expect(build(repo, ai).process(job('validate-user-review', { review_id: 7, user_id: 3 }))).resolves.toEqual({
       skipped: 'duplicate-valid',

@@ -1,8 +1,8 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
 
 const mockTables: string[] = [];
-jest.mock('@repo/database/facades', () => {
+vi.mock('@repo/database/facades', () => {
   const chain = (table: string): any => {
     const q: any = {
       softDeletes: () => q,
@@ -45,14 +45,14 @@ const job: any = {
 
 describe('PlanSubscriptionProcessor entity limits', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     mockTables.length = 0;
   });
 
   it('AC-15: only portfolios, collections and services are evaluated; projects/clients are never queried', async () => {
     const lines: any[] = [];
     for (const method of ['log', 'warn', 'error'] as const) {
-      jest.spyOn(console, method).mockImplementation((line: unknown) => {
+      vi.spyOn(console, method).mockImplementation((line: unknown) => {
         try { lines.push(JSON.parse(String(line))); } catch { /* not a log line */ }
       });
     }
@@ -67,12 +67,12 @@ describe('PlanSubscriptionProcessor entity limits', () => {
     };
     const processor = new PlanSubscriptionProcessor(
       consoleRequestService(logger),
-      { findUserActivePlan: jest.fn().mockResolvedValue(plan) } as any,
-      { findOneByUserId: jest.fn().mockResolvedValue(extra) } as any,
-      { deleteManyCached: jest.fn().mockResolvedValue(undefined) } as any,
-      { sendAsync: jest.fn() } as any,
-      { setData: jest.fn() } as any,
-      { emit: jest.fn() } as any,
+      { findUserActivePlan: vi.fn().mockResolvedValue(plan) } as any,
+      { findOneByUserId: vi.fn().mockResolvedValue(extra) } as any,
+      { deleteManyCached: vi.fn().mockResolvedValue(undefined) } as any,
+      { sendAsync: vi.fn() } as any,
+      { setData: vi.fn() } as any,
+      { emit: vi.fn() } as any,
     );
 
     await expect(processor.process(job)).resolves.toEqual({ success: true });

@@ -1,16 +1,16 @@
-const mockStripe = {
-  checkout: { sessions: { create: jest.fn() } },
-  subscriptions: { retrieve: jest.fn(), update: jest.fn() },
-  paymentMethods: { list: jest.fn() },
-  billingPortal: { sessions: { create: jest.fn() } },
-};
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+const mockStripe = vi.hoisted(() => ({
+  checkout: { sessions: { create: vi.fn() } },
+  subscriptions: { retrieve: vi.fn(), update: vi.fn() },
+  paymentMethods: { list: vi.fn() },
+  billingPortal: { sessions: { create: vi.fn() } },
+}));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: mockStripe,
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
-jest.mock('@repo/common-lib/config/utils', () => {
-  const actual = jest.requireActual('@repo/common-lib/config/utils');
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/common-lib/config/utils', async () => {
+  const actual = (await vi.importActual<any>('@repo/common-lib/config/utils'));
   return { ...actual, getConfigValue: (key: string) => (key === 'app' ? { url: 'https://app.test' } : actual.getConfigValue(key)) };
 });
 
@@ -37,7 +37,7 @@ const build = () => {
   const lines: any[] = [];
   const stray: unknown[] = [];
   for (const method of ['log', 'warn', 'error'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try { lines.push(JSON.parse(String(line))); } catch { stray.push(line); }
     });
   }
@@ -51,13 +51,13 @@ const build = () => {
   };
   const requestService = { user, log: () => logger, traceCarrier: () => ({ service: 'api' }) };
   const userBenefitsService = {
-    redeemed: jest.fn().mockResolvedValue(false),
-    getByIdAndUser: jest.fn().mockResolvedValue({ id: 5, trial_days: 7, active: true }),
+    redeemed: vi.fn().mockResolvedValue(false),
+    getByIdAndUser: vi.fn().mockResolvedValue({ id: 5, trial_days: 7, active: true }),
   };
-  const planSubscriptionsRepository = { findActiveSubscription: jest.fn(), findLatestSubscription: jest.fn() };
-  const paymentMethodsService = { getOne: jest.fn().mockResolvedValue({ enabled: true }) };
-  const planPriceService = { findOne: jest.fn() };
-  const helpers = { deleteManyCached: jest.fn().mockResolvedValue(undefined), cacheRemember: jest.fn() };
+  const planSubscriptionsRepository = { findActiveSubscription: vi.fn(), findLatestSubscription: vi.fn() };
+  const paymentMethodsService = { getOne: vi.fn().mockResolvedValue({ enabled: true }) };
+  const planPriceService = { findOne: vi.fn() };
+  const helpers = { deleteManyCached: vi.fn().mockResolvedValue(undefined), cacheRemember: vi.fn() };
   const service = new PlanSubscriptionsService(
     planSubscriptionsRepository as any,
     planPriceService as any,
@@ -65,7 +65,7 @@ const build = () => {
     {} as any,
     paymentMethodsService as any,
     userBenefitsService as any,
-    { findOneBy: jest.fn() } as any,
+    { findOneBy: vi.fn() } as any,
     helpers as any,
   );
   return { service, lines, stray, assertLoggerNotMutated, userBenefitsService, planSubscriptionsRepository, planPriceService, helpers };
@@ -87,7 +87,7 @@ describe('PlanSubscriptionsService logging', () => {
     mockStripe.paymentMethods.list.mockResolvedValue({ data: [] });
   });
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('AC-18: checkout passes trace metadata on the session and the subscription, client_reference_id, and logs a safe line', async () => {
@@ -192,8 +192,8 @@ describe('PlanSubscriptionsService logging', () => {
   it('AC-20: cancel() passes trace metadata and the line carries the subscription id', async () => {
     mockStripe.subscriptions.update.mockResolvedValue({ cancel_at: 1_800_000_000 });
     const { service, lines } = build();
-    jest.spyOn(service, 'findActiveSubscription').mockResolvedValue({ id: 2, stripe_id: 'sub_1', plan_price: { plan: { is_free: false } } } as any);
-    jest.spyOn(service, 'update').mockResolvedValue({} as any);
+    vi.spyOn(service, 'findActiveSubscription').mockResolvedValue({ id: 2, stripe_id: 'sub_1', plan_price: { plan: { is_free: false } } } as any);
+    vi.spyOn(service, 'update').mockResolvedValue({} as any);
     await runWithTraceId('R', () => service.cancel(9));
     const [cancelled] = line(lines, 'Updated subscription status in database to cancel at period end');
     const [id, params] = mockStripe.subscriptions.update.mock.calls[0];

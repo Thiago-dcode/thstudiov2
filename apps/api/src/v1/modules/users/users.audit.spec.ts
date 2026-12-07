@@ -1,13 +1,13 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-jest.mock('@repo/backend-lib/utils', () => ({
-  ...jest.requireActual('@repo/backend-lib/utils'),
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/backend-lib/utils', async () => ({
+  ...(await vi.importActual<any>('@repo/backend-lib/utils')),
   QueueHelper: {
-    createGenerateSingleEntityMetadataJob: jest.fn(),
-    createOrUpdateEmailPreferenceJob: jest.fn(),
+    createGenerateSingleEntityMetadataJob: vi.fn(),
+    createOrUpdateEmailPreferenceJob: vi.fn(),
   },
 }));
-jest.mock('src/common/utils/user-lock', () => ({
-  withUserLock: jest.fn(async (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn()),
+vi.mock('src/common/utils/user-lock', () => ({
+  withUserLock: vi.fn(async (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn()),
 }));
 
 import { consoleLogger } from 'src/common/testing/console-logger';
@@ -31,43 +31,43 @@ let lines: any[] = [];
 const build = async () => {
   lines = [];
   for (const method of ['log', 'warn', 'error'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try { lines.push(JSON.parse(String(line))); } catch { /* not a log line */ }
     });
   }
   const logService = consoleLogger({ defaultOptions: { channel: 'users' } });
   const user = { ...baseUser, password: await hash(OLD_PASSWORD) };
   const userRepository = {
-    findById: jest.fn().mockResolvedValue(user),
-    findOneByWithSecrets: jest.fn().mockResolvedValue(user),
-    findOneBy: jest.fn().mockResolvedValue(user),
-    usernameExists: jest.fn().mockResolvedValue(false),
-    updateById: jest.fn(async (_id: number, data: object) => ({ ...user, ...data })),
-    flagForDeletion: jest.fn().mockResolvedValue(new Date('2026-11-01T10:00:00Z')),
-    unflagDeletion: jest.fn().mockResolvedValue(true),
+    findById: vi.fn().mockResolvedValue(user),
+    findOneByWithSecrets: vi.fn().mockResolvedValue(user),
+    findOneBy: vi.fn().mockResolvedValue(user),
+    usernameExists: vi.fn().mockResolvedValue(false),
+    updateById: vi.fn(async (_id: number, data: object) => ({ ...user, ...data })),
+    flagForDeletion: vi.fn().mockResolvedValue(new Date('2026-11-01T10:00:00Z')),
+    unflagDeletion: vi.fn().mockResolvedValue(true),
   };
-  const sessions = { expireAllForUser: jest.fn().mockResolvedValue(undefined) };
+  const sessions = { expireAllForUser: vi.fn().mockResolvedValue(undefined) };
   const usernameHistory = {
-    isReservedForOtherUser: jest.fn().mockResolvedValue(false),
-    reserve: jest.fn(),
-    release: jest.fn(),
+    isReservedForOtherUser: vi.fn().mockResolvedValue(false),
+    reserve: vi.fn(),
+    release: vi.fn(),
   };
-  const eventEmitter = { emit: jest.fn(), emitAsync: jest.fn().mockResolvedValue([]) };
+  const eventEmitter = { emit: vi.fn(), emitAsync: vi.fn().mockResolvedValue([]) };
   const service = new UserService(
     userRepository as never,
     eventEmitter as never,
     {} as never,
     {
-      deleteManyCached: jest.fn().mockResolvedValue(undefined),
-      cacheRemember: jest.fn(),
+      deleteManyCached: vi.fn().mockResolvedValue(undefined),
+      cacheRemember: vi.fn(),
       // A pending account-deletion code, as `sendDeletionCode` leaves it.
-      getCached: jest.fn().mockResolvedValue({
+      getCached: vi.fn().mockResolvedValue({
         hash: await hash(DELETION_CODE),
         attempts: 0,
         issued_at: new Date().toISOString(),
         expires_at: new Date(Date.now() + 60_000).toISOString(),
       }),
-      deleteCached: jest.fn().mockResolvedValue(undefined),
+      deleteCached: vi.fn().mockResolvedValue(undefined),
     } as never,
     { user: { id: user.id, token: TOKEN }, log: () => logService, traceCarrier: () => ({ service: 'api' }) } as never,
     {} as never,
@@ -84,7 +84,7 @@ const audit = (message: string) => lines.filter((l) => l.channel === 'users' && 
 
 describe('UserService audit lines', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('AC-27: a username change gives info "Username changed" with the public handles and the subject user', async () => {

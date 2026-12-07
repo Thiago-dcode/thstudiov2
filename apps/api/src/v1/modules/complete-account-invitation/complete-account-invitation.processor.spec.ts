@@ -1,7 +1,7 @@
 // Defensive: anything reaching UserService loads the payment clients.
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
-jest.mock('@repo/common-lib/config/utils', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/common-lib/config/utils', () => ({
   getConfigValue: () => ({ url: 'https://a11studio.test' }),
 }));
 
@@ -29,13 +29,13 @@ const state = (overrides: Partial<CompleteAccountInvitationState> = {}): Complet
 
 describe('CompleteAccountInvitationProcessor', () => {
   const userRepository = {
-    getCompleteAccountInvitationState: jest.fn(),
-    claimCompleteAccountInvitationStep: jest.fn(),
-    releaseCompleteAccountInvitationStep: jest.fn(),
+    getCompleteAccountInvitationState: vi.fn(),
+    claimCompleteAccountInvitationStep: vi.fn(),
+    releaseCompleteAccountInvitationStep: vi.fn(),
   };
-  const mailService = { sendAsync: jest.fn() };
-  const mail = { setData: jest.fn((data, lang) => ({ data, lang })) };
-  const logger = { info: jest.fn(), success: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn() };
+  const mailService = { sendAsync: vi.fn() };
+  const mail = { setData: vi.fn((data, lang) => ({ data, lang })) };
+  const logger = { info: vi.fn(), success: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
 
   let processor: CompleteAccountInvitationProcessor;
   const run = (step: 1 | 2 | 3 = 1, { name = JOB_SEND_COMPLETE_ACCOUNT_INVITATION as string, attemptsMade = 0 } = {}) =>
@@ -48,7 +48,7 @@ describe('CompleteAccountInvitationProcessor', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     userRepository.claimCompleteAccountInvitationStep.mockResolvedValue(true);
     userRepository.releaseCompleteAccountInvitationStep.mockResolvedValue(true);
     mailService.sendAsync.mockResolvedValue({ id: 'mail-job' });

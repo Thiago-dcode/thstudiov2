@@ -26,10 +26,10 @@ describe('RequestService.log / traceCarrier / apiLogger / apiTraceCarrier', () =
   beforeEach(() => {
     lines = [];
     // Real boundary: the process log buffer. Route every logger to an immediate console one.
-    jest.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger(cfg));
-    jest.spyOn(logService, 'lib').mockImplementation((cfg = {}) => consoleLogger(cfg));
+    vi.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger(cfg));
+    vi.spyOn(logService, 'lib').mockImplementation((cfg = {}) => consoleLogger(cfg));
     for (const fn of ['log', 'warn', 'error', 'debug'] as const) {
-      jest.spyOn(console, fn).mockImplementation((line: unknown) => {
+      vi.spyOn(console, fn).mockImplementation((line: unknown) => {
         try {
           lines.push(JSON.parse(String(line)));
         } catch {
@@ -38,7 +38,7 @@ describe('RequestService.log / traceCarrier / apiLogger / apiTraceCarrier', () =
       });
     }
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   describe('log()', () => {
     it('AC-6: writes service api, the channel, extraInfo and the request id inside a request, with request context', () => {
@@ -142,7 +142,7 @@ describe('RequestService.log / traceCarrier / apiLogger / apiTraceCarrier', () =
     });
 
     it('AC-9: enqueueJob with the carrier adds the job with telemetry carrying the request id', async () => {
-      const queue: any = { name: 'q', add: jest.fn().mockResolvedValue({ id: '1', opts: {} }) };
+      const queue: any = { name: 'q', add: vi.fn().mockResolvedValue({ id: '1', opts: {} }) };
       const carrier = service.traceCarrier();
       await requestStorage.run(store('REQ-Q', 'GET'), () => enqueueJob(queue, 'x', {}, undefined, carrier));
       expect(queue.add).toHaveBeenCalledTimes(1);
@@ -152,7 +152,7 @@ describe('RequestService.log / traceCarrier / apiLogger / apiTraceCarrier', () =
     });
 
     it('AC-9: enqueueJob with traceCarrier(T) writes T into the job trace', async () => {
-      const queue: any = { name: 'q', add: jest.fn().mockResolvedValue({ id: '1', opts: {} }) };
+      const queue: any = { name: 'q', add: vi.fn().mockResolvedValue({ id: '1', opts: {} }) };
       await requestStorage.run(store('REQ-Q', 'GET'), () =>
         enqueueJob(queue, 'x', {}, undefined, service.traceCarrier('T')),
       );
@@ -193,7 +193,7 @@ describe('RequestService.log / traceCarrier / apiLogger / apiTraceCarrier', () =
     });
 
     it('AC-10: apiTraceCarrier inside runWithTraceId feeds enqueueJob', async () => {
-      const queue: any = { name: 'q', add: jest.fn().mockResolvedValue({ id: '1', opts: {} }) };
+      const queue: any = { name: 'q', add: vi.fn().mockResolvedValue({ id: '1', opts: {} }) };
       const carrier = apiTraceCarrier();
       await runWithTraceId('J', () => enqueueJob(queue, 'x', {}, undefined, carrier));
       expect(readJobTrace({ opts: queue.add.mock.calls[0][2] })).toEqual({ id: 'J' });

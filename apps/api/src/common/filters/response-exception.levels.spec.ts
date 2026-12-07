@@ -4,19 +4,19 @@ import { ResponseExceptionFilter } from './response-exception.filter';
 import { RequestService } from '../services/request.service';
 
 const setup = () => {
-  const logger: any = { warn: jest.fn(), error: jest.fn(), critical: jest.fn() };
-  const create = jest.fn().mockReturnValue(logger);
+  const logger: any = { warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
+  const create = vi.fn().mockReturnValue(logger);
   const requestService = { log: create } as unknown as RequestService;
   const filter = new ResponseExceptionFilter(requestService);
-  const json = jest.fn();
-  const response: any = { status: jest.fn().mockReturnValue({ json }) };
+  const json = vi.fn();
+  const response: any = { status: vi.fn().mockReturnValue({ json }) };
   const request: any = { path: '/v1/x', headers: {}, body: { a: 1 }, params: {}, query: {} };
   const host: any = { switchToHttp: () => ({ getResponse: () => response, getRequest: () => request }) };
   return { filter, create, logger, response, json, host };
 };
 
 describe('ResponseExceptionFilter levels (every 5xx is critical)', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it.each([400, 401, 403, 409, 422, 429])('AC-23: %i logs warn with status_code, never critical', (status) => {
     const { filter, logger, host, response } = setup();
@@ -75,7 +75,7 @@ describe('ResponseExceptionFilter levels (every 5xx is critical)', () => {
 
   it('AC-23: never flushes after logging (the worker writes the lines)', () => {
     const { filter, host } = setup();
-    const flush = jest.spyOn(logBuffer, 'flush');
+    const flush = vi.spyOn(logBuffer, 'flush');
     filter.catch(new HttpException('x', 503), host);
     expect(flush).not.toHaveBeenCalled();
   });

@@ -22,10 +22,12 @@ const contextFor = (handler: (...args: unknown[]) => unknown, body: unknown) =>
   }) as unknown as ExecutionContext;
 
 describe('TurnstileGuard', () => {
-  const verify = jest.fn();
+  const verify = vi.fn();
   const guard = new TurnstileGuard(new Reflector(), { verify } as unknown as TurnstileService);
 
-  beforeEach(() => verify.mockReset());
+  beforeEach(() => {
+    verify.mockReset();
+  });
 
   it('AC-1/AC-3: passes body.turnstile_token and the metadata action to verify, then lets the request through', async () => {
     verify.mockResolvedValue(undefined);

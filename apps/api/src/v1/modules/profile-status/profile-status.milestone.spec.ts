@@ -6,17 +6,17 @@ const allTrue = () => Object.fromEntries(PROFILE_STATUS_FLAGS.map((flag) => [fla
 /** AC-9: `profile_completed` comes from the row `applyUpdate` just wrote, never from `backfillAll`. */
 const build = (written: Record<string, unknown>) => {
   const repository = {
-    findByUserId: jest.fn().mockResolvedValue({ id: 1, user_id: 7, ...allTrue(), has_media: false }),
-    updateByUserId: jest.fn().mockResolvedValue(written),
-    backfillAllFromLiveData: jest.fn().mockResolvedValue(12),
-    create: jest.fn(),
+    findByUserId: vi.fn().mockResolvedValue({ id: 1, user_id: 7, ...allTrue(), has_media: false }),
+    updateByUserId: vi.fn().mockResolvedValue(written),
+    backfillAllFromLiveData: vi.fn().mockResolvedValue(12),
+    create: vi.fn(),
   };
   const helpers = {
     // cacheRemember runs the factory so findOneByUserId reads the repository.
-    cacheRemember: jest.fn(async (_key: string, factory: () => Promise<unknown>) => factory()),
-    deleteCached: jest.fn().mockResolvedValue(undefined),
+    cacheRemember: vi.fn(async (_key: string, factory: () => Promise<unknown>) => factory()),
+    deleteCached: vi.fn().mockResolvedValue(undefined),
   };
-  const recorder = { recordProfileCompleted: jest.fn().mockResolvedValue(true) };
+  const recorder = { recordProfileCompleted: vi.fn().mockResolvedValue(true) };
   const service = new ProfileStatusService(repository as never, helpers as never, recorder as never);
   return { service, repository, recorder };
 };

@@ -1,8 +1,9 @@
-const logger: Record<string, jest.Mock> = {
-  info: jest.fn(),
-  error: jest.fn(),
-  critical: jest.fn(),
-  warn: jest.fn(),
+import type { Mock } from 'vitest';
+const logger: Record<string, Mock> = {
+  info: vi.fn(),
+  error: vi.fn(),
+  critical: vi.fn(),
+  warn: vi.fn(),
 };
 
 import type { ApiLogger } from 'src/common/services/request.service';
@@ -17,12 +18,12 @@ const channelOf = (cfg: object) =>
 
 const build = () => {
   // The processor's own `mail` logger; the job wrapper's lifecycle loggers get a silent one.
-  const quiet = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn() };
-  const create = jest
+  const quiet = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
+  const create = vi
     .spyOn(logService, 'api')
     // The api loggers carry the channel as a default option; backend-lib's job loggers still pass it top-level.
     .mockImplementation((cfg = {}) => (channelOf(cfg) === 'mail' ? logger : quiet) as unknown as ApiLogger);
-  const mailService = { send: jest.fn(), sendRaw: jest.fn(), sendBatchRaw: jest.fn() };
+  const mailService = { send: vi.fn(), sendRaw: vi.fn(), sendBatchRaw: vi.fn() };
   const processor = new MailProcessor(mailService as any, {} as any);
   return { processor, mailService, create };
 };
@@ -45,7 +46,7 @@ describe('MailProcessor alerting and lines', () => {
     Object.values(logger).forEach((fn) => fn.mockReset());
   });
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('AC-14: the processor logger carries its channel in the config', () => {
@@ -137,11 +138,11 @@ describe('MailProcessor alerting and lines', () => {
   });
 
   it('AC-22: through the real LogService dispatch path no critical line reaches the callback', async () => {
-    const handler = jest.fn().mockResolvedValue(undefined);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    jest.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger({ ...cfg, callback: handler }));
-    const mailService = { send: jest.fn().mockRejectedValue(new Error('smtp down')) };
+    const handler = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger({ ...cfg, callback: handler }));
+    const mailService = { send: vi.fn().mockRejectedValue(new Error('smtp down')) };
     const processor = new MailProcessor(mailService as any, {} as any);
     await expect(
       processor.process(jobOf(JOB_ERROR_500_MAIL, { message: 'm', options: {} }, 3, 3)),
@@ -152,7 +153,7 @@ describe('MailProcessor alerting and lines', () => {
 
   it('AC-32: the job never flushes the logs, whether it succeeds or fails', async () => {
     const { processor, mailService } = build();
-    const flush = jest.spyOn(logBuffer, 'flush');
+    const flush = vi.spyOn(logBuffer, 'flush');
     mailService.sendRaw.mockResolvedValue({ id: 1 });
     await processor.process(jobOf(JOB_SEND_MAIL, { to: 'a@b.c' }));
     mailService.sendRaw.mockRejectedValue(new Error('x'));

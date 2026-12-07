@@ -1,16 +1,17 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
-  stripe: { customers: { create: jest.fn() } },
+import type { Mock } from 'vitest';
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+  stripe: { customers: { create: vi.fn() } },
   stripeWebhookSecret: '',
 }));
-// The real helper dynamic-imports `uuid`, which Jest can't run without VM modules.
-jest.mock('@repo/common-lib/utils/uuid', () => ({
-  generateUUID: jest.fn(async () => 'public-uuid'),
+// Deterministic public ids for the assertions below.
+vi.mock('@repo/common-lib/utils/uuid', () => ({
+  generateUUID: vi.fn(async () => 'public-uuid'),
 }));
 // The real lock talks to Redis, which unit tests don't run; without this mock the 2FA verify test
-// timed out at 30 s. Run the critical section directly. A plain function, not jest.fn: the
-// beforeEach calls jest.resetAllMocks(), which would clear a jest.fn implementation.
-jest.mock('src/common/utils/user-lock', () => ({
-  ...jest.requireActual('src/common/utils/user-lock'),
+// timed out at 30 s. Run the critical section directly (a plain function, so the beforeEach
+// vi.resetAllMocks() never touches it).
+vi.mock('src/common/utils/user-lock', async () => ({
+  ...(await vi.importActual<any>('src/common/utils/user-lock')),
   withUserLock: async (_key: string, _ttlMs: number, fn: () => Promise<unknown>) => fn(),
 }));
 
@@ -42,11 +43,11 @@ import { hash } from '@repo/common-lib/utils/hash';
 describe('AuthService', () => {
   let service: AuthService;
   const logService = {
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    success: jest.fn(),
-    critical: jest.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
+    critical: vi.fn(),
   };
   let moduleRef: TestingModule;
 
@@ -57,37 +58,37 @@ describe('AuthService', () => {
   const registerRequest = { email: 'ana@example.com', password: 'secret-password', invitation_code: 'code' };
 
   const userRepository = {
-    create: jest.fn(),
-    updateById: jest.fn(),
-    findOneByWithSecrets: jest.fn(),
-    findOneBy: jest.fn(),
-    importProviderAvatar: jest.fn(),
-    generateUniqueUsername: jest.fn(),
-    findOneCompacted: jest.fn(),
-    deleteAccount: jest.fn(),
+    create: vi.fn(),
+    updateById: vi.fn(),
+    findOneByWithSecrets: vi.fn(),
+    findOneBy: vi.fn(),
+    importProviderAvatar: vi.fn(),
+    generateUniqueUsername: vi.fn(),
+    findOneCompacted: vi.fn(),
+    deleteAccount: vi.fn(),
   };
   const userAuthDevicesService = {
-    claimPreValidated: jest.fn(),
-    getOneOrCreate: jest.fn(),
-    update: jest.fn(),
-    getOneByAuthDevice: jest.fn(),
+    claimPreValidated: vi.fn(),
+    getOneOrCreate: vi.fn(),
+    update: vi.fn(),
+    getOneByAuthDevice: vi.fn(),
   };
-  const userSessionsService = { handleSessionProcess: jest.fn(), sessionExists: jest.fn() };
+  const userSessionsService = { handleSessionProcess: vi.fn(), sessionExists: vi.fn() };
   const requestService: Record<string, unknown> = {};
   const invitationLinkService = {
-    validateCode: jest.fn(),
-    updateById: jest.fn(),
-    claimUse: jest.fn(),
-    releaseUse: jest.fn(),
+    validateCode: vi.fn(),
+    updateById: vi.fn(),
+    claimUse: vi.fn(),
+    releaseUse: vi.fn(),
   };
-  const waitListService = { findByInvitationLinkId: jest.fn(), findByEmail: jest.fn(), updateById: jest.fn() };
-  const mailService = { send: jest.fn() };
-  const googleOauth2Service = { getUserInfo: jest.fn() };
-  const userOauthProvidersService = { findByProviderUserId: jest.fn(), upsert: jest.fn() };
-  const usernameHistoryRepository = { isReservedForOtherUser: jest.fn() };
+  const waitListService = { findByInvitationLinkId: vi.fn(), findByEmail: vi.fn(), updateById: vi.fn() };
+  const mailService = { send: vi.fn() };
+  const googleOauth2Service = { getUserInfo: vi.fn() };
+  const userOauthProvidersService = { findByProviderUserId: vi.fn(), upsert: vi.fn() };
+  const usernameHistoryRepository = { isReservedForOtherUser: vi.fn() };
 
   beforeEach(async () => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     for (const key of Object.keys(requestService)) delete requestService[key];
     Object.assign(requestService, {
       user_agent: 'UA',
@@ -112,20 +113,20 @@ describe('AuthService', () => {
         { provide: UserService, useValue: userRepository },
         { provide: GoogleOauth2Service, useValue: googleOauth2Service },
         { provide: UserOauthProvidersService, useValue: userOauthProvidersService },
-        { provide: UserMilestonesService, useValue: { recordSignUp: jest.fn().mockResolvedValue(true) } },
-        { provide: JwtService, useValue: { signAsync: jest.fn().mockResolvedValue('jwt-token') } },
-        { provide: ConfigService, useValue: { get: jest.fn() } },
+        { provide: UserMilestonesService, useValue: { recordSignUp: vi.fn().mockResolvedValue(true) } },
+        { provide: JwtService, useValue: { signAsync: vi.fn().mockResolvedValue('jwt-token') } },
+        { provide: ConfigService, useValue: { get: vi.fn() } },
         { provide: UserAuthDevicesService, useValue: userAuthDevicesService },
         { provide: RequestService, useValue: requestService },
         { provide: UserSessionsService, useValue: userSessionsService },
         { provide: MailService, useValue: mailService },
-        { provide: TwoFAMail, useValue: { setUser: jest.fn() } },
+        { provide: TwoFAMail, useValue: { setUser: vi.fn() } },
         { provide: PasswordRecoveryMail, useValue: {} },
         { provide: PasswordRecoveryAttemptsService, useValue: {} },
-        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
-        { provide: RoleService, useValue: { getByName: jest.fn().mockResolvedValue({ id: 2 }) } },
+        { provide: EventEmitter2, useValue: { emit: vi.fn() } },
+        { provide: RoleService, useValue: { getByName: vi.fn().mockResolvedValue({ id: 2 }) } },
         { provide: InvitationLinkService, useValue: invitationLinkService },
-        { provide: UserBenefitService, useValue: { create: jest.fn() } },
+        { provide: UserBenefitService, useValue: { create: vi.fn() } },
         { provide: WaitListService, useValue: waitListService },
         { provide: UsernameHistoryRepository, useValue: usernameHistoryRepository },
       ],
@@ -424,7 +425,7 @@ describe('AuthService', () => {
         funnel_step: 6,
         stripe_customer_id: 'cus_db',
       });
-      const jwt = moduleRef.get(JwtService) as unknown as { signAsync: jest.Mock };
+      const jwt = moduleRef.get(JwtService) as unknown as { signAsync: Mock };
 
       const result = await service.refreshToken();
 
@@ -478,7 +479,7 @@ describe('AuthService', () => {
         user.id,
         expect.objectContaining({ twofa_attempts: 0, twofa_code: expect.any(String) }),
       );
-      const twoFAMail = moduleRef.get(TwoFAMail) as unknown as { setUser: jest.Mock };
+      const twoFAMail = moduleRef.get(TwoFAMail) as unknown as { setUser: Mock };
       expect(twoFAMail.setUser.mock.calls[0][0].twofa_code).toMatch(/^\d{6}$/);
     });
 
@@ -488,7 +489,7 @@ describe('AuthService', () => {
 
       await service.resend2fa({ email: user.email });
 
-      const twoFAMail = moduleRef.get(TwoFAMail) as unknown as { setUser: jest.Mock };
+      const twoFAMail = moduleRef.get(TwoFAMail) as unknown as { setUser: Mock };
       expect(userRepository.findOneCompacted).toHaveBeenCalledWith(user.id);
       const [mailUser, lang] = twoFAMail.setUser.mock.calls[0];
       expect(mailUser).toEqual({ email: user.email, name: 'Ana', twofa_code: expect.stringMatching(/^\d{6}$/) });
@@ -500,7 +501,7 @@ describe('AuthService', () => {
 
       await service.resend2fa({ email: user.email });
 
-      const twoFAMail = moduleRef.get(TwoFAMail) as unknown as { setUser: jest.Mock };
+      const twoFAMail = moduleRef.get(TwoFAMail) as unknown as { setUser: Mock };
       expect(twoFAMail.setUser.mock.calls[0][0]).toMatchObject({ name: null });
       expect(twoFAMail.setUser.mock.calls[0][0]).not.toHaveProperty('username');
     });
@@ -512,7 +513,7 @@ describe('AuthService', () => {
       await service.resend2fa({ email: user.email });
 
       expect(mailService.send).toHaveBeenCalledTimes(1);
-      const twoFAMail = moduleRef.get(TwoFAMail) as unknown as { setUser: jest.Mock };
+      const twoFAMail = moduleRef.get(TwoFAMail) as unknown as { setUser: Mock };
       expect(twoFAMail.setUser.mock.calls[0][0]).toMatchObject({ name: null });
     });
 
@@ -566,19 +567,19 @@ describe('AuthService', () => {
       expires_at: new Date(Date.now() + 10 * 60 * 1000),
       updated_at: new Date(),
     };
-    let attempts: Record<string, jest.Mock>;
+    let attempts: Record<string, Mock>;
 
     beforeEach(() => {
       attempts = Object.assign(moduleRef.get(PasswordRecoveryAttemptsService), {
-        findOneNotExpiredByUserId: jest.fn().mockResolvedValue(null),
-        expireAllUserAttempts: jest.fn().mockResolvedValue(undefined),
-        create: jest.fn().mockResolvedValue(attempt),
-        findOneByCode: jest.fn(),
-        update: jest.fn().mockResolvedValue(undefined),
+        findOneNotExpiredByUserId: vi.fn().mockResolvedValue(null),
+        expireAllUserAttempts: vi.fn().mockResolvedValue(undefined),
+        create: vi.fn().mockResolvedValue(attempt),
+        findOneByCode: vi.fn(),
+        update: vi.fn().mockResolvedValue(undefined),
       });
-      Object.assign(moduleRef.get(PasswordRecoveryMail), { setData: jest.fn() });
+      Object.assign(moduleRef.get(PasswordRecoveryMail), { setData: vi.fn() });
       userRepository.findOneBy.mockResolvedValue(user);
-      Object.assign(userSessionsService, { expireAllForUser: jest.fn().mockResolvedValue(undefined) });
+      Object.assign(userSessionsService, { expireAllForUser: vi.fn().mockResolvedValue(undefined) });
     });
 
     // The code reaches the owner only through the emailed link. Returning it made any
@@ -600,14 +601,14 @@ describe('AuthService', () => {
 
       await service.passwordRecovery({ email: user.email } as never);
 
-      const mail = moduleRef.get(PasswordRecoveryMail) as unknown as { setData: jest.Mock };
+      const mail = moduleRef.get(PasswordRecoveryMail) as unknown as { setData: Mock };
       expect(mail.setData).toHaveBeenCalledWith({ email: user.email, name: 'Ana' }, attempt, 'EN');
     });
 
     it('Fix 1: without a name the recovery mail gets name null', async () => {
       await service.passwordRecovery({ email: user.email } as never);
 
-      const mail = moduleRef.get(PasswordRecoveryMail) as unknown as { setData: jest.Mock };
+      const mail = moduleRef.get(PasswordRecoveryMail) as unknown as { setData: Mock };
       expect(mail.setData).toHaveBeenCalledWith({ email: user.email, name: null }, attempt, 'EN');
     });
 

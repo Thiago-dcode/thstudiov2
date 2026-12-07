@@ -36,7 +36,8 @@ This Turborepo includes the following packages/apps:
     └── packages
         ├── @repo/api                 # Shared `NestJS` resources.
         ├── @repo/eslint-config       # `eslint` configurations (includes `prettier`)
-        ├── @repo/jest-config         # `jest` configurations
+        ├── @repo/jest-config         # `jest` configurations (packages not yet on Vitest)
+        ├── @repo/vitest-config       # `vitest` presets (`base`, `nest`); apps/api runs on Vitest
         ├── @repo/typescript-config   # `tsconfig.json`s used throughout the monorepo
         └── @repo/ui                  # Shareable stub React component library.
 
@@ -81,7 +82,7 @@ pnpm run test
 # You can launch e2e testes with `test:e2e`
 pnpm run test:e2e
 
-# See `@repo/jest-config` to customize the behavior.
+# See `@repo/vitest-config` (apps/api) and `@repo/jest-config` (other packages) to customize the behavior.
 ```
 
 #### Lint

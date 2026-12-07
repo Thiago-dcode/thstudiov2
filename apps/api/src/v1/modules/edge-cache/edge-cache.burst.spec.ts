@@ -25,7 +25,7 @@ type Call = { at: number; userId: number };
 
 const simulate = (triggers: Trigger[], { purgeTakesMs = 0 } = {}) => {
   let now = 0;
-  jest.spyOn(Date, 'now').mockImplementation(() => now);
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
 
   const calls: number[] = [];
   const lastPurged = new Map<number, number>();
@@ -56,9 +56,9 @@ const simulate = (triggers: Trigger[], { purgeTakesMs = 0 } = {}) => {
     error: () => undefined,
   };
   const service = new EdgeCacheService(consoleRequestService(logger as never));
-  jest.spyOn(service, 'purgeTarget').mockReturnValue(TARGET);
+  vi.spyOn(service, 'purgeTarget').mockReturnValue(TARGET);
   const cloudflare: Call[] = [];
-  jest.spyOn(service, 'purgePrefixes').mockImplementation(async (_target, prefixes) => {
+  vi.spyOn(service, 'purgePrefixes').mockImplementation(async (_target, prefixes) => {
     const userId = Number(Object.keys(USERNAMES).find((id) => prefixes[0].endsWith(`/${USERNAMES[Number(id)]}`)));
     cloudflare.push({ at: now, userId });
     now += purgeTakesMs;
@@ -116,7 +116,7 @@ const burst = (userId: number, count: number, everyMs: number, from = 0): Trigge
   Array.from({ length: count }, (_, i) => ({ userId, at: from + i * everyMs }));
 
 describe('edge purge under a burst (virtual clock)', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it("a burst for artist A does not delay artist B's purge beyond one rate-limit slot", async () => {
     // 20 items for A, 6 s apart (2 minutes), then B's bio edit 30 s in.

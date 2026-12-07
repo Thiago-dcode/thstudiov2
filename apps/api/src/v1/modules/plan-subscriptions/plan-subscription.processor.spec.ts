@@ -1,5 +1,5 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -30,7 +30,7 @@ const jobOf = (attempt: number, max = 3): any => ({
 const build = (planService: unknown) => {
   const lines: any[] = [];
   for (const method of ['log', 'warn', 'error'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try { lines.push(JSON.parse(String(line))); } catch { /* not a log line */ }
     });
   }
@@ -45,11 +45,11 @@ const build = (planService: unknown) => {
   const processor = new PlanSubscriptionProcessor(
     consoleRequestService(logger),
     planService as any,
-    { findOneByUserId: jest.fn() } as any,
-    { deleteManyCached: jest.fn().mockResolvedValue(undefined) } as any,
+    { findOneByUserId: vi.fn() } as any,
+    { deleteManyCached: vi.fn().mockResolvedValue(undefined) } as any,
     {} as any,
     {} as any,
-    { emit: jest.fn() } as any,
+    { emit: vi.fn() } as any,
   );
   return { processor, lines, assertLoggerNotMutated };
 };
@@ -58,7 +58,7 @@ describe('PlanSubscriptionProcessor logging', () => {
   beforeEach(() => {
   });
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('AC-25: the source never calls this.logger.name(', () => {
@@ -67,7 +67,7 @@ describe('PlanSubscriptionProcessor logging', () => {
   });
 
   it('AC-25: the data line carries user_id and prev_plan_id, and never the user row', async () => {
-    const { processor, lines, assertLoggerNotMutated } = build({ findUserActivePlan: jest.fn().mockResolvedValue(null) });
+    const { processor, lines, assertLoggerNotMutated } = build({ findUserActivePlan: vi.fn().mockResolvedValue(null) });
     await expect(processor.process(jobOf(1))).rejects.toThrow();
     const [line] = lines.filter((l) => l.message === 'Processing subscription changes');
     expect(line.extraInfo.user_id).toBe(7);
@@ -79,7 +79,7 @@ describe('PlanSubscriptionProcessor logging', () => {
   });
 
   it('AC-25: a failure on attempt 1/3 logs error with will_retry and no critical', async () => {
-    const { processor, lines } = build({ findUserActivePlan: jest.fn().mockResolvedValue(null) });
+    const { processor, lines } = build({ findUserActivePlan: vi.fn().mockResolvedValue(null) });
     await expect(processor.process(jobOf(1, 3))).rejects.toThrow('does not have an active plan');
     expect(lines.filter((l) => l.level === 'CRITICAL')).toHaveLength(0);
     const failure = lines.find((l) => l.message === 'Subscription change processing failed');
@@ -88,7 +88,7 @@ describe('PlanSubscriptionProcessor logging', () => {
   });
 
   it('AC-25: a failure on attempt 3/3 logs exactly one critical', async () => {
-    const { processor, lines } = build({ findUserActivePlan: jest.fn().mockResolvedValue(null) });
+    const { processor, lines } = build({ findUserActivePlan: vi.fn().mockResolvedValue(null) });
     await expect(processor.process(jobOf(3, 3))).rejects.toThrow();
     const criticals = lines.filter((l) => l.level === 'CRITICAL');
     expect(criticals).toHaveLength(1);

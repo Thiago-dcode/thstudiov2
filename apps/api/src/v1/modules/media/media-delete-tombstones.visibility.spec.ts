@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { MediaRepository as DatabaseMediaRepository } from '@repo/database/repositories/media';
 import { CollectionRepository } from '../collections/collection.repository';
 import { PortfolioRepository } from '../portfolios/portfolio.repository';
@@ -8,9 +9,9 @@ import { RequestService } from 'src/common/services/request.service';
 import { MediaRepository } from './media.repository';
 import { MediaService } from './media.service';
 
-const mockRaw = jest.fn();
-const mockTable = jest.fn();
-jest.mock('@repo/database/facades', () => ({
+const mockRaw = vi.fn();
+const mockTable = vi.fn();
+vi.mock('@repo/database/facades', () => ({
   Query: {
     raw: (...args: unknown[]) => mockRaw(...args),
     table: (...args: unknown[]) => mockTable(...args),
@@ -21,24 +22,24 @@ const tombstoneFilter = ['media.requested_to_delete_at', 'IS', null];
 
 const queryDouble = () => {
   const wheres: unknown[][] = [];
-  const query: Record<string, jest.Mock> = {};
-  query.where = jest.fn((...args: unknown[]) => {
+  const query: Record<string, Mock> = {};
+  query.where = vi.fn((...args: unknown[]) => {
     wheres.push(args);
     return query;
   });
-  query.whereGroup = jest.fn(() => query);
-  query.whereIn = jest.fn(() => query);
-  query.groupBy = jest.fn(() => query);
-  query.rawSelect = jest.fn(() => query);
-  query.select = jest.fn(() => query);
-  query.join = jest.fn(() => query);
-  query.orderBy = jest.fn(() => query);
-  query.softDeletes = jest.fn(() => query);
-  query.get = jest.fn().mockResolvedValue([]);
-  query.first = jest.fn().mockResolvedValue(null);
-  query.insertAndGet = jest.fn().mockResolvedValue(null);
-  query.update = jest.fn().mockResolvedValue({ rowCount: 0 });
-  query.count = jest.fn().mockResolvedValue(0);
+  query.whereGroup = vi.fn(() => query);
+  query.whereIn = vi.fn(() => query);
+  query.groupBy = vi.fn(() => query);
+  query.rawSelect = vi.fn(() => query);
+  query.select = vi.fn(() => query);
+  query.join = vi.fn(() => query);
+  query.orderBy = vi.fn(() => query);
+  query.softDeletes = vi.fn(() => query);
+  query.get = vi.fn().mockResolvedValue([]);
+  query.first = vi.fn().mockResolvedValue(null);
+  query.insertAndGet = vi.fn().mockResolvedValue(null);
+  query.update = vi.fn().mockResolvedValue({ rowCount: 0 });
+  query.count = vi.fn().mockResolvedValue(0);
   return { query, wheres };
 };
 
@@ -47,7 +48,7 @@ describe('tombstone visibility contracts', () => {
     mockRaw.mockReset().mockResolvedValue({ rows: [] });
     mockTable.mockReset();
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it.each([
     ['owner root', { user_id: 7, folder_id: 1, with_unfiled: true }],
@@ -69,7 +70,7 @@ describe('tombstone visibility contracts', () => {
     mockRaw.mockResolvedValue({ rows: [{ id: 11, root_id: 11 }] });
     const { query, wheres } = queryDouble();
     const repository = new MediaRepository({ pagination: null } as unknown as RequestService);
-    jest.spyOn(repository as never, 'query').mockReturnValue(query as never);
+    vi.spyOn(repository as never, 'query').mockReturnValue(query as never);
 
     await repository.countByFolders(7, [11], { completed: false } as never);
 
@@ -85,7 +86,7 @@ describe('tombstone visibility contracts', () => {
   });
 
   it('AC-8: cached public metadata for a tombstone returns null before signing its thumbnail as og_image', async () => {
-    const getAsset = jest.fn().mockImplementation(async (path: string) => `signed:${path}`);
+    const getAsset = vi.fn().mockImplementation(async (path: string) => `signed:${path}`);
     const cachedMetadata = {
       title: 'Media title',
       description: 'Media description',
@@ -96,21 +97,21 @@ describe('tombstone visibility contracts', () => {
       noindex: false,
     };
     const helpers = {
-      cacheRemember: jest.fn().mockResolvedValue(cachedMetadata),
+      cacheRemember: vi.fn().mockResolvedValue(cachedMetadata),
       getAsset,
-      deleteCached: jest.fn(),
+      deleteCached: vi.fn(),
     };
     const repository = {
-      getSeoMetadataByPublicId: jest.fn(),
-      isTombstonedByPublicId: jest.fn().mockResolvedValue(true),
+      getSeoMetadataByPublicId: vi.fn(),
+      isTombstonedByPublicId: vi.fn().mockResolvedValue(true),
     };
     const logger = {
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
-      debug: jest.fn(),
-      success: jest.fn(),
-      critical: jest.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+      success: vi.fn(),
+      critical: vi.fn(),
     };
     const service = new MediaService(
       repository as never,
@@ -118,7 +119,7 @@ describe('tombstone visibility contracts', () => {
       { log: () => logger } as never,
       {} as never,
       helpers as never,
-      { emit: jest.fn() } as never,
+      { emit: vi.fn() } as never,
       {} as never,
       {} as never,
     );
@@ -135,7 +136,7 @@ describe('tombstone visibility contracts', () => {
   it('AC-10: internal single-media reads and metadata reservations are restricted to live rows', async () => {
     const readDouble = queryDouble();
     const readRepository = new DatabaseMediaRepository();
-    jest.spyOn(readRepository as never, 'query').mockReturnValue(readDouble.query as never);
+    vi.spyOn(readRepository as never, 'query').mockReturnValue(readDouble.query as never);
 
     await expect(readRepository.findOneByColumn('id', 61)).resolves.toBeNull();
     expect(readDouble.wheres).toContainEqual(['media.requested_to_delete_at', 'IS', null]);
@@ -143,7 +144,7 @@ describe('tombstone visibility contracts', () => {
     const reserveDouble = queryDouble();
     reserveDouble.query.update.mockResolvedValue({ rowCount: 0 });
     const reserveRepository = new MediaRepository({ pagination: null } as unknown as RequestService);
-    jest.spyOn(reserveRepository as never, 'query').mockReturnValue(reserveDouble.query as never);
+    vi.spyOn(reserveRepository as never, 'query').mockReturnValue(reserveDouble.query as never);
 
     await expect(reserveRepository.reserveMetadataGeneration(61)).resolves.toBe(false);
     expect(reserveDouble.wheres).toContainEqual(['requested_to_delete_at', 'IS', null]);
@@ -152,7 +153,7 @@ describe('tombstone visibility contracts', () => {
   it('AC-9: collection and portfolio public media joins omit tombstoned media', async () => {
     const collectionDouble = queryDouble();
     const collection = new CollectionRepository({ pagination: null, language: 'EN' } as unknown as RequestService);
-    jest.spyOn(collection as never, 'query').mockReturnValue(collectionDouble.query as never);
+    vi.spyOn(collection as never, 'query').mockReturnValue(collectionDouble.query as never);
 
     await expect(collection.getBySlug('collection', 7)).resolves.toBeNull();
     expect(collectionDouble.wheres).toContainEqual(['media.requested_to_delete_at', 'IS', null]);
@@ -160,7 +161,7 @@ describe('tombstone visibility contracts', () => {
 
     const portfolioDouble = queryDouble();
     const portfolio = new PortfolioRepository({ pagination: null, language: 'EN' } as unknown as RequestService);
-    jest.spyOn(portfolio as never, 'query').mockReturnValue(portfolioDouble.query as never);
+    vi.spyOn(portfolio as never, 'query').mockReturnValue(portfolioDouble.query as never);
 
     await expect(portfolio.getBySlug('portfolio', 7)).resolves.toBeNull();
     expect(portfolioDouble.wheres).toContainEqual(['media.requested_to_delete_at', 'IS', null]);
@@ -185,7 +186,7 @@ describe('tombstone visibility contracts', () => {
     const collectionBuilder = queryDouble();
     collectionBuilder.query.insertAndGet.mockResolvedValue({ id: 41, user_id: 7, title: 'Collection' });
     const collection = new CollectionRepository({ pagination: null } as unknown as RequestService);
-    jest.spyOn(collection as never, 'query').mockReturnValue(collectionBuilder.query as never);
+    vi.spyOn(collection as never, 'query').mockReturnValue(collectionBuilder.query as never);
     await collection.create({
       user_id: 7,
       title: 'Collection',
@@ -204,7 +205,7 @@ describe('tombstone visibility contracts', () => {
       media: [],
     });
     const portfolio = new PortfolioRepository({ pagination: null } as unknown as RequestService);
-    jest.spyOn(portfolio as never, 'query').mockReturnValue(portfolioBuilder.query as never);
+    vi.spyOn(portfolio as never, 'query').mockReturnValue(portfolioBuilder.query as never);
     await portfolio.create({
       user_id: 7,
       slug: 'portfolio',
@@ -226,13 +227,13 @@ describe('tombstone visibility contracts', () => {
     mockTable.mockImplementation((table: string) => {
       const call = { table, wheres: [] as unknown[][], selected: undefined as unknown };
       calls.push(call);
-      const builder: Record<string, jest.Mock> = {};
-      builder.select = jest.fn((columns: unknown) => { call.selected = columns; return builder; });
-      builder.where = jest.fn((...args: unknown[]) => { call.wheres.push(args); return builder; });
-      builder.whereIn = jest.fn(() => builder);
-      builder.softDeletes = jest.fn(() => builder);
-      builder.orderBy = jest.fn(() => builder);
-      builder.get = jest.fn(async () => {
+      const builder: Record<string, Mock> = {};
+      builder.select = vi.fn((columns: unknown) => { call.selected = columns; return builder; });
+      builder.where = vi.fn((...args: unknown[]) => { call.wheres.push(args); return builder; });
+      builder.whereIn = vi.fn(() => builder);
+      builder.softDeletes = vi.fn(() => builder);
+      builder.orderBy = vi.fn(() => builder);
+      builder.get = vi.fn(async () => {
         if (table === 'media' && call.selected) {
           return [
             { id: 1, bytes: 1024 * 1024, thumbnail_bytes: 0, previews_bytes: 0, video_preview_bytes: 0 },
@@ -241,24 +242,24 @@ describe('tombstone visibility contracts', () => {
         }
         return [];
       });
-      builder.count = jest.fn(async () => table === 'media' ? 1 : 0);
-      builder.update = jest.fn().mockResolvedValue({ rowCount: 1 });
+      builder.count = vi.fn(async () => table === 'media' ? 1 : 0);
+      builder.update = vi.fn().mockResolvedValue({ rowCount: 1 });
       return builder;
     });
 
-    const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
-    jest.spyOn(logService, 'api').mockReturnValue(logger as never);
-    const metrics = jest.fn();
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    vi.spyOn(logService, 'api').mockReturnValue(logger as never);
+    const metrics = vi.fn();
     const processor = new UserExtraDataProcessor(
       {
-        findOrCreateByUserId: jest.fn().mockResolvedValue({
+        findOrCreateByUserId: vi.fn().mockResolvedValue({
           user_id: 7,
           last_ai_credits_reset: new Date(0),
           ban_start: new Date(0),
         }),
         updateByUserId: metrics,
       } as never,
-      { del: jest.fn().mockResolvedValue(undefined) } as never,
+      { del: vi.fn().mockResolvedValue(undefined) } as never,
     );
 
     const result = await processor.process({

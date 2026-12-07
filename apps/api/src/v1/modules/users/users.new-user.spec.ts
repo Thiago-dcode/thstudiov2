@@ -1,13 +1,13 @@
-const mockStripe = { customers: { create: jest.fn() } };
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+const mockStripe = vi.hoisted(() => ({ customers: { create: vi.fn() } }));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: mockStripe,
   stripeWebhookSecret: '',
 }));
-jest.mock('@repo/backend-lib/utils', () => ({
-  ...jest.requireActual('@repo/backend-lib/utils'),
+vi.mock('@repo/backend-lib/utils', async () => ({
+  ...(await vi.importActual<any>('@repo/backend-lib/utils')),
   QueueHelper: {
-    createGenerateSingleEntityMetadataJob: jest.fn(),
-    createOrUpdateEmailPreferenceJob: jest.fn(),
+    createGenerateSingleEntityMetadataJob: vi.fn(),
+    createOrUpdateEmailPreferenceJob: vi.fn(),
   },
 }));
 
@@ -22,27 +22,27 @@ const event = { user: { id: 9, username: 'freshname', email: EMAIL, language: 'E
 const build = () => {
   const lines: any[] = [];
   for (const method of ['log', 'warn', 'error'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try { lines.push(JSON.parse(String(line))); } catch { /* not a log line */ }
     });
   }
   const logService = consoleLogger({ defaultOptions: { channel: 'users' } });
   const userRepository = {
-    updateById: jest.fn().mockResolvedValue({}),
-    findByIdCompact: jest.fn().mockResolvedValue({ ...event.user, name: 'Fresh Name', language: 'ES' }),
+    updateById: vi.fn().mockResolvedValue({}),
+    findByIdCompact: vi.fn().mockResolvedValue({ ...event.user, name: 'Fresh Name', language: 'ES' }),
   };
-  const welcomeMail = { setUser: jest.fn().mockReturnValue({}) };
-  const eventEmitter = { emitAsync: jest.fn().mockResolvedValue([]), emit: jest.fn() };
-  const mailService = { sendAsync: jest.fn().mockResolvedValue(null) };
+  const welcomeMail = { setUser: vi.fn().mockReturnValue({}) };
+  const eventEmitter = { emitAsync: vi.fn().mockResolvedValue([]), emit: vi.fn() };
+  const mailService = { sendAsync: vi.fn().mockResolvedValue(null) };
   const service = new UserService(
     userRepository as never,
     eventEmitter as never,
     mailService as never,
-    { deleteManyCached: jest.fn().mockResolvedValue(undefined) } as never,
+    { deleteManyCached: vi.fn().mockResolvedValue(undefined) } as never,
     { user: { id: 9 }, log: () => logService, traceCarrier: () => ({ service: 'api' }) } as never,
     welcomeMail as never,
     {} as never,
-    { create: jest.fn().mockResolvedValue(undefined) } as never,
+    { create: vi.fn().mockResolvedValue(undefined) } as never,
     {} as never,
     {} as never,
     {} as never,
@@ -53,13 +53,13 @@ const build = () => {
 const customer = { id: 'cus_new', object: 'customer', email: EMAIL, phone: '+34600000000', address: { line1: 'Street 1' } };
 
 describe('UserService.handleNewUserEvent logging', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     mockStripe.customers.create.mockReset();
-    const { QueueHelper } = jest.requireMock('@repo/backend-lib/utils');
+    const { QueueHelper } = ((await import('@repo/backend-lib/utils')) as any);
     QueueHelper.createOrUpdateEmailPreferenceJob.mockReset().mockResolvedValue(undefined);
   });
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('AC-21: customers.create gets metadata with user_id and the trace id', async () => {
@@ -162,12 +162,12 @@ describe('UserService.handleNewUserEvent logging', () => {
 
 describe('NotifyNewUserMail greeting', () => {
   const build = () => {
-    const viewService = { render: jest.fn().mockResolvedValue('<p>hi</p>') };
+    const viewService = { render: vi.fn().mockResolvedValue('<p>hi</p>') };
     const i18nService = {
-      translate: jest.fn((key: string, options?: { args?: Record<string, string> }) =>
+      translate: vi.fn((key: string, options?: { args?: Record<string, string> }) =>
         options?.args?.name ? `${key}(${options.args.name})` : key),
     };
-    const configService = { get: jest.fn().mockReturnValue('https://app.test') };
+    const configService = { get: vi.fn().mockReturnValue('https://app.test') };
     const mail = new NotifyNewUserMail(viewService as never, undefined as never, i18nService as never, configService as never);
     return { mail, viewService };
   };

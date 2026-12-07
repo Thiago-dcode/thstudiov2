@@ -1,5 +1,5 @@
 // `users.service` builds a Stripe client at import time; CI has no key to build it with.
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
@@ -15,11 +15,11 @@ const UPLOAD = '33333333-3333-4333-8333-333333333333';
 const build = (moderation: { is_allowed: boolean; reason?: string }) => {
   const optimized = Buffer.from('webp-bytes');
   const helpers = {
-    optimizeImage: jest.fn().mockResolvedValue(optimized),
-    writeAsset: jest.fn(async (_buffer: Buffer, path: string) => path),
+    optimizeImage: vi.fn().mockResolvedValue(optimized),
+    writeAsset: vi.fn(async (_buffer: Buffer, path: string) => path),
   };
-  const aiService = { moderateContent: jest.fn().mockResolvedValue({ moderation }) };
-  const tempUploads = { read: jest.fn().mockResolvedValue(Buffer.from('raw')) };
+  const aiService = { moderateContent: vi.fn().mockResolvedValue({ moderation }) };
+  const tempUploads = { read: vi.fn().mockResolvedValue(Buffer.from('raw')) };
   const service = new UserService(
     {} as never, // userRepository
     {} as never, // eventEmitter

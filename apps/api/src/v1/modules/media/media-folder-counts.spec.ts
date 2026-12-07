@@ -1,8 +1,9 @@
+import type { Mock } from 'vitest';
 import { RequestService } from 'src/common/services/request.service';
 import { MediaRepository } from './media.repository';
 
-const mockRaw = jest.fn();
-jest.mock('@repo/database/facades', () => ({ Query: { raw: (...args: unknown[]) => mockRaw(...args) } }));
+const mockRaw = vi.fn();
+vi.mock('@repo/database/facades', () => ({ Query: { raw: (...args: unknown[]) => mockRaw(...args) } }));
 
 /** Per-folder counts have to answer the same question the media list does: same filters. */
 describe('MediaRepository.countByFolders', () => {
@@ -10,19 +11,19 @@ describe('MediaRepository.countByFolders', () => {
     // By default every requested folder is just itself (no subfolders).
     mockRaw.mockReset().mockResolvedValue({ rows: tree ?? [50, 51, 52].map((folder_id) => ({ folder_id, root_id: folder_id })) });
     const wheres: unknown[][] = [];
-    const chain: Record<string, jest.Mock> = {};
-    chain.rawSelect = jest.fn().mockReturnValue(chain);
-    chain.whereIn = jest.fn().mockReturnValue(chain);
-    chain.groupBy = jest.fn().mockReturnValue(chain);
-    chain.whereGroup = jest.fn().mockReturnValue(chain);
-    chain.join = jest.fn().mockReturnValue(chain);
-    chain.where = jest.fn((...args: unknown[]) => {
+    const chain: Record<string, Mock> = {};
+    chain.rawSelect = vi.fn().mockReturnValue(chain);
+    chain.whereIn = vi.fn().mockReturnValue(chain);
+    chain.groupBy = vi.fn().mockReturnValue(chain);
+    chain.whereGroup = vi.fn().mockReturnValue(chain);
+    chain.join = vi.fn().mockReturnValue(chain);
+    chain.where = vi.fn((...args: unknown[]) => {
       wheres.push(args);
       return chain;
     });
-    chain.get = jest.fn().mockResolvedValue(rows);
+    chain.get = vi.fn().mockResolvedValue(rows);
     const repository = new MediaRepository({ pagination: null } as unknown as RequestService);
-    jest.spyOn(repository as never, 'query').mockReturnValue(chain as never);
+    vi.spyOn(repository as never, 'query').mockReturnValue(chain as never);
     return { repository, chain, wheres };
   };
 
@@ -172,18 +173,18 @@ describe('MediaRepository.countByFolders', () => {
 describe('MediaRepository.moveToFolder', () => {
   const setup = (rowCount: number) => {
     const wheres: unknown[][] = [];
-    const chain: Record<string, jest.Mock> = {};
-    chain.whereIn = jest.fn((...args: unknown[]) => {
+    const chain: Record<string, Mock> = {};
+    chain.whereIn = vi.fn((...args: unknown[]) => {
       wheres.push(['IN', ...args]);
       return chain;
     });
-    chain.where = jest.fn((...args: unknown[]) => {
+    chain.where = vi.fn((...args: unknown[]) => {
       wheres.push(args);
       return chain;
     });
-    chain.update = jest.fn().mockResolvedValue({ rowCount });
+    chain.update = vi.fn().mockResolvedValue({ rowCount });
     const repository = new MediaRepository({ pagination: null } as unknown as RequestService);
-    jest.spyOn(repository as never, 'query').mockReturnValue(chain as never);
+    vi.spyOn(repository as never, 'query').mockReturnValue(chain as never);
     return { repository, chain, wheres };
   };
 

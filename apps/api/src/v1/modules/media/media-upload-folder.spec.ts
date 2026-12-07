@@ -1,14 +1,16 @@
 import { RequestService } from 'src/common/services/request.service';
 import { MediaRepository } from './media.repository';
 
-const mockRaw = jest.fn();
-jest.mock('@repo/database/facades', () => ({ Query: { raw: (...args: unknown[]) => mockRaw(...args) } }));
+const mockRaw = vi.fn();
+vi.mock('@repo/database/facades', () => ({ Query: { raw: (...args: unknown[]) => mockRaw(...args) } }));
 
 /** An upload is always filed somewhere: the folder asked for when it is the user's, else their root. */
 describe('MediaRepository.resolveUploadFolderId', () => {
   const repository = new MediaRepository({ pagination: null } as unknown as RequestService);
 
-  beforeEach(() => mockRaw.mockReset());
+  beforeEach(() => {
+    mockRaw.mockReset();
+  });
 
   it('uses the requested folder when it is the user\'s own, looked up by public id and user', async () => {
     mockRaw.mockResolvedValueOnce({ rows: [{ id: '42' }] });

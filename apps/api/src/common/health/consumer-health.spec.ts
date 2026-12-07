@@ -82,15 +82,15 @@ describe('inspectWorker', () => {
   });
 
   it('AC-2: fails (does not hang) when the redis client never resolves', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       const pending = inspectWorker(makeHost({ clientHangs: true }));
-      await jest.advanceTimersByTimeAsync(5000);
+      await vi.advanceTimersByTimeAsync(5000);
       const result = await pending;
       expect(result.ok).toBe(false);
       expect(result.reason).toMatch(/timed out/);
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 });

@@ -1,11 +1,12 @@
-const mockLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn() };
-const mockPing = jest.fn();
-const mockQuery = jest.fn();
-let lockClient: { ping: jest.Mock } | null;
+import type { Mock } from 'vitest';
+const mockLog = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
+const mockPing = vi.fn();
+const mockQuery = vi.fn();
+let lockClient: { ping: Mock } | null;
 
-jest.mock('@repo/backend-lib/config/logging', () => {
+vi.mock('@repo/backend-lib/config/logging', async () => {
   // Patch the real factories so backend-lib's internal loggers see the mock too.
-  const actual = jest.requireActual('@repo/backend-lib/config/logging');
+  const actual = (await vi.importActual<any>('@repo/backend-lib/config/logging'));
   const create = () => mockLog;
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
     (create as (buffer: unknown, cfg: any) => unknown)(undefined, { service, ...overrides });
@@ -18,8 +19,8 @@ jest.mock('@repo/backend-lib/config/logging', () => {
   }
   return actual;
 });
-jest.mock('@repo/database', () => ({ getClient: () => ({ query: mockQuery }) }));
-jest.mock('../utils/cron-lock', () => ({ getLockClient: async () => lockClient }));
+vi.mock('@repo/database', () => ({ getClient: () => ({ query: mockQuery }) }));
+vi.mock('../utils/cron-lock', () => ({ getLockClient: async () => lockClient }));
 
 import { WorkerHost } from '@nestjs/bullmq';
 import { logBuffer } from '@repo/backend-lib/config/logging';
@@ -62,8 +63,8 @@ describe('ApiHealthService', () => {
     lockClient = { ping: mockPing };
   });
   afterEach(() => {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it('AC-1: all probes pass -> healthy with every check ok and nothing logged', async () => {
@@ -127,11 +128,11 @@ describe('ApiHealthService', () => {
   });
 
   it('AC-3: a hung dependency fails at the 3 s timeout instead of hanging', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     mockQuery.mockReturnValue(new Promise(() => undefined));
     mockPing.mockReturnValue(new Promise(() => undefined));
     const pending = makeService([makeHost('mail')]).check();
-    await jest.advanceTimersByTimeAsync(HEALTH_CHECK_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(HEALTH_CHECK_TIMEOUT_MS);
     const result = await pending;
     expect(HEALTH_CHECK_TIMEOUT_MS).toBe(3000);
     expect(result.checks).toEqual({ redis: 'fail', database: 'fail', workers: 'ok' });
@@ -139,8 +140,8 @@ describe('ApiHealthService', () => {
 
   it('AC-4: check never flushes', async () => {
     mockQuery.mockRejectedValue(new Error('x'));
-    const flush = jest.spyOn(logBuffer, 'flush');
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const flush = vi.spyOn(logBuffer, 'flush');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await expect(makeService([makeHost('mail')]).check()).resolves.toMatchObject({ healthy: false });
     expect(flush).not.toHaveBeenCalled();
   });

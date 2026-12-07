@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Reflector } from '@nestjs/core';
@@ -34,45 +35,45 @@ const rows = new Map<number, Row>();
 const inbox = new Map<string, unknown>();
 
 const repository = {
-  findDeletionRecordById: jest.fn(),
-  findDeletionRecordsByIds: jest.fn(),
-  markForDeletion: jest.fn(),
-  hasLiveMedia: jest.fn(),
-  deleteById: jest.fn(),
-  deleteTombstoneById: jest.fn(),
-  findOneByColumn: jest.fn(),
-  getTagsByMediaId: jest.fn(),
-  getSeoTranslation: jest.fn(),
+  findDeletionRecordById: vi.fn(),
+  findDeletionRecordsByIds: vi.fn(),
+  markForDeletion: vi.fn(),
+  hasLiveMedia: vi.fn(),
+  deleteById: vi.fn(),
+  deleteTombstoneById: vi.fn(),
+  findOneByColumn: vi.fn(),
+  getTagsByMediaId: vi.fn(),
+  getSeoTranslation: vi.fn(),
 };
-const storage = { deleteDirectory: jest.fn() };
+const storage = { deleteDirectory: vi.fn() };
 const helpers = {
-  getAsset: jest.fn(),
-  deleteCached: jest.fn(),
-  cacheRemember: jest.fn(),
+  getAsset: vi.fn(),
+  deleteCached: vi.fn(),
+  cacheRemember: vi.fn(),
 };
-const events = { emit: jest.fn() };
+const events = { emit: vi.fn() };
 const logger = {
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  debug: jest.fn(),
-  success: jest.fn(),
-  critical: jest.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  debug: vi.fn(),
+  success: vi.fn(),
+  critical: vi.fn(),
 };
-const requestLog = jest.fn(() => logger);
+const requestLog = vi.fn(() => logger);
 const requestService = {
   get user() { return OWNER; },
   get pagination() { return null; },
   get user_agent() { return 'jest'; },
   get ip_address() { return '127.0.0.1'; },
   log: requestLog,
-  traceCarrier: jest.fn(() => ({ id: () => 'trace-media-delete' })),
+  traceCarrier: vi.fn(() => ({ id: () => 'trace-media-delete' })),
 };
 
 let app: INestApplication;
-let markSpy: jest.SpyInstance;
-let deleteNotification: jest.SpyInstance;
-let computeMetrics: jest.SpyInstance;
+let markSpy: MockInstance;
+let deleteNotification: MockInstance;
+let computeMetrics: MockInstance;
 
 const seed = (...ids: number[]) => {
   rows.clear();
@@ -120,7 +121,7 @@ describe('media deletion HTTP contract', () => {
 
   afterAll(async () => {
     await app?.close();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   beforeEach(() => {
@@ -186,11 +187,11 @@ describe('media deletion HTTP contract', () => {
       };
     });
 
-    markSpy = jest.spyOn(ModelExistPipe.prototype, 'transform').mockImplementation(async (value: unknown) => value);
-    deleteNotification = jest.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockImplementation(async (payload: any) => {
+    markSpy = vi.spyOn(ModelExistPipe.prototype, 'transform').mockImplementation(async (value: unknown) => value);
+    deleteNotification = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockImplementation(async (payload: any) => {
       inbox.set(`${payload.type}:${payload.entity_id}`, payload);
     });
-    computeMetrics = jest.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
+    computeMetrics = vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
   });
 
   const del = (id: number) => request(app.getHttpServer()).delete(`/media/${id}`);

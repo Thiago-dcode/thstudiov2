@@ -26,11 +26,11 @@ const service = (over: Record<string, unknown> = {}) => ({
 });
 
 const build = (opts: { service: unknown; canSeeHidden?: boolean }) => {
-  const canSeeHidden = jest.fn().mockResolvedValue(opts.canSeeHidden ?? false);
+  const canSeeHidden = vi.fn().mockResolvedValue(opts.canSeeHidden ?? false);
   const svc = new UserServiceService(
-    { getBySlug: jest.fn().mockResolvedValue(opts.service) } as unknown as ServiceRepository,
-    { findByUsernameCompact: jest.fn().mockResolvedValue({ id: 7, username: 'ana' }) } as unknown as UserRepository,
-    { getAsset: jest.fn(async (p: string) => `signed:${p}`) } as unknown as Helpers,
+    { getBySlug: vi.fn().mockResolvedValue(opts.service) } as unknown as ServiceRepository,
+    { findByUsernameCompact: vi.fn().mockResolvedValue({ id: 7, username: 'ana' }) } as unknown as UserRepository,
+    { getAsset: vi.fn(async (p: string) => `signed:${p}`) } as unknown as Helpers,
     { canSeeHidden } as unknown as PublicViewerService,
   );
   return { svc, canSeeHidden };

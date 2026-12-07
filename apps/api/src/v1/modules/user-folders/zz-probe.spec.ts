@@ -6,8 +6,8 @@ import { MediaRepository } from '../media/media.repository';
 import { requestStorage } from 'src/common/services/request-storage';
 import { UserFoldersRepository } from './user-folders.repository';
 
-const mockRaw = jest.fn();
-jest.mock('@repo/database/facades', () => ({ Query: { raw: (...args: unknown[]) => mockRaw(...args) } }));
+const mockRaw = vi.fn();
+vi.mock('@repo/database/facades', () => ({ Query: { raw: (...args: unknown[]) => mockRaw(...args) } }));
 
 const USER_ID = 7;
 const USER_PUBLIC_ID = 'owner-public-id';
@@ -26,11 +26,11 @@ type MediaRow = {
 };
 
 const logger = {
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  success: jest.fn(),
-  critical: jest.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  success: vi.fn(),
+  critical: vi.fn(),
 };
 
 describe('folder deletion probe regressions', () => {
@@ -54,10 +54,10 @@ describe('folder deletion probe regressions', () => {
     const snapshotTaken = new Promise<void>((resolve) => { signalSnapshot = resolve; });
     const snapshotGate = new Promise<void>((resolve) => { releaseSnapshot = resolve; });
     const folders = {
-      getOwned: jest.fn(async () => folderExists
+      getOwned: vi.fn(async () => folderExists
         ? { id: FOLDER_ID, public_id: FOLDER_PUBLIC_ID, name: 'target', is_root: false, user_id: USER_ID, folder_id: ROOT_ID }
         : null),
-      getSubtreeMediaIds: jest.fn(async () => {
+      getSubtreeMediaIds: vi.fn(async () => {
         const snapshot = [...media.values()]
           .filter((item) => [FOLDER_ID, CHILD_ID].includes(item.folder_id))
           .map((item) => item.id);
@@ -65,7 +65,7 @@ describe('folder deletion probe regressions', () => {
         await snapshotGate;
         return snapshot;
       }),
-      markSnapshotMediaForDeletion: jest.fn(async (_userId: number, _folderId: number, snapshot: number[]) =>
+      markSnapshotMediaForDeletion: vi.fn(async (_userId: number, _folderId: number, snapshot: number[]) =>
         [...media.values()]
           .filter((item) => snapshot.includes(item.id) && [FOLDER_ID, CHILD_ID].includes(item.folder_id))
           .map((item) => {
@@ -74,7 +74,7 @@ describe('folder deletion probe regressions', () => {
             return { ...item, newly_marked };
           }),
       ),
-      deleteIfEmpty: jest.fn(async () => {
+      deleteIfEmpty: vi.fn(async () => {
         const live = [...media.values()].some(
           (item) => [FOLDER_ID, CHILD_ID].includes(item.folder_id) && item.requested_to_delete_at === null,
         );
@@ -83,8 +83,8 @@ describe('folder deletion probe regressions', () => {
         return true;
       }),
     };
-    const mediaService = { announceDeletionMarks: jest.fn().mockResolvedValue(undefined) };
-    const mediaRepository = { moveFromFolders: jest.fn() };
+    const mediaService = { announceDeletionMarks: vi.fn().mockResolvedValue(undefined) };
+    const mediaRepository = { moveFromFolders: vi.fn() };
     const requestService = {
       get user() { return OWNER; },
       log: () => logger,
@@ -122,12 +122,12 @@ describe('folder deletion probe regressions', () => {
   it('AC-5: a move requested after the mark filters the tombstone out of the write', async () => {
     const wheres: unknown[][] = [];
     const chain = {
-      whereIn: jest.fn(() => chain),
-      where: jest.fn((...args: unknown[]) => { wheres.push(args); return chain; }),
-      update: jest.fn().mockResolvedValue({ rowCount: 0 }),
+      whereIn: vi.fn(() => chain),
+      where: vi.fn((...args: unknown[]) => { wheres.push(args); return chain; }),
+      update: vi.fn().mockResolvedValue({ rowCount: 0 }),
     };
     const repository = new MediaRepository({ pagination: null } as unknown as RequestService);
-    jest.spyOn(repository as never, 'query').mockReturnValue(chain as never);
+    vi.spyOn(repository as never, 'query').mockReturnValue(chain as never);
 
     await expect(repository.moveToFolder(USER_ID, [101], 20)).resolves.toBe(0);
 

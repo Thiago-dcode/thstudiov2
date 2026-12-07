@@ -1,12 +1,13 @@
-jest.mock('@repo/database/facades', () => ({
-  Query: { table: jest.fn(), raw: jest.fn() },
+import type { Mock } from 'vitest';
+vi.mock('@repo/database/facades', () => ({
+  Query: { table: vi.fn(), raw: vi.fn() },
 }));
 
 import { Query } from '@repo/database/facades';
 import { UserRepository } from './users.repository';
 
 describe('UserRepository.hardDeleteById', () => {
-  const raw = Query.raw as jest.Mock;
+  const raw = Query.raw as Mock;
   const repository = new UserRepository({} as never);
 
   beforeEach(() => {

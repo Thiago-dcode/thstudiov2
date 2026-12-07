@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import type { FullPortfolioCollectionSchema } from '@repo/common-lib/schemas/collection';
 import { RequestService } from 'src/common/services/request.service';
 import { CollectionRepository } from './collection.repository';
@@ -68,25 +69,25 @@ describe('CollectionRepository.getPortfolioCollections payload shape', () => {
   const setup = () => {
     const wheres: unknown[][] = [];
     const selects: unknown[][] = [];
-    const query: Record<string, jest.Mock> = {};
-    query.where = jest.fn((...args: unknown[]) => {
+    const query: Record<string, Mock> = {};
+    query.where = vi.fn((...args: unknown[]) => {
       wheres.push(args);
       return query;
     });
-    query.select = jest.fn((...args: unknown[]) => {
+    query.select = vi.fn((...args: unknown[]) => {
       selects.push(args);
       return query;
     });
     for (const method of ['join', 'orderBy']) {
-      query[method] = jest.fn(() => query);
+      query[method] = vi.fn(() => query);
     }
     // Honour the media filter, so dropping it would surface the private row.
-    query.get = jest.fn(async () => {
+    query.get = vi.fn(async () => {
       const filtered = wheres.some(([c, op, v]) => c === 'media.is_active' && op === '=' && v === true);
       return [ACTIVE, PRIVATE].filter((r) => !filtered || r.m_is_active);
     });
     const repository = new CollectionRepository({ pagination: null, language: 'en' } as unknown as RequestService);
-    jest.spyOn(repository as never, 'query').mockReturnValue(query as never);
+    vi.spyOn(repository as never, 'query').mockReturnValue(query as never);
     return { repository, wheres, selects };
   };
 

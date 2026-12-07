@@ -1,6 +1,7 @@
-jest.mock('src/common/utils/owned-ids.util', () => ({
-  assertOwnedIds: jest.fn(),
-  classifyOwnedIds: jest.fn(),
+import type { MockedFunction } from 'vitest';
+vi.mock('src/common/utils/owned-ids.util', () => ({
+  assertOwnedIds: vi.fn(),
+  classifyOwnedIds: vi.fn(),
 }));
 
 import { BadRequestException } from '@nestjs/common';
@@ -8,7 +9,7 @@ import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
 import { classifyOwnedIds } from 'src/common/utils/owned-ids.util';
 import { reorderOwnedModules, updateOwnedModuleStatus } from './sortable-module.util';
 
-const classify = classifyOwnedIds as jest.MockedFunction<typeof classifyOwnedIds>;
+const classify = classifyOwnedIds as MockedFunction<typeof classifyOwnedIds>;
 
 const makeLog = () => {
   const calls: { level: string; message: string; extra: any }[] = [];
@@ -35,7 +36,7 @@ describe('reorderOwnedModules log lines match the previous per-module lines', ()
     [SERVICE, 'Service reorder started', 'Service reorder completed', 'Service reorder targeted foreign services', 'Service not found'],
   ])('AC-17: %j', async (labels, started, completed, foreignMsg, notFound) => {
     const ok = makeLog();
-    const onChanged = jest.fn();
+    const onChanged = vi.fn();
     await expect(
       reorderOwnedModules({
         labels,
@@ -55,7 +56,7 @@ describe('reorderOwnedModules log lines match the previous per-module lines', ()
 
     classify.mockResolvedValue({ missing: [], foreign: [9, 8] });
     const bad = makeLog();
-    const write = jest.fn();
+    const write = vi.fn();
     await expect(
       reorderOwnedModules({
         labels,
@@ -76,7 +77,7 @@ describe('reorderOwnedModules log lines match the previous per-module lines', ()
   });
 
   it('AC-17: a zero write does not call onChanged', async () => {
-    const onChanged = jest.fn();
+    const onChanged = vi.fn();
     await reorderOwnedModules({
       labels: SERVICE,
       table: TABLES_ENUM.SERVICES,
@@ -99,7 +100,7 @@ describe('updateOwnedModuleStatus log lines match the previous per-module lines'
     [SERVICE, 'Service', 'a foreign service'],
   ])('AC-17: %j', async (labels, subject, foreignPhrase) => {
     const ok = makeLog();
-    const onChanged = jest.fn();
+    const onChanged = vi.fn();
     await updateOwnedModuleStatus({
       labels,
       log: ok.log,
@@ -131,7 +132,7 @@ describe('updateOwnedModuleStatus log lines match the previous per-module lines'
         request: { is_active: false } as never,
         getCurrent: async () => ({ ...current, user_id: 99 }),
         enforceHighlightLimit: async () => undefined,
-        write: jest.fn(),
+        write: vi.fn(),
         onChanged,
       }),
     ).rejects.toThrow(`${subject} not found`);
@@ -143,7 +144,7 @@ describe('updateOwnedModuleStatus log lines match the previous per-module lines'
   });
 
   it('AC-17: empty body is refused before anything else runs', async () => {
-    const getCurrent = jest.fn();
+    const getCurrent = vi.fn();
     const { log, calls } = makeLog();
     await expect(
       updateOwnedModuleStatus({
@@ -153,9 +154,9 @@ describe('updateOwnedModuleStatus log lines match the previous per-module lines'
         id: 5,
         request: {} as never,
         getCurrent,
-        enforceHighlightLimit: jest.fn(),
-        write: jest.fn(),
-        onChanged: jest.fn(),
+        enforceHighlightLimit: vi.fn(),
+        write: vi.fn(),
+        onChanged: vi.fn(),
       }),
     ).rejects.toThrow('Nothing to update');
     expect(getCurrent).not.toHaveBeenCalled();
@@ -163,7 +164,7 @@ describe('updateOwnedModuleStatus log lines match the previous per-module lines'
   });
 
   it('AC-17: a no-op write skips onChanged and reports changed:false with current values', async () => {
-    const onChanged = jest.fn();
+    const onChanged = vi.fn();
     const { log, calls } = makeLog();
     await expect(
       updateOwnedModuleStatus({

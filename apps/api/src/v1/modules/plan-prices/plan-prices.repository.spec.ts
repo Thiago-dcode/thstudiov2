@@ -11,11 +11,11 @@ const mockClient = {
     return { rows: mockClient.rows, rowCount: mockClient.rows.length };
   },
 };
-jest.mock('../../../../../../packages/database/dist/src/lib/client', () => ({
+vi.mock('../../../../../../packages/database/src/lib/client', () => ({
   __esModule: true,
   getClient: () => mockClient,
-  initClient: jest.fn(),
-  killClient: jest.fn(),
+  initClient: vi.fn(),
+  killClient: vi.fn(),
 }));
 
 import { PlanPricesRepository } from './plan-prices.repository';

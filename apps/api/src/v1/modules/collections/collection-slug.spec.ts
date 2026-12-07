@@ -1,10 +1,11 @@
+import type { Mock } from 'vitest';
 // Media ownership is covered by owned-ids.util.spec; here it would reach the real DB client.
-jest.mock('src/common/utils/user-lock', () => ({
+vi.mock('src/common/utils/user-lock', () => ({
   ENTITY_CREATE_LOCK_TTL_MS: 1000,
   withUserLock: (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn(),
 }));
-jest.mock('src/common/utils/owned-ids.util', () => ({
-  assertOwnedIds: jest.fn().mockResolvedValue(undefined),
+vi.mock('src/common/utils/owned-ids.util', () => ({
+  assertOwnedIds: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -28,54 +29,54 @@ import { UserMilestonesService } from '../user-milestones/user-milestones.servic
 describe('CollectionService slug derivation', () => {
   let service: CollectionService;
   let collectionRepository: {
-    slugExists: jest.Mock;
-    titleExists: jest.Mock;
-    create: jest.Mock;
-    updateById: jest.Mock;
-    getOneCompact: jest.Mock;
-    countHighlights: jest.Mock;
+    slugExists: Mock;
+    titleExists: Mock;
+    create: Mock;
+    updateById: Mock;
+    getOneCompact: Mock;
+    countHighlights: Mock;
   };
 
   const USER_ID = 7;
   const media = [{ id: 1, position: 1 }];
 
   beforeEach(async () => {
-    jest.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined);
-    jest
+    vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined);
+    vi
       .spyOn(QueueHelper, 'createGenerateSingleEntityMetadataJob')
       .mockResolvedValue(undefined);
 
     collectionRepository = {
-      slugExists: jest.fn().mockResolvedValue(false),
-      titleExists: jest.fn().mockResolvedValue(false),
-      create: jest.fn(async (input) => ({ id: 42, ...input })),
-      updateById: jest.fn(async (id, input) => ({ id, ...input })),
-      getOneCompact: jest.fn(),
-      countHighlights: jest.fn().mockResolvedValue(0),
+      slugExists: vi.fn().mockResolvedValue(false),
+      titleExists: vi.fn().mockResolvedValue(false),
+      create: vi.fn(async (input) => ({ id: 42, ...input })),
+      updateById: vi.fn(async (id, input) => ({ id, ...input })),
+      getOneCompact: vi.fn(),
+      countHighlights: vi.fn().mockResolvedValue(0),
     };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CollectionService,
         { provide: CollectionRepository, useValue: collectionRepository },
-        { provide: RequestService, useValue: { user: { id: USER_ID }, log: () => new Proxy({}, { get: () => jest.fn() }), traceCarrier: () => ({ service: 'api' }) } },
+        { provide: RequestService, useValue: { user: { id: USER_ID }, log: () => new Proxy({}, { get: () => vi.fn() }), traceCarrier: () => ({ service: 'api' }) } },
         {
           provide: UserExtraDataService,
-          useValue: { enforceUserLimits: jest.fn(), enforceEntityLimit: jest.fn() },
+          useValue: { enforceUserLimits: vi.fn(), enforceEntityLimit: vi.fn() },
         },
         {
           provide: Helpers,
           useValue: {
-            deleteCached: jest.fn(),
-            deleteManyCached: jest.fn(),
-            cacheRemember: jest.fn(),
+            deleteCached: vi.fn(),
+            deleteManyCached: vi.fn(),
+            cacheRemember: vi.fn(),
           },
         },
-        { provide: PublicViewerService, useValue: { canSeeHidden: jest.fn() } },
-        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        { provide: PublicViewerService, useValue: { canSeeHidden: vi.fn() } },
+        { provide: EventEmitter2, useValue: { emit: vi.fn() } },
         {
           provide: UserMilestonesService,
-          useValue: { recordFirstCollectionCreated: jest.fn().mockResolvedValue(false) },
+          useValue: { recordFirstCollectionCreated: vi.fn().mockResolvedValue(false) },
         },
       ],
     }).compile();
@@ -84,7 +85,7 @@ describe('CollectionService slug derivation', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('create', () => {

@@ -103,15 +103,15 @@ describeRedis('EdgePurgeLedger + BullMQ rate limit (real Redis)', () => {
     const ledger = new EdgePurgeLedger();
     const logger = {
       name: () => logger,
-      info: jest.fn(),
-      warn: jest.fn(),
-      error: jest.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
     };
     const service = new EdgeCacheService(consoleRequestService(logger as never));
-    jest
+    vi
       .spyOn(service, 'purgeTarget')
       .mockReturnValue({ host: 'a11studio.com', zoneId: 'zone', token: 'token' });
-    const purgePrefixes = jest.spyOn(service, 'purgePrefixes').mockResolvedValue(undefined);
+    const purgePrefixes = vi.spyOn(service, 'purgePrefixes').mockResolvedValue(undefined);
     const processor = new EdgeCacheProcessor(
       service,
       { findByIdCompact: async () => ({ id: 7, username: 'ana' }) } as never,

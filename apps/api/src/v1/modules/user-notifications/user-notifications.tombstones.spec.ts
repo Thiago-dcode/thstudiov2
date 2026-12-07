@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { JOB_CREATE_OR_UPDATE_USER_NOTIFICATION } from '@repo/common-lib/constants/queues';
 import { CACHE_KEY_USER_NOTIFICATION_PAYLOAD } from '@repo/common-lib/constants/cache';
 import { CreateUserNotificationInput, UserNotificationRow } from '@repo/common-lib/types/user-notification';
@@ -27,40 +28,40 @@ const makeRow = (input: CreateUserNotificationInput): UserNotificationRow => ({
 
 describe('late media notification jobs and tombstones', () => {
   const notificationRepository = {
-    findByTypeAndEntityId: jest.fn(),
-    create: jest.fn(),
-    updateById: jest.fn(),
+    findByTypeAndEntityId: vi.fn(),
+    create: vi.fn(),
+    updateById: vi.fn(),
   };
   const mediaRepository = {
-    findDeletionRecordById: jest.fn(),
-    findManyByIds: jest.fn(),
-    markForDeletion: jest.fn(),
-    hasLiveMedia: jest.fn(),
+    findDeletionRecordById: vi.fn(),
+    findManyByIds: vi.fn(),
+    markForDeletion: vi.fn(),
+    hasLiveMedia: vi.fn(),
   };
-  const contactsRepository = { findManyByIds: jest.fn() };
+  const contactsRepository = { findManyByIds: vi.fn() };
   const helpers = {
-    cacheRemember: jest.fn(),
-    getAsset: jest.fn(),
-    deleteCached: jest.fn(),
+    cacheRemember: vi.fn(),
+    getAsset: vi.fn(),
+    deleteCached: vi.fn(),
   };
-  const gateway = { notifyUser: jest.fn() };
+  const gateway = { notifyUser: vi.fn() };
   const logger = {
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    critical: jest.fn(),
-    success: jest.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    critical: vi.fn(),
+    success: vi.fn(),
   };
-  const logFactory = jest.fn(() => logger);
+  const logFactory = vi.fn(() => logger);
   const requestService = {
     get user() { return OWNER; },
     log: logFactory,
-    traceCarrier: jest.fn(() => ({ id: () => 'notification-lock-trace' })),
+    traceCarrier: vi.fn(() => ({ id: () => 'notification-lock-trace' })),
   };
   let tombstoned = true;
   let flow: string[] = [];
-  let queueDeleteMedia: jest.SpyInstance;
-  let queueMetrics: jest.SpyInstance;
+  let queueDeleteMedia: MockInstance;
+  let queueMetrics: MockInstance;
 
   const buildProcessor = () => {
     const service = new UserNotificationsService(
@@ -88,9 +89,9 @@ describe('late media notification jobs and tombstones', () => {
     mediaRepository as never,
     {} as never,
     requestService as never,
-    { deleteDirectory: jest.fn().mockResolvedValue(true) } as never,
+    { deleteDirectory: vi.fn().mockResolvedValue(true) } as never,
     helpers as never,
-    { emit: jest.fn() } as never,
+    { emit: vi.fn() } as never,
     {} as never,
     {} as never,
   );
@@ -107,7 +108,7 @@ describe('late media notification jobs and tombstones', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     tombstoned = true;
     flow = [];
     notificationRepository.findByTypeAndEntityId.mockResolvedValue(null);
@@ -139,11 +140,11 @@ describe('late media notification jobs and tombstones', () => {
     helpers.cacheRemember.mockImplementation(async (_key: string, build: () => Promise<unknown>) => build());
     helpers.getAsset.mockImplementation(async (path: string) => `signed:${path}`);
     helpers.deleteCached.mockResolvedValue(undefined);
-    queueDeleteMedia = jest.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
-    queueMetrics = jest.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
+    queueDeleteMedia = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+    queueMetrics = vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
   });
 
-  afterAll(() => jest.restoreAllMocks());
+  afterAll(() => vi.restoreAllMocks());
 
   it('AC-10: a late CREATE_UPDATE_MEDIA job for an existing tombstone is neither persisted nor pushed', async () => {
     const processor = buildProcessor();

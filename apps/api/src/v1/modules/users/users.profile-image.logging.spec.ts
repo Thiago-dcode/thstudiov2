@@ -1,4 +1,4 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
 
 import { BadRequestException } from '@nestjs/common';
 import { consoleLogger, consoleRequestService } from 'src/common/testing/console-logger';
@@ -12,13 +12,13 @@ const REASON = 'SECRETMODERATIONREASON nudity';
 const build = (moderation: { is_allowed: boolean; reason?: string }, optimizeFails = false) => {
   const lines: any[] = [];
   for (const method of ['log', 'warn', 'error'] as const) {
-    jest.spyOn(console, method).mockImplementation((line: unknown) => {
+    vi.spyOn(console, method).mockImplementation((line: unknown) => {
       try { lines.push(JSON.parse(String(line))); } catch { /* not a log line */ }
     });
   }
   const helpers = {
-    optimizeImage: optimizeFails ? jest.fn().mockRejectedValue(new Error('unsupported')) : jest.fn().mockResolvedValue(Buffer.from('webp')),
-    writeAsset: jest.fn(async (_b: Buffer, path: string) => path),
+    optimizeImage: optimizeFails ? vi.fn().mockRejectedValue(new Error('unsupported')) : vi.fn().mockResolvedValue(Buffer.from('webp')),
+    writeAsset: vi.fn(async (_b: Buffer, path: string) => path),
   };
   const service = new UserService(
     {} as never,
@@ -27,10 +27,10 @@ const build = (moderation: { is_allowed: boolean; reason?: string }, optimizeFai
     helpers as never,
     consoleRequestService(consoleLogger({ defaultOptions: { channel: 'users' } })),
     {} as never,
-    { moderateContent: jest.fn().mockResolvedValue({ moderation }) } as never,
+    { moderateContent: vi.fn().mockResolvedValue({ moderation }) } as never,
     {} as never,
     {} as never,
-    { read: jest.fn().mockResolvedValue(Buffer.from('raw')) } as never,
+    { read: vi.fn().mockResolvedValue(Buffer.from('raw')) } as never,
     {} as never,
   );
   const store = (kind: 'avatar' | 'banner' = 'avatar') =>
@@ -46,7 +46,7 @@ const build = (moderation: { is_allowed: boolean; reason?: string }, optimizeFai
 
 describe('UserService.storeProfileImage logging', () => {
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('AC-27: a moderation-rejected avatar logs warn "Profile image rejected" {kind, reason:moderation} with the subject user', async () => {

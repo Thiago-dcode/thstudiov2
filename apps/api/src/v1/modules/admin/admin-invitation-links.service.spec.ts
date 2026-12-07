@@ -1,4 +1,4 @@
-jest.mock('@repo/common-lib/utils/uuid', () => ({ generateUUID: jest.fn(async () => 'uuid') }));
+vi.mock('@repo/common-lib/utils/uuid', () => ({ generateUUID: vi.fn(async () => 'uuid') }));
 
 import { Test } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
@@ -8,13 +8,13 @@ import { WaitListService } from '../wait-list/wait-list.service';
 
 describe('AdminInvitationLinksService', () => {
   let service: AdminInvitationLinksService;
-  const invitationLinkService = { create: jest.fn() };
-  const waitListService = { findByEmail: jest.fn() };
+  const invitationLinkService = { create: vi.fn() };
+  const waitListService = { findByEmail: vi.fn() };
   const input = { benefit_type: 'EARLY_USER', email: 'ana@example.com' } as never;
   const day = 24 * 60 * 60 * 1000;
 
   beforeEach(async () => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
     invitationLinkService.create.mockResolvedValue({ id: 1 });
     const module = await Test.createTestingModule({
       providers: [

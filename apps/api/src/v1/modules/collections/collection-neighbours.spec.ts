@@ -8,14 +8,14 @@ const repo = () => new CollectionRepository({ pagination: undefined } as unknown
 
 /** The DB client is the only mock. `next` is queried first, then `prev` (Promise.all order). */
 const mockRows = (nextRow: unknown, prevRow: unknown) =>
-  jest.spyOn(Query, 'raw').mockImplementation((async (sql: string) => {
+  vi.spyOn(Query, 'raw').mockImplementation((async (sql: string) => {
     const isNext = flat(sql).includes('c.position ASC');
     const row = isNext ? nextRow : prevRow;
     return { rows: row ? [row] : [] };
   }) as never);
 
 describe('CollectionRepository.getNeighbours', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-7: runs two queries, each with params [id] and the listed-collection predicate', async () => {
     const raw = mockRows(undefined, undefined);
@@ -70,17 +70,17 @@ describe('CollectionRepository.getNeighbours', () => {
     const p = { id: 3, slug: 'p', title: 'P' };
     mockRows(undefined, p);
     await expect(repo().getNeighbours(1)).resolves.toEqual({ next: null, prev: p });
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     mockRows(p, undefined);
     await expect(repo().getNeighbours(1)).resolves.toEqual({ next: p, prev: null });
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     mockRows(undefined, undefined);
     await expect(repo().getNeighbours(1)).resolves.toEqual({ next: null, prev: null });
   });
 
   it('AC-1: also parses the pg-style [rows] array result', async () => {
     const n = { id: 2, slug: 'n', title: 'N' };
-    jest.spyOn(Query, 'raw').mockResolvedValue([[n]] as never);
+    vi.spyOn(Query, 'raw').mockResolvedValue([[n]] as never);
     const res = await repo().getNeighbours(1);
     expect(res.next).toEqual(n);
   });

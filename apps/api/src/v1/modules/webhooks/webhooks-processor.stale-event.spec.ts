@@ -1,9 +1,9 @@
-const retrieve = jest.fn();
-const list = jest.fn().mockResolvedValue({ data: [] });
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
-  stripe: { subscriptions: { retrieve, list, cancel: jest.fn() } },
+const retrieve = vi.hoisted(() => (vi.fn()));
+const list = vi.hoisted(() => (vi.fn().mockResolvedValue({ data: [] })));
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+  stripe: { subscriptions: { retrieve, list, cancel: vi.fn() } },
 }));
-jest.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
 
 import type { Queue } from 'bullmq';
 import { WebhookProcessor } from './webhooks-processor.service';
@@ -25,31 +25,33 @@ const stripeSubscription = (status: string) => ({
 });
 
 const build = () => {
-  const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+  const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const planSubscriptionService = {
-    findActiveSubscription: jest.fn().mockResolvedValue(null),
-    findLatestSubscription: jest.fn().mockResolvedValue(null),
-    create: jest.fn().mockResolvedValue({ id: 9, stripe_id: 'sub_1' }),
-    update: jest.fn(),
+    findActiveSubscription: vi.fn().mockResolvedValue(null),
+    findLatestSubscription: vi.fn().mockResolvedValue(null),
+    create: vi.fn().mockResolvedValue({ id: 9, stripe_id: 'sub_1' }),
+    update: vi.fn(),
   };
   const processor = new WebhookProcessor(
     planSubscriptionService as unknown as PlanSubscriptionsService,
-    { findOneByStripeId: jest.fn().mockResolvedValue({ id: 3, price: 10 }) } as unknown as PlanPricesService,
-    { findOneByStripeId: jest.fn().mockResolvedValue({ id: 7, stripe_customer_id: 'cus_1' }) } as unknown as UserService,
+    { findOneByStripeId: vi.fn().mockResolvedValue({ id: 3, price: 10 }) } as unknown as PlanPricesService,
+    { findOneByStripeId: vi.fn().mockResolvedValue({ id: 7, stripe_customer_id: 'cus_1' }) } as unknown as UserService,
     {} as UserBenefitService,
-    { deleteCached: jest.fn(), deleteManyCached: jest.fn() } as unknown as Helpers,
+    { deleteCached: vi.fn(), deleteManyCached: vi.fn() } as unknown as Helpers,
     { log: () => logger, traceCarrier: () => ({ service: 'api' }) } as never,
-    { add: jest.fn() } as unknown as Queue,
-    { recordSubscriptionStarted: jest.fn().mockResolvedValue(false) } as never,
+    { add: vi.fn() } as unknown as Queue,
+    { recordSubscriptionStarted: vi.fn().mockResolvedValue(false) } as never,
   );
-  const log = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn(), with: () => log };
+  const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn(), with: () => log };
   const handle = (sub: unknown) =>
     (processor as unknown as { handleSubscriptionUpdate(s: unknown, l: unknown): Promise<void> }).handleSubscriptionUpdate(sub, log);
   return { handle, planSubscriptionService };
 };
 
 describe('WebhookProcessor subscription updates', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('ignores a late "active" snapshot of a subscription Stripe has since cancelled', async () => {
     retrieve.mockResolvedValue(stripeSubscription('canceled'));

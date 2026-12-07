@@ -1,4 +1,4 @@
-jest.mock('src/common/utils/cron-lock', () => ({
+vi.mock('src/common/utils/cron-lock', async () => ({
   CRON_LOCK_TTL: { daily: 1 },
   runCronExclusive: async (_name: string, _ttl: number, job: () => Promise<void>) => {
     await job();
@@ -6,7 +6,7 @@ jest.mock('src/common/utils/cron-lock', () => ({
   },
 }));
 
-jest.mock('@repo/common-lib/config/utils', () => ({
+vi.mock('@repo/common-lib/config/utils', () => ({
   getConfigValue: () => ({ url: 'https://a11studio.test' }),
 }));
 
@@ -20,7 +20,7 @@ import { WaitListTask } from './wait-list.task';
 
 type Call = { method: string; args: unknown[] };
 
-/** Records every repository/service/mail call (the lint setup here cannot type `jest.fn`). */
+/** Records every repository/service/mail call (the lint setup here cannot type `vi.fn`). */
 const createTask = (dueFollowUps: Partial<WaitList>[] = [], dueInviteCount = 0) => {
   const calls: Call[] = [];
   const record = (method: string) => (...args: unknown[]) => {
@@ -62,14 +62,14 @@ const iso = (value: unknown) => (value as Date).toISOString();
 
 describe('WaitListTask.handleWaitListInvites', () => {
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it.each([
     ['on schedule', '2026-10-14T11:00:00.051Z'],
     ['fired late', '2026-10-14T11:28:13.000Z'],
   ])('derives disjoint follow-up / invite windows from the 11:00 anchor (%s)', async (_label, now) => {
-    jest.useFakeTimers({ now: new Date(now) });
+    vi.useFakeTimers({ now: new Date(now) });
     const { task, argsOf } = createTask([], 3);
 
     await task.handleWaitListInvites();
@@ -86,7 +86,7 @@ describe('WaitListTask.handleWaitListInvites', () => {
   });
 
   it('sends each due follow-up, marks it, and runs before the invites', async () => {
-    jest.useFakeTimers({ now: new Date('2026-10-14T11:00:00Z') });
+    vi.useFakeTimers({ now: new Date('2026-10-14T11:00:00Z') });
     const { task, argsOf, order } = createTask(
       [{ id: 7, email: 'a@test.com', language: 'ES' }],
       1,
@@ -108,7 +108,7 @@ describe('WaitListTask.handleWaitListInvites', () => {
   });
 
   it('still queues invites when the follow-up step fails', async () => {
-    jest.useFakeTimers({ now: new Date('2026-10-14T11:00:00Z') });
+    vi.useFakeTimers({ now: new Date('2026-10-14T11:00:00Z') });
     const { task, argsOf } = createTask([{ id: 7, email: 'a@test.com', language: 'EN' }], 2);
     // A send failure for one row must neither stop the invite step nor mark the row as sent.
     (task as unknown as { mailService: { sendAsync: () => Promise<never> } }).mailService.sendAsync = async () => {

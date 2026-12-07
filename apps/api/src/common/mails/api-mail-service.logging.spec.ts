@@ -1,7 +1,7 @@
-const mockEmailLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
-jest.mock('@repo/backend-lib/config/logging', () => {
+const mockEmailLog = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+vi.mock('@repo/backend-lib/config/logging', async () => {
   // Patch the real factories so backend-lib's internal loggers see the mock too.
-  const actual = jest.requireActual('@repo/backend-lib/config/logging');
+  const actual = (await vi.importActual<any>('@repo/backend-lib/config/logging'));
   const create = () => mockEmailLog;
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
     (create as (buffer: unknown, cfg: any) => unknown)(undefined, { service, ...overrides });
@@ -14,7 +14,7 @@ jest.mock('@repo/backend-lib/config/logging', () => {
   }
   return actual;
 });
-jest.mock('@repo/common-lib/config/utils', () => ({
+vi.mock('@repo/common-lib/config/utils', () => ({
   getConfigValue: () => ({ address: 'Street 1', social: { instagram: 'a11' }, url: 'https://app.test' }),
 }));
 
@@ -29,9 +29,9 @@ class TestMail extends ApiMailService {
 }
 
 const build = (prefs: { canSend: boolean } | null) => {
-  const views = { render: jest.fn().mockResolvedValue('<p>SECRETBODY</p>') };
+  const views = { render: vi.fn().mockResolvedValue('<p>SECRETBODY</p>') };
   const emailPreferences = prefs
-    ? { getDeliveryStatus: jest.fn().mockResolvedValue({ canSend: prefs.canSend, unsuscribeUrl: 'https://app.test/unsub?t=SECRETUNSUB' }) }
+    ? { getDeliveryStatus: vi.fn().mockResolvedValue({ canSend: prefs.canSend, unsuscribeUrl: 'https://app.test/unsub?t=SECRETUNSUB' }) }
     : undefined;
   return new TestMail(views as never, emailPreferences as never, { viewPath: 'mails/welcome', emailType: 'WELCOME', data: {} } as never);
 };
@@ -39,7 +39,9 @@ const build = (prefs: { canSend: boolean } | null) => {
 const dumped = () => JSON.stringify(Object.values(mockEmailLog).map((fn) => fn.mock.calls));
 
 describe('ApiMailService logging', () => {
-  beforeEach(() => Object.values(mockEmailLog).forEach((fn) => fn.mockReset()));
+  beforeEach(() => {
+    Object.values(mockEmailLog).forEach((fn) => fn.mockReset());
+  });
 
   it('AC-32: "Mail rendered" carries email_type and view only', async () => {
     await build({ canSend: true }).content();

@@ -1,5 +1,6 @@
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
-  stripe: { customers: { create: jest.fn() } },
+import type { Mock } from 'vitest';
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+  stripe: { customers: { create: vi.fn() } },
   stripeWebhookSecret: '',
 }));
 
@@ -23,17 +24,17 @@ const BODY = { email: 'new@example.com', password: 'abc12345' };
 const LOGIN_RETURN = { token: 'jwt', user: { id: 1 } };
 
 const authService = {
-  register: jest.fn(),
-  login: jest.fn(),
-  verify2fa: jest.fn(),
-  resend2fa: jest.fn(),
-  logout: jest.fn(),
-  refreshToken: jest.fn(),
-  passwordRecovery: jest.fn(),
-  checkPasswordRecoveryAttempt: jest.fn(),
-  updatePassword: jest.fn(),
-  oauth2Initiate: jest.fn(),
-  handleOauth2Callback: jest.fn(),
+  register: vi.fn(),
+  login: vi.fn(),
+  verify2fa: vi.fn(),
+  resend2fa: vi.fn(),
+  logout: vi.fn(),
+  refreshToken: vi.fn(),
+  passwordRecovery: vi.fn(),
+  checkPasswordRecoveryAttempt: vi.fn(),
+  updatePassword: vi.fn(),
+  oauth2Initiate: vi.fn(),
+  handleOauth2Callback: vi.fn(),
 };
 
 const config: Record<string, unknown> = {
@@ -48,13 +49,13 @@ const siteverify = (body: unknown, status = 200) =>
 
 describe('AuthController + TurnstileGuard', () => {
   let app: INestApplication;
-  let fetchMock: jest.Mock;
+  let fetchMock: Mock;
   /** The real global `fetch`, put back after every test so no other suite sees the mock. */
   const originalFetch = global.fetch;
 
   beforeAll(async () => {
-    jest.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger(cfg));
-    for (const method of ['log', 'warn', 'error'] as const) jest.spyOn(console, method).mockImplementation(() => undefined);
+    vi.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger(cfg));
+    for (const method of ['log', 'warn', 'error'] as const) vi.spyOn(console, method).mockImplementation(() => undefined);
     const moduleRef = await Test.createTestingModule({
       controllers: [AuthController],
       providers: [
@@ -73,12 +74,12 @@ describe('AuthController + TurnstileGuard', () => {
 
   afterAll(async () => {
     await app.close();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   beforeEach(() => {
     for (const fn of Object.values(authService)) fn.mockReset().mockResolvedValue(LOGIN_RETURN);
-    fetchMock = jest.fn();
+    fetchMock = vi.fn();
     global.fetch = fetchMock as unknown as typeof fetch;
   });
 

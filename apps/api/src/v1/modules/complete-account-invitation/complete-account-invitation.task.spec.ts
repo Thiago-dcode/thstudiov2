@@ -1,15 +1,15 @@
-const mockRunCronExclusive = jest.fn(async (_name: string, _ttl: number, job: () => Promise<void>) => {
+const mockRunCronExclusive = vi.fn(async (_name: string, _ttl: number, job: () => Promise<void>) => {
   await job();
   return true;
 });
-jest.mock('src/common/utils/cron-lock', () => ({
+vi.mock('src/common/utils/cron-lock', () => ({
   CRON_LOCK_TTL: { daily: 86_400_123 },
   runCronExclusive: (...args: [string, number, () => Promise<void>]) => mockRunCronExclusive(...args),
 }));
 
-const mockCreateJob = jest.fn();
-jest.mock('@repo/backend-lib/utils', () => {
-  const actual = jest.requireActual('@repo/backend-lib/utils');
+const mockCreateJob = vi.fn();
+vi.mock('@repo/backend-lib/utils', async () => {
+  const actual = (await vi.importActual<any>('@repo/backend-lib/utils'));
   return {
     ...actual,
     QueueHelper: { ...actual.QueueHelper, createCompleteAccountInvitationJob: (...args: unknown[]) => mockCreateJob(...args) },
@@ -35,11 +35,11 @@ const build = (rows: { id: number; step: 1 | 2 | 3 }[]) => {
       /* not a log line */
     }
   };
-  jest.spyOn(console, 'log').mockImplementation(capture);
-  jest.spyOn(console, 'warn').mockImplementation(capture);
-  jest.spyOn(console, 'error').mockImplementation(capture);
+  vi.spyOn(console, 'log').mockImplementation(capture);
+  vi.spyOn(console, 'warn').mockImplementation(capture);
+  vi.spyOn(console, 'error').mockImplementation(capture);
 
-  const userRepository = { findDueForCompleteAccountInvitation: jest.fn().mockResolvedValue(rows) };
+  const userRepository = { findDueForCompleteAccountInvitation: vi.fn().mockResolvedValue(rows) };
   const requestService = consoleRequestService();
   requestService.traceCarrier = () => CARRIER as never;
   const task = new CompleteAccountInvitationTask(userRepository as never, requestService);
@@ -53,7 +53,7 @@ describe('CompleteAccountInvitationTask', () => {
     mockCreateJob.mockReset().mockResolvedValue(undefined);
     mockRunCronExclusive.mockClear();
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-6: @Cron 0 15 * * * UTC named complete-account-invitation', () => {
     const options = Reflect.getMetadata(

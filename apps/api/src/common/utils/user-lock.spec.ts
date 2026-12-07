@@ -1,18 +1,18 @@
 const store = new Map<string, string>();
 let failSet = false;
 
-jest.mock('redis', () => ({
+vi.mock('redis', () => ({
   createClient: () => ({
-    on: jest.fn(),
-    connect: jest.fn(async () => undefined),
-    set: jest.fn(async (key: string, value: string, opts: { condition?: string }) => {
+    on: vi.fn(),
+    connect: vi.fn(async () => undefined),
+    set: vi.fn(async (key: string, value: string, opts: { condition?: string }) => {
       if (failSet) throw new Error('redis down');
       if (opts.condition === 'NX' && store.has(key)) return null;
       store.set(key, value);
       return 'OK';
     }),
     // The release script: delete only when the stored token matches.
-    eval: jest.fn(async (_script: string, opts: { keys: string[]; arguments: string[] }) => {
+    eval: vi.fn(async (_script: string, opts: { keys: string[]; arguments: string[] }) => {
       const [key] = opts.keys;
       if (store.get(key) !== opts.arguments[0]) return 0;
       store.delete(key);
@@ -21,7 +21,7 @@ jest.mock('redis', () => ({
   }),
 }));
 
-jest.mock('@repo/common-lib/config/utils', () => ({
+vi.mock('@repo/common-lib/config/utils', () => ({
   getConfigValue: () => ({ url: 'redis://test' }),
 }));
 

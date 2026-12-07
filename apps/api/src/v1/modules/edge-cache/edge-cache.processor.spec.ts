@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { consoleRequestService } from 'src/common/testing/console-logger';
 import { RATE_LIMIT_ERROR, UnrecoverableError } from 'bullmq';
@@ -15,10 +16,10 @@ const TARGET: EdgePurgeTarget = { host: 'a11studio.com', zoneId: 'zone-123', tok
 
 const buildLogger = () => {
   const logger = {
-    name: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
+    name: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
   };
   logger.name.mockReturnValue(logger);
   return logger;
@@ -34,23 +35,23 @@ const build = ({
   const logger = buildLogger();
   // The real prefix builder: the processor's output shape is what is under test.
   const edgeCacheService = new EdgeCacheService(consoleRequestService(logger as never));
-  jest.spyOn(edgeCacheService, 'purgeTarget').mockReturnValue(target);
-  const purgePrefixes = jest.spyOn(edgeCacheService, 'purgePrefixes').mockResolvedValue(undefined);
+  vi.spyOn(edgeCacheService, 'purgeTarget').mockReturnValue(target);
+  const purgePrefixes = vi.spyOn(edgeCacheService, 'purgePrefixes').mockResolvedValue(undefined);
   const userRepository = {
-    findByIdCompact: jest.fn(async () => {
+    findByIdCompact: vi.fn(async () => {
       if (current === null) {
         throw new HttpException('User not found with id 7', HttpStatus.NOT_FOUND);
       }
       return { id: 7, username: current };
     }),
   };
-  const usernameHistoryRepository = { findReservedByUser: jest.fn().mockResolvedValue(reserved) };
+  const usernameHistoryRepository = { findReservedByUser: vi.fn().mockResolvedValue(reserved) };
   const ledger = {
-    lastPurgedAt: jest.fn().mockResolvedValue(lastPurgedAt),
-    markPurged: jest.fn().mockResolvedValue(undefined),
-    takeSlots: jest.fn().mockResolvedValue(slot),
+    lastPurgedAt: vi.fn().mockResolvedValue(lastPurgedAt),
+    markPurged: vi.fn().mockResolvedValue(undefined),
+    takeSlots: vi.fn().mockResolvedValue(slot),
   };
-  const queue = { rateLimit: jest.fn().mockResolvedValue(undefined) };
+  const queue = { rateLimit: vi.fn().mockResolvedValue(undefined) };
   const processor = new EdgeCacheProcessor(
     edgeCacheService,
     userRepository as never,
@@ -66,11 +67,11 @@ const build = ({
 const job = (data: object, { name = JOB_PURGE_ARTIST_EDGE_CACHE, ageMs = 5_000 } = {}) =>
   ({ name, data: { user_id: 7, ...data }, timestamp: Date.now() - ageMs }) as never;
 
-const sentPrefixes = (purgePrefixes: jest.SpyInstance) =>
+const sentPrefixes = (purgePrefixes: MockInstance) =>
   purgePrefixes.mock.calls.flatMap(([, prefixes]) => prefixes as string[]);
 
 describe('EdgeCacheProcessor', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('is registered on the edge-cache queue, one job at a time, with no per-job limiter', () => {
     expect(Reflect.getMetadata(PROCESSOR_METADATA, EdgeCacheProcessor)).toEqual({
@@ -125,7 +126,7 @@ describe('EdgeCacheProcessor', () => {
         lastPurgedAt: triggeredAt + EDGE_PURGE_COVER_SKEW_MS,
       });
 
-      jest.spyOn(Date, 'now').mockReturnValue(triggeredAt + 20_000);
+      vi.spyOn(Date, 'now').mockReturnValue(triggeredAt + 20_000);
       await expect(processor.process(job({}, { ageMs: 20_000 }))).resolves.toEqual({
         purged: false,
         reason: 'covered',
@@ -144,7 +145,7 @@ describe('EdgeCacheProcessor', () => {
       });
 
       // `job()` stamps `Date.now() - ageMs` itself; pin the clock so both sides agree.
-      jest.spyOn(Date, 'now').mockReturnValue(triggeredAt + 20_000);
+      vi.spyOn(Date, 'now').mockReturnValue(triggeredAt + 20_000);
       await processor.process(job({}, { ageMs: 20_000 }));
 
       expect(purgePrefixes).toHaveBeenCalledTimes(1);

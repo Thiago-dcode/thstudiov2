@@ -6,7 +6,7 @@ import { PublicViewerService } from 'src/common/services/public-viewer.service';
 
 const build = (description: string | null) => {
   const collectionRepository = {
-    getSeoMetadataBySlug: jest.fn().mockResolvedValue({
+    getSeoMetadataBySlug: vi.fn().mockResolvedValue({
       title: 'T',
       description,
       seo_title: null,
@@ -16,12 +16,12 @@ const build = (description: string | null) => {
     }),
   };
   const helpers = {
-    getAsset: jest.fn(async (p: string) => `signed:${p}`),
-    cacheRemember: jest.fn(async (_key: string, fn: () => Promise<unknown>) => fn()),
+    getAsset: vi.fn(async (p: string) => `signed:${p}`),
+    cacheRemember: vi.fn(async (_key: string, fn: () => Promise<unknown>) => fn()),
   };
   return new UserCollectionService(
     collectionRepository as unknown as CollectionRepository,
-    { findByUsernameCompact: jest.fn().mockResolvedValue({ id: 7, username: 'ana' }) } as unknown as UserRepository,
+    { findByUsernameCompact: vi.fn().mockResolvedValue({ id: 7, username: 'ana' }) } as unknown as UserRepository,
     helpers as unknown as Helpers,
     {} as unknown as PublicViewerService,
   );
