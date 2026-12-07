@@ -107,7 +107,10 @@ export function ShowcaseDemoView({
           <span className="size-2 rounded-full bg-border-em" />
           <span className="size-2 rounded-full bg-border-em" />
         </span>
-        <span className="min-w-0 flex-1 truncate border border-border bg-bg px-2 py-1 text-[0.6875rem]! text-text-muted">
+        {/* `w-0` (it still fills the bar via flex-1): with `truncate` alone the full URL's width
+            still counts toward the step column's minimum width, and the long localised address
+            pushed the whole frame past a phone screen. */}
+        <span className="w-0 min-w-0 flex-1 truncate border border-border bg-bg px-2 py-1 text-[0.6875rem]! text-text-muted">
           {copy.address}
         </span>
       </div>
