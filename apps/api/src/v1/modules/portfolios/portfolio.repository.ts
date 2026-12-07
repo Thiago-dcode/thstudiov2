@@ -187,7 +187,7 @@ export class PortfolioRepository extends BaseRepository {
       .get<PortfolioFullSchema[]>();
 
     if (!result || (Array.isArray(result) && result.length === 0)) return null;
-    return this.formatFullPortfolio(Array.isArray(result) ? result : [result]);
+    return this.formatFullPortfolio(Array.isArray(result) ? result : [result], visibility);
   }
 
   async getFullById(id: number): Promise<FullPortfolio | null> {
@@ -868,7 +868,14 @@ export class PortfolioRepository extends BaseRepository {
       surname: result.surname,
     };
   }
-  private formatFullPortfolio(result: PortfolioFullSchema[]): FullPortfolio {
+  /**
+   * `includeInactive` (the owner's editor) also maps each media's `is_active`, so the editor can
+   * mark switched-off media. Public reads only load active media and keep their shape.
+   */
+  private formatFullPortfolio(
+    result: PortfolioFullSchema[],
+    { includeInactive = false }: MediaVisibility = {},
+  ): FullPortfolio {
     const mediaMap = new Map<number, MediaPortfolio>();
     const categoriesMap = new Map<number, CategoryBase>();
 
@@ -890,6 +897,7 @@ export class PortfolioRepository extends BaseRepository {
           aspect_ratio: row.aspect_ratio ?? '1:1',
           media_type: row.media_type ?? 'IMAGE',
           is_highlight: row.m_is_highlight ?? false,
+          ...(includeInactive ? { is_active: row.m_is_active ?? true } : {}),
         });
       }
 

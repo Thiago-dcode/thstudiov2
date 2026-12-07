@@ -10,23 +10,7 @@ import {
   type LandingSectionProps,
   WebSection,
 } from "../web-section";
-import type { CtaDesignProps } from "./cta.shared";
-import { CtaCentered } from "./cta-centered";
 import { CtaPoster } from "./cta-poster";
-import { CtaSplit } from "./cta-split";
-
-/**
- * The closing invitation's layouts, picked with `CTA_DESIGN` in the homepage's `page.tsx`:
- * 1 centred (statement, line and button on one axis), 2 split (statement left, reason and button
- * right), 3 poster (cover-size statement, one quiet row under it). Same copy in all three.
- */
-const DESIGNS = {
-  1: CtaCentered,
-  2: CtaSplit,
-  3: CtaPoster,
-} satisfies Record<number, (props: CtaDesignProps) => unknown>;
-
-export type CtaDesign = keyof typeof DESIGNS;
 
 /**
  * The closing invitation: one statement, one line, one button. While registration is closed
@@ -36,11 +20,9 @@ export async function CtaSection({
   id,
   nextSectionId,
   index,
-  design = 1,
-}: LandingSectionProps & { design?: CtaDesign }) {
+}: LandingSectionProps) {
   const t = await getTranslations("landing.cta");
   const registrationIsClosed = serverEnv.REGISTRATION_IS_CLOSED === 1;
-  const Design = DESIGNS[design];
 
   return (
     <WebSection
@@ -48,7 +30,7 @@ export async function CtaSection({
       className={`relative flex ${FULL_SCREEN_MIN_H} items-center justify-center overflow-hidden`}
     >
       <WebSection.Container className={`${LANDING_COLUMN_CLASS} py-24`}>
-        <Design
+        <CtaPoster
           content={{
             label: (
               <WebSection.Label

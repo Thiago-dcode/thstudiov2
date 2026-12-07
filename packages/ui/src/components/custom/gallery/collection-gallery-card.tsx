@@ -5,7 +5,12 @@ import type { PortfolioLayout } from "@repo/common-lib/types/layout";
 import { useGallery } from "@repo/ui/providers/gallery.provider";
 import { CollectionStackCard } from "../collections/collection-card";
 import { GalleryItemTitle } from "./gallery-item-title";
-import { normalizeGalleryLayout, showsItemTitles } from "./gallery-layout";
+import type { CSSProperties } from "react";
+import {
+  isSingleColumnLayout,
+  normalizeGalleryLayout,
+  showsItemTitles,
+} from "./gallery-layout";
 
 export function CollectionGalleryCard({
   collection,
@@ -18,10 +23,20 @@ export function CollectionGalleryCard({
 }) {
   const { items, labels, setCurrentItem } = useGallery();
   const href = items[index]?.href;
-  const showTitle = showsItemTitles(normalizeGalleryLayout(layout));
+  const resolvedLayout = normalizeGalleryLayout(layout);
+  const showTitle = showsItemTitles(resolvedLayout);
+  // A single column sizes media tiles from their ratio, capped in height (gallery-grid.css,
+  // `[data-single-column]`). A collection is a square: without the same cap it filled the
+  // column's whole width and dwarfed every media around it.
+  const singleColumn = isSingleColumnLayout(resolvedLayout);
+  const style = singleColumn
+    ? ({
+        aspectRatio: showTitle ? undefined : "1 / 1",
+        "--media-ratio": "1 / 1",
+      } as CSSProperties)
+    : undefined;
 
-  const className =
-    "cursor-pointer media-gallery-card group relative block h-full w-full overflow-hidden p-0! transition-all duration-500 ease-out hover:ring-1 hover:ring-text/20";
+  const className = `cursor-pointer media-gallery-card group relative block ${singleColumn ? "" : "h-full "}w-full overflow-hidden p-0! transition-all duration-500 ease-out hover:ring-1 hover:ring-text/20`;
   // With captions on, the title moves above the stack (like media tiles), so the stack drops its
   // own hover title instead of showing it twice.
   const content = showTitle ? (
@@ -47,6 +62,8 @@ export function CollectionGalleryCard({
         type="button"
         onClick={() => setCurrentItem(index)}
         className={className}
+        style={style}
+        data-single-column={singleColumn || undefined}
         data-ratio="square"
         data-show-title={showTitle || undefined}
       >
@@ -67,6 +84,8 @@ export function CollectionGalleryCard({
         setCurrentItem(index);
       }}
       className={className}
+      style={style}
+      data-single-column={singleColumn || undefined}
       data-ratio="square"
       data-show-title={showTitle || undefined}
     >

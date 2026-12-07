@@ -41,12 +41,14 @@
    proportional to its ratio (--media-ratio, set inline per card as
    "w / h"), so the spare width in a row is shared out without breaking
    the shared height. --masonry-row is the target row height: rows end
-   up between it and roughly 1.4x it. It shrinks relative to the width
-   on bigger screens so wide screens fit more photos per row.
+   up between it and roughly 1.4x it. It grows with the screen but
+   stays tall enough that a row holds only a few photos, each shown
+   large. The first-minutes landing demo uses its own, slightly shorter
+   rows (portfolio-demo-board.tsx, showcase-demo-view.tsx).
    ------------------------------------------------------------------- */
 
 .layout-masonry {
-  --masonry-row: 8rem;
+  --masonry-row: 10rem;
   display: flex;
   flex-wrap: wrap;
   gap: var(--size-base);
@@ -81,26 +83,26 @@
 
 @media (min-width: 768px) {
   .layout-masonry {
-    --masonry-row: 11rem;
+    --masonry-row: 14rem;
     gap: var(--size-sm);
   }
 }
 
 @media (min-width: 1280px) {
   .layout-masonry {
-    --masonry-row: 13rem;
+    --masonry-row: 17rem;
   }
 }
 
 @media (min-width: 1920px) {
   .layout-masonry {
-    --masonry-row: 15rem;
+    --masonry-row: 20rem;
   }
 }
 
 @media (min-width: 2560px) {
   .layout-masonry {
-    --masonry-row: 17rem;
+    --masonry-row: 23rem;
   }
 }
 

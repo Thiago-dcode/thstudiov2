@@ -69,6 +69,7 @@ const { handleSubmit, isPending, errors } = useHandleAction({
 - No server-action reads on mount: pass the data from the server.
 - React Compiler is off. Memoize context values and list derivations that many cards consume (`useMemo`, `useCallback`); skip memoization that prevents no rerender.
 - Keep selection state as ids and derive the rows, so it never goes stale.
+- **Shared state: consider a context, but not for everything.** When several components in one subtree share the same data *and* logic (a record plus its flows, a multi-step section, a tile and the drawer that edits it), put it in a scoped provider with a `useX()` hook that throws outside it, instead of building a big object in one component and passing it down as a prop. Examples: `EditMediaProvider` / `useEditMedia` (library tile + editor drawer + portfolio board), `FirstMinutesProvider` (landing steps). Scope the provider to the smallest subtree that needs it (key it by id when the subject changes), group its value by concern, and support a controlled mode (`open` / `onOpenChange`) when a parent must drive it. **Don't** use a context for data one or two levels down (pass props), for state only one component uses, for server data a Server Component can pass, or as a global store for unrelated things.
 - The user always knows what is going on: busy items are locked and left out of bulk selection; bulk actions report counts, partial failures and queued outcomes; destructive actions on non-empty containers ask for explicit confirmation; API 4xx messages reach the user.
 
 ## Code

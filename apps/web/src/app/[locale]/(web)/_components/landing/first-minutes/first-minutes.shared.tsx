@@ -1,24 +1,44 @@
 import { artistCollectionPath } from "@repo/common-lib/utils/artist-path";
 import { cn } from "@repo/ui/lib/utils";
 import NextImage from "next/image";
+import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
+
+/** Interactive stand-ins for a screenshot, keyed by a step's `demo`. */
+export type StepDemo = "upload" | "metadata" | "portfolio" | "showcase";
 
 export type Step = {
   time: string;
   title: string;
   description: string;
-  /**
-   * File name of the step's screenshot in `public/landing/first-minutes/` (16:10, cropped from the
-   * top). Named per step, not picked by position, so adding or removing a step never shifts the
-   * images. Must be the same in every locale.
-   */
-  image: string;
-  /** Alt text for the step's app screenshot. */
+  /** Alt text for the step's screenshot, or the accessible name of its demo. */
   imageAlt: string;
-};
+} & (
+  | {
+      /**
+       * File name of the step's screenshot in `public/landing/first-minutes/` (16:10, cropped from
+       * the top). Named per step, not picked by position, so adding or removing a step never shifts
+       * the images. Must be the same in every locale.
+       */
+      image: string;
+      demo?: never;
+    }
+  | {
+      /** Shows this interactive demo instead of a screenshot. Same in every locale. */
+      demo: StepDemo;
+      image?: never;
+    }
+);
 
-/** Props every design of the section's step list receives. */
-export type StepsProps = { steps: Step[] };
+export type StepsProps = {
+  steps: Step[];
+  /** The demos' rendered nodes, built on the server (they need its translations). */
+  demos: Record<StepDemo, ReactNode>;
+  /** Phones: label of the button under each step that moves on to the next one. */
+  nextStepLabel: string;
+  /** Replaces `nextStepLabel` on the link into the last step (the result). */
+  seeResultLabel: string;
+};
 
 /**
  * To change a screenshot, replace the file. Served as-is (`unoptimized`): they are already small
@@ -58,7 +78,7 @@ export function StepScreenshot({
   step,
   className,
 }: {
-  step: Step;
+  step: Step & { image: string };
   className?: string;
 }) {
   return (

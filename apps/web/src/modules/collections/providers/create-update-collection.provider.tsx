@@ -26,6 +26,12 @@ import { requestMilestoneClaim } from "@/lib/analytics/milestones";
 import { toastErrorThrottled } from "@/lib/utils/throttled-toast";
 import type { UserAuth } from "@/modules/auth/auth.types";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
+import { BoardMediaLandingSync } from "@/modules/media/components/items-board/board-media-landing-sync";
+import {
+  type BoardMediaEditing,
+  useBoardMediaEditing,
+} from "@/modules/media/hooks/use-board-media-editing";
+import { mergeBoardMedia } from "@/modules/media/utils/board-media";
 import { createOrUpdateCollectionAction } from "../server-actions/create-update-collection.action";
 
 /** Builds the single-source-of-truth input from an existing collection (edit) or an empty draft (create). */
@@ -65,6 +71,16 @@ type CollectionContextType = {
   mediaSelected: FullCollectionMedia[];
   handlePushMediaSelected: (media: Media) => void;
   handleRemoveMediaSelected: (mediaId: number) => void;
+  /**
+   * Shows a media's newly saved fields on its board tile; its place and position stay. A no-op
+   * when the tile already shows them. Landed saves, AI runs and cover changes call it already.
+   */
+  handleUpdateCollectionMedia: (media: Media) => void;
+  /**
+   * The board editor's state (loaded records, queued cover changes), kept for the whole draft:
+   * the editor pages mount and unmount, this provider doesn't.
+   */
+  mediaEditing: BoardMediaEditing;
   inputErrors: Record<string, string> | undefined;
   isPending: boolean;
   success: boolean;
@@ -201,6 +217,38 @@ export const CollectionProvider = ({
     }));
   }, []);
 
+  // A media deleted anywhere leaves the draft (the API won't save one pending deletion). No-op,
+  // same state, when the draft doesn't hold it.
+  const handleDeletedCollectionMedia = useCallback((mediaId: number) => {
+    setCollectionInput((prev) =>
+      prev.media.some((m) => m.id === mediaId)
+        ? { ...prev, media: prev.media.filter((m) => m.id !== mediaId) }
+        : prev,
+    );
+  }, []);
+
+  // Only the media's own fields: the collection's title, visibility and order never change here,
+  // and `position` stays, so a landed save alone never counts as an unsaved change.
+  const handleUpdateCollectionMedia = useCallback((media: Media) => {
+    setCollectionInput((prev) => {
+      let changed = false;
+      const next = prev.media.map((m) => {
+        if (m.id !== media.id) return m;
+        const merged = mergeBoardMedia(m, media);
+        if (merged !== m) changed = true;
+        return merged;
+      });
+      return changed ? { ...prev, media: next } : prev;
+    });
+  }, []);
+
+  const mediaEditing = useBoardMediaEditing({
+    userId: user.id,
+    callbackId: "collection-board-media",
+    onLanded: handleUpdateCollectionMedia,
+    onDeleted: handleDeletedCollectionMedia,
+  });
+
   const mediaSelected = useMemo(() => {
     return [...collectionInput.media].sort((a, b) => a.position - b.position);
   }, [collectionInput.media]);
@@ -267,6 +315,8 @@ export const CollectionProvider = ({
     mediaSelected,
     handlePushMediaSelected,
     handleRemoveMediaSelected,
+    handleUpdateCollectionMedia,
+    mediaEditing,
     inputErrors,
     isPending,
     success,
@@ -283,6 +333,10 @@ export const CollectionProvider = ({
   return (
     <CollectionContext.Provider value={contextValue}>
       {children}
+      <BoardMediaLandingSync
+        onLanded={handleUpdateCollectionMedia}
+        updateMediaRecord={mediaEditing.mediaRecords.update}
+      />
     </CollectionContext.Provider>
   );
 };

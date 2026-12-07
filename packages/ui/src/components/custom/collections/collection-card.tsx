@@ -88,9 +88,12 @@ export const CollectionStackCard = ({
  collection,
  className,
  hideHoverTitle = false,
+ blockedLabel = "Blocked",
 }: CollectionCardProps & {
  /** Set when the title is already shown outside the card (e.g. a gallery caption). */
  hideHoverTitle?: boolean;
+ /** The blocked badge's text: this package has no translations, so an app passes its own. */
+ blockedLabel?: string;
 }) => {
  const images = collection.media
  .slice()
@@ -110,7 +113,7 @@ export const CollectionStackCard = ({
  >
  {collection.blocked_at ? (
  <div className="absolute left-2 top-2 z-30 bg-black/70 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-white">
- Blocked
+ {blockedLabel}
  </div>
  ) : null}
 
