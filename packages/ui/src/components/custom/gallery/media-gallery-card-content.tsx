@@ -18,11 +18,10 @@ type MediaGalleryCardContentProps = {
 
 const FRAME_CLASS_NAME = "media-gallery-card__frame relative overflow-hidden w-full h-full";
 
-const TILE_IMAGE_SIZES = "(max-width: 768px) 50vw, (max-width: 1280px) 33vw, 25vw";
-
-// The optimizer re-encodes an already-lossy thumbnail; its default q75 stacks a second visible
-// loss on top. Must be listed in `images.qualities` (apps/web/next.config.ts).
-const TILE_IMAGE_QUALITY = 90;
+// Tiles load the thumbnail straight from the CDN (`unoptimized`), never through `/_next/image`.
+// The worker already writes it as a ≤1200px WebP q90 capped at 400KB, and the optimizer's
+// w=1080 q90 re-encode came out the same size. It only added 0.5–0.8s of sharp CPU per tile on a
+// cold cache, and a 60-tile grid queued those up on the 1 vCPU web server (and inside `next dev`).
 
 /**
  * A video tile: the poster until the pointer (or keyboard focus) reaches the card, then the
@@ -120,10 +119,9 @@ function HoverPlayVideo({
             src={poster}
             alt={alt}
             fill
+            unoptimized
             priority={priority}
-            quality={TILE_IMAGE_QUALITY}
             className={className}
-            sizes={TILE_IMAGE_SIZES}
           />
         </div>
       ) : null}
@@ -178,18 +176,16 @@ export function MediaGalleryCardContent({
     return (
       <div className={FRAME_CLASS_NAME}>
         <Image
-          // `priority`, not `preload` — `preload` is not a next/image prop, so it was forwarded to
-          // the DOM as an unknown attribute and preloaded nothing. Without `unoptimized` these now
-          // go through the image optimizer (the CloudFront host is in `remotePatterns`, derived from
-          // NEXT_PUBLIC_CDN_URL at build time), which is what actually moves LCP on a gallery page.
+          // `priority`, not `preload`: `preload` is not a next/image prop, so it was forwarded to
+          // the DOM as an unknown attribute and preloaded nothing. `unoptimized` serves the
+          // pre-sized CDN thumbnail directly (see the note on top of this file).
           priority={priority}
+          unoptimized
           src={media.thumbnail}
           alt={alt}
           width={800}
           height={1000}
-          quality={TILE_IMAGE_QUALITY}
           className={mediaClassName}
-          sizes={TILE_IMAGE_SIZES}
         />
         {/* The thumbnail is a static poster even for an animated media; the badge says so, and
             the lightbox plays the real thing. */}
