@@ -11,7 +11,8 @@ const MEDIA_SHAPES = ENUMS.MEDIA_SHAPE.filter((m) => m !== "SQUARE");
 const TOTAL_PORTRAIT_MEDIA = 15;
 const TOTAL_LANDSCAPE_MEDIA = 16;
 
-const buildMediaItem = (
+/** Also used by the homepage's upload demo (`first-minutes/upload-demo.tsx`). */
+export const buildMediaItem = (
   shape: EnumType<"MEDIA_SHAPE">,
   index: number,
 ): MediaItem => {

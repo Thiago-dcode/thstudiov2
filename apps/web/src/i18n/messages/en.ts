@@ -85,41 +85,200 @@ const messages = {
       badge: "How it works",
       title: "Your first 15 minutes on A11STUDIO",
       lead: "From a folder of photos to a portfolio clients can find. No code, no templates, no hosting.",
+      /** Phones: the button under each step that moves on to the next one. */
+      nextStep: "Next step",
+      /** The last "next step" link: it leads to the published result. */
+      seeResult: "See the result",
       steps: [
         {
           time: "00:00",
           title: "Upload your best work",
           description:
-            "Up to 20 files at a time: JPEG, PNG, WebP, GIF or video. Bring your strongest, not everything.",
-          image: "1.webp",
-          imageAlt: "The A11STUDIO upload dialog with photos ready to upload",
+            "Don't lose hours uploading and setting up each piece one by one. Drop in a batch, pick the folder, place and categories once for all of it, and your work is organized from minute one.",
+          demo: "upload",
+          imageAlt: "An interactive preview of the A11STUDIO upload dialog",
         },
         {
           time: "06:00",
           title: "Let A11STUDIO write the metadata",
           description:
             "Switch on AI metadata and every photo gets a search-friendly file name, plus a title, description and alt text in English, Spanish and Portuguese. Refine the words whenever you like.",
-          image: "3.webp",
-          imageAlt: "AI-generated title, description and alt text for a photo",
+          demo: "metadata",
+          imageAlt:
+            "An interactive preview of AI writing a title, description and alt text for a photo",
         },
         {
           time: "10:00",
           title: "Create your portfolio",
           description:
-            "Choose your strongest images for one specialty and pick a layout: masonry, uniform or columns. Add your services, so clients know what to book you for.",
-          image: "4.webp",
+            "Pick your strongest shots for one specialty, drag them into the order that tells your story, and try each layout until it feels right. No code, no fiddly templates, and you can change it anytime.",
+          demo: "portfolio",
           imageAlt:
-            "The portfolio editor with column, uniform and masonry layouts",
+            "An interactive preview of a portfolio: reorder the photos and switch between masonry, uniform and column layouts",
         },
         {
           time: "15:00",
           title: "Show it to the world",
           description:
             "Your work gets its own address, like <link>this one</link>: fast, search-friendly, and one link to share anywhere: your bio, your email signature, your next pitch.",
-          image: "5.webp",
-          imageAlt: "A published artistic collection on A11STUDIO",
+          demo: "showcase",
+          imageAlt:
+            "A preview of the published portfolio, with the order and layout chosen in the step before",
         },
       ],
+      /** The interactive upload dialog in step 1: one popup per part of the dialog. */
+      uploadDemo: {
+        /** Sample values shown in the mock dialog. */
+        exampleFolder: "Lanzarote 2026",
+        exampleCategory: "Landscape",
+        hotspots: {
+          header: {
+            title: "Twenty per batch, as many batches as you like",
+            body: "Add up to 20 photos or videos at a time. Got more? Start another batch right after.",
+          },
+          files: {
+            title: "Edit any file before it goes up",
+            body: "Open a photo to give it its own title, description, place or categories. Only that photo changes.",
+          },
+          folder: {
+            title: "Straight into the right folder",
+            body: "Choose where this batch goes, or make a new folder right here.",
+          },
+          compression: {
+            title: "Detail or lightness, your call",
+            body: "Choose more detail or lighter files that load fast, for the whole batch or photo by photo. Included in paid plans.",
+          },
+          location: {
+            title: "Say where, once",
+            body: "Add the place for the whole batch, so people can find your work by location.",
+          },
+          categories: {
+            title: "Up to five categories",
+            body: "Say what it is or its style. Leave it empty and AI picks them for you.",
+          },
+          ai: {
+            title: "Let AI do the writing",
+            body: "Titles and descriptions, written for you. Anything you wrote stays as it is.",
+          },
+          upload: {
+            title: "Upload and keep going",
+            body: "Files upload in the background, so you can keep working or start the next batch.",
+          },
+        },
+      },
+      /** The AI metadata demo in step 2: a fixed set of results for one photo. */
+      metadataDemo: {
+        imageAlt:
+          "A happy brindle dog with tall ears and its tongue out, two dogs behind it on the grass",
+        generate: "Generate metadata with AI",
+        again: "Generate again",
+        generating: "Writing…",
+        empty: "Press the button and see what AI writes for this photo.",
+        fields: {
+          title: "Title",
+          description: "Description",
+          alt: "Alt text",
+          filename: "File name",
+          categories: "Categories",
+        },
+        /** Real category names (same as the categories seed). */
+        categories: {
+          pet: "Pet Photography",
+          dog: "Dog",
+          joyful: "Joyful",
+          outdoor: "Outdoor",
+          naturalLight: "Natural Light",
+          closeUp: "Close-up",
+          lowAngle: "Low Angle",
+          shallowDepth: "Shallow Depth of Field",
+          animal: "Animal",
+          plant: "Plant",
+        },
+        /** Same order as `VARIATIONS` in `metadata-demo.tsx` (file names and categories live there). */
+        variations: [
+          {
+            title: "Pet Photography — Happy Dog with Pricked Ears",
+            description:
+              "A brindle dog with tall pricked ears smiles at the lens, tongue out, while two dogs wander through the sunlit garden behind.",
+            alt: "Brindle dog with large upright ears and tongue out looking at the camera, two blurred dogs on the grass behind it.",
+          },
+          {
+            title: "Low-Angle Dog Portrait in a Green Garden",
+            description:
+              "Shot from low down, a cheerful dark-coated dog fills the frame against soft green foliage and a dreamy, blurred background.",
+            alt: "Close-up of a smiling dark brown dog wearing a collar, standing on grass with trees and two other dogs out of focus.",
+          },
+          {
+            title: "Joyful Dog Portrait in Natural Light",
+            description:
+              "Warm daylight catches the glowing ears and grey muzzle of a happy dog, framed close with two companions softly blurred behind.",
+            alt: "Happy grey-muzzled dog with sunlit orange-tinted ears, mouth open, in a green garden with two dogs in the background.",
+          },
+          {
+            title: "Pricked Ears and a Big Smile — Pet Portrait",
+            description:
+              "An expressive close-up of a brindle dog meeting the camera head-on, its pink tongue and alert ears set against lush greenery.",
+            alt: "Front view of a brindle dog with pointed ears and pink tongue out, wearing a dark collar, outdoors among trees.",
+          },
+          {
+            title: "Outdoor Pet Photography — Three Dogs in the Sun",
+            description:
+              "A friendly dark dog poses up close while a golden dog and a small brown dog explore the grass in bright afternoon sun.",
+            alt: "Dark dog in focus in the foreground; a large cream dog and a small brown dog walk on the grass behind it.",
+          },
+          {
+            title: "Shallow Depth of Field Dog Portrait",
+            description:
+              "Sharp on the nose and whiskers, soft everywhere else: a happy dog stands out from a creamy green background and its playmates.",
+            alt: "Close-up of a dog's face with sharp whiskers and nose, tongue out, against a soft green background with blurred dogs.",
+          },
+          {
+            title: "Happy Brindle Dog — Close-Up Pet Portrait",
+            description:
+              "A close, low portrait of a brindle dog with amber eyes and a relaxed open-mouth smile, surrounded by lush greenery.",
+            alt: "Brindle dog with amber eyes, upright ears and open mouth looking straight at the camera in a leafy garden.",
+          },
+          {
+            title: "Dog Portrait with Sunlit Ears",
+            description:
+              "Backlit by the sun, the thin ears of a smiling dog glow red and orange, a playful detail in this warm outdoor pet portrait.",
+            alt: "Smiling dog with sunlight shining through its tall ears, tongue out, standing on grass with trees behind.",
+          },
+          {
+            title: "Garden Pet Photography — Curious Smiling Dog",
+            description:
+              "A curious dog leans toward the camera with a wide grin, while two other dogs carry on with their afternoon in the green garden.",
+            alt: "Dog with pointed ears facing the camera with its mouth open, two other dogs and palm-like plants behind.",
+          },
+          {
+            title: "Playful Dog Portrait Among Green Trees",
+            description:
+              "Bright, natural and full of character: a happy dog with a dark collar looks straight into the lens on a sunny day outdoors.",
+            alt: "Happy dark-coated dog with a dark collar looking into the camera, tongue out, with green trees and grass behind.",
+          },
+        ],
+      },
+      /** The portfolio demo in step 3: drag to reorder, switch layouts. */
+      portfolioDemo: {
+        hint: "Drag a photo by its handle to reorder it.",
+        layout: "Layout",
+        layouts: {
+          masonry: "Masonry",
+          uniform: "Uniform",
+          columns: "Columns",
+        },
+        dragLabel: "Reorder photo {number}",
+        photoLabel: "Photo {number}",
+      },
+      /** The published portfolio in step 4, built from what was arranged in step 3. Made-up title and description. */
+      showcaseDemo: {
+        title: "Light & Distance",
+        description:
+          "Travel photography from coastlines, cities and quiet roads, shot in natural light and arranged to be seen slowly.",
+        /** Shown in the fake address bar: a11studio.com/{username}/portfolios/{slug}. */
+        username: "your-name",
+        slug: "light-and-distance",
+      },
     },
     valuePillars: {
       /** Editorial metadata label above the headline (`VALUES / 002`). */
@@ -2383,6 +2542,7 @@ const messages = {
         countInfo:
           "This count includes each media you add directly, plus every media item inside any collection you add. For example, one collection with 10 images counts as 10 items toward the limit of {limit}.",
         removeItem: "Remove {label}",
+        reorderItem: "Move {label}, position {position}",
         untitled: "Untitled",
       },
       layout: {
@@ -2391,11 +2551,6 @@ const messages = {
         columnsInfo:
           "For the column layout, the number you pick is the maximum used on large screens. Smaller devices show fewer columns — up to {mobile} on mobile and {tablet} on tablet — so a choice of {max} columns still shows just {mobile} on a phone.",
         ariaGroup: "Portfolio layout",
-        previewAria: "Preview and adjust layout",
-        previewTitle: "Layout preview",
-        previewDescription:
-          "A preview of your selected items using the {layoutName} layout. The result adapts to the visitor's screen size.",
-        previewEmpty: "Add items to preview the layout.",
         recommendationLabel: "Recommended for",
         recommendations: {
           MASONRY:
@@ -2405,13 +2560,10 @@ const messages = {
           COLUMN_BASE:
             "Video and small selections. You control the number of columns, so a few pieces or clips get the space they need.",
         },
-        layoutGroup: "Layout",
-        itemsGroup: "Items",
         columns: "Columns",
         showTitles: "Show titles",
         showTitlesHint:
           "Each piece shows its title above the image, up to two lines.",
-        selectedFallback: "selected",
       },
     },
     services: {
