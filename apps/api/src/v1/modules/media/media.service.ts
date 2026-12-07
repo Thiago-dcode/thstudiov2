@@ -132,7 +132,7 @@ export class MediaService {
 
   public async findAll(
     data: IndexMediaRequest &
-      Pick<MediaIndexRequest, 'with_usage_counts' | 'with_categories' | 'folder_id' | 'with_unfiled'>,
+      Pick<MediaIndexRequest, 'ids' | 'with_usage_counts' | 'with_categories' | 'folder_id' | 'with_unfiled'>,
     options: { maxRows?: number } = {},
   ) {
     const result = await this.mediaRepository.getAll(data, options);

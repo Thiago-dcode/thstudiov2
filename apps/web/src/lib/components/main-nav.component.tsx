@@ -15,11 +15,11 @@ import {
   Settings,
   UserRoundPen,
 } from "lucide-react";
-import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 import { LogoutDialog } from "@/app/[locale]/(atelier)/__components/logout-dialog";
-import { Link } from "@/i18n/navigation";
+// Locale-aware: strips the /es, /pt prefix so routes compare against /atelier/...
+import { Link, usePathname } from "@/i18n/navigation";
 import { useMainNav } from "../providers/main-nav.provider";
 
 type Route = {
@@ -92,10 +92,24 @@ const routes: Route[] = [
 
 const buildUrl = (url?: string) => `/atelier${!url ? "" : "/"}${url ?? ""}`;
 
-/** A route is active when its own url/matches hit, or when any descendant is. */
+/** Exact hit, or a nested page under it (e.g. library/{folder}, portfolios/edit/{slug}). */
+const matchesPath = (pathname: string, base: string) =>
+  pathname === base || pathname.startsWith(`${base}/`);
+
+/**
+ * A route is active when its own url/matches hit, or when any descendant is.
+ * The dashboard (url "") is the /atelier root, so it only matches exactly —
+ * otherwise it would light up on every atelier page.
+ */
 const isRouteActive = (route: Route, pathname: string): boolean => {
-  if (route.url !== undefined && pathname === buildUrl(route.url)) return true;
-  if (route.matches?.some((match) => pathname === `/atelier/${match}`))
+  if (route.url !== undefined) {
+    const base = buildUrl(route.url);
+    if (route.url ? matchesPath(pathname, base) : pathname === base)
+      return true;
+  }
+  if (
+    route.matches?.some((match) => matchesPath(pathname, `/atelier/${match}`))
+  )
     return true;
   return (
     route.children?.some((child) => isRouteActive(child, pathname)) ?? false

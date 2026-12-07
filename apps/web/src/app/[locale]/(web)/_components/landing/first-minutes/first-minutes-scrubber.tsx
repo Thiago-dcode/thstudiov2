@@ -1,7 +1,13 @@
 "use client";
 
 import { cn } from "@repo/ui/lib/utils";
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   SECTION_WIDTH_CLASS,
   STEP_BODY_CLASS,
@@ -11,6 +17,7 @@ import {
   type StepsProps,
   TIME_CLASS,
 } from "./first-minutes.shared";
+import { useFirstMinutes } from "./first-minutes-context";
 
 /**
  * Design 4: scrubber. A line with one dot per timestamp and a handle the visitor drags along it,
@@ -19,12 +26,29 @@ import {
  * `slider` for keyboard and screen readers (arrows, Home, End). Every step's panel is in the server
  * HTML (inactive ones `hidden`), so crawlers get all the copy, as with the tabs.
  */
-export function FirstMinutesScrubber({ steps }: StepsProps) {
+export function FirstMinutesScrubber({
+  steps,
+  demos,
+  nextStepLabel,
+  seeResultLabel,
+}: StepsProps) {
   const [active, setActive] = useState(0);
   /** Handle position (0–1) while dragging; null when resting on a dot. */
   const [dragPos, setDragPos] = useState<number | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const sliderRef = useRef<HTMLDivElement>(null);
   const last = steps.length - 1;
+  const { register } = useFirstMinutes().navigation;
+
+  // Lets a step's demo send the visitor to another step (step 4's "Edit portfolio" → step 3).
+  // `goToStep` only touches refs and a state setter, so the first one registered stays valid.
+  useEffect(() => {
+    register((demo) => {
+      const index = steps.findIndex((step) => step.demo === demo);
+      if (index >= 0) goToStep(index);
+    });
+  }, [register, steps]);
 
   if (!steps.length) return null;
 
@@ -56,6 +80,22 @@ export function FirstMinutesScrubber({ steps }: StepsProps) {
     setDragPos(null);
   };
 
+  /**
+   * The "next step" buttons (under the demo on phones, under the copy from tablet up). The
+   * timeline is brought back into view (below the fixed 80px site header), and focus moves to its
+   * handle (the button that was pressed is now hidden with its step).
+   */
+  const goToStep = (index: number) => {
+    setActive(index);
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches;
+    rootRef.current?.scrollIntoView({
+      block: "start",
+      behavior: smooth ? "smooth" : "auto",
+    });
+    sliderRef.current?.focus({ preventScroll: true });
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const next = {
       ArrowRight: active + 1,
@@ -71,7 +111,10 @@ export function FirstMinutesScrubber({ steps }: StepsProps) {
   };
 
   return (
-    <div className={`${SECTION_WIDTH_CLASS} flex flex-col gap-8 tablet:gap-16`}>
+    <div
+      ref={rootRef}
+      className={`${SECTION_WIDTH_CLASS} flex scroll-mt-28 flex-col gap-8 tablet:gap-16`}
+    >
       {/* Inset so the time labels centred over the first and last dots stay inside the column. */}
       <div className="px-5 tablet:px-8">
         <div className="relative mb-2 h-4 tablet:mb-3">
@@ -128,6 +171,7 @@ export function FirstMinutesScrubber({ steps }: StepsProps) {
             />
           ))}
           <div
+            ref={sliderRef}
             role="slider"
             tabIndex={0}
             aria-label={steps[active]?.title}
@@ -161,8 +205,40 @@ export function FirstMinutesScrubber({ steps }: StepsProps) {
             <p className={STEP_BODY_CLASS}>
               <StepDescription text={step.description} />
             </p>
+            {/* Tablet and up: a small link to the next step under the copy (phones get the
+                full-width button under the demo instead). */}
+            {index < last && (
+              <button
+                type="button"
+                onClick={() => goToStep(index + 1)}
+                className="hidden w-fit cursor-pointer items-center gap-2 border-b border-border-em pb-0.5 text-sm! font-medium text-text outline-none transition-colors duration-300 hover:border-text focus-visible:ring-2 focus-visible:ring-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg tablet:mt-2 tablet:inline-flex"
+              >
+                {index + 1 === last ? seeResultLabel : nextStepLabel}
+                <span className={TIME_CLASS}>{steps[index + 1]?.time}</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            )}
           </div>
-          <StepScreenshot step={step} className="laptop:col-span-7" />
+          {step.demo ? (
+            <div className="laptop:col-span-7">{demos[step.demo]}</div>
+          ) : (
+            <StepScreenshot step={step} className="laptop:col-span-7" />
+          )}
+          {index < last && (
+            <button
+              type="button"
+              onClick={() => goToStep(index + 1)}
+              className="flex min-h-11 cursor-pointer items-center justify-between gap-4 border-t border-border-em pt-3 text-left text-sm! font-medium text-text outline-none transition-colors duration-300 hover:text-text-muted focus-visible:ring-2 focus-visible:ring-text focus-visible:ring-offset-2 focus-visible:ring-offset-bg tablet:hidden"
+            >
+              <span>
+                {index + 1 === last ? seeResultLabel : nextStepLabel}
+                <span className={cn(TIME_CLASS, "ml-3")}>
+                  {steps[index + 1]?.time}
+                </span>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+          )}
         </div>
       ))}
     </div>

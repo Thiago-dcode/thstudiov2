@@ -1,26 +1,16 @@
 "use client";
 
 import { COLUMN_BASE_RESPONSIVE_CAPS } from "@repo/common-lib/constants/limits";
-import { PortfolioGrid } from "@repo/ui/components/custom/gallery/gallery-grid";
+import type { Layout } from "@repo/common-lib/types/layout";
 import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
 import { Button } from "@repo/ui/components/shadcn/button";
-import { Checkbox } from "@repo/ui/components/shadcn/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/components/shadcn/dialog";
 import { Slider } from "@repo/ui/components/shadcn/slider";
+import { Switch } from "@repo/ui/components/shadcn/switch";
 import { cn } from "@repo/ui/lib/utils";
-import { GalleryProvider } from "@repo/ui/providers/gallery.provider";
-import { Eye } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
 import {
-  buildPortfolioLayout,
   COLUMN_BASE_COLUMN_LIMITS,
   getColumnBaseColumns,
   getDefaultLayoutConfig,
@@ -35,14 +25,14 @@ import {
 import { getAllLayoutsAction } from "@/modules/layouts/server-actions/layouts.action";
 import { usePortfolio } from "@/modules/portfolios/providers/create-update-portfolio.provider";
 
-export function PortfolioLayoutControls() {
-  const t = useTranslations("atelier.portfolios.layout");
+/**
+ * The active layouts. A new portfolio starts on MASONRY once they arrive. Shared by the controls
+ * (to pick one) and the items board (to draw the items in the picked one).
+ */
+export function usePortfolioLayouts(): Layout[] {
   const { portfolioInput, handleSetFormData } = usePortfolio();
-  const portfolioItems = portfolioInput.portfolioItems;
 
-  const [previewOpen, setPreviewOpen] = useState(false);
-
-  const { result: layoutsResult, handleAction } = useHandleAction({
+  const { result, handleAction } = useHandleAction({
     action: async () => getAllLayoutsAction({ is_active: true }),
     afterAction: async (result) => {
       if (result.data && !portfolioInput.layout) {
@@ -60,12 +50,26 @@ export function PortfolioLayoutControls() {
     handleAction();
   }, [handleAction]);
 
-  const layouts = useMemo(() => layoutsResult?.data ?? [], [layoutsResult]);
+  return useMemo(() => result?.data ?? [], [result]);
+}
+
+const formatLayoutLabel = (name: LayoutName) =>
+  name.replace(/_/g, " ").toLowerCase();
+
+/**
+ * Layout picker with the picked layout's options inline beside it (columns, titles). There is no
+ * preview: the items board below is drawn in the layout itself, so every change shows there.
+ */
+export function PortfolioLayoutControls({ layouts }: { layouts: Layout[] }) {
+  const t = useTranslations("atelier.portfolios.layout");
+  const { portfolioInput, handleSetFormData } = usePortfolio();
 
   const selectedLayout = useMemo(
     () => layouts.find((l) => l.id === portfolioInput.layout?.layout_id),
     [layouts, portfolioInput.layout],
   );
+
+  if (!layouts.length) return null;
 
   const supportsConfig = selectedLayout
     ? layoutSupportsConfig(selectedLayout.name)
@@ -73,16 +77,8 @@ export function PortfolioLayoutControls() {
   const supportsShapeConfig = selectedLayout
     ? layoutSupportsShapeConfig(selectedLayout.name)
     : false;
-
-  const previewLayout = useMemo(
-    () => buildPortfolioLayout(layouts, portfolioInput.layout),
-    [layouts, portfolioInput.layout],
-  );
-
   const columns = getColumnBaseColumns(portfolioInput.layout);
   const showTitle = getLayoutShowTitle(portfolioInput.layout);
-
-  if (!layouts.length) return null;
 
   const handleSelectLayout = (layoutId: number, name: LayoutName) => {
     if (layoutId === portfolioInput.layout?.layout_id) return;
@@ -110,30 +106,6 @@ export function PortfolioLayoutControls() {
     });
   };
 
-  const hasItems = portfolioItems.length > 0;
-
-  const formatLayoutLabel = (name: LayoutName) =>
-    name.replace(/_/g, " ").toLowerCase();
-
-  // Rendered from the live `portfolioInput.layout`, so every settings change made
-  // in the dialog shows up in the preview straight away.
-  const layoutPreview =
-    hasItems && previewLayout ? (
-      // Tiles are much smaller in the dialog than on the page, so captions shrink to match.
-      <div className="[&_.media-gallery-card\_\_title]:text-xs">
-        <GalleryProvider>
-          <PortfolioGrid
-            portfolioItems={portfolioItems}
-            layout={previewLayout}
-          />
-        </GalleryProvider>
-      </div>
-    ) : (
-      <div className="flex min-h-[30vh] items-center justify-center border border-dashed border-border/60 text-sm text-text-muted">
-        {t("previewEmpty")}
-      </div>
-    );
-
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-1.5">
@@ -155,7 +127,7 @@ export function PortfolioLayoutControls() {
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <div
           className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap"
           role="group"
@@ -172,7 +144,7 @@ export function PortfolioLayoutControls() {
                 onClick={() => handleSelectLayout(layout.id, layout.name)}
                 aria-pressed={selected}
                 className={cn(
-                  " p-2 px-1 text-xs! text-[0.7rem]! capitalize active:scale-100",
+                  "cursor-pointer p-2 px-1 text-xs! text-[0.7rem]! capitalize active:scale-100",
                   selected
                     ? "border-text/25 bg-text text-bg font-medium hover:bg-text hover:text-bg"
                     : "border-border/50 bg-transparent text-text-muted hover:border-border hover:bg-fg/50 hover:text-text",
@@ -183,133 +155,63 @@ export function PortfolioLayoutControls() {
             );
           })}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-label={t("previewAria")}
-          disabled={!previewLayout || (!hasItems && !supportsConfig)}
-          onClick={() => setPreviewOpen(true)}
-          className="size-8 border-border/50 text-text-muted hover:border-border hover:bg-fg/50 hover:text-text active:scale-100 [&_svg]:size-4"
-        >
-          <Eye />
-        </Button>
+
+        {/* The picked layout's options, inline and quiet: only the ones it supports. */}
+        {supportsConfig ? (
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 sm:border-l sm:border-border sm:pl-5">
+            {supportsShapeConfig ? (
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs! text-text-muted">{t("columns")}</span>
+                <Slider
+                  className="w-24"
+                  min={COLUMN_BASE_COLUMN_LIMITS.min}
+                  max={COLUMN_BASE_COLUMN_LIMITS.max}
+                  step={1}
+                  value={[columns]}
+                  aria-label={t("columns")}
+                  onValueChange={(value) => {
+                    const next = value[0];
+                    if (typeof next === "number") {
+                      updateLayoutConfig("layout", { columns: next });
+                    }
+                  }}
+                />
+                <span className="w-5 text-xs! font-medium tabular-nums text-text">
+                  {columns}
+                </span>
+              </div>
+            ) : null}
+            <div className="flex items-center gap-1.5">
+              <Switch
+                id="layout-show-title"
+                checked={showTitle}
+                onCheckedChange={(checked) =>
+                  updateLayoutConfig("items", { show_title: checked })
+                }
+              />
+              <label
+                htmlFor="layout-show-title"
+                className="cursor-pointer pl-1 text-xs! text-text-muted"
+              >
+                {t("showTitles")}
+              </label>
+              <InfoTooltip
+                iconClassName="size-3.5"
+                content={<p className="text-sm">{t("showTitlesHint")}</p>}
+              />
+            </div>
+          </div>
+        ) : null}
       </div>
 
-      {/* Layout preview, with the layout's settings beside it when it has any */}
-      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent
-          className={supportsConfig ? "sm:max-w-5xl" : "sm:max-w-4xl"}
-        >
-          <DialogHeader>
-            <DialogTitle>{t("previewTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("previewDescription", {
-                layoutName: selectedLayout
-                  ? formatLayoutLabel(selectedLayout.name)
-                  : t("selectedFallback"),
-              })}
-            </DialogDescription>
-            {selectedLayout ? (
-              <p className="max-w-2xl text-xs leading-relaxed text-text-muted">
-                <span className="font-medium text-text">
-                  {t("recommendationLabel")}:
-                </span>{" "}
-                {t(`recommendations.${selectedLayout.name}`)}
-              </p>
-            ) : null}
-          </DialogHeader>
-
-          {supportsConfig ? (
-            <div className="grid gap-8 py-2 tablet:grid-cols-[16rem_minmax(0,1fr)]">
-              <div className="space-y-8">
-                {supportsShapeConfig ? (
-                  <section
-                    aria-labelledby="layout-settings-shape"
-                    className="space-y-4"
-                  >
-                    <p
-                      id="layout-settings-shape"
-                      className="text-xs font-medium uppercase tracking-wide text-text-muted"
-                    >
-                      {t("layoutGroup")}
-                    </p>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-text-muted">
-                        {t("columns")}
-                      </span>
-                      <span className="text-sm font-medium tabular-nums text-text">
-                        {columns}
-                      </span>
-                    </div>
-                    <Slider
-                      min={COLUMN_BASE_COLUMN_LIMITS.min}
-                      max={COLUMN_BASE_COLUMN_LIMITS.max}
-                      step={1}
-                      value={[columns]}
-                      aria-label={t("columns")}
-                      onValueChange={(value) => {
-                        const next = value[0];
-                        if (typeof next === "number") {
-                          updateLayoutConfig("layout", { columns: next });
-                        }
-                      }}
-                    />
-                    <div className="flex justify-between text-xs text-text-muted/70">
-                      <span>{COLUMN_BASE_COLUMN_LIMITS.min}</span>
-                      <span>{COLUMN_BASE_COLUMN_LIMITS.max}</span>
-                    </div>
-                  </section>
-                ) : null}
-
-                <section
-                  aria-labelledby="layout-settings-items"
-                  className="space-y-4"
-                >
-                  <p
-                    id="layout-settings-items"
-                    className="text-xs font-medium uppercase tracking-wide text-text-muted"
-                  >
-                    {t("itemsGroup")}
-                  </p>
-                  <div className="flex items-start gap-3">
-                    <Checkbox
-                      id="layout-show-title"
-                      checked={showTitle}
-                      onCheckedChange={(checked) =>
-                        updateLayoutConfig("items", {
-                          show_title: checked === true,
-                        })
-                      }
-                      className="mt-0.5"
-                    />
-                    <label
-                      htmlFor="layout-show-title"
-                      className="cursor-pointer space-y-1"
-                    >
-                      <span className="block text-sm text-text">
-                        {t("showTitles")}
-                      </span>
-                      <span className="block text-xs text-text-muted">
-                        {t("showTitlesHint")}
-                      </span>
-                    </label>
-                  </div>
-                </section>
-              </div>
-
-              <section
-                aria-label={t("previewTitle")}
-                className="max-h-[40vh] overflow-y-auto tablet:max-h-[65vh]"
-              >
-                {layoutPreview}
-              </section>
-            </div>
-          ) : (
-            <div className="max-h-[70vh] overflow-y-auto">{layoutPreview}</div>
-          )}
-        </DialogContent>
-      </Dialog>
+      {selectedLayout ? (
+        <p className="max-w-xl text-xs! leading-relaxed text-text-muted">
+          <span className="font-medium text-text">
+            {t("recommendationLabel")}:
+          </span>{" "}
+          {t(`recommendations.${selectedLayout.name}`)}
+        </p>
+      ) : null}
     </div>
   );
 }

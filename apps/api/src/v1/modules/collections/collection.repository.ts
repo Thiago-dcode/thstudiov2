@@ -109,6 +109,7 @@ export class CollectionRepository extends BaseRepository {
     'media.seo_alt',
     'media.seo_filename',
     'media.seo_description as m_seo_description',
+    'media.is_active as m_is_active',
   ];
 
   constructor(private readonly requestService: RequestService) {
@@ -191,7 +192,7 @@ export class CollectionRepository extends BaseRepository {
       .get<CollectionFullSchema[]>();
 
     if (!result || (Array.isArray(result) && result.length === 0)) return null;
-    return this.formatFullCollection(Array.isArray(result) ? result : [result]);
+    return this.formatFullCollection(Array.isArray(result) ? result : [result], visibility);
   }
 
   async getFullById(id: number): Promise<FullCollection | null> {
@@ -760,7 +761,14 @@ export class CollectionRepository extends BaseRepository {
     return Array.from(map.values());
   }
 
-  private formatFullCollection(result: CollectionFullSchema[]): FullCollection {
+  /**
+   * `includeInactive` (the owner's editor) also maps each media's `is_active`, so the editor can
+   * mark switched-off media. Public reads only load active media and keep their shape.
+   */
+  private formatFullCollection(
+    result: CollectionFullSchema[],
+    { includeInactive = false }: MediaVisibility = {},
+  ): FullCollection {
     const mediaMap = new Map<number, FullCollectionMedia>();
 
     for (const row of result) {
@@ -781,7 +789,8 @@ export class CollectionRepository extends BaseRepository {
         shape: row.shape,
         aspect_ratio: row.aspect_ratio ?? '1:1',
         media_type: row.media_type ?? 'IMAGE',
-        is_highlight: row.is_highlight
+        is_highlight: row.is_highlight,
+        ...(includeInactive ? { is_active: row.m_is_active ?? true } : {}),
       });
     }
 

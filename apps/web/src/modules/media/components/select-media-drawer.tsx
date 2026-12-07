@@ -30,6 +30,10 @@ import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
 import { ExpandMediaDialog } from "@/modules/media/components/expand-media-dialog";
 import { FailedMediaOverlay } from "@/modules/media/components/failed-media-overlay";
 import {
+  isPrivateMedia,
+  PrivateMediaMarker,
+} from "@/modules/media/components/private-media-marker";
+import {
   UploadingMediaTile,
   uploadsNotInList,
 } from "@/modules/media/components/uploading-media-tile";
@@ -59,6 +63,8 @@ export const SelectMediaDrawer = ({
   onDeselect,
   maxSelection,
   addButtonDisabled = false,
+  includePrivate = false,
+  privateHint,
 }: {
   userId: number;
   /** In the order the caller shows them, so the drawer's "Selected" row mirrors the page. */
@@ -67,6 +73,13 @@ export const SelectMediaDrawer = ({
   onDeselect: (mediaId: number) => void;
   maxSelection?: number;
   addButtonDisabled?: boolean;
+  /**
+   * Also list media that aren't public (`is_active = false`), marked as such on each card: they
+   * can be picked, but won't show on the published page.
+   */
+  includePrivate?: boolean;
+  /** What a private card's marker says about the published page; the portfolio's by default. */
+  privateHint?: string;
 }) => {
   const t = useTranslations("atelier.media.drawer");
   const tCommon = useTranslations("atelier.common");
@@ -100,7 +113,7 @@ export const SelectMediaDrawer = ({
         shape: shapeRef.current,
         completed: true,
         blocked: false,
-        is_active: true,
+        is_active: includePrivate ? undefined : true,
       });
     },
     afterAction: async (result) => {
@@ -285,6 +298,8 @@ export const SelectMediaDrawer = ({
                     <MediaTile
                       key={m.id}
                       media={m}
+                      showPrivate={includePrivate}
+                      privateHint={privateHint}
                       onRemove={() => onDeselect(m.id)}
                       title={m.title || m.seo_filename || ""}
                       removeLabel={t("removeFromSelection")}
@@ -347,6 +362,8 @@ export const SelectMediaDrawer = ({
                         <MediaTile
                           key={m.id}
                           media={m}
+                          showPrivate={includePrivate}
+                          privateHint={privateHint}
                           isLoading={isLoading}
                           disabled={isLoading || isSelectionLimitReached}
                           onClick={() => onSelect(m)}
@@ -450,8 +467,13 @@ const MediaTile = ({
   onRemove,
   title,
   removeLabel,
+  showPrivate = false,
+  privateHint,
 }: {
   media: SelectedMedia;
+  /** Marks a media that isn't public (only where such media are listed). */
+  showPrivate?: boolean;
+  privateHint?: string;
   isLoading?: boolean;
   disabled?: boolean;
   title: string;
@@ -459,6 +481,7 @@ const MediaTile = ({
   | { onClick: () => void; onRemove?: never; removeLabel?: never }
   | { onClick?: never; onRemove: () => void; removeLabel: string }
 )) => {
+  const t = useTranslations("atelier.media.drawer");
   // A selected tile is not a toggle: removing goes through its own small button, so a stray
   // tap while scrolling the drawer cannot drop something from the selection.
   const selected = onRemove !== undefined;
@@ -506,6 +529,18 @@ const MediaTile = ({
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/50">
           <Spinner className="size-8 text-white" />
         </div>
+      ) : null}
+
+      {/* Pickable, but not on the published page: said quietly, beside the selected check. */}
+      {showPrivate && isPrivateMedia(media) ? (
+        <PrivateMediaMarker
+          label={t("privateLabel")}
+          hint={privateHint ?? t("privateHint")}
+          className={cn(
+            "absolute bottom-2 z-10 bg-black/60 text-white/90 backdrop-blur-sm",
+            selected ? "right-11" : "right-2",
+          )}
+        />
       ) : null}
 
       {/* Selected check — bottom-right, the one corner no other badge uses */}

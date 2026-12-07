@@ -82,43 +82,200 @@ const messages = {
       badge: "Cómo funciona",
       title: "Tus primeros 15 minutos en A11STUDIO",
       lead: "De una carpeta de fotos a un portafolio que los clientes pueden encontrar. Sin código, sin plantillas, sin hosting.",
+      /** Phones: the button under each step that moves on to the next one. */
+      nextStep: "Siguiente paso",
+      /** The last "next step" link: it leads to the published result. */
+      seeResult: "Ver resultado",
       steps: [
         {
           time: "00:00",
           title: "Sube tu mejor trabajo",
           description:
-            "Hasta 20 archivos a la vez: JPEG, PNG, WebP, GIF o video. Trae tus mejores, no todo.",
-          image: "1.webp",
-          imageAlt:
-            "El diálogo de subida de A11STUDIO con fotos listas para subir",
+            "No pierdas horas subiendo y configurando cada pieza por separado. Arrastra una tanda, elige carpeta, lugar y categorías una sola vez para todas, y tu trabajo queda ordenado desde el primer minuto.",
+          demo: "upload",
+          imageAlt: "Una vista interactiva del diálogo de subida de A11STUDIO",
         },
         {
           time: "06:00",
           title: "Deja que A11STUDIO escriba los metadatos",
           description:
             "Activa los metadatos con IA y cada foto recibe un nombre de archivo optimizado, además de título, descripción y texto alternativo en español, inglés y portugués. Retoca los textos cuando quieras.",
-          image: "3.webp",
+          demo: "metadata",
           imageAlt:
-            "Título, descripción y texto alternativo generados por IA para una foto",
+            "Una vista interactiva de la IA escribiendo título, descripción y texto alternativo para una foto",
         },
         {
           time: "10:00",
           title: "Crea tu portafolio",
           description:
-            "Elige tus imágenes más fuertes de una especialidad y un diseño: mosaico, uniforme o columnas. Añade tus servicios para que los clientes sepan para qué contratarte.",
-          image: "4.webp",
+            "Elige tus mejores fotos de una especialidad, arrástralas al orden que cuenta tu historia y prueba cada diseño hasta que te convenza. Sin código ni plantillas complicadas, y puedes cambiarlo cuando quieras.",
+          demo: "portfolio",
           imageAlt:
-            "El editor de portafolio con diseños en columnas, uniforme y mosaico",
+            "Una vista interactiva de un portafolio: ordena las fotos y cambia entre los diseños mosaico, uniforme y columnas",
         },
         {
           time: "15:00",
           title: "Muéstralo al mundo",
           description:
             "Tu trabajo tiene su propia dirección, como <link>esta</link>: rápido, fácil de encontrar en buscadores y un solo enlace para compartir donde quieras: tu bio, tu firma de correo, tu próxima propuesta.",
-          image: "5.webp",
-          imageAlt: "Una colección artística publicada en A11STUDIO",
+          demo: "showcase",
+          imageAlt:
+            "Una vista del portafolio publicado, con el orden y el diseño elegidos en el paso anterior",
         },
       ],
+      /** El diálogo de subida interactivo del paso 1: un aviso por cada parte del diálogo. */
+      uploadDemo: {
+        /** Valores de ejemplo del diálogo simulado. */
+        exampleFolder: "Lanzarote 2026",
+        exampleCategory: "Paisaje",
+        hotspots: {
+          header: {
+            title: "Veinte por tanda, todas las que quieras",
+            body: "Añade hasta 20 fotos o videos a la vez. ¿Tienes más? Empieza otra tanda justo después.",
+          },
+          files: {
+            title: "Edita cada archivo antes de subirlo",
+            body: "Abre una foto para darle su propio título, descripción, lugar o categorías. Solo cambia esa foto.",
+          },
+          folder: {
+            title: "Directo a la carpeta correcta",
+            body: "Elige dónde va esta tanda, o crea una carpeta nueva aquí mismo.",
+          },
+          compression: {
+            title: "Detalle o ligereza, tú decides",
+            body: "Elige más detalle o archivos más ligeros que cargan rápido, para toda la tanda o foto a foto. Incluido en los planes de pago.",
+          },
+          location: {
+            title: "Dilo una sola vez",
+            body: "Indica el lugar de toda la tanda, para que te encuentren por ubicación.",
+          },
+          categories: {
+            title: "Hasta cinco categorías",
+            body: "Di qué es o cuál es su estilo. Déjalo vacío y la IA las elige por ti.",
+          },
+          ai: {
+            title: "Deja que la IA escriba",
+            body: "Títulos y descripciones escritos para ti. Lo que tú escribiste se queda tal cual.",
+          },
+          upload: {
+            title: "Sube y sigue trabajando",
+            body: "Los archivos se suben en segundo plano, así que puedes seguir trabajando o empezar otra tanda.",
+          },
+        },
+      },
+      /** La demo de metadatos con IA del paso 2: un conjunto fijo de resultados para una foto. */
+      metadataDemo: {
+        imageAlt:
+          "Un perro atigrado feliz de orejas altas con la lengua fuera, con dos perros detrás sobre la hierba",
+        generate: "Generar metadatos con IA",
+        again: "Generar otra vez",
+        generating: "Escribiendo…",
+        empty: "Pulsa el botón y mira lo que la IA escribe para esta foto.",
+        fields: {
+          title: "Título",
+          description: "Descripción",
+          alt: "Texto alternativo",
+          filename: "Nombre del archivo",
+          categories: "Categorías",
+        },
+        /** Real category names (same as the categories seed). */
+        categories: {
+          pet: "Fotografía de Mascotas",
+          dog: "Perro",
+          joyful: "Alegre",
+          outdoor: "Exterior",
+          naturalLight: "Luz Natural",
+          closeUp: "Primer Plano",
+          lowAngle: "Plano Contrapicado",
+          shallowDepth: "Poca Profundidad de Campo",
+          animal: "Animal",
+          plant: "Planta",
+        },
+        /** Same order as `VARIATIONS` in `metadata-demo.tsx` (file names and categories live there). */
+        variations: [
+          {
+            title: "Retrato de perro feliz con orejas alzadas",
+            description:
+              "Un perro atigrado de orejas altas sonríe a la cámara con la lengua fuera, mientras dos perros pasean por el jardín soleado detrás.",
+            alt: "Perro atigrado de orejas grandes y erguidas con la lengua fuera mirando a cámara, con dos perros desenfocados en el césped.",
+          },
+          {
+            title: "Retrato contrapicado de perro en un jardín",
+            description:
+              "Tomado desde abajo, un perro alegre de pelaje oscuro llena el encuadre ante un follaje verde suave y un fondo desenfocado.",
+            alt: "Primer plano de un perro marrón oscuro sonriente con collar, sobre la hierba, con árboles y dos perros desenfocados detrás.",
+          },
+          {
+            title: "Retrato alegre de perro con luz natural",
+            description:
+              "La luz cálida del día ilumina las orejas y el hocico gris de un perro feliz, encuadrado de cerca con dos compañeros desenfocados.",
+            alt: "Perro feliz de hocico gris con orejas iluminadas por el sol y la boca abierta, en un jardín verde con dos perros al fondo.",
+          },
+          {
+            title: "Orejas alerta y gran sonrisa — Retrato de mascota",
+            description:
+              "Un primer plano expresivo de un perro atigrado que mira de frente, con la lengua rosa y las orejas alerta sobre un verde frondoso.",
+            alt: "Vista frontal de un perro atigrado con orejas puntiagudas y la lengua fuera, con collar oscuro, al aire libre entre árboles.",
+          },
+          {
+            title: "Fotografía de mascotas — Tres perros al sol",
+            description:
+              "Un perro oscuro posa de cerca mientras un perro dorado y otro pequeño y marrón exploran la hierba bajo el sol de la tarde.",
+            alt: "Perro oscuro enfocado en primer plano; detrás, un perro grande color crema y uno pequeño marrón caminan por la hierba.",
+          },
+          {
+            title: "Retrato de perro con poca profundidad de campo",
+            description:
+              "Nítido en la nariz y los bigotes, suave en todo lo demás: un perro feliz destaca sobre un fondo verde cremoso y sus compañeros.",
+            alt: "Cara de un perro con nariz y bigotes nítidos y la lengua fuera, ante un fondo verde y perros desenfocados.",
+          },
+          {
+            title: "Perro atigrado feliz — Retrato en primer plano",
+            description:
+              "Un retrato cercano y bajo de un perro atigrado de ojos ámbar y sonrisa relajada, rodeado de vegetación frondosa.",
+            alt: "Perro atigrado de ojos ámbar, orejas erguidas y boca abierta mirando de frente a la cámara en un jardín frondoso.",
+          },
+          {
+            title: "Retrato de perro con orejas a contraluz",
+            description:
+              "A contraluz, las finas orejas de un perro sonriente brillan en rojo y naranja, un detalle juguetón en este retrato al aire libre.",
+            alt: "Perro sonriente con el sol atravesando sus orejas altas, con la lengua fuera, de pie sobre la hierba con árboles detrás.",
+          },
+          {
+            title: "Perro curioso y sonriente en el jardín",
+            description:
+              "Un perro curioso se asoma a la cámara con una gran sonrisa, mientras otros dos perros siguen con su tarde en el jardín verde.",
+            alt: "Perro de orejas puntiagudas de frente a la cámara con la boca abierta, con dos perros y plantas tipo palmera detrás.",
+          },
+          {
+            title: "Retrato juguetón de perro entre árboles",
+            description:
+              "Luminoso, natural y lleno de carácter: un perro feliz con collar oscuro mira directo al objetivo en un día soleado al aire libre.",
+            alt: "Perro feliz de pelaje oscuro con collar oscuro mirando a la cámara, con la lengua fuera, ante árboles verdes y césped.",
+          },
+        ],
+      },
+      /** La demo de portafolio del paso 3: arrastra para ordenar, cambia de diseño. */
+      portfolioDemo: {
+        hint: "Arrastra una foto por su asa para cambiarla de sitio.",
+        layout: "Diseño",
+        layouts: {
+          masonry: "Mosaico",
+          uniform: "Uniforme",
+          columns: "Columnas",
+        },
+        dragLabel: "Mover la foto {number}",
+        photoLabel: "Foto {number}",
+      },
+      /** El portafolio publicado del paso 4, hecho con lo que se ordenó en el paso 3. Título y descripción inventados. */
+      showcaseDemo: {
+        title: "Luz y distancia",
+        description:
+          "Fotografía de viaje entre costas, ciudades y carreteras tranquilas, con luz natural y ordenada para mirarse despacio.",
+        /** Shown in the fake address bar: a11studio.com/{username}/portfolios/{slug}. */
+        username: "tu-nombre",
+        slug: "luz-y-distancia",
+      },
     },
     valuePillars: {
       /** Etiqueta editorial sobre el titular (`VALORES / 002`). */
@@ -2326,6 +2483,16 @@ const messages = {
           "Tu servicio se creará y se guardará en tu cuenta.",
       },
     },
+    itemsBoard: {
+      untitled: "Sin título",
+      reorderItem: "Mover {label}, posición {position}",
+      removeItem: "Eliminar {label}",
+      editItem: "Editar {label}",
+      itemProcessing: "Procesando {label}",
+      privateLabel: "Privado",
+      editLoadFailed:
+        "No pudimos cargar este contenido. Revisa tu conexión e inténtalo de nuevo.",
+    },
     portfolios: {
       pageTitle: "Portafolios",
       pageInfo:
@@ -2393,8 +2560,8 @@ const messages = {
         dragToReorder: "· Arrastra para reordenar",
         countInfo:
           "Este conteo incluye cada contenido que añadas directamente, más cada elemento dentro de cualquier colección que añadas. Por ejemplo, una colección con 10 imágenes cuenta como 10 elementos del límite de {limit}.",
-        removeItem: "Eliminar {label}",
-        untitled: "Sin título",
+        mediaDeleted: "Contenido eliminado y quitado de este portafolio",
+        privateHint: "Privado: no se mostrará en el portafolio publicado",
       },
       layout: {
         label: "Diseño",
@@ -2402,11 +2569,6 @@ const messages = {
         columnsInfo:
           "Para el diseño en columnas, el número que elijas es el máximo usado en pantallas grandes. Los dispositivos más pequeños muestran menos columnas — hasta {mobile} en móvil y {tablet} en tablet — así que, aunque elijas {max} columnas, en un teléfono solo se mostrarán {mobile}.",
         ariaGroup: "Diseño del portafolio",
-        previewAria: "Previsualizar y ajustar diseño",
-        previewTitle: "Vista previa del diseño",
-        previewDescription:
-          "Una vista previa de tus elementos seleccionados usando el diseño {layoutName}. El resultado se adapta al tamaño de pantalla del visitante.",
-        previewEmpty: "Añade elementos para previsualizar el diseño.",
         recommendationLabel: "Recomendado para",
         recommendations: {
           MASONRY:
@@ -2416,13 +2578,10 @@ const messages = {
           COLUMN_BASE:
             "Vídeo y selecciones pequeñas. Tú decides el número de columnas, así pocas obras o clips tienen el espacio que necesitan.",
         },
-        layoutGroup: "Diseño",
-        itemsGroup: "Elementos",
         columns: "Columnas",
         showTitles: "Mostrar títulos",
         showTitlesHint:
           "Cada obra muestra su título sobre la imagen, en hasta dos líneas.",
-        selectedFallback: "seleccionado",
       },
     },
     services: {
@@ -2542,9 +2701,8 @@ const messages = {
           "Cada elemento multimedia que añadas a esta colección cuenta para este límite. Puedes incluir hasta {limit} elementos en total.",
         countLabel: "{count} / {limit} contenidos",
         noMedia: "Aún no se ha añadido contenido",
-        removeMedia: "Eliminar {label}",
-        mediaFallback: "contenido",
-        untitled: "Sin título",
+        privateHint: "Privado: no se mostrará en la colección publicada",
+        mediaDeleted: "Contenido eliminado y quitado de esta colección",
       },
     },
     library: {
@@ -3063,6 +3221,8 @@ const messages = {
         availableHeading: "Disponibles",
         allSelected: "Todo lo cargado ya está seleccionado",
         addToPortfolio: "Añadir al portafolio",
+        privateLabel: "Privado",
+        privateHint: "Privado: no se mostrará en el portafolio publicado",
         emptyTitle: "Aún no hay contenido",
         emptySubtitle: "Sube tu primera imagen para empezar",
         itemsSelected:

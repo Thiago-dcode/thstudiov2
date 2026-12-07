@@ -172,6 +172,8 @@ export const MAX_MEDIA_METADATA_BATCH = 20;
 export const MAX_MEDIA_DELETE_BATCH = 50;
 /** Most media moved to another folder in one request. */
 export const MAX_MEDIA_MOVE_BATCH = 100;
+/** Ids one owner media list read (`GET /users/:id/media?ids[]=`) may ask for. */
+export const MAX_MEDIA_IDS_FILTER = 50;
 /**
  * Platform-wide currency for service prices. Services have no per-listing currency column, so the
  * visible price symbol AND the JSON-LD `Offer.priceCurrency` both derive from here — keep them in

@@ -35,6 +35,11 @@ export type Media = Omit<MediaSchema, 'requested_to_delete_at' | 'delete_tries' 
 
 export type MediaPortfolio = Pick<Media, 'id' | 'public_id' | 'title' | 'thumbnail' | 'video_preview' | 'url' | 'seo_alt' | 'seo_description' | 'seo_filename' | 'seo_title' | 'shape' | 'aspect_ratio' | 'is_highlight' | 'media_type'> & {
   position: number
+  /**
+   * Only on the owner's editor read, which also loads switched-off media. Public reads never
+   * load inactive media, so they leave it out.
+   */
+  is_active?: boolean;
 };
 export type MediaTranslation = MediaTranslationSchema;
 
@@ -57,6 +62,11 @@ export type FullMedia = Media & {
 export type MediaIndexRequest = OffsetPaginationRequest & {
   search?: string;
   user_id?: number;
+  /**
+   * Only these media. Only the owner route (`GET /users/:id/media`) accepts it from a client;
+   * always combined with `user_id`, never widens it.
+   */
+  ids?: number[];
   /** Internal: set by `GET /users/:id/folders/:public_id/media`, never read from a client query. */
   folder_id?: number | number[];
   /** Internal: with `folder_id`, also lists media filed nowhere (the root shows them). */
