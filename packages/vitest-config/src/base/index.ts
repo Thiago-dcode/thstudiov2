@@ -19,6 +19,9 @@ export const baseTestOptions = {
   include: ['**/*.{spec,test}.ts'],
   exclude: ignored,
   clearMocks: true,
+  // Worker threads start and import faster than the default child processes (~25% on apps/api);
+  // per-file isolation stays on so `vi.mock` never leaks between spec files.
+  pool: 'threads',
   testTimeout: 30_000,
   // Jest applied testTimeout to hooks too; Vitest's own hook default is 10 s.
   hookTimeout: 30_000,

@@ -107,7 +107,10 @@ export function ShowcaseDemoView({
           <span className="size-2 rounded-full bg-border-em" />
           <span className="size-2 rounded-full bg-border-em" />
         </span>
-        <span className="min-w-0 flex-1 truncate border border-border bg-bg px-2 py-1 text-[0.6875rem]! text-text-muted">
+        {/* `w-0` (it still fills the bar via flex-1): with `truncate` alone the full URL's width
+            still counts toward the step column's minimum width, and the long localised address
+            pushed the whole frame past a phone screen. */}
+        <span className="w-0 min-w-0 flex-1 truncate border border-border bg-bg px-2 py-1 text-[0.6875rem]! text-text-muted">
           {copy.address}
         </span>
       </div>
@@ -154,8 +157,13 @@ export function ShowcaseDemoView({
           {/* A glimpse, not the whole page: the real grid is cut to a fixed height and fades out,
               like the featured portfolio further down the homepage. */}
           {/* Masonry rows match step 3's board (`portfolio-demo-board.tsx`): sized from this
-              frame's width (an `@container`), not the screen's, so the rows look the same. */}
-          <div className="@container relative max-h-80 overflow-hidden tablet:max-h-96 [&_.layout-masonry]:[--masonry-row:30cqw] @lg:[&_.layout-masonry]:[--masonry-row:22cqw]">
+              frame's width (an `@container`), not the screen's, so the rows look the same.
+              `!` is required: gallery-grid.css is unlayered, so it beats any normal Tailwind
+              utility (those live in @layer utilities) whatever the selector's specificity.
+              The cards' `transition: all` is cut to the hover lift: the step is revealed from
+              `hidden`, the cqw sizes resolve once the frame has a width, and animating that
+              size change made the tiles slide into place. */}
+          <div className="@container relative max-h-80 overflow-hidden tablet:max-h-96 [&_.layout-masonry]:[--masonry-row:30cqw]! @lg:[&_.layout-masonry]:[--masonry-row:22cqw]! [&_.media-gallery-card]:transition-[transform,box-shadow]!">
             <GalleryGrid
               media={media}
               layout={PORTFOLIO_LAYOUT[layout]}
