@@ -12,6 +12,7 @@ import { TURNSTILE_TEST_SITE_KEY } from "@repo/common-lib/constants/turnstile";
  */
 
 export interface ServerEnv {
+  ENV: "PROD" | "DEV" | "LOCAL";
   ENCRYPTION_SECRET: string;
   APP_API_KEY: string;
   APP_TOKEN: string;
@@ -63,6 +64,34 @@ function integer(name: string, fallback: number): number {
 }
 
 export const serverEnv: ServerEnv = {
+  get ENV() {
+    const env = required("NODE_ENV").toLowerCase();
+
+    const prod = {
+      prod: true,
+      production: true,
+      produccion: true,
+    };
+    if (Object.hasOwn(prod, env)) return "PROD";
+
+    const local = {
+      local: true,
+    };
+
+    if (Object.hasOwn(local, env)) return "LOCAL";
+
+    const dev = {
+      dev: true,
+      development: true,
+      develop: true,
+      desarrollo: true,
+    };
+    if (Object.hasOwn(dev, env)) return "DEV";
+
+    throw new Error(
+      `Wrong NODE_ENV, expected: PROD, LOCAL or DEV, recieved: ${env}`,
+    );
+  },
   get ENCRYPTION_SECRET() {
     return required("ENCRYPTION_SECRET");
   },

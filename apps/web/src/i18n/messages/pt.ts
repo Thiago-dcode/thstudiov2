@@ -1844,6 +1844,20 @@ const messages = {
       cta: "Reativar em Configurações",
     },
     shareProfile: "Compartilhar perfil",
+    backToTop: "Voltar ao topo",
+    contactSubject: {
+      format: "{resource}: {title}",
+      resource: {
+        portfolio: "Portfólio",
+        portfolios: "Portfólios",
+        collection: "Coleção",
+        collections: "Coleções",
+        service: "Serviço",
+        services: "Serviços",
+        media: "Obra",
+        about: "Sobre",
+      },
+    },
     invite: {
       madeWith: "Feito com",
       label: "Portfólio feito com a11studio",
@@ -1873,6 +1887,9 @@ const messages = {
       contactButton: "Contato",
       contactTitle: "Contatar {name}",
       contactTitleFallback: "Contato",
+      footerKicker: "Gostou deste trabalho?",
+      defaultMessage:
+        "Olá {name}, vi o seu trabalho no A11STUDIO e adoraria conversar sobre um possível trabalho juntos.",
       description: "Envie uma mensagem diretamente para este artista.",
       selfContact: "Você não pode contatar a si mesmo.",
       form: {
@@ -1994,8 +2011,6 @@ const messages = {
       previousShort: "Anterior",
       nextShort: "Próximo",
       contactDetail: "Pergunte sobre este serviço",
-      contactList: "Pergunte sobre um serviço",
-      contactSubject: "Sobre: {title}",
     },
     about: {
       metaTitleNamed: "{title} — {name}",
@@ -2059,7 +2074,7 @@ const messages = {
         "A descrição é obrigatória e deve ser um texto válido",
       descriptionType: "A descrição deve ser um texto válido",
       descriptionMin: "A descrição deve ter pelo menos 20 caracteres",
-      descriptionMax: "A descrição deve ter menos de 1000 caracteres",
+      descriptionMax: "A descrição deve ter no máximo {max} caracteres",
       userIdRequired:
         "O ID do usuário é obrigatório e deve ser um número válido",
       userIdPositive: "O ID do usuário deve ser um número positivo",

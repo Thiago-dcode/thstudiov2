@@ -2,12 +2,11 @@ import type { MediaWithUser } from "@repo/common-lib/types/media";
 import { artistMediaPath } from "@repo/common-lib/utils/artist-path";
 import { resolveMediaPageText } from "@repo/common-lib/utils/media-page-text";
 import { getLocale, getTranslations } from "next-intl/server";
-import {
-  ArtistBreadcrumb,
+import Artist, {
   type BreadcrumbEntry,
-} from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
+} from "@/app/[locale]/(artists)/__components/artist-page.component";
+import { getContactSubject } from "@/app/[locale]/(artists)/__components/contact-subject";
 import { FullscreenMedia } from "@/app/[locale]/(artists)/__components/fullscreen-media";
-import Web from "@/lib/components/web-page.component";
 import { artistDisplayName, buildMediaJsonLd, JsonLd } from "@/lib/seo/json-ld";
 
 interface MediaPageComponentProps {
@@ -40,6 +39,7 @@ export const MediaPageComponent = async ({
   const title = text.title ?? t("titleFallback", { name: artistName });
   const description = text.description ?? "";
   const place = media.location?.formatted?.trim() || undefined;
+  const contactSubject = await getContactSubject("media", title);
 
   const allBreadcrumbs: BreadcrumbEntry[] = [
     ...breadcrumbs,
@@ -53,7 +53,7 @@ export const MediaPageComponent = async ({
   ];
 
   return (
-    <Web.Container>
+    <Artist.Container>
       <JsonLd
         data={buildMediaJsonLd(media, locale, {
           username: user.username,
@@ -66,25 +66,22 @@ export const MediaPageComponent = async ({
           })),
         })}
       />
-      <ArtistBreadcrumb
+      <Artist.Breadcrumbs
         username={user.username}
         items={allBreadcrumbs}
         backUrl={backUrl}
       />
-      <Web.Header
-        align="start"
-        title={title}
-        description={description}
-        label={place ? t("placeLabel") : undefined}
-        qualifier={place}
-      >
-        {canEdit && (
-          <Web.EditLink
-            href={`/atelier/library?m=${media.public_id}`}
-            label={t("editAria")}
-          />
-        )}
-      </Web.Header>
+      <Artist.Header
+        resource={{ title, description, location: place }}
+        edit={
+          canEdit
+            ? {
+                link: `/atelier/library?m=${media.public_id}`,
+                name: t("editAria"),
+              }
+            : undefined
+        }
+      />
 
       <FullscreenMedia
         url={media.url}
@@ -98,6 +95,7 @@ export const MediaPageComponent = async ({
         // that refuses to autoplay ever paints.
         thumbnail={media.thumbnail}
       />
-    </Web.Container>
+      <Artist.Footer contactSubject={contactSubject} />
+    </Artist.Container>
   );
 };

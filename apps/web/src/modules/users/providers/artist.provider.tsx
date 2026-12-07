@@ -3,11 +3,16 @@
 import type {
   ArtistPublicSections,
   PublicCompactUser,
+  UserProfile,
 } from "@repo/common-lib/types/user";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 
+/** Compact public fields plus the avatar the header shows beside the username. */
+export type ArtistContextArtist = PublicCompactUser &
+  Pick<UserProfile, "avatar">;
+
 type ArtistContextType = {
-  artist: PublicCompactUser | null;
+  artist: ArtistContextArtist | null;
   /** What the artist's section pages list; `null` when the profile didn't load. */
   sections: ArtistPublicSections | null;
 };
@@ -33,7 +38,7 @@ export const ArtistProvider = ({
   sections,
   children,
 }: {
-  artist: PublicCompactUser | null;
+  artist: ArtistContextArtist | null;
   sections: ArtistPublicSections | null;
   children: ReactNode;
 }) => {

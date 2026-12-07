@@ -15,12 +15,12 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ArtistBreadcrumb } from "@/app/[locale]/(artists)/__components/artist-breadcrumb";
 import { ArtistContactDialog } from "@/app/[locale]/(artists)/__components/artist-contact.dialog";
 import { ArtistContactTrigger } from "@/app/[locale]/(artists)/__components/artist-contact-trigger";
+import Artist from "@/app/[locale]/(artists)/__components/artist-page.component";
+import { getContactSubject } from "@/app/[locale]/(artists)/__components/contact-subject";
 import { Link } from "@/i18n/navigation";
 import { RichText } from "@/lib/components/rich-text/rich-text";
-import Web from "@/lib/components/web-page.component";
 import {
   isMissingResponse,
   type PageSearchParams,
@@ -103,13 +103,13 @@ export default async function AboutPage({ params, searchParams }: Props) {
 
   if (!aboutPage) {
     return (
-      <Web.Container>
+      <Artist.Container>
         <div className="flex min-h-[60vh] items-center justify-center">
           <p className="text-sm  text-text-muted tracking-wide">
             {t("notShared")}
           </p>
         </div>
-      </Web.Container>
+      </Artist.Container>
     );
   }
 
@@ -119,9 +119,13 @@ export default async function AboutPage({ params, searchParams }: Props) {
     ABOUT_PAGE_DESCRIPTION_ALLOWED_TAGS,
   );
   const hasDescription = Boolean(descriptionHtml);
+  const contactSubject = await getContactSubject(
+    "about",
+    aboutPage.title || t("metaTitleDefault", { name }),
+  );
 
   return (
-    <Web.Container className="">
+    <Artist.Container className="">
       {profile?.is_share_ready && (
         <JsonLd
           data={buildArtistAboutJsonLd({ username, name }, locale, {
@@ -132,7 +136,7 @@ export default async function AboutPage({ params, searchParams }: Props) {
           })}
         />
       )}
-      <ArtistBreadcrumb
+      <Artist.Breadcrumbs
         username={username}
         items={[
           {
@@ -192,7 +196,10 @@ export default async function AboutPage({ params, searchParams }: Props) {
 
               {/* After the story, the two next steps: a message, or the work itself. */}
               <div className="flex flex-col items-start gap-1 pt-4 border-t border-border/40">
-                <ArtistContactDialog surface="about">
+                <ArtistContactDialog
+                  surface="about"
+                  defaultSubject={contactSubject}
+                >
                   <ArtistContactTrigger label={t("getInTouch")} />
                 </ArtistContactDialog>
                 <Link
@@ -207,6 +214,7 @@ export default async function AboutPage({ params, searchParams }: Props) {
           </div>
         </div>
       </div>
-    </Web.Container>
+      <Artist.Footer contactSubject={contactSubject} />
+    </Artist.Container>
   );
 }

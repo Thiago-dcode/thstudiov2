@@ -34,6 +34,7 @@ export default async function Layout({ children, params }: Props) {
         username: profile.username,
         name: profile.name,
         surname: profile.surname,
+        avatar: profile.avatar,
       }
     : null;
   // The header links only to sections that list something. No profile: no section links at all.
