@@ -28,7 +28,7 @@
     "@repo/typescript-config": "workspace:*",
     "@types/jest": "30.0.0",
     "jest": "30.5.2",
-    "next": "^16.4.6",
+    "next": "^16.5.0",
     "ts-jest": "29.4.15",
     "typescript": "^6.0.3"
   },
