@@ -41,18 +41,21 @@ const LAYOUTS: DemoLayout[] = ["masonry", "uniform", "columns"];
 /**
  * The three portfolio layouts, after the real ones in `packages/ui/.../gallery-grid.css`:
  * masonry keeps each photo's shape in justified rows, uniform puts every photo whole in an equal
- * square, columns crops every photo to a square in a fixed number of columns (3, or 4 from tablet).
+ * square, columns crops every photo to a square in a fixed number of columns.
+ *
+ * Every layout takes about the same height, so switching never makes the board grow. All sizes
+ * follow the board's own width (it is an `@container`), not the screen's: 3 columns below `@lg`,
+ * 4 from it. The 12 photos' ratios add up to 13 (6 at 2:3, 6 at 3:2), so a masonry row of 30cqw
+ * wraps into ~4 rows (≈1.3x the width, like 4 rows of 3 squares) and 22cqw into ~3 rows (≈0.75x,
+ * like 3 rows of 4). Step 4 uses the same rows (`showcase-demo-view.tsx`): change both together.
  */
 const GRID_CLASS: Record<DemoLayout, string> = {
-  // Gaps mirror `.layout-masonry`; row heights are a bit shorter than a real portfolio's (the
-  // demo frame is narrow, so this fits about one more photo per row). Step 4 overrides the real
-  // grid to these same rows (`showcase-demo-view.tsx`): change both together. The ::after filler
-  // soaks up the last row's spare width, as in the real layout, so a lone last photo keeps its
-  // shape instead of stretching across the row.
+  // Gaps mirror `.layout-masonry`. The ::after filler soaks up the last row's spare width, as in
+  // the real layout, so a lone last photo keeps its shape instead of stretching across the row.
   masonry:
-    "flex flex-wrap gap-(--size-base) tablet:gap-(--size-sm) [--row:8rem] tablet:[--row:11rem] laptop:[--row:13.5rem] desktop-lg:[--row:16rem] ultrawide:[--row:18rem] after:grow-[1000000] after:basis-0 after:content-['']",
-  uniform: "grid grid-cols-3 gap-2 phone-lg:grid-cols-4",
-  columns: "grid grid-cols-3 gap-1.5 tablet:grid-cols-4",
+    "flex flex-wrap gap-(--size-base) tablet:gap-(--size-sm) [--row:30cqw] @lg:[--row:22cqw] after:grow-[1000000] after:basis-0 after:content-['']",
+  uniform: "grid grid-cols-3 gap-2 @lg:grid-cols-4",
+  columns: "grid grid-cols-3 gap-1.5 @lg:grid-cols-4",
 };
 
 const fill = (template: string, number: number) =>
@@ -96,7 +99,7 @@ export function PortfolioDemoBoard({
     <div
       role="group"
       aria-label={copy.label}
-      className="flex flex-col gap-4 border border-border bg-fg p-4 tablet:p-5"
+      className="@container flex flex-col gap-4 border border-border bg-fg p-4 tablet:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <fieldset className="flex items-center gap-3">

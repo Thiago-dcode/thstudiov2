@@ -153,9 +153,9 @@ export function ShowcaseDemoView({
         >
           {/* A glimpse, not the whole page: the real grid is cut to a fixed height and fades out,
               like the featured portfolio further down the homepage. */}
-          {/* Masonry rows match step 3's board (`portfolio-demo-board.tsx`), a bit shorter than a
-              real portfolio's so the narrow frame fits about one more photo per row. */}
-          <div className="relative max-h-80 overflow-hidden tablet:max-h-96 [&_.layout-masonry]:[--masonry-row:8rem] tablet:[&_.layout-masonry]:[--masonry-row:11rem] laptop:[&_.layout-masonry]:[--masonry-row:13.5rem] desktop-lg:[&_.layout-masonry]:[--masonry-row:16rem] ultrawide:[&_.layout-masonry]:[--masonry-row:18rem]">
+          {/* Masonry rows match step 3's board (`portfolio-demo-board.tsx`): sized from this
+              frame's width (an `@container`), not the screen's, so the rows look the same. */}
+          <div className="@container relative max-h-80 overflow-hidden tablet:max-h-96 [&_.layout-masonry]:[--masonry-row:30cqw] @lg:[&_.layout-masonry]:[--masonry-row:22cqw]">
             <GalleryGrid
               media={media}
               layout={PORTFOLIO_LAYOUT[layout]}
