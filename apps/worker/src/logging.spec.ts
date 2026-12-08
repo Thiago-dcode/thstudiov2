@@ -1,9 +1,9 @@
-const mockHandle = jest.fn();
-jest.mock('./processors/media.processor', () => ({
-  ...jest.requireActual('./processors/media.processor'),
+const mockHandle = vi.hoisted(() => (vi.fn()));
+vi.mock('./processors/media.processor', async () => ({
+  ...(await vi.importActual<any>('./processors/media.processor')),
   MediaProcessor: { handle: (job: unknown) => mockHandle(job) },
 }));
-jest.mock('./processors/backup.processor', () => ({ BackupProcessor: { handle: jest.fn().mockResolvedValue({ status: 'done' }) } }));
+vi.mock('./processors/backup.processor', () => ({ BackupProcessor: { handle: vi.fn().mockResolvedValue({ status: 'done' }) } }));
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,9 +32,9 @@ describe('worker logging', () => {
   beforeEach(() => {
     mockHandle.mockReset();
     added = [];
-    jest.spyOn(logBuffer, 'add').mockImplementation((_logContext, entry) => void added.push(entry));
+    vi.spyOn(logBuffer, 'add').mockImplementation((_logContext, entry) => void added.push(entry));
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   describe('workerLogger (AC-16)', () => {
     it('AC-16: writes service worker, the channel and operation, the trace id and the job context as request', () => {
@@ -137,7 +137,7 @@ describe('worker logging', () => {
     });
 
     it('AC-17: the LOG_QUEUE flush job still writes no lifecycle line', async () => {
-      jest.spyOn(logBuffer, 'flush').mockResolvedValue(undefined);
+      vi.spyOn(logBuffer, 'flush').mockResolvedValue(undefined);
       await runWorkerJob(LOG_QUEUE, fakeJob({ name: JOB_FLUSH_LOGS, opts: { attempts: 1 } }));
       expect(added).toEqual([]);
     });
@@ -170,7 +170,7 @@ describe('worker logging', () => {
     });
 
     it('AC-18: a job enqueued with its carrier carries the job trace id in opts.telemetry, and the line is worker/queue/enqueue', async () => {
-      const add = jest.fn(async (name: string, _data: unknown, opts: unknown) => ({ id: 'n1', name, opts }));
+      const add = vi.fn(async (name: string, _data: unknown, opts: unknown) => ({ id: 'n1', name, opts }));
       await enqueueJob({ name: 'media', add } as any, 'next-job', { a: 1 }, undefined, workerTraceCarrier(fakeJob()));
 
       expect(readJobTrace({ opts: add.mock.calls[0][2] as any })).toEqual({ id: 'REQ-1' });
@@ -179,18 +179,18 @@ describe('worker logging', () => {
     });
 
     it('AC-18: MediaProcessor.traceLog() hands every QueueHelper enqueue the worker carrier of its own job', async () => {
-      const { MediaProcessor } = jest.requireActual('./processors/media.processor') as typeof import('./processors/media.processor');
-      const { QueueHelper } = require('@repo/backend-lib/utils') as typeof import('@repo/backend-lib/utils');
-      const purge = jest.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob').mockResolvedValue(undefined as never);
-      const logFor = jest.fn((operation: string) => workerLogger('media', fakeJob(), { operation }));
-      const processor = new MediaProcessor(fakeJob(), {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, logFor, { record: jest.fn().mockResolvedValue(false) } as any);
+      const { MediaProcessor } = (await vi.importActual<any>('./processors/media.processor')) as typeof import('./processors/media.processor');
+      const { QueueHelper } = await import('@repo/backend-lib/utils');
+      const purge = vi.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob').mockResolvedValue(undefined as never);
+      const logFor = vi.fn((operation: string) => workerLogger('media', fakeJob(), { operation }));
+      const processor = new MediaProcessor(fakeJob(), {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, logFor, { record: vi.fn().mockResolvedValue(false) } as any);
 
       await (processor as any).requestEdgePurge(7, logFor('create'));
 
       const carrier = purge.mock.calls[0][1] as ReturnType<typeof workerTraceCarrier>;
       expect(Object.keys(carrier).sort()).toEqual(['globalContext', 'id', 'service']);
       expect(carrier).toMatchObject({ service: 'worker', id: 'REQ-1' });
-      const add = jest.fn(async (name: string, _data: unknown, opts: unknown) => ({ id: 'n2', name, opts }));
+      const add = vi.fn(async (name: string, _data: unknown, opts: unknown) => ({ id: 'n2', name, opts }));
       await enqueueJob({ name: 'edge', add } as any, 'purge', {}, undefined, carrier);
       expect(readJobTrace({ opts: add.mock.calls[0][2] as any })).toEqual({ id: 'REQ-1' });
     });

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Job } from 'bullmq';
 import { QueueHelper } from '@repo/backend-lib/utils';
 import { logBuffer, type LogEntry } from '@repo/backend-lib/config/logging';
@@ -20,8 +21,8 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
   let added: LogEntry[];
   beforeEach(() => {
     added = [];
-    jest.spyOn(logBuffer, 'add').mockImplementation((_ctx, entry) => void added.push(entry));
-    jest.spyOn(UserLimits, 'storageSize').mockReturnValue(true);
+    vi.spyOn(logBuffer, 'add').mockImplementation((_ctx, entry) => void added.push(entry));
+    vi.spyOn(UserLimits, 'storageSize').mockReturnValue(true);
     for (const name of [
       'createStorageRequestJob',
       'createComputeUserMetricsJob',
@@ -29,17 +30,17 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
       'createPurgeArtistEdgeCacheJob',
       'createOrUpdateUserNotificationJob',
     ] as const) {
-      jest.spyOn(QueueHelper, name).mockResolvedValue(undefined as never);
+      vi.spyOn(QueueHelper, name).mockResolvedValue(undefined as never);
     }
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   const build = (
     over: {
       type?: 'IMAGE' | 'VIDEO' | 'GIF';
       completedRow?: Record<string, unknown>;
-      record?: jest.Mock;
-      count?: jest.Mock;
+      record?: Mock;
+      count?: Mock;
     } = {},
   ) => {
     const row = { ...media, media_type: over.type ?? 'GIF' };
@@ -47,34 +48,34 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
     const compressService = {
       config: { driver: 'sharp' },
       getSizeCompressed: real.getSizeCompressed.bind(real),
-      optimizeGif: jest.fn().mockResolvedValue({ filename: 'a.gif', size: 1_549_897, buffer: Buffer.alloc(8), reencoded: true }),
-      optimizeImage: jest.fn().mockResolvedValue({ filename: 'a.webp', size: 1_549_897, buffer: Buffer.alloc(8), reencoded: true }),
-      sampleAnimationFrames: jest.fn().mockResolvedValue([Buffer.from('frame-a')]),
-      optimizeImageToWebp: jest.fn().mockResolvedValue({ filename: 't.webp', size: 5_584, buffer: Buffer.alloc(4), reencoded: true }),
-      getImageShape: jest.fn().mockResolvedValue('LANDSCAPE'),
-      getImageAspectRatio: jest.fn().mockResolvedValue('16:9'),
+      optimizeGif: vi.fn().mockResolvedValue({ filename: 'a.gif', size: 1_549_897, buffer: Buffer.alloc(8), reencoded: true }),
+      optimizeImage: vi.fn().mockResolvedValue({ filename: 'a.webp', size: 1_549_897, buffer: Buffer.alloc(8), reencoded: true }),
+      sampleAnimationFrames: vi.fn().mockResolvedValue([Buffer.from('frame-a')]),
+      optimizeImageToWebp: vi.fn().mockResolvedValue({ filename: 't.webp', size: 5_584, buffer: Buffer.alloc(4), reencoded: true }),
+      getImageShape: vi.fn().mockResolvedValue('LANDSCAPE'),
+      getImageAspectRatio: vi.fn().mockResolvedValue('16:9'),
     };
     const storageService = {
-      getBuffer: jest.fn().mockResolvedValue(Buffer.alloc(18_488_331)),
-      write: jest.fn().mockResolvedValue(true),
-      delete: jest.fn().mockResolvedValue(true),
-      getUrl: jest.fn().mockResolvedValue('https://cdn.test/x'),
+      getBuffer: vi.fn().mockResolvedValue(Buffer.alloc(18_488_331)),
+      write: vi.fn().mockResolvedValue(true),
+      delete: vi.fn().mockResolvedValue(true),
+      getUrl: vi.fn().mockResolvedValue('https://cdn.test/x'),
     };
     const aiService = {
-      moderateContent: jest.fn().mockResolvedValue({ moderation: { is_allowed: true, severity: 0, reason: null } }),
+      moderateContent: vi.fn().mockResolvedValue({ moderation: { is_allowed: true, severity: 0, reason: null } }),
     };
     const mediaRepository = {
-      findOneByColumn: jest.fn().mockResolvedValue({ ...row, completed_at: null, blocked_at: null }),
-      updateById: jest.fn().mockResolvedValue({
+      findOneByColumn: vi.fn().mockResolvedValue({ ...row, completed_at: null, blocked_at: null }),
+      updateById: vi.fn().mockResolvedValue({
         ...row,
         status: 'COMPLETED',
         completed_at: new Date(),
         blocked_at: null,
         ...over.completedRow,
       }),
-      countCompletedByUser: over.count ?? jest.fn().mockResolvedValue(3),
+      countCompletedByUser: over.count ?? vi.fn().mockResolvedValue(3),
     };
-    const record = over.record ?? jest.fn().mockResolvedValue(true);
+    const record = over.record ?? vi.fn().mockResolvedValue(true);
     const job = {
       id: 'j1',
       name: 'process-media',
@@ -83,15 +84,15 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
       opts: { attempts: 3 },
       attemptsMade: 0,
     } as unknown as Job;
-    const logger = (() => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() })) as any;
+    const logger = (() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })) as any;
     const processor = new MediaProcessor(
       job,
       storageService as any,
       compressService as any,
       aiService as any,
       mediaRepository as any,
-      { findByUserId: jest.fn().mockResolvedValue({ storage_used_mb: 0 }) } as any,
-      { findUserActivePlan: jest.fn().mockResolvedValue(null), findFreePlan: jest.fn().mockResolvedValue({ name: 'Free' }) } as any,
+      { findByUserId: vi.fn().mockResolvedValue({ storage_used_mb: 0 }) } as any,
+      { findUserActivePlan: vi.fn().mockResolvedValue(null), findFreePlan: vi.fn().mockResolvedValue({ name: 'Free' }) } as any,
       logger,
       { record } as any,
     );
@@ -129,7 +130,7 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
 
     expect(QueueHelper.createOrUpdateUserNotificationJob).toHaveBeenCalled();
     const recordedAt = record.mock.invocationCallOrder[0];
-    const notifiedAt = (QueueHelper.createOrUpdateUserNotificationJob as jest.Mock).mock.invocationCallOrder[0];
+    const notifiedAt = (QueueHelper.createOrUpdateUserNotificationJob as Mock).mock.invocationCallOrder[0];
     expect(recordedAt).toBeLessThan(notifiedAt);
   });
 
@@ -154,7 +155,7 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
   });
 
   it('AC-7: a later upload attempting to record again is a conflict: false, no info line', async () => {
-    const { processor, record } = build({ record: jest.fn().mockResolvedValue(false) });
+    const { processor, record } = build({ record: vi.fn().mockResolvedValue(false) });
     await processor.processMedia();
     expect(record).toHaveBeenCalledTimes(1);
     expect(milestoneLines()).toHaveLength(0);
@@ -177,7 +178,7 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
 
   it('AC-11/AC-32: a throwing record keeps the media COMPLETED, still notifies, and logs one warn without the message', async () => {
     const { processor, mediaRepository } = build({
-      record: jest.fn().mockRejectedValue(new Error('relation "user_milestones" does not exist (victim@example.com)')),
+      record: vi.fn().mockRejectedValue(new Error('relation "user_milestones" does not exist (victim@example.com)')),
     });
 
     await expect(processor.processMedia()).resolves.toBeUndefined();
@@ -202,7 +203,7 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
   });
 
   it('AC-11: a throwing count query behaves the same (media stays COMPLETED)', async () => {
-    const { processor, mediaRepository, record } = build({ count: jest.fn().mockRejectedValue(new Error('db down')) });
+    const { processor, mediaRepository, record } = build({ count: vi.fn().mockRejectedValue(new Error('db down')) });
 
     await expect(processor.processMedia()).resolves.toBeUndefined();
 

@@ -1,4 +1,5 @@
-jest.mock('../../utils/critical-alert-mail', () => ({ criticalAlertMail: jest.fn().mockResolvedValue(undefined) }));
+import type { Mock } from 'vitest';
+vi.mock('../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn().mockResolvedValue(undefined) }));
 
 import os from 'node:os';
 import type { ApiLogContext } from '@repo/common-lib/types/log';
@@ -49,7 +50,7 @@ const printed = async (
   call: (logger: LogService<ApiLogContext, LogEntry>) => void = (logger) => void logger.info('hello', { a: 1 }),
   method: 'log' | 'error' = 'log',
 ): Promise<string> => {
-  const spy = jest.spyOn(console, method).mockImplementation(() => undefined);
+  const spy = vi.spyOn(console, method).mockImplementation(() => undefined);
   const { logger, buffer } = consoleLogger(config);
   call(logger);
   await buffer.flush();
@@ -59,7 +60,7 @@ const printed = async (
   return line;
 };
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 describe('buildLogEntry: the line shape', () => {
   it('writes the level uppercase, the service, replica and the timestamp as an ISO string', () => {
@@ -144,7 +145,7 @@ describe('buildLogEntry: the line shape', () => {
   it('an Error merged under defaultOptions keeps the channel and operation as line fields', async () => {
     const buffer = new InMemoryLogBuffer(new ConsoleLogDriver<LogEntry>());
     const added: LogEntry[] = [];
-    jest.spyOn(buffer, 'add').mockImplementation((_context, entry) => void added.push(entry));
+    vi.spyOn(buffer, 'add').mockImplementation((_context, entry) => void added.push(entry));
     const logger = new LogService<ApiLogContext, LogEntry>(
       { service: 'worker', defaultOptions: { channel: 'ai', operation: 'llm-call' } },
       buffer,
@@ -225,19 +226,19 @@ describe('the line through the console driver', () => {
 });
 
 describe('emailCritical', () => {
-  beforeEach(() => (criticalAlertMail as jest.Mock).mockClear());
+  beforeEach(() => (criticalAlertMail as Mock).mockClear());
 
   it('mails critical lines only', async () => {
     const { logger, buffer } = consoleLogger({ callback: emailCritical });
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     logger.info('fine');
     logger.error('handled');
     logger.warn('careful');
     logger.critical('wake up');
     await buffer.settle();
     expect(criticalAlertMail).toHaveBeenCalledTimes(1);
-    expect((criticalAlertMail as jest.Mock).mock.calls[0][0]).toMatchObject({ level: 'CRITICAL', message: 'wake up' });
+    expect((criticalAlertMail as Mock).mock.calls[0][0]).toMatchObject({ level: 'CRITICAL', message: 'wake up' });
   });
 
   it('hands the mail the line as it is written (AC-9): same channel, no channel/operation/status_code in extraInfo', async () => {
@@ -245,7 +246,7 @@ describe('emailCritical', () => {
     const context = logContext({ level: 'critical', message: 'db down', logOptions: { channel: 'not-a-channel', operation: 'op', status_code: 503, detail: 'x' } });
     await emailCritical(context, globalContext);
     expect(criticalAlertMail).toHaveBeenCalledTimes(1);
-    const mailed = (criticalAlertMail as jest.Mock).mock.calls[0][0];
+    const mailed = (criticalAlertMail as Mock).mock.calls[0][0];
     expect(mailed).toEqual(buildLogEntry(context, globalContext));
     expect(mailed.channel).toBe('system');
     expect(mailed.extraInfo).toEqual({ detail: 'x' });

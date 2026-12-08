@@ -7,10 +7,10 @@
     "dev": "tsc -p tsconfig.build.json --watch",
     "dev:backend": "tsc -p tsconfig.build.json --watch",
     "build": "tsc -p tsconfig.build.json --incremental false",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --passWithNoTests --config ./jest.config.ts",
-    "test:watch": "jest  --passWithNoTests --config ./jest.config.ts  --watch",
-    "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./jest.config.ts"
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest --passWithNoTests",
+    "test:debug": "vitest run --inspect-brk --no-file-parallelism",
+    "test:e2e": "vitest run"
   },
   "exports": {
     ".": "./dist/src/index.js",
@@ -57,16 +57,14 @@
   },
   "devDependencies": {
     "@repo/common-lib": "workspace:*",
-    "@repo/jest-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
     "@swc/cli": "^0.8.2",
     "@swc/core": "^1.16.21",
     "@types/ffprobe-static": "^2.0.3",
     "@types/fluent-ffmpeg": "^2.1.28",
-    "@types/jest": "30.0.0",
     "@types/node": "^26.6.11",
-    "jest": "30.5.2",
-    "ts-jest": "29.4.15",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "5.1.2"
   }
 }

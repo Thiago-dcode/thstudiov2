@@ -1,7 +1,7 @@
 // One ordered `query` mock behind the real `Schema.raw` and the real `Alter` builder, so the test
 // sees exactly what the migration sends to the database, in order.
-const query = jest.fn();
-jest.mock('../client', () => ({
+const query = vi.hoisted(() => (vi.fn()));
+vi.mock('../client', () => ({
   __esModule: true,
   getClient: () => ({
     query: (...args: unknown[]) => query(...args),

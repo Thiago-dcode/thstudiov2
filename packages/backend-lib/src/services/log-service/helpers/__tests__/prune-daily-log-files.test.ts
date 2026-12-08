@@ -55,7 +55,7 @@ describe('pruneDailyLogFiles', () => {
       new Error(`ENOENT: no such file or directory, unlink '${racedFile}'`),
       { code: 'ENOENT' },
     );
-    const unlink = jest
+    const unlink = vi
       .spyOn(fs, 'unlink')
       .mockImplementationOnce(() => Promise.reject(enoent));
 
@@ -78,7 +78,7 @@ describe('pruneDailyLogFiles', () => {
       new Error(`EACCES: permission denied, unlink '${oldFile}'`),
       { code: 'EACCES' },
     );
-    const unlink = jest
+    const unlink = vi
       .spyOn(fs, 'unlink')
       .mockImplementationOnce(() => Promise.reject(eacces));
 

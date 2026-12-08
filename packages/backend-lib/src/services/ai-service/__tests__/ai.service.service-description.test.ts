@@ -1,4 +1,4 @@
-jest.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: jest.fn() }));
+vi.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn() }));
 
 import { AiService } from '../ai.service';
 import type { LLMService } from '@repo/backend-lib/services/llm-service';
@@ -16,8 +16,8 @@ const service = (description: string | null) =>
   }) as unknown as FullService;
 
 const contextFor = async (description: string | null) => {
-  const ai = AiService.instance({ complete: jest.fn() } as unknown as LLMService);
-  const generate = jest
+  const ai = AiService.instance({ complete: vi.fn() } as unknown as LLMService);
+  const generate = vi
     .spyOn(ai as unknown as { generateEntityMetadata: (args: unknown) => Promise<unknown> }, 'generateEntityMetadata')
     .mockResolvedValue({ translations: [] });
   await ai.generateServiceMetadata(

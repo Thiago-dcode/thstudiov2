@@ -1,7 +1,8 @@
-const mockLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
-const mockFactoryCalls: { service: string | null; cfg: Record<string, unknown> }[] = [];
-jest.mock('../../../config/logging', () => {
-  const actual = jest.requireActual('../../../config/logging');
+import type { Mock } from 'vitest';
+const mockLog = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+const mockFactoryCalls: { service: string | null; cfg: Record<string, unknown> }[] = vi.hoisted(() => []);
+vi.mock('../../../config/logging', async () => {
+  const actual = (await vi.importActual<any>('../../../config/logging'));
   // Every factory hands its service and overrides to one mock, as the real ones build one config.
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) => {
     mockFactoryCalls.push({ service, cfg: overrides });
@@ -15,7 +16,7 @@ jest.mock('../../../config/logging', () => {
 
 import { S3StorageService } from '../s3-storage.service';
 
-const build = () => {
+const build = vi.hoisted(() => (() => {
   const storage = new S3StorageService({
     driver: 's3',
     bucket: 'media-bucket',
@@ -24,10 +25,10 @@ const build = () => {
     secretAccessKey: 'SECRETKEYVALUE',
     signedUrlExpiration: 3600,
   });
-  const send = jest.fn().mockResolvedValue({});
-  (storage as unknown as { s3Client: { send: jest.Mock } }).s3Client = { send };
+  const send = vi.fn().mockResolvedValue({});
+  (storage as unknown as { s3Client: { send: Mock } }).s3Client = { send };
   return { storage, send };
-};
+}));
 
 const awsError = (name = 'AccessDenied', status = 403) =>
   Object.assign(new Error('Access Denied'), {
@@ -42,9 +43,9 @@ describe('S3StorageService logging', () => {
 
   beforeEach(() => {
     Object.values(mockLog).forEach((fn) => fn.mockReset());
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-31: a rejecting delete returns false and logs "Storage delete failed" with bucket, key and error_name', async () => {
     const { storage, send } = build();

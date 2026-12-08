@@ -1,12 +1,13 @@
+import type { Mock } from 'vitest';
 import { createHash } from 'node:crypto';
 
-const createMailJob = jest.fn();
-const appConfig = { sendErrorEmails: true, errorEmailThrottleMinutes: 15, url: 'https://example.test' };
+const createMailJob = vi.hoisted(() => vi.fn());
+const appConfig = vi.hoisted(() => ({ sendErrorEmails: true, errorEmailThrottleMinutes: 15, url: 'https://example.test' }));
 
-jest.mock('@repo/common-lib/config', () => ({
+vi.mock('@repo/common-lib/config', () => ({
   config: () => ({ app: appConfig }),
 }));
-jest.mock('../queue-helper', () => ({ QueueHelper: { createMailJob } }));
+vi.mock('../queue-helper', () => ({ QueueHelper: { createMailJob } }));
 
 import { JOB_ERROR_500_MAIL } from '@repo/common-lib/constants/queues';
 import type { LogEntry } from '../../config/logging';
@@ -28,19 +29,19 @@ const entry = (over: Partial<LogEntry> = {}): LogEntry => ({
 
 describe('criticalAlertMail', () => {
   beforeEach(() => {
-    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
-    jest.setSystemTime(new Date('2026-11-14T12:00:00Z'));
+    vi.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    vi.setSystemTime(new Date('2026-11-14T12:00:00Z'));
     createMailJob.mockReset().mockResolvedValue(undefined);
     resetCriticalAlertThrottle();
     appConfig.sendErrorEmails = true;
     appConfig.errorEmailThrottleMinutes = 15;
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
   afterEach(() => {
-    jest.useRealTimers();
-    jest.restoreAllMocks();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('AC-19: sendErrorEmails=false returns before any enqueue', async () => {
@@ -65,7 +66,7 @@ describe('criticalAlertMail', () => {
 
   it('AC-19: the same fingerprint again after the window enqueues again', async () => {
     await criticalAlertMail(entry());
-    jest.setSystemTime(new Date('2026-11-14T12:15:01Z'));
+    vi.setSystemTime(new Date('2026-11-14T12:15:01Z'));
     await criticalAlertMail(entry());
     expect(createMailJob).toHaveBeenCalledTimes(2);
   });
@@ -100,7 +101,7 @@ describe('criticalAlertMail', () => {
   });
 
   it('AC-19: the 11th distinct fingerprint in a window is capped, with one console.warn', async () => {
-    const warn = console.warn as jest.Mock;
+    const warn = console.warn as Mock;
     expect(CRITICAL_ALERT_MAX_PER_WINDOW).toBe(10);
     for (let i = 0; i < 13; i++) await criticalAlertMail(entry({ message: `distinct ${i}` }));
     expect(createMailJob).toHaveBeenCalledTimes(10);
@@ -110,7 +111,7 @@ describe('criticalAlertMail', () => {
   it('AC-19: the cap resets when the window ends', async () => {
     for (let i = 0; i < 11; i++) await criticalAlertMail(entry({ message: `distinct ${i}` }));
     expect(createMailJob).toHaveBeenCalledTimes(10);
-    jest.setSystemTime(new Date('2026-11-14T12:16:00Z'));
+    vi.setSystemTime(new Date('2026-11-14T12:16:00Z'));
     await criticalAlertMail(entry({ message: 'after window' }));
     expect(createMailJob).toHaveBeenCalledTimes(11);
   });
@@ -119,7 +120,7 @@ describe('criticalAlertMail', () => {
     for (let i = 0; i < 10; i++) await criticalAlertMail(entry({ message: `distinct ${i}` }));
     await criticalAlertMail(entry({ message: 'capped one' }));
     expect(createMailJob).toHaveBeenCalledTimes(10);
-    jest.setSystemTime(new Date('2026-11-14T12:16:00Z'));
+    vi.setSystemTime(new Date('2026-11-14T12:16:00Z'));
     await criticalAlertMail(entry({ message: 'capped one' }));
     expect(createMailJob).toHaveBeenCalledTimes(11);
   });
@@ -211,7 +212,7 @@ describe('criticalAlertMail', () => {
   });
 
   it('AC-19: a rejected enqueue returns its cap slot (10 sent still allowed after a failure)', async () => {
-    const warn = console.warn as jest.Mock;
+    const warn = console.warn as Mock;
     for (let i = 0; i < 9; i++) await criticalAlertMail(entry({ message: `ok ${i}` }));
     createMailJob.mockRejectedValueOnce(new Error('redis down'));
     await criticalAlertMail(entry({ message: 'fails' }));
@@ -229,7 +230,7 @@ describe('criticalAlertMail', () => {
     let rejectLater: (e: Error) => void = () => undefined;
     createMailJob.mockImplementationOnce(() => new Promise((_res, rej) => { rejectLater = rej; }));
     const slow = criticalAlertMail(entry({ message: 'slow' }));
-    jest.setSystemTime(new Date('2026-11-14T12:20:00Z'));
+    vi.setSystemTime(new Date('2026-11-14T12:20:00Z'));
     for (let i = 0; i < 3; i++) await criticalAlertMail(entry({ message: `new window ${i}` }));
     rejectLater(new Error('late failure'));
     await slow;
@@ -240,7 +241,7 @@ describe('criticalAlertMail', () => {
 
   it('AC-19: concurrent identical alerts enqueue once', async () => {
     createMailJob.mockImplementation(() => new Promise((r) => setTimeout(r, 10)));
-    jest.useRealTimers();
+    vi.useRealTimers();
     await Promise.all([criticalAlertMail(entry()), criticalAlertMail(entry()), criticalAlertMail(entry())]);
     expect(createMailJob).toHaveBeenCalledTimes(1);
   });

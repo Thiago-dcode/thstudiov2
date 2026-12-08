@@ -2,20 +2,20 @@
  * The Nest-free PlansRepository against a fake pg client: the SQL it sends and how it formats
  * the rows it gets back.
  */
-const mockClient = {
+const mockClient = vi.hoisted(() => ({
   config: { client: 'postgres' },
   calls: [] as { sql: string; values: unknown[] }[],
   rows: [] as Record<string, unknown>[],
-  query: jest.fn(async (sql: string, values: unknown[]) => {
+  query: vi.fn(async (sql: string, values: unknown[]) => {
     mockClient.calls.push({ sql, values });
     return { rows: mockClient.rows, rowCount: mockClient.rows.length };
   }),
-};
-jest.mock('../client', () => ({
+}));
+vi.mock('../client', () => ({
   __esModule: true,
   getClient: () => mockClient,
-  initClient: jest.fn(),
-  killClient: jest.fn(),
+  initClient: vi.fn(),
+  killClient: vi.fn(),
 }));
 
 import { PlansRepository } from '../repositories/plans.repository';

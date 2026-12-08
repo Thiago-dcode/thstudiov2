@@ -1,14 +1,15 @@
+import type { Mock } from 'vitest';
 import { DatabaseConfig, FullDatabaseConfig, Join } from '@repo/common-lib/types/database';
 import { DEFAULT_DATABASE_SETTINGS } from '@repo/common-lib/constants/database';
 import { BaseRepository } from '../repositories/base.repository';
 
 // Mock the client module (PostgreSQL only)
-jest.mock('../client', () => {
+vi.mock('../client', () => {
   const Client = (config: FullDatabaseConfig) => {
     return {
       _config: config,
-      connect: jest.fn().mockResolvedValue(undefined),
-      query: jest.fn().mockResolvedValue({ rows: [], rowCount: 0 }),
+      connect: vi.fn().mockResolvedValue(undefined),
+      query: vi.fn().mockResolvedValue({ rows: [], rowCount: 0 }),
       set config(config: FullDatabaseConfig) {
         this._config = config;
       },
@@ -21,7 +22,7 @@ jest.mock('../client', () => {
 
   return {
     __esModule: true,
-    initClient: jest.fn(async (config: DatabaseConfig) => {
+    initClient: vi.fn(async (config: DatabaseConfig) => {
       config.settings = {
         ...DEFAULT_DATABASE_SETTINGS,
         ...config?.settings,
@@ -40,12 +41,12 @@ jest.mock('../client', () => {
       mockClient = Client(fullConfig);
       return mockClient;
     }),
-    getClient: jest.fn(() => {
+    getClient: vi.fn(() => {
       return mockClient;
     }),
-    connect: jest.fn().mockResolvedValue(undefined),
-    query: jest.fn().mockResolvedValue([]),
-    killClient: jest.fn(async () => {
+    connect: vi.fn().mockResolvedValue(undefined),
+    query: vi.fn().mockResolvedValue([]),
+    killClient: vi.fn(async () => {
       mockClient = null;
     }),
   };
@@ -88,7 +89,7 @@ describe('BaseRepository - buildQuery', () => {
   let repository: TestRepository;
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     testConfig = {
       host: 'localhost',
@@ -99,13 +100,13 @@ describe('BaseRepository - buildQuery', () => {
       client: 'postgres',
     };
 
-    const { initClient } = require('../client');
+    const { initClient } = (await import('../client'));
     await initClient(testConfig);
     repository = new TestRepository(TABLE_NAME);
   });
 
   afterEach(async () => {
-    const { killClient } = require('../client');
+    const { killClient } = (await import('../client'));
     await killClient();
   });
 
@@ -1007,14 +1008,14 @@ class OwnedWriteRepository extends BaseRepository {
 
 describe('BaseRepository - owned writes', () => {
   let repository: OwnedWriteRepository;
-  let queryMock: jest.Mock;
+  let queryMock: Mock;
   const squash = (sql: string) => sql.replace(/\s+/g, ' ').trim();
   const SEO_CASE =
     'seo_generated_at = CASE WHEN t.seo_generated_at IS NOT NULL AND t.seo_generated_at >= t.updated_at THEN CURRENT_TIMESTAMP ELSE t.seo_generated_at END';
 
   beforeEach(async () => {
-    jest.clearAllMocks();
-    const { initClient, getClient } = require('../client');
+    vi.clearAllMocks();
+    const { initClient, getClient } = (await import('../client'));
     await initClient({
       host: 'localhost',
       port: 5432,
@@ -1023,14 +1024,14 @@ describe('BaseRepository - owned writes', () => {
       database: 'd',
       client: 'postgres',
     });
-    queryMock = getClient().query as jest.Mock;
+    queryMock = getClient().query as Mock;
     queryMock.mockReset();
     queryMock.mockResolvedValue({ rows: [], rowCount: 0 });
     repository = new OwnedWriteRepository('portfolios' as any);
   });
 
   afterEach(async () => {
-    const { killClient } = require('../client');
+    const { killClient } = (await import('../client'));
     await killClient();
   });
 

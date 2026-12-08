@@ -1,9 +1,9 @@
-const createLlmUsageJob = jest.fn();
-const createMediaModerationJob = jest.fn();
-const mockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn() };
-const mockLibConfigs: Record<string, any>[] = [];
-jest.mock('../../../config/logging', () => ({
-  ...jest.requireActual('../../../config/logging'),
+const createLlmUsageJob = vi.hoisted(() => (vi.fn()));
+const createMediaModerationJob = vi.hoisted(() => (vi.fn()));
+const mockLogger = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() }));
+const mockLibConfigs: Record<string, any>[] = vi.hoisted(() => []);
+vi.mock('../../../config/logging', async () => ({
+  ...(await vi.importActual<any>('../../../config/logging')),
   logService: {
     lib: (overrides: Record<string, any>) => {
       mockLibConfigs.push(overrides);
@@ -11,13 +11,13 @@ jest.mock('../../../config/logging', () => ({
     },
   },
 }));
-jest.mock('@repo/backend-lib/utils', () => ({
+vi.mock('@repo/backend-lib/utils', () => ({
   QueueHelper: {
     createLlmUsageJob: (...args: unknown[]) => createLlmUsageJob(...args),
     createMediaModerationJob: (...args: unknown[]) => createMediaModerationJob(...args),
   },
 }));
-jest.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: jest.fn() }));
+vi.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn() }));
 
 import { AiService } from '../ai.service';
 import type { LLMService } from '@repo/backend-lib/services/llm-service';
@@ -26,7 +26,7 @@ const LOG = { id: 'TRACE-1' };
 const usage = { totalTokens: 42 };
 
 const setup = (text: string) => {
-  const complete = jest.fn().mockResolvedValue({ text, usage });
+  const complete = vi.fn().mockResolvedValue({ text, usage });
   return AiService.instance({ complete } as unknown as LLMService);
 };
 
@@ -49,7 +49,7 @@ describe('AiService logs through lib loggers built per operation (AC-5)', () => 
   });
 
   it('a failure is a critical line with the Error passed alone as the options', async () => {
-    const complete = jest.fn().mockRejectedValue(new Error('model down'));
+    const complete = vi.fn().mockRejectedValue(new Error('model down'));
     const service = AiService.instance({ complete } as unknown as LLMService);
     await expect(service.moderateContent('https://img/1.webp', { user_id: 3 })).rejects.toThrow('model down');
     expect(mockLogger.critical).toHaveBeenCalledTimes(1);

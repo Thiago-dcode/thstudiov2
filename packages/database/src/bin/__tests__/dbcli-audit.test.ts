@@ -1,4 +1,5 @@
-jest.mock('@repo/common-lib/config', () => ({ config: () => ({ redis: { url: 'redis://stub' } }) }));
+import type { MockInstance } from 'vitest';
+vi.mock('@repo/common-lib/config', () => ({ config: () => ({ redis: { url: 'redis://stub' } }) }));
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,22 +12,22 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 describe('audited (dbcli)', () => {
   let added: LogEntry[];
   let events: string[];
-  let flush: jest.SpyInstance;
-  let settle: jest.SpyInstance;
+  let flush: MockInstance;
+  let settle: MockInstance;
 
   beforeEach(() => {
     added = [];
     events = [];
-    jest.spyOn(logBuffer, 'add').mockImplementation((_logContext, entry) => {
+    vi.spyOn(logBuffer, 'add').mockImplementation((_logContext, entry) => {
       added.push(entry);
       events.push(`add:${entry.message}`);
     });
-    settle = jest.spyOn(logBuffer, 'settle').mockImplementation(async () => {
+    settle = vi.spyOn(logBuffer, 'settle').mockImplementation(async () => {
       events.push('settle');
     });
-    flush = jest.spyOn(logBuffer, 'flush');
+    flush = vi.spyOn(logBuffer, 'flush');
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-22: logs started, settles BEFORE the action, then logs finished; never flushes', async () => {
     await audited('demo', async () => {

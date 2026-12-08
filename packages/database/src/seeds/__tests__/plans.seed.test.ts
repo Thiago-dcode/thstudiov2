@@ -8,9 +8,9 @@ type Op =
   | { type: 'update'; table: string; ids: number[]; columns: string[]; values: unknown[]; before: Row[] }
   | { type: 'insert'; table: string; row: Row };
 
-const mockDb: { tables: Record<string, Row[]>; ops: Op[]; seq: number } = { tables: {}, ops: [], seq: 1000 };
+const mockDb: { tables: Record<string, Row[]>; ops: Op[]; seq: number } = vi.hoisted(() => ({ tables: {}, ops: [], seq: 1000 }));
 
-jest.mock('../../lib/facades', () => {
+vi.mock('../../lib/facades', () => {
   class FakeQuery {
     private wheres: [string, string, unknown][] = [];
     private orders: [string, string][] = [];
@@ -93,7 +93,7 @@ const mockStripeState: {
   seq: number;
 } = { calls: [], missingProducts: new Set(), failArchive: new Set(), archivedPrices: new Set(), taxBehavior: new Map(), seq: 0 };
 
-jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripeWebhookSecret: '',
   stripe: {
     products: {
@@ -147,12 +147,12 @@ jest.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   },
 }));
 
-jest.mock('@repo/backend-lib/utils/console', () => ({ __esModule: true, default: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } }));
-jest.mock('@repo/common-lib/config', () => ({ config: () => ({ redis: { url: 'redis://stub' } }) }));
+vi.mock('@repo/backend-lib/utils/console', () => ({ __esModule: true, default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+vi.mock('@repo/common-lib/config', () => ({ config: () => ({ redis: { url: 'redis://stub' } }) }));
 
-const mockLines: { level: string; message: string; context: Record<string, any> }[] = [];
-const mockDbcliLogger = jest.fn();
-jest.mock('../../bin/dbcli-audit', () => ({
+const mockLines: { level: string; message: string; context: Record<string, any> }[] = vi.hoisted(() => ([]));
+const mockDbcliLogger = vi.hoisted(() => (vi.fn()));
+vi.mock('../../bin/dbcli-audit', () => ({
   dbcliLogger: (channel: string, operation: string) => {
     mockDbcliLogger(channel, operation);
     const at = (level: string) => (message: string, context: Record<string, any> = {}) =>
@@ -246,8 +246,8 @@ const reset = () => {
   mockDbcliLogger.mockClear();
 };
 
-const plans = () => mockDb.tables.plans;
-const prices = () => mockDb.tables.plan_prices;
+const plans = vi.hoisted(() => (() => mockDb.tables.plans));
+const prices = vi.hoisted(() => (() => mockDb.tables.plan_prices));
 const activePrices = (planId: number) =>
   prices()
     .filter((p) => p.plan_id === planId && p.is_active)

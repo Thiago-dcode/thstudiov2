@@ -1,15 +1,17 @@
-const add = jest.fn();
-const addBulk = jest.fn();
-const close = jest.fn();
+const add = vi.hoisted(() => (vi.fn()));
+const addBulk = vi.hoisted(() => (vi.fn()));
+const close = vi.hoisted(() => (vi.fn()));
 
-jest.mock('bullmq', () => ({
-  Queue: jest.fn().mockImplementation((name: string) => ({ add, addBulk, close, name })),
-  QueueEvents: jest.fn(),
+vi.mock('bullmq', () => ({
+  Queue: vi.fn().mockImplementation(function (name: string) {
+    return { add, addBulk, close, name };
+  }),
+  QueueEvents: vi.fn(),
 }));
-jest.mock('@repo/common-lib/config', () => ({
+vi.mock('@repo/common-lib/config', () => ({
   config: () => ({ redis: { url: 'redis://stub' } }),
 }));
-jest.mock('../critical-alert-mail', () => ({ criticalAlertMail: jest.fn().mockResolvedValue(undefined) }));
+vi.mock('../critical-alert-mail', () => ({ criticalAlertMail: vi.fn().mockResolvedValue(undefined) }));
 
 import fs from 'node:fs';
 import path from 'node:path';

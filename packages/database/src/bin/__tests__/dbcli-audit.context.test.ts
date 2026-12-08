@@ -1,4 +1,4 @@
-jest.mock('@repo/common-lib/config', () => ({ config: () => ({ redis: { url: 'redis://stub' } }) }));
+vi.mock('@repo/common-lib/config', () => ({ config: () => ({ redis: { url: 'redis://stub' } }) }));
 
 import type { LogEntry } from '@repo/backend-lib/config/logging';
 
@@ -14,27 +14,25 @@ type Loaded = {
   logBuffer: typeof import('@repo/backend-lib/config/logging').logBuffer;
 };
 
-const load = (): Loaded => {
-  let loaded!: Loaded;
-  jest.isolateModules(() => {
-    const audit = require('../dbcli-audit');
-    const utils = require('@repo/backend-lib/utils');
-    const logging = require('@repo/backend-lib/config/logging');
-    loaded = {
-      audited: audit.audited,
-      dbcliTraceCarrier: audit.dbcliTraceCarrier,
-      enqueueJob: utils.enqueueJob,
-      readJobTrace: utils.readJobTrace,
-      logBuffer: logging.logBuffer,
-    };
-  });
-  return loaded;
+const load = async (): Promise<Loaded> => {
+  // Fresh module graph per call, so each load sees its own logBuffer and audit state.
+  vi.resetModules();
+  const audit = await import('../dbcli-audit');
+  const utils = await import('@repo/backend-lib/utils');
+  const logging = await import('@repo/backend-lib/config/logging');
+  return {
+    audited: audit.audited,
+    dbcliTraceCarrier: audit.dbcliTraceCarrier,
+    enqueueJob: utils.enqueueJob,
+    readJobTrace: utils.readJobTrace,
+    logBuffer: logging.logBuffer,
+  };
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const fakeQueue = () => {
-  const add = jest.fn(async (name: string, data: unknown, opts: unknown) => ({ id: 'j1', name, data, opts }));
+  const add = vi.fn(async (name: string, data: unknown, opts: unknown) => ({ id: 'j1', name, data, opts }));
   return { name: 'media', add } as any;
 };
 
@@ -42,13 +40,13 @@ describe('dbcli log context', () => {
   let added: LogEntry[];
   let mod: Loaded;
 
-  beforeEach(() => {
-    mod = load();
+  beforeEach(async () => {
+    mod = await load();
     added = [];
-    jest.spyOn(mod.logBuffer, 'add').mockImplementation((_logContext, entry) => void added.push(entry));
-    jest.spyOn(mod.logBuffer, 'settle').mockResolvedValue(undefined);
+    vi.spyOn(mod.logBuffer, 'add').mockImplementation((_logContext, entry) => void added.push(entry));
+    vi.spyOn(mod.logBuffer, 'settle').mockResolvedValue(undefined);
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-26: a line logged outside a run (through the carrier) is service dbcli, has no request key and id ""', async () => {
     const queue = fakeQueue();

@@ -16,7 +16,7 @@
   },
   "include": [
     "src",
-    "jest.config.ts",
+    "vitest.config.mts",
     "gen.config.ts"
   ],
   "exclude": [

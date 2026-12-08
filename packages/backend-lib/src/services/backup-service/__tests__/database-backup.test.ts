@@ -1,18 +1,18 @@
-const logger = {
-  info: jest.fn(),
-  success: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  critical: jest.fn(),
-  flush: jest.fn(),
-};
+const logger = vi.hoisted(() => ({
+  info: vi.fn(),
+  success: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  critical: vi.fn(),
+  flush: vi.fn(),
+}));
 logger.flush.mockResolvedValue(undefined);
-const mockLibConfigs: Record<string, any>[] = [];
+const mockLibConfigs: Record<string, any>[] = vi.hoisted(() => []);
 
-const execFileMock = jest.fn();
+const execFileMock = vi.hoisted(() => (vi.fn()));
 
-jest.mock('../../../config/logging', () => {
-  const actual = jest.requireActual('../../../config/logging');
+vi.mock('../../../config/logging', async () => {
+  const actual = (await vi.importActual<any>('../../../config/logging'));
   // Every factory hands its service and overrides to one mock, as the real ones build one config.
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) => {
     if (service === null) mockLibConfigs.push(overrides);
@@ -23,18 +23,18 @@ jest.mock('../../../config/logging', () => {
     logService: { api: factory('api'), worker: factory('worker'), dbcli: factory('dbcli'), web: factory('web'), lib: factory(null) },
   };
 });
-jest.mock('../../../utils/console', () => ({
+vi.mock('../../../utils/console', () => ({
   __esModule: true,
-  default: { info: jest.fn(), success: jest.fn(), error: jest.fn(), warn: jest.fn() },
+  default: { info: vi.fn(), success: vi.fn(), error: vi.fn(), warn: vi.fn() },
 }));
-jest.mock('../../../config/storage', () => ({ s3PrivateStorageConfig: () => ({}) }));
-jest.mock('@repo/common-lib/config', () => ({
+vi.mock('../../../config/storage', () => ({ s3PrivateStorageConfig: () => ({}) }));
+vi.mock('@repo/common-lib/config', () => ({
   config: () => ({
     app: { env: 'production', url: 'https://a11studio.com' },
     database: { database: 'db', host: 'h', port: 5432, username: 'u', password: 'SECRETDBPW' },
   }),
 }));
-jest.mock('node:child_process', () => ({ execFile: (...args: unknown[]) => execFileMock(...args) }));
+vi.mock('node:child_process', () => ({ execFile: (...args: unknown[]) => execFileMock(...args) }));
 
 import { backup } from '../database-backup';
 
@@ -46,7 +46,7 @@ describe('database backup alerting', () => {
   });
 
   it('AC-5: the backup logger is a lib logger on channel backup, operation backup, with a <op>-<ms> run id', async () => {
-    execFileMock.mockImplementation((...args: unknown[]) => {
+    execFileMock.mockImplementation(function (...args: unknown[]) {
       const cb = args[args.length - 1] as (err: Error | null) => void;
       cb(new Error('pg_dump: connection refused'));
     });
@@ -55,7 +55,7 @@ describe('database backup alerting', () => {
   });
 
   it('AC-26: a pg_dump failure logs critical (not error), rethrows and never flushes', async () => {
-    execFileMock.mockImplementation((...args: unknown[]) => {
+    execFileMock.mockImplementation(function (...args: unknown[]) {
       const cb = args[args.length - 1] as (err: Error | null) => void;
       cb(new Error('pg_dump: connection refused'));
     });
@@ -70,12 +70,12 @@ describe('database backup alerting', () => {
   });
 
   it('AC-26: an upload failure also logs critical', async () => {
-    execFileMock.mockImplementation((...args: unknown[]) => {
+    execFileMock.mockImplementation(function (...args: unknown[]) {
       const cb = args[args.length - 1] as (err: Error | null) => void;
       cb(null);
     });
     // The dump file is never created by the mock, so reading it fails the run.
-    await expect(backup({ write: jest.fn(), head: jest.fn() } as any)).rejects.toBeDefined();
+    await expect(backup({ write: vi.fn(), head: vi.fn() } as any)).rejects.toBeDefined();
     expect(logger.critical).toHaveBeenCalledTimes(1);
     expect(logger.critical.mock.calls[0][0]).toBe('Backup failed');
   });

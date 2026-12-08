@@ -6,12 +6,12 @@ import {
 import { DEFAULT_DATABASE_SETTINGS } from '@repo/common-lib/constants/database';
 import SchemaBuilder from '../builder/schemaBuilder';
 
-jest.mock('../client', () => {
+vi.mock('../client', () => {
   const Client = (config: FullDatabaseConfig) => {
     return {
       _config: config,
-      connect: jest.fn().mockResolvedValue(undefined),
-      query: jest.fn().mockResolvedValue([]),
+      connect: vi.fn().mockResolvedValue(undefined),
+      query: vi.fn().mockResolvedValue([]),
       set config(config: FullDatabaseConfig) {
         this._config = config;
       },
@@ -25,7 +25,7 @@ jest.mock('../client', () => {
 
   return {
     __esModule: true,
-    initClient: jest.fn(async (config: DatabaseConfig) => {
+    initClient: vi.fn(async (config: DatabaseConfig) => {
       config.settings = {
         ...DEFAULT_DATABASE_SETTINGS,
         ...config?.settings,
@@ -53,15 +53,15 @@ jest.mock('../client', () => {
       }
       return mockClient;
     }),
-    getClient: jest.fn(() => {
+    getClient: vi.fn(() => {
       return mockClient;
     }),
-    getClientConfig: jest.fn(() => {
+    getClientConfig: vi.fn(() => {
       return currentClientType;
     }),
-    connect: jest.fn().mockResolvedValue(undefined),
-    query: jest.fn().mockResolvedValue([]),
-    killClient: jest.fn(async () => {
+    connect: vi.fn().mockResolvedValue(undefined),
+    query: vi.fn().mockResolvedValue([]),
+    killClient: vi.fn(async () => {
       mockClient = null;
       currentClientType = null;
     }),
@@ -84,15 +84,15 @@ describe('SchemaBuilder', () => {
     };
 
     // Get the mocked client
-    const { initClient, getClient } = require('../client');
+    const { initClient, getClient } = (await import('../client'));
     await initClient(testConfig);
     mockClient = getClient();
   });
 
   afterEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     // Clean up after each test
-    const { killClient } = require('../client');
+    const { killClient } = (await import('../client'));
     await killClient();
   });
 
@@ -210,7 +210,7 @@ describe('SchemaBuilder', () => {
     let schemaBuilder: SchemaBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       schemaBuilder = new SchemaBuilder(TABLE_NAME);
     });
@@ -440,7 +440,7 @@ describe('SchemaBuilder', () => {
     let schemaBuilder: SchemaBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       schemaBuilder = new SchemaBuilder(TABLE_NAME);
     });
@@ -565,7 +565,7 @@ describe('SchemaBuilder', () => {
     let schemaBuilder: SchemaBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       schemaBuilder = new SchemaBuilder(TABLE_NAME);
     });
@@ -634,7 +634,7 @@ describe('SchemaBuilder', () => {
     let schemaBuilder: SchemaBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       schemaBuilder = new SchemaBuilder(TABLE_NAME);
     });
@@ -699,7 +699,7 @@ describe('SchemaBuilder', () => {
         ...testConfig,
         client: 'postgres' as const,
       };
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(postgresConfig);
       const postgresBuilder = new SchemaBuilder(TABLE_NAME);
       const columns = ['id SERIAL PRIMARY KEY', 'name VARCHAR(255)'];
@@ -727,7 +727,7 @@ describe('SchemaBuilder', () => {
     let schemaBuilder: SchemaBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       schemaBuilder = new SchemaBuilder(TABLE_NAME);
     });
@@ -844,7 +844,7 @@ describe('SchemaBuilder', () => {
     let schemaBuilder: SchemaBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       schemaBuilder = new SchemaBuilder(TABLE_NAME);
     });
@@ -885,12 +885,12 @@ describe('SchemaBuilder', () => {
     });
   });
 
-  describe('SchemaBuilder with ColumnBuilder Integration', () => {
+  describe('SchemaBuilder with ColumnBuilder Integration', async () => {
     let schemaBuilder: SchemaBuilder;
-    const { ColumnBuilder } = require('../builder/columnBuilder');
+    const { ColumnBuilder } = (await import('../builder/columnBuilder'));
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       schemaBuilder = new SchemaBuilder('users');
     });
@@ -1569,7 +1569,7 @@ deleted_at TIMESTAMPTZ NULL
     let schemaBuilder: SchemaBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       schemaBuilder = new SchemaBuilder(TABLE_NAME);
     });
@@ -1579,7 +1579,7 @@ deleted_at TIMESTAMPTZ NULL
         // Arrange - allowDrop is false by default in DEFAULT_DATABASE_SETTINGS
         const {
           SchemaBuilderOperationNotAllowedException,
-        } = require('../builder/schemaBuilder/exceptions');
+        } = (await import('../builder/schemaBuilder/exceptions'));
 
         // Act & Assert
         await expect(schemaBuilder.drop()).rejects.toThrow(
@@ -1599,7 +1599,7 @@ deleted_at TIMESTAMPTZ NULL
             allowDrop: true,
           },
         };
-        const { initClient } = require('../client');
+        const { initClient } = (await import('../client'));
         await initClient(configWithDrop);
         const builderWithDrop = new SchemaBuilder(TABLE_NAME);
         mockClient.query.mockResolvedValue([{ result: 'success' }]);
@@ -1621,7 +1621,7 @@ deleted_at TIMESTAMPTZ NULL
         // Arrange - allowDrop is false by default
         const {
           SchemaBuilderOperationNotAllowedException,
-        } = require('../builder/schemaBuilder/exceptions');
+        } = (await import('../builder/schemaBuilder/exceptions'));
 
         // Act & Assert
         await expect(schemaBuilder.dropIfExists()).rejects.toThrow(
@@ -1641,7 +1641,7 @@ deleted_at TIMESTAMPTZ NULL
             allowDrop: true,
           },
         };
-        const { initClient } = require('../client');
+        const { initClient } = (await import('../client'));
         await initClient(configWithDrop);
         const builderWithDrop = new SchemaBuilder(TABLE_NAME);
         mockClient.query.mockResolvedValue([{ result: 'success' }]);
@@ -1665,7 +1665,7 @@ deleted_at TIMESTAMPTZ NULL
         // Arrange - allowTruncate is false by default
         const {
           SchemaBuilderOperationNotAllowedException,
-        } = require('../builder/schemaBuilder/exceptions');
+        } = (await import('../builder/schemaBuilder/exceptions'));
 
         // Act & Assert
         await expect(schemaBuilder.truncate()).rejects.toThrow(
@@ -1685,7 +1685,7 @@ deleted_at TIMESTAMPTZ NULL
             allowTruncate: true,
           },
         };
-        const { initClient } = require('../client');
+        const { initClient } = (await import('../client'));
         await initClient(configWithTruncate);
         const builderWithTruncate = new SchemaBuilder(TABLE_NAME);
         mockClient.query.mockResolvedValue([{ result: 'success' }]);
@@ -1714,7 +1714,7 @@ deleted_at TIMESTAMPTZ NULL
             allowDrop: true,
           },
         };
-        const { initClient } = require('../client');
+        const { initClient } = (await import('../client'));
         await initClient(configWithDrop);
         const builderWithDrop = new SchemaBuilder(TABLE_NAME);
         const error = new Error('Table does not exist');
@@ -1735,7 +1735,7 @@ deleted_at TIMESTAMPTZ NULL
             allowTruncate: true,
           },
         };
-        const { initClient } = require('../client');
+        const { initClient } = (await import('../client'));
         await initClient(configWithTruncate);
         const builderWithTruncate = new SchemaBuilder(TABLE_NAME);
         const error = new Error('Table is locked');
@@ -1753,7 +1753,7 @@ deleted_at TIMESTAMPTZ NULL
     let schemaBuilder: SchemaBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       schemaBuilder = new SchemaBuilder(TABLE_NAME);
     });

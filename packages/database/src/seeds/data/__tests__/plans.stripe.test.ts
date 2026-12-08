@@ -1,4 +1,4 @@
-jest.mock('@repo/common-lib/config', () => ({ config: () => ({ redis: { url: 'redis://stub' } }) }));
+vi.mock('@repo/common-lib/config', () => ({ config: () => ({ redis: { url: 'redis://stub' } }) }));
 
 import { planStripeSteps, PlanStripeClient } from '../plans.stripe';
 
@@ -7,13 +7,13 @@ const STRIPE_KEY = 'sk_test_SUPERSECRETKEY';
 const fakeStripe = () => {
   const stripe = {
     products: {
-      update: jest.fn(async (id: string) => ({ id, object: 'product', name: 'x' })),
-      create: jest.fn(async () => ({ id: 'prod_new', object: 'product' })),
+      update: vi.fn(async (id: string) => ({ id, object: 'product', name: 'x' })),
+      create: vi.fn(async () => ({ id: 'prod_new', object: 'product' })),
     },
     prices: {
-      create: jest.fn(async () => ({ id: 'price_new', object: 'price', unit_amount: 0 })),
-      update: jest.fn(async (id: string) => ({ id, object: 'price', active: false })),
-      retrieve: jest.fn(async (id: string) => ({ id, object: 'price', active: true, tax_behavior: 'unspecified' })),
+      create: vi.fn(async () => ({ id: 'price_new', object: 'price', unit_amount: 0 })),
+      update: vi.fn(async (id: string) => ({ id, object: 'price', active: false })),
+      retrieve: vi.fn(async (id: string) => ({ id, object: 'price', active: true, tax_behavior: 'unspecified' })),
     },
   };
   return stripe;
@@ -22,9 +22,9 @@ const fakeStripe = () => {
 const capturingLogger = () => {
   const lines: { level: 'info' | 'warn' | 'error'; message: string; context: Record<string, unknown> }[] = [];
   const log = {
-    info: jest.fn((message: string, context: Record<string, unknown>) => lines.push({ level: 'info', message, context })),
-    warn: jest.fn((message: string, context: Record<string, unknown>) => lines.push({ level: 'warn', message, context })),
-    error: jest.fn((message: string, context: Record<string, unknown>) => lines.push({ level: 'error', message, context })),
+    info: vi.fn((message: string, context: Record<string, unknown>) => lines.push({ level: 'info', message, context })),
+    warn: vi.fn((message: string, context: Record<string, unknown>) => lines.push({ level: 'warn', message, context })),
+    error: vi.fn((message: string, context: Record<string, unknown>) => lines.push({ level: 'error', message, context })),
   };
   return { log, lines };
 };

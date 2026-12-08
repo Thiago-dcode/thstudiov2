@@ -1,7 +1,7 @@
-const mockStripeLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
-const mockFactoryCalls: { service: string | null; cfg: Record<string, unknown> }[] = [];
-jest.mock('../../../../config/logging', () => {
-  const actual = jest.requireActual('../../../../config/logging');
+const mockStripeLog = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+const mockFactoryCalls: { service: string | null; cfg: Record<string, unknown> }[] = vi.hoisted(() => []);
+vi.mock('../../../../config/logging', async () => {
+  const actual = (await vi.importActual<any>('../../../../config/logging'));
   // Every factory hands its service and overrides to one mock, as the real ones build one config.
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) => {
     mockFactoryCalls.push({ service, cfg: overrides });
@@ -32,9 +32,9 @@ describe('logStripeResponse', () => {
 
   beforeEach(() => {
     Object.values(mockStripeLog).forEach((fn) => fn.mockReset());
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-16: a 200 is info "Stripe API call" with request id, no query, no headers', () => {
     logStripeResponse(event({ headers: { authorization: 'Bearer sk_live_SECRET' }, idempotency_key: 'IDEM' }));
@@ -56,20 +56,20 @@ describe('logStripeResponse', () => {
   });
 
   it('AC-16: a throwing logger never propagates', () => {
-    mockStripeLog.info.mockImplementation(() => { throw new Error('disk'); });
+    mockStripeLog.info.mockImplementation(function () { throw new Error('disk'); });
     expect(() => logStripeResponse(event())).not.toThrow();
     expect(console.error).toHaveBeenCalled();
   });
 
   it('AC-16: attachStripeCallLogging subscribes once to "response"', () => {
-    const on = jest.fn();
+    const on = vi.fn();
     attachStripeCallLogging({ on });
     expect(on).toHaveBeenCalledTimes(1);
     expect(on).toHaveBeenCalledWith('response', logStripeResponse);
   });
 
   it('AC-16: a client whose on() throws does not break construction', () => {
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() => attachStripeCallLogging({ on: () => { throw new Error('x'); } })).not.toThrow();
   });
 });

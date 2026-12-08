@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { CopyObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { S3StorageService } from '../s3-storage.service';
 import type { StorageService } from '../storage.service';
@@ -11,12 +12,12 @@ const build = () => {
     secretAccessKey: 'y',
     signedUrlExpiration: 3600,
   });
-  const send = jest.fn().mockResolvedValue({});
-  (storage as unknown as { s3Client: { send: jest.Mock } }).s3Client = { send };
+  const send = vi.fn().mockResolvedValue({});
+  (storage as unknown as { s3Client: { send: Mock } }).s3Client = { send };
   const source = {
     bucket: 'private-bucket',
-    delete: jest.fn().mockResolvedValue(true),
-  } as unknown as StorageService & { delete: jest.Mock };
+    delete: vi.fn().mockResolvedValue(true),
+  } as unknown as StorageService & { delete: Mock };
   return { storage, send, source };
 };
 
@@ -42,7 +43,7 @@ describe('S3StorageService.promoteFrom', () => {
   it('returns false and keeps the source when the copy fails', async () => {
     const { storage, send, source } = build();
     send.mockRejectedValueOnce(new Error('AccessDenied'));
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await expect(storage.promoteFrom(source, 'uploads/u/1', 'users/u/media/m.webp')).resolves.toBe(false);
     expect(source.delete).not.toHaveBeenCalled();
@@ -51,7 +52,7 @@ describe('S3StorageService.promoteFrom', () => {
   it('still succeeds when only the source delete fails', async () => {
     const { storage, source } = build();
     source.delete.mockResolvedValue(false);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await expect(storage.promoteFrom(source, 'uploads/u/1', 'users/u/media/m.webp')).resolves.toBe(true);
   });

@@ -1,4 +1,5 @@
-jest.mock('../../utils/critical-alert-mail', () => ({ criticalAlertMail: jest.fn().mockResolvedValue(undefined) }));
+import type { Mock } from 'vitest';
+vi.mock('../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn().mockResolvedValue(undefined) }));
 
 import type { LogContext } from '../../services/log-service/types';
 import { jobTraceId } from '../../utils/job-trace';
@@ -10,13 +11,13 @@ let contexts: LogContext[];
 beforeEach(() => {
   added = [];
   contexts = [];
-  jest.spyOn(logBuffer, 'add').mockImplementation((logContext, entry) => {
+  vi.spyOn(logBuffer, 'add').mockImplementation(function (logContext, entry) {
     contexts.push(logContext);
     added.push(entry);
   });
-  (criticalAlertMail as jest.Mock).mockClear();
+  (criticalAlertMail as Mock).mockClear();
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 const SERVICES = ['api', 'worker', 'dbcli', 'web'] as const;
 
@@ -91,12 +92,12 @@ describe('AC-29: logService factories', () => {
     for (const service of SERVICES) logService[service]({ defaultOptions: { channel: 'media' } }).critical('wake up');
     await logBuffer.settle();
     expect(criticalAlertMail).toHaveBeenCalledTimes(SERVICES.length);
-    expect((criticalAlertMail as jest.Mock).mock.calls.map(([entry]) => entry.service)).toEqual([...SERVICES]);
-    expect((criticalAlertMail as jest.Mock).mock.calls[0][0]).toMatchObject({ level: 'CRITICAL', channel: 'media', message: 'wake up' });
+    expect((criticalAlertMail as Mock).mock.calls.map(([entry]) => entry.service)).toEqual([...SERVICES]);
+    expect((criticalAlertMail as Mock).mock.calls[0][0]).toMatchObject({ level: 'CRITICAL', channel: 'media', message: 'wake up' });
   });
 
   it('AC-29: an override callback replaces the critical mail', async () => {
-    const callback = jest.fn().mockResolvedValue(undefined);
+    const callback = vi.fn().mockResolvedValue(undefined);
     logService.api({ callback }).critical('x');
     await logBuffer.settle();
     expect(callback).toHaveBeenCalledTimes(1);
@@ -138,7 +139,7 @@ describe('AC-29: logService factories', () => {
     logService.lib({ defaultOptions: { channel: 'stripe' } }).critical('lib down');
     await logBuffer.settle();
     expect(criticalAlertMail).toHaveBeenCalledTimes(1);
-    expect((criticalAlertMail as jest.Mock).mock.calls[0][0]).toMatchObject({ service: 'worker', channel: 'stripe', message: 'lib down' });
+    expect((criticalAlertMail as Mock).mock.calls[0][0]).toMatchObject({ service: 'worker', channel: 'stripe', message: 'lib down' });
   });
 
   it('AC-29: a lib logger keeps an id of its own (the backup run id)', () => {

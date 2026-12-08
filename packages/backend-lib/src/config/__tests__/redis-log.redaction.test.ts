@@ -18,23 +18,23 @@ const fakeRedis = (lists: Map<string, string[]> = new Map()) => {
   const redis = {
     lists,
     commands,
-    rpush: jest.fn(async (key: string, value: string) => {
+    rpush: vi.fn(async (key: string, value: string) => {
       record('rpush', key, value);
       const list = lists.get(key) ?? [];
       list.push(value);
       lists.set(key, list);
       return list.length;
     }),
-    llen: jest.fn(async (key: string) => {
+    llen: vi.fn(async (key: string) => {
       record('llen', key);
       return lists.get(key)?.length ?? 0;
     }),
-    ltrim: jest.fn(async (key: string, start: number, stop: number) => {
+    ltrim: vi.fn(async (key: string, start: number, stop: number) => {
       record('ltrim', key, start, stop);
       lists.set(key, (lists.get(key) ?? []).slice(start));
       return 'OK';
     }),
-    multi: jest.fn(() => {
+    multi: vi.fn(() => {
       let key = '';
       const tx = {
         lrange: (k: string, from: number, to: number) => { record('lrange', k, from, to); key = k; return tx; },
@@ -91,7 +91,7 @@ const pushed = (redis: ReturnType<typeof fakeRedis>) =>
   redis.commands.filter((c) => c.name === 'rpush').map((c) => c.args[1] as string);
 
 describe('AC-12: the Redis log buffer never stores raw log options', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-12a: no RPUSH payload has a logOptions key or any raw secret', async () => {
     const { redis, buffer, logger } = build();
@@ -193,7 +193,7 @@ describe('AC-12: the Redis log buffer never stores raw log options', () => {
   });
 
   it('AC-12d: when RPUSH rejects (Redis down) the fallback writes the redacted line through the driver', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const redis = fakeRedis();
     redis.rpush.mockRejectedValue(new Error('ECONNREFUSED'));
     const { driver, buffer, logger } = build({ redis });
@@ -214,7 +214,7 @@ describe('AC-12: the Redis log buffer never stores raw log options', () => {
   });
 
   it('AC-12d: a client factory that throws also writes the line directly, redacted', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const driver = new RecordingDriver();
     const buffer = new RedisLogBuffer<LogEntry>(driver, () => { throw new Error('no redis'); });
     const logger = new LogService<any, LogEntry>({ service: 'api' }, buffer, buildLogEntry);
@@ -229,7 +229,7 @@ describe('AC-12: the Redis log buffer never stores raw log options', () => {
 });
 
 describe('RedisLogBuffer: reading back stored lines', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   const validStored = (over: Record<string, unknown> = {}) =>
     JSON.stringify({
@@ -238,7 +238,7 @@ describe('RedisLogBuffer: reading back stored lines', () => {
     });
 
   it('skips malformed and old-format stored lines with an error, and still writes the valid ones', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const oldFormat = JSON.stringify({ timestamp: '2026-11-14T12:00:00.000Z', level: 'INFO', service: 'api', message: 'old', channel: 'system' });
     const lists = new Map([[
       'logs:pending',

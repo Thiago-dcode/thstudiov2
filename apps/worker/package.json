@@ -8,8 +8,8 @@
     "start": "node dist/main.js",
     "deploy": "echo 'deployed'",
     "lint": "tsc --noEmit",
-    "test": "jest --passWithNoTests --config ./jest.config.ts",
-    "test:watch": "jest --passWithNoTests --config ./jest.config.ts --watch"
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest --passWithNoTests"
   },
   "dependencies": {
     "@repo/backend-lib": "workspace:*",
@@ -20,14 +20,12 @@
     "ioredis": "^5.11.1"
   },
   "devDependencies": {
-    "@repo/jest-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
     "@types/express": "^5.0.6",
-    "@types/jest": "30.0.0",
     "@types/node": "^26.6.11",
-    "jest": "30.5.2",
-    "ts-jest": "29.4.15",
     "tsx": "^4.23.15",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
   }
 }

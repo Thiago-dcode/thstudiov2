@@ -15,12 +15,12 @@ import { DbException, DbWrongTableException } from '../exceptions';
 import { Alter } from '../facades';
 import { ColumnAttributesWithForeignKey } from '@repo/common-lib/types/database';
 
-jest.mock('../client', () => {
+vi.mock('../client', () => {
   const Client = (config: FullDatabaseConfig) => {
     return {
       _config: config,
-      connect: jest.fn().mockResolvedValue(undefined),
-      query: jest.fn().mockResolvedValue([]),
+      connect: vi.fn().mockResolvedValue(undefined),
+      query: vi.fn().mockResolvedValue([]),
       set config(config: FullDatabaseConfig) {
         this._config = config;
       },
@@ -34,7 +34,7 @@ jest.mock('../client', () => {
 
   return {
     __esModule: true,
-    initClient: jest.fn(async (config: DatabaseConfig) => {
+    initClient: vi.fn(async (config: DatabaseConfig) => {
       config.settings = {
         ...DEFAULT_DATABASE_SETTINGS,
         ...config?.settings,
@@ -62,15 +62,15 @@ jest.mock('../client', () => {
       }
       return mockClient;
     }),
-    getClient: jest.fn(() => {
+    getClient: vi.fn(() => {
       return mockClient;
     }),
-    getClientConfig: jest.fn(() => {
+    getClientConfig: vi.fn(() => {
       return currentClientType;
     }),
-    connect: jest.fn().mockResolvedValue(undefined),
-    query: jest.fn().mockResolvedValue([]),
-    killClient: jest.fn(async () => {
+    connect: vi.fn().mockResolvedValue(undefined),
+    query: vi.fn().mockResolvedValue([]),
+    killClient: vi.fn(async () => {
       mockClient = null;
       currentClientType = null;
     }),
@@ -84,7 +84,7 @@ describe('AlterBuilder', () => {
 
   /** Switch the mocked client to MySQL. Returns the new client (initClient builds a fresh one). */
   const useMysql = async () => {
-    const { initClient, getClient } = require('../client');
+    const { initClient, getClient } = (await import('../client'));
     await initClient({ ...testConfig, client: 'mysql', port: 3306 });
     mockClient = getClient();
     return mockClient;
@@ -102,15 +102,15 @@ describe('AlterBuilder', () => {
     };
 
     // Get the mocked client
-    const { initClient, getClient } = require('../client');
+    const { initClient, getClient } = (await import('../client'));
     await initClient(testConfig);
     mockClient = getClient();
   });
 
   afterEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     // Clean up after each test
-    const { killClient } = require('../client');
+    const { killClient } = (await import('../client'));
     await killClient();
   });
 
@@ -181,7 +181,7 @@ describe('AlterBuilder', () => {
     let alterBuilder: AlterBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       alterBuilder = new AlterBuilder(TABLE_NAME);
     });
@@ -317,7 +317,7 @@ describe('AlterBuilder', () => {
     let alterBuilder: AlterBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       alterBuilder = new AlterBuilder(TABLE_NAME);
     });
@@ -355,7 +355,7 @@ describe('AlterBuilder', () => {
 
   describe('Integration Tests', () => {
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
     });
 
@@ -408,7 +408,7 @@ describe('AlterBuilder', () => {
     let alterBuilder: AlterBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       alterBuilder = new AlterBuilder(TABLE_NAME);
     });
@@ -474,7 +474,7 @@ describe('AlterBuilder', () => {
     let alterBuilder: AlterBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       alterBuilder = new AlterBuilder(TABLE_NAME);
     });
@@ -524,7 +524,7 @@ describe('AlterBuilder', () => {
     let alterBuilder: AlterBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       alterBuilder = new AlterBuilder(TABLE_NAME);
     });
@@ -635,7 +635,7 @@ describe('AlterBuilder', () => {
     let alterBuilder: AlterBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       alterBuilder = new AlterBuilder(TABLE_NAME);
     });
@@ -685,7 +685,7 @@ describe('AlterBuilder', () => {
     let alterBuilder: AlterBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       alterBuilder = new AlterBuilder(TABLE_NAME);
     });
@@ -758,9 +758,9 @@ describe('AlterBuilder', () => {
       expect(b.addCheckConstraint('l', 'x > 0')).toBe(b);
     });
 
-    it('AC-1: action methods make no DB call and do not touch the client', () => {
-      const { getClient } = require('../client');
-      jest.mocked(getClient).mockClear();
+    it('AC-1: action methods make no DB call and do not touch the client', async () => {
+      const { getClient } = (await import('../client'));
+      vi.mocked(getClient).mockClear();
 
       Alter.table('users')
         .addColumn('a', 'INTEGER', { nullable: true })
@@ -828,7 +828,7 @@ describe('AlterBuilder', () => {
     it('AC-2: run() uses the client current at run() time', async () => {
       const b = Alter.table('users').dropColumn('x');
       const pgClient = mockClient;
-      const { initClient, getClient } = require('../client');
+      const { initClient, getClient } = (await import('../client'));
       await initClient({ ...testConfig, client: 'mysql' });
       const myClient = getClient();
 
@@ -857,8 +857,8 @@ describe('AlterBuilder', () => {
 
   describe('AC-3: empty builder', () => {
     it('AC-3: run() with no actions rejects with AlterBuilderNoActionsException and makes no DB call', async () => {
-      const { getClient } = require('../client');
-      jest.mocked(getClient).mockClear();
+      const { getClient } = (await import('../client'));
+      vi.mocked(getClient).mockClear();
       const b = Alter.table('users');
 
       const err = await b.run().then(
@@ -1028,7 +1028,7 @@ describe('AlterBuilder', () => {
 
     it('AC-5: an uninitialised client rejects run() and still clears the queue', async () => {
       const b = Alter.table('users').dropColumn('x');
-      const { killClient } = require('../client');
+      const { killClient } = (await import('../client'));
       await killClient();
 
       await expect(b.run()).rejects.toThrow();
@@ -1311,7 +1311,7 @@ describe('AlterBuilder', () => {
 
   describe('Postgres-only actions with no client configured', () => {
     it('AC-9: setNotNull throws AlterBuilderException when no client is configured', async () => {
-      const { killClient } = require('../client');
+      const { killClient } = (await import('../client'));
       await killClient();
       expect(() => Alter.table('users').setNotNull('a')).toThrow(AlterBuilderException);
     });
@@ -1392,7 +1392,7 @@ describe('AlterBuilder', () => {
     });
 
     it('AC-11: names go through ColumnBuilder.validateString (public, same rule)', () => {
-      const spy = jest.spyOn(ColumnBuilder, 'validateString');
+      const spy = vi.spyOn(ColumnBuilder, 'validateString');
       Alter.table('users').dropColumn('a').setNotNull('b').dropConstraint('c');
       expect(spy.mock.calls.map(([v]) => v)).toEqual(['a', 'b', 'c']);
       spy.mockRestore();

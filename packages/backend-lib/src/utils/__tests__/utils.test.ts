@@ -1,29 +1,32 @@
+import type { Mock } from 'vitest';
 import { checkPortOrGetNext } from '../index';
 
 // Mock the net module
-jest.mock('node:net', () => ({
-  createServer: jest.fn(),
-}));
+vi.mock('node:net', () => {
+  const createServer = vi.fn();
+  // utils imports `net` as the default export; expose the same object as the named one too.
+  return { createServer, default: { createServer } };
+});
 
 describe('checkPortOrGetNext', () => {
   let mockServer: any;
-  let mockCreateServer: jest.Mock;
+  let mockCreateServer: Mock;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     // Clear any environment variables that might interfere
     delete process.env.PORT;
     
     // Reset mocks
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     
     // Create a fresh mock server for each test
     mockServer = {
-      listen: jest.fn(),
-      on: jest.fn(),
-      close: jest.fn(),
+      listen: vi.fn(),
+      on: vi.fn(),
+      close: vi.fn(),
     };
     
-    mockCreateServer = require('node:net').createServer as jest.Mock;
+    mockCreateServer = (await import('node:net')).createServer as Mock;
     mockCreateServer.mockReturnValue(mockServer);
   });
 
@@ -50,8 +53,8 @@ describe('checkPortOrGetNext', () => {
   });
 
   it('should return the next available port if the provided port is in use', async () => {
-    // Use jest.spyOn to mock the function behavior
-    const spy = jest.spyOn(require('../index'), 'checkPortOrGetNext');
+    // Use vi.spyOn to mock the function behavior
+    const spy = vi.spyOn((await import('../index')), 'checkPortOrGetNext');
     
     // Mock the first call to return 3001 (simulating port conflict resolution)
     spy.mockResolvedValueOnce(3001);

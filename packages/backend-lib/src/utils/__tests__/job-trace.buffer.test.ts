@@ -1,4 +1,5 @@
-jest.mock('../critical-alert-mail', () => ({ criticalAlertMail: jest.fn().mockResolvedValue(undefined) }));
+import type { MockInstance } from 'vitest';
+vi.mock('../critical-alert-mail', () => ({ criticalAlertMail: vi.fn().mockResolvedValue(undefined) }));
 
 import { logBuffer, type LogEntry } from '../../config/logging';
 import { isFinalAttempt as isFinalFromIndex } from '../index';
@@ -15,14 +16,14 @@ const job = (over: Record<string, unknown> = {}): any => ({
 
 describe('AC-5: runJobWithLogs / logPermanentJobFailure never flush the process buffer', () => {
   let added: LogEntry[];
-  let flush: jest.SpyInstance;
+  let flush: MockInstance;
 
   beforeEach(() => {
     added = [];
-    jest.spyOn(logBuffer, 'add').mockImplementation((_logContext, entry) => void added.push(entry));
-    flush = jest.spyOn(logBuffer, 'flush');
+    vi.spyOn(logBuffer, 'add').mockImplementation((_logContext, entry) => void added.push(entry));
+    flush = vi.spyOn(logBuffer, 'flush');
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-5: a successful run, a failed run and a permanent failure leave flush at 0 calls, and the lines are still added', async () => {
     await runJobWithLogs(job(), async () => 'ok', { log: { service: 'worker' } });

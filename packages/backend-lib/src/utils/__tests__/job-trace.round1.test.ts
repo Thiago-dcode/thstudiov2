@@ -1,10 +1,11 @@
-const mockLoggers: Record<string, Record<string, jest.Mock>> = {};
-jest.mock('../../config/logging', () => {
-  const actual = jest.requireActual('../../config/logging');
+import type { Mock } from 'vitest';
+const mockLoggers: Record<string, Record<string, Mock>> = vi.hoisted(() => ({}));
+vi.mock('../../config/logging', async () => {
+  const actual = (await vi.importActual<any>('../../config/logging'));
   // Every factory hands its service and overrides to one mock, as the real ones build one config.
   const create = (_storage: unknown, cfg: { defaultOptions?: { channel: string } }) => {
       const channel = cfg.defaultOptions?.channel ?? 'system';
-      mockLoggers[channel] ??= { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn(), flush: jest.fn().mockResolvedValue(undefined) };
+      mockLoggers[channel] ??= { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn(), flush: vi.fn().mockResolvedValue(undefined) };
       return mockLoggers[channel];
     };
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
@@ -25,12 +26,12 @@ beforeEach(() => {
     Object.values(channel).forEach((fn) => fn.mockReset());
     channel.flush.mockResolvedValue(undefined);
   }
-  jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 describe('enqueueJob dedup message', () => {
-  const queueReturning = (job: unknown) => ({ name: 'mail', add: jest.fn().mockResolvedValue(job) });
+  const queueReturning = (job: unknown) => ({ name: 'mail', add: vi.fn().mockResolvedValue(job) });
   const dedup = (jobId?: string) => ({ ...(jobId ? { jobId } : {}), deduplication: { id: 'critical-alert:abc', ttl: 1000 } }) as any;
 
   // BullMQ returns the job already holding the deduplication id, with a fresh timestamp.

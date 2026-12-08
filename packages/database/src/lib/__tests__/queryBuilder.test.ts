@@ -10,12 +10,12 @@ import { DEFAULT_DATABASE_SETTINGS } from '@repo/common-lib/constants/database';
 import { initClient } from '../client';
 import { QueryBuilderOperationNotAllowedException } from '../builder/queryBuilder/exceptions';
 
-jest.mock('../client', ()=> {
+vi.mock('../client', ()=> {
   const Client = (config: FullDatabaseConfig) => {
     return {
       _config: config,
-      connect: jest.fn().mockResolvedValue(undefined),
-      query: jest.fn().mockResolvedValue([]),
+      connect: vi.fn().mockResolvedValue(undefined),
+      query: vi.fn().mockResolvedValue([]),
       set config(config: FullDatabaseConfig) {
         this._config = config;
       },
@@ -29,7 +29,7 @@ jest.mock('../client', ()=> {
 
   return {
     __esModule: true,
-    initClient: jest.fn(async (config: DatabaseConfig) => {
+    initClient: vi.fn(async (config: DatabaseConfig) => {
       config.settings = {
         ...DEFAULT_DATABASE_SETTINGS,
         ...config?.settings,
@@ -57,15 +57,15 @@ jest.mock('../client', ()=> {
       }
       return mockClient;
     }),
-    getClient: jest.fn(() => {
+    getClient: vi.fn(() => {
       return mockClient;
     }),
-    getClientConfig: jest.fn(() => {
+    getClientConfig: vi.fn(() => {
       return currentClientType;
     }),
-    connect: jest.fn().mockResolvedValue(undefined),
-    query: jest.fn().mockResolvedValue([]),
-    killClient: jest.fn(async () => {
+    connect: vi.fn().mockResolvedValue(undefined),
+    query: vi.fn().mockResolvedValue([]),
+    killClient: vi.fn(async () => {
       mockClient = null;
       currentClientType = null;
     }),
@@ -78,7 +78,7 @@ describe('QueryBuilder', () => {
 
   beforeEach(async () => {
     // Reset mocks
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     // Setup test configuration
     testConfig = {
@@ -91,13 +91,13 @@ describe('QueryBuilder', () => {
     };
 
     // Get the mocked client
-    const { initClient } = require('../client');
+    const { initClient } = (await import('../client'));
     await initClient(testConfig);
   });
 
   afterEach(async () => {
     // Clean up after each test
-    const { killClient } = require('../client');
+    const { killClient } = (await import('../client'));
     await killClient();
   });
 
@@ -106,7 +106,7 @@ describe('QueryBuilder', () => {
     let queryBuilder: QueryBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       queryBuilder = new QueryBuilder(TABLE_NAME);
     });
@@ -291,7 +291,7 @@ describe('QueryBuilder', () => {
     let queryBuilder: QueryBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       queryBuilder = new QueryBuilder(TABLE_NAME);
     });
@@ -535,7 +535,7 @@ describe('QueryBuilder', () => {
     let queryBuilder: QueryBuilder;
 
     beforeEach(async () => {
-      const { initClient } = require('../client');
+      const { initClient } = (await import('../client'));
       await initClient(testConfig);
       queryBuilder = new QueryBuilder(TABLE_NAME);
     });
@@ -1924,7 +1924,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
     });
 
     it('should execute UPDATE with WHERE binding SET then WHERE params', async () => {
-      const { initClient, getClient } = require('../client');
+      const { initClient, getClient } = (await import('../client'));
       await initClient(postgresConfig);
       queryBuilder = new QueryBuilder(TABLE_NAME);
 
@@ -1946,7 +1946,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
     });
 
     it('should handle NULLs in SET and NULL in WHERE', async () => {
-      const { initClient, getClient } = require('../client');
+      const { initClient, getClient } = (await import('../client'));
       await initClient(postgresConfig);
       queryBuilder = new QueryBuilder(TABLE_NAME);
 
@@ -1965,7 +1965,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
     });
 
     it('should handle WHERE IN and additional WHERE (Postgres)', async () => {
-      const { initClient, getClient } = require('../client');
+      const { initClient, getClient } = (await import('../client'));
       await initClient(postgresConfig);
       queryBuilder = new QueryBuilder(TABLE_NAME);
 
@@ -1981,7 +1981,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
     });
 
     it('should handle WHERE NOT IN and additional WHERE (Postgres)', async () => {
-      const { initClient, getClient } = require('../client');
+      const { initClient, getClient } = (await import('../client'));
       await initClient(postgresConfig);
       queryBuilder = new QueryBuilder(TABLE_NAME);
 
@@ -1998,7 +1998,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
 
    
     it('should support OR in WHERE with correct param order (Postgres)', async () => {
-      const { initClient, getClient } = require('../client');
+      const { initClient, getClient } = (await import('../client'));
       await initClient(postgresConfig);
       queryBuilder = new QueryBuilder(TABLE_NAME);
 
@@ -2035,7 +2035,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
 
     it('should return the inserted row from a single RETURNING statement when there are no joins', async () => {
       // Arrange
-      const { getClient } = require('../client');
+      const { getClient } = (await import('../client'));
       const insertedRow = { id: 42, name: 'John', email: 'john@example.com' };
       getClient().query.mockResolvedValue({ rows: [insertedRow] });
 
@@ -2059,7 +2059,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
 
     it('should RETURNING the whole row when no select is provided', async () => {
       // Arrange
-      const { getClient } = require('../client');
+      const { getClient } = (await import('../client'));
       getClient().query.mockResolvedValue({ rows: [{ id: 1 }] });
 
       // Act
@@ -2074,7 +2074,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
 
     it('should inline NULLs and keep them out of the bound params', async () => {
       // Arrange
-      const { getClient } = require('../client');
+      const { getClient } = (await import('../client'));
       getClient().query.mockResolvedValue({ rows: [{ id: 1 }] });
 
       // Act
@@ -2094,7 +2094,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
 
     it('should re-select by the primary key RETURNING gave back when joins are requested', async () => {
       // Arrange
-      const { getClient } = require('../client');
+      const { getClient } = (await import('../client'));
       const joinedRow = { id: 42, name: 'John', 'users.email': 'john@example.com' };
       getClient()
         .query.mockResolvedValueOnce({ rows: [{ id: 42 }] })
@@ -2128,7 +2128,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
 
     it('should honour a custom primary key when re-selecting', async () => {
       // Arrange
-      const { getClient } = require('../client');
+      const { getClient } = (await import('../client'));
       queryBuilder = new QueryBuilder(TABLE_NAME, false, 'deleted_at', 'uuid');
       getClient()
         .query.mockResolvedValueOnce({ rows: [{ uuid: 'abc-123' }] })
@@ -2154,7 +2154,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
 
     it('should re-select by insertId on MySQL, which has no RETURNING', async () => {
       // Arrange
-      const { initClient: init, getClient } = require('../client');
+      const { initClient: init, getClient } = (await import('../client'));
       await init(mysqlConfig);
       queryBuilder = new QueryBuilder(TABLE_NAME);
       getClient()
@@ -2180,14 +2180,14 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
     let queryBuilder: QueryBuilder;
 
     beforeEach(async () => {
-      const { initClient: init } = require('../client');
+      const { initClient: init } = (await import('../client'));
       await init(testConfig);
       queryBuilder = new QueryBuilder(TABLE_NAME);
     });
 
     it('should limit the query to a single row', async () => {
       // Arrange
-      const { getClient } = require('../client');
+      const { getClient } = (await import('../client'));
       getClient().query.mockResolvedValue({ rows: [{ id: 1 }] });
 
       // Act
@@ -2202,7 +2202,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
 
     it('should not override an explicit limit', async () => {
       // Arrange
-      const { getClient } = require('../client');
+      const { getClient } = (await import('../client'));
       getClient().query.mockResolvedValue({ rows: [{ id: 1 }] });
 
       // Act
@@ -2215,7 +2215,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
 
     it('should return null when nothing matches', async () => {
       // Arrange
-      const { getClient } = require('../client');
+      const { getClient } = (await import('../client'));
       getClient().query.mockResolvedValue({ rows: [] });
 
       // Act
@@ -3037,7 +3037,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
 
     describe('DELETE with soft deletes', () => {
       it('should convert DELETE to UPDATE when soft deletes enabled', async () => {
-        const { initClient, getClient } = require('../client');
+        const { initClient, getClient } = (await import('../client'));
         await initClient(postgresConfig);
         queryBuilder = new QueryBuilder(TABLE_NAME, true);
 
@@ -3051,7 +3051,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should use custom soft delete column in DELETE conversion', async () => {
-        const { initClient, getClient } = require('../client');
+        const { initClient, getClient } = (await import('../client'));
         await initClient(postgresConfig);
         queryBuilder = new QueryBuilder(TABLE_NAME, true, 'removed_at');
 
@@ -3065,7 +3065,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should perform hard DELETE when soft deletes disabled', async () => {
-        const { initClient, getClient } = require('../client');
+        const { initClient, getClient } = (await import('../client'));
         await initClient(postgresConfig);
         queryBuilder = new QueryBuilder(TABLE_NAME, false);
 
@@ -3079,7 +3079,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should preserve WHERE conditions when soft deleting', async () => {
-        const { initClient, getClient } = require('../client');
+        const { initClient, getClient } = (await import('../client'));
         await initClient(postgresConfig);
         queryBuilder = new QueryBuilder(TABLE_NAME, true);
 
@@ -3114,7 +3114,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
 
     describe('get', () => {
       it('should preserve builder state and clear query when resetQuery=false', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         getClient().query.mockResolvedValue({ rows: [{ id: 1 }] });
 
         queryBuilder
@@ -3136,7 +3136,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should allow calling get() again after get(false) with identical SQL/params', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         getClient().query.mockResolvedValue({ rows: [] });
 
         queryBuilder.where('status', '=', 'active');
@@ -3155,7 +3155,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should fully reset state when resetQuery=true (default)', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         getClient().query.mockResolvedValue({ rows: [] });
 
         queryBuilder
@@ -3175,7 +3175,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
 
     describe('count', () => {
       it('should preserve select/orderBy/wheres and clear query when resetQuery=false', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         getClient().query.mockResolvedValue({ rows: [{ count: '42' }] });
 
         queryBuilder
@@ -3197,7 +3197,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should execute COUNT SQL using the overridden select without persisting it', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         getClient().query.mockResolvedValue({ rows: [{ count: '3' }] });
 
         queryBuilder.select(['id']).where('status', '=', 'active');
@@ -3212,7 +3212,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should allow chaining get() after count(false) reusing the same WHERE', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         getClient().query
           .mockResolvedValueOnce({ rows: [{ count: '3' }] })
           .mockResolvedValueOnce({ rows: [{ id: 1 }, { id: 2 }, { id: 3 }] });
@@ -3237,7 +3237,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should fully reset state when resetQuery=true (default)', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         getClient().query.mockResolvedValue({ rows: [{ count: '0' }] });
 
         queryBuilder
@@ -3256,7 +3256,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
 
     describe('update', () => {
       it('should preserve wheres and splice unshifted SET values when resetQuery=false', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         getClient().query.mockResolvedValue({ rowCount: 1 });
 
         queryBuilder.where('id', '=', 7);
@@ -3273,7 +3273,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should only splice non-null SET values (NULLs are not unshifted)', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         getClient().query.mockResolvedValue({ rowCount: 1 });
 
         queryBuilder.where('id', '=', 5);
@@ -3288,7 +3288,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should allow running update twice without accumulating values or shifting bindings', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         const calls: Array<{ sql: string; params: any[] }> = [];
         getClient().query.mockImplementation((sql: string, params: any[]) => {
           calls.push({ sql, params: [...params] });
@@ -3310,7 +3310,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should fully reset state when resetQuery=true (default)', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         getClient().query.mockResolvedValue({ rowCount: 1 });
 
         queryBuilder.where('id', '=', 1);
@@ -3323,7 +3323,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should allow update after get(false) with a prior select (removeSelect edge case)', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         const calls: Array<{ sql: string; params: any[] }> = [];
         getClient().query.mockImplementation((sql: string, params: any[]) => {
           calls.push({ sql, params: [...params] });
@@ -3351,7 +3351,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should allow update after count(false) with a prior select (removeSelect edge case)', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         const calls: Array<{ sql: string; params: any[] }> = [];
         getClient().query.mockImplementation((sql: string, params: any[]) => {
           calls.push({ sql, params: [...params] });
@@ -3378,7 +3378,7 @@ ORDER BY ${TABLE_NAME}.folder_id ASC`,
       });
 
       it('should allow get after select + update(false) (removeSelect clears for subsequent get)', async () => {
-        const { getClient } = require('../client');
+        const { getClient } = (await import('../client'));
         const calls: Array<{ sql: string; params: any[] }> = [];
         getClient().query.mockImplementation((sql: string, params: any[]) => {
           calls.push({ sql, params: [...params] });

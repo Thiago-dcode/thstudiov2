@@ -1,15 +1,16 @@
 import { AiService } from '../ai.service';
+import { QueueHelper } from '@repo/backend-lib/utils';
 import type { LLMService } from '@repo/backend-lib/services/llm-service';
 import type { MediaMetadataPromptCategory } from '@repo/common-lib/types/ai';
 
 // AiService imports the logger relatively, so this is the module it gets.
-jest.mock('../../../config/logging', () => {
-  const actual = jest.requireActual('../../../config/logging');
-  const logger: Record<string, unknown> = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn() };
+vi.mock('../../../config/logging', async () => {
+  const actual = (await vi.importActual<any>('../../../config/logging'));
+  const logger: Record<string, unknown> = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
   return { ...actual, logService: { api: () => logger, worker: () => logger, dbcli: () => logger, web: () => logger, lib: () => logger } };
 });
-jest.mock('@repo/backend-lib/utils', () => ({
-  QueueHelper: { createLlmUsageJob: jest.fn(), createMediaModerationJob: jest.fn() },
+vi.mock('@repo/backend-lib/utils', () => ({
+  QueueHelper: { createLlmUsageJob: vi.fn(), createMediaModerationJob: vi.fn() },
 }));
 
 const CATEGORIES: MediaMetadataPromptCategory[] = [
@@ -38,7 +39,7 @@ const reply = (category_ids: number[]) => ({
 });
 
 const setup = (category_ids: number[]) => {
-  const complete = jest.fn().mockResolvedValue(reply(category_ids));
+  const complete = vi.fn().mockResolvedValue(reply(category_ids));
   const service = AiService.instance({ complete } as unknown as LLMService);
   const promptOf = () => {
     const content = complete.mock.calls[0][0].messages[1].content as { type: string; text?: string }[];
@@ -156,7 +157,7 @@ describe('AiService.generateMediaMetadata categories', () => {
   });
 
   it('returns no categories on an unparseable reply, so the caller leaves the stored ones alone', async () => {
-    const complete = jest.fn().mockResolvedValue({ text: 'not json', usage: undefined });
+    const complete = vi.fn().mockResolvedValue({ text: 'not json', usage: undefined });
     const service = AiService.instance({ complete } as unknown as LLMService);
 
     const result = await service.generateMediaMetadata(
@@ -173,15 +174,14 @@ describe('AiService.generateMediaMetadata categories', () => {
 
 describe('AiService.moderateContent', () => {
   const moderate = (text: string) => {
-    const complete = jest.fn().mockResolvedValue({ text, usage: undefined });
+    const complete = vi.fn().mockResolvedValue({ text, usage: undefined });
     return AiService.instance({ complete } as unknown as LLMService).moderateContent(
       'https://cdn.example.test/m.jpg',
       { user_id: 1 },
     );
   };
-  const { QueueHelper } = jest.requireMock('@repo/backend-lib/utils');
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   // A refusal or a reply without a numeric severity used to come back as "allowed, severity 0"
   // and the upload was published. It must fail closed, and must not record a verdict (no strike).
@@ -207,7 +207,7 @@ describe('AiService.moderateContent', () => {
 });
 
 describe('AiService structured outputs', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   /** Strict mode rejects any object that does not require every property and forbid extras. */
   const assertStrict = (node: unknown): void => {
@@ -222,7 +222,7 @@ describe('AiService structured outputs', () => {
 
   it('asks for the media schema and parses the reply', async () => {
     const { service, complete } = (() => {
-      const complete = jest.fn().mockResolvedValue(reply([1]));
+      const complete = vi.fn().mockResolvedValue(reply([1]));
       return { service: AiService.instance({ complete } as unknown as LLMService), complete };
     })();
 
@@ -235,7 +235,7 @@ describe('AiService structured outputs', () => {
   });
 
   it('asks for the entity schema', async () => {
-    const complete = jest.fn().mockResolvedValue({ text: '{"translations":{}}', usage: undefined });
+    const complete = vi.fn().mockResolvedValue({ text: '{"translations":{}}', usage: undefined });
     await AiService.instance({ complete } as unknown as LLMService).generateUserMetadata(
       { name: 'Ana', surname: null, categories: [] } as never,
       { user_id: 1 },
@@ -247,8 +247,8 @@ describe('AiService structured outputs', () => {
   });
 
   it('asks for the moderation schema, and fails closed when the model refuses', async () => {
-    const { QueueHelper } = jest.requireMock('@repo/backend-lib/utils');
-    const complete = jest.fn().mockResolvedValue({ text: '', refusal: "I can't help with that.", usage: undefined });
+    const { QueueHelper } = ((await import('@repo/backend-lib/utils')) as any);
+    const complete = vi.fn().mockResolvedValue({ text: '', refusal: "I can't help with that.", usage: undefined });
 
     await expect(
       AiService.instance({ complete } as unknown as LLMService).moderateContent('https://cdn.example.test/m.jpg', { user_id: 1 }),

@@ -2,20 +2,20 @@
  * The Nest-free UserMilestonesRepository against a fake pg client: the SQL it sends and how it
  * reads the rows it gets back. Concurrency (AC-4) is checked live against Postgres, not here.
  */
-const mockClient = {
+const mockClient = vi.hoisted(() => ({
   config: { client: 'postgres' },
   calls: [] as { sql: string; values: unknown[] }[],
   rows: [] as Record<string, unknown>[],
-  query: jest.fn(async (sql: string, values: unknown[]) => {
+  query: vi.fn(async (sql: string, values: unknown[]) => {
     mockClient.calls.push({ sql, values });
     return { rows: mockClient.rows, rowCount: mockClient.rows.length };
   }),
-};
-jest.mock('../client', () => ({
+}));
+vi.mock('../client', () => ({
   __esModule: true,
   getClient: () => mockClient,
-  initClient: jest.fn(),
-  killClient: jest.fn(),
+  initClient: vi.fn(),
+  killClient: vi.fn(),
 }));
 
 import { UserMilestonesRepository, rawRows } from '../repositories/user-milestones.repository';

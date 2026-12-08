@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { QueueHelper } from '@repo/backend-lib/utils';
 import { StorageService } from '@repo/backend-lib/services/storage-service';
 import { MediaProcessor } from './media.processor';
@@ -13,30 +14,30 @@ const ownerMedia = {
 };
 
 const log = {
-  info: jest.fn(),
-  warn: jest.fn(),
-  error: jest.fn(),
-  success: jest.fn(),
-  critical: jest.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  success: vi.fn(),
+  critical: vi.fn(),
 };
 
-const notification = jest.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob');
-const storageRequest = jest.spyOn(QueueHelper, 'createStorageRequestJob');
-const metrics = jest.spyOn(QueueHelper, 'createComputeUserMetricsJob');
-const profile = jest.spyOn(QueueHelper, 'createUpdateProfileStatusJob');
-const purge = jest.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob');
+const notification = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob');
+const storageRequest = vi.spyOn(QueueHelper, 'createStorageRequestJob');
+const metrics = vi.spyOn(QueueHelper, 'createComputeUserMetricsJob');
+const profile = vi.spyOn(QueueHelper, 'createUpdateProfileStatusJob');
+const purge = vi.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob');
 
-const build = (repository: Record<string, jest.Mock>, storageOverrides: Record<string, unknown> = {}) => {
+const build = (repository: Record<string, Mock>, storageOverrides: Record<string, unknown> = {}) => {
   const storage = {
-    getBuffer: jest.fn().mockResolvedValue(Buffer.from('original')),
-    exists: jest.fn().mockResolvedValue(true),
-    write: jest.fn().mockResolvedValue(true),
-    delete: jest.fn().mockResolvedValue(true),
-    getUrl: jest.fn().mockResolvedValue('https://cdn.invalid/media'),
+    getBuffer: vi.fn().mockResolvedValue(Buffer.from('original')),
+    exists: vi.fn().mockResolvedValue(true),
+    write: vi.fn().mockResolvedValue(true),
+    delete: vi.fn().mockResolvedValue(true),
+    getUrl: vi.fn().mockResolvedValue('https://cdn.invalid/media'),
     ...storageOverrides,
   };
   const compress = {
-    optimizeImageToWebp: jest.fn().mockResolvedValue({
+    optimizeImageToWebp: vi.fn().mockResolvedValue({
       filename: 'thumb.webp',
       size: 2048,
       buffer: Buffer.from('thumbnail'),
@@ -52,12 +53,12 @@ const build = (repository: Record<string, jest.Mock>, storageOverrides: Record<s
     } as never,
     storage as unknown as StorageService,
     compress as never,
-    { moderateContent: jest.fn() } as never,
+    { moderateContent: vi.fn() } as never,
     repository as never,
     {} as never,
     {} as never,
     () => log,
-    { record: jest.fn() } as never,
+    { record: vi.fn() } as never,
   );
   return { processor, storage, compress };
 };
@@ -70,12 +71,12 @@ describe('worker media jobs and tombstones', () => {
     }
   });
 
-  afterAll(() => jest.restoreAllMocks());
+  afterAll(() => vi.restoreAllMocks());
 
   it('AC-10: a tombstoned upload job is skipped before storage reads, writes, DB commits, or notification', async () => {
     const repository = {
-      findOneByColumn: jest.fn().mockResolvedValue(null), // The media read is live-row scoped.
-      updateById: jest.fn(),
+      findOneByColumn: vi.fn().mockResolvedValue(null), // The media read is live-row scoped.
+      updateById: vi.fn(),
     };
     const { processor, storage } = build(repository);
 
@@ -104,10 +105,10 @@ describe('worker media jobs and tombstones', () => {
       previews: null,
     };
     const repository = {
-      findOneByColumn: jest.fn()
+      findOneByColumn: vi.fn()
         .mockResolvedValueOnce(liveRow)
         .mockResolvedValueOnce(null), // Tombstone wins before the conditional row update.
-      updateById: jest.fn(),
+      updateById: vi.fn(),
     };
     const { processor, storage } = build(repository);
 
@@ -126,8 +127,8 @@ describe('worker media jobs and tombstones', () => {
 
   it('AC-10: a queued video-cover job for a tombstone skips before reading or rewriting assets', async () => {
     const repository = {
-      findOneByColumn: jest.fn().mockResolvedValue(null),
-      updateById: jest.fn(),
+      findOneByColumn: vi.fn().mockResolvedValue(null),
+      updateById: vi.fn(),
     };
     const { processor, storage } = build(repository);
     (processor as unknown as { job: { data: unknown; name: string } }).job.data = {

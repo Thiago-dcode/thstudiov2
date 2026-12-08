@@ -1,13 +1,13 @@
-const mockUpsert = jest.fn().mockResolvedValue(undefined);
-const mockClose = jest.fn().mockResolvedValue(undefined);
-const mockQueueCtor = jest.fn();
-jest.mock('bullmq', () => ({
+const mockUpsert = vi.hoisted(() => (vi.fn().mockResolvedValue(undefined)));
+const mockClose = vi.hoisted(() => (vi.fn().mockResolvedValue(undefined)));
+const mockQueueCtor = vi.hoisted(() => (vi.fn()));
+vi.mock('bullmq', () => ({
   Queue: class {
     constructor(...args: unknown[]) {
       mockQueueCtor(...args);
     }
     upsertJobScheduler = (...args: unknown[]) => mockUpsert(...args);
-    setGlobalConcurrency = jest.fn();
+    setGlobalConcurrency = vi.fn();
     close = () => mockClose();
   },
 }));
@@ -16,7 +16,7 @@ import { JOB_FLUSH_LOGS, LOG_QUEUE } from '@repo/common-lib/constants/queues';
 import { LOG_FLUSH_EVERY_MS, scheduleLogFlush } from './schedulers';
 
 describe('scheduleLogFlush', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => vi.clearAllMocks());
 
   it('AC-10: LOG_FLUSH_EVERY_MS is five seconds', () => {
     expect(LOG_FLUSH_EVERY_MS).toBe(5_000);
