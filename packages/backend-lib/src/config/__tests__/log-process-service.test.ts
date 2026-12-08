@@ -1,4 +1,4 @@
-jest.mock('../../utils/critical-alert-mail', () => ({ criticalAlertMail: jest.fn().mockResolvedValue(undefined) }));
+vi.mock('../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn().mockResolvedValue(undefined) }));
 
 import { LogService } from '../../services/log-service/log.service';
 import { InMemoryLogBuffer } from '../../services/log-service/buffers/in-memory-log.buffer';
@@ -26,7 +26,7 @@ const bareServiceOf = async (config: ConstructorParameters<typeof LogService>[0]
 /** The service the project's `logService.lib` / `logService.api` write, read from the line's context. */
 const serviceOfFactory = async (build: () => { info(message: string): unknown }) => {
   const seen: LogContext[] = [];
-  const spy = jest.spyOn(logBuffer, 'add').mockImplementation((logContext) => void seen.push(logContext));
+  const spy = vi.spyOn(logBuffer, 'add').mockImplementation((logContext) => void seen.push(logContext));
   build().info('x');
   spy.mockRestore();
   return seen[0].service;
@@ -59,12 +59,10 @@ describe('log process service', () => {
     expect(getLogProcessService()).toBe('worker');
   });
 
-  it('a second copy of the module (another bundle) sees the same value', () => {
-    let copy: unknown;
-    jest.isolateModules(() => {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      copy = require('../logging').getLogProcessService();
-    });
+  it('a second copy of the module (another bundle) sees the same value', async () => {
+    // A fresh module graph, like a second bundle loading the module again.
+    vi.resetModules();
+    const copy = (await import('../logging')).getLogProcessService();
     expect(copy).toBe('worker');
   });
 });

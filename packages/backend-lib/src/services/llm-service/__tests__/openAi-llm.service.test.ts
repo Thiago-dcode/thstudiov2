@@ -1,9 +1,9 @@
-const mockLog = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
-const mockCreate = jest.fn();
-const mockFactoryCalls: { service: string | null; cfg: Record<string, unknown> }[] = [];
+const mockLog = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+const mockCreate = vi.hoisted(() => (vi.fn()));
+const mockFactoryCalls: { service: string | null; cfg: Record<string, unknown> }[] = vi.hoisted(() => []);
 
-jest.mock('../../../config/logging', () => {
-  const actual = jest.requireActual('../../../config/logging');
+vi.mock('../../../config/logging', async () => {
+  const actual = (await vi.importActual<any>('../../../config/logging'));
   // Every factory hands its service and overrides to one mock, as the real ones build one config.
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) => {
     mockFactoryCalls.push({ service, cfg: overrides });
@@ -14,9 +14,9 @@ jest.mock('../../../config/logging', () => {
     logService: { api: factory('api'), worker: factory('worker'), dbcli: factory('dbcli'), web: factory('web'), lib: factory(null) },
   };
 });
-jest.mock('openai', () => ({
+vi.mock('openai', () => ({
   __esModule: true,
-  default: jest.fn().mockImplementation(() => ({ responses: { create: mockCreate } })),
+  default: vi.fn().mockImplementation(function () { return { responses: { create: mockCreate } }; }),
 }));
 
 import { OpenAILLMService } from '../openAi-llm.service';
@@ -25,7 +25,7 @@ const PROMPT = 'SECRETPROMPT describe this private photo';
 const OUTPUT = 'SECRETOUTPUT the model said this';
 
 const request = { messages: [{ role: 'user', content: PROMPT }], maxTokens: 100, temperature: 0 } as any;
-const service = () => new OpenAILLMService({ apiKey: 'sk-test', model: 'gpt-4o' } as any);
+const service = vi.hoisted(() => (() => new OpenAILLMService({ apiKey: 'sk-test', model: 'gpt-4o' } as any)));
 
 const okResponse = (over: Record<string, unknown> = {}) => ({
   status: 'completed',
@@ -53,10 +53,10 @@ describe('OpenAILLMService logging', () => {
   beforeEach(() => {
     Object.values(mockLog).forEach((fn) => fn.mockReset());
     mockCreate.mockReset();
-    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-30: success logs "OpenAI call completed" with tokens, duration and the request id', async () => {
     mockCreate.mockResolvedValue(okResponse());

@@ -8,10 +8,10 @@
  * whitespace-collapsed. `CREATE TABLE` bodies, enum creation and timestamp triggers are reduced
  * to a short token (or dropped, for triggers) so their *position* is still checked.
  */
-const mockQuery = jest.fn();
+const mockQuery = vi.hoisted(() => (vi.fn()));
 const mockState = { columnExists: false, hierarchyRows: [] as { id: number; name: string }[] };
 
-jest.mock('../client', () => ({
+vi.mock('../client', () => ({
   __esModule: true,
   getClient: () => ({
     query: (...args: unknown[]) => mockQuery(...args),
@@ -22,7 +22,8 @@ jest.mock('../client', () => ({
 
 type Migration = { up: () => Promise<unknown>; down: () => Promise<unknown> };
 
-const load = (file: string): Migration => require(`../../migrations/${file}`);
+const migrations = import.meta.glob('../../migrations/*.ts');
+const load = async (file: string): Promise<Migration> => (await migrations[`../../migrations/${file}.ts`]()) as Migration;
 
 const collapse = (sql: string) => sql.replace(/\s+/g, ' ').trim();
 
@@ -421,18 +422,18 @@ describe('AC-13: migrations emit the planned ALTER TABLE statements', () => {
 
   describe.each(CASES)('#%i %s', (_n, file, upSql, downSql) => {
     it(`AC-13: up() sends exactly the planned statements in order`, async () => {
-      await load(file).up();
+      await (await load(file)).up();
       expect(emitted()).toEqual(upSql);
     });
 
     it(`AC-13: down() sends exactly the planned statements in order`, async () => {
-      await load(file).down();
+      await (await load(file)).down();
       expect(emitted()).toEqual(downSql);
     });
 
     it('AC-2: every builder ALTER is one single-line query with no bind values', async () => {
-      await load(file).up();
-      await load(file).down();
+      await (await load(file)).up();
+      await (await load(file)).down();
       const alters = mockQuery.mock.calls.filter(([sql]) => String(sql).startsWith('ALTER TABLE '));
       for (const call of alters) {
         expect(call).toHaveLength(1);
@@ -443,8 +444,8 @@ describe('AC-13: migrations emit the planned ALTER TABLE statements', () => {
     });
 
     it('AC-13: no statement is a raw ALTER TABLE except the #23 DO block', async () => {
-      await load(file).up();
-      await load(file).down();
+      await (await load(file)).up();
+      await (await load(file)).down();
       const rawAlters = mockQuery.mock.calls
         .map(([sql]) => String(sql))
         .filter((sql) => !sql.startsWith('ALTER TABLE ') && /^\s*ALTER TABLE/i.test(sql));
@@ -457,13 +458,13 @@ describe('AC-13: migrations emit the planned ALTER TABLE statements', () => {
 
     it('AC-13: up() skips the media FK when media.location_id already exists', async () => {
       mockState.columnExists = true;
-      await load(FILE).up();
+      await (await load(FILE)).up();
       expect(emitted()).toEqual([...LOCATIONS_UP_HEAD, ...LOCATIONS_UP_TAIL]);
     });
 
     it('AC-13: up() keeps add → backfill → merge → SET NOT NULL order when rows need a slug', async () => {
       mockState.hierarchyRows = [{ id: 7, name: 'Málaga' }];
-      await load(FILE).up();
+      await (await load(FILE)).up();
       const all = emitted();
       const at = (pred: (s: string) => boolean) => all.findIndex(pred);
 
@@ -485,7 +486,7 @@ describe('AC-13: migrations emit the planned ALTER TABLE statements', () => {
 
   describe('#22 ordering', () => {
     it('AC-13: Promise.all still sends one ALTER per table, in TABLES order', async () => {
-      await load('2026-11-22-17-18-02-630-add-sort-columns-to-collection-service-portfolios').up();
+      await (await load('2026-11-22-17-18-02-630-add-sort-columns-to-collection-service-portfolios')).up();
       expect(mockQuery).toHaveBeenCalledTimes(4);
     });
   });
@@ -499,7 +500,7 @@ describe('AC-13: migrations emit the planned ALTER TABLE statements', () => {
       });
 
       await expect(
-        load('2026-12-01-14-14-32-675-add-complete-account-invitation-to-users').up(),
+        (await load('2026-12-01-14-14-32-675-add-complete-account-invitation-to-users')).up(),
       ).rejects.toBe(error);
       expect(emitted().some((s) => s.startsWith('CREATE INDEX'))).toBe(false);
     });
@@ -511,7 +512,7 @@ describe('AC-13: migrations emit the planned ALTER TABLE statements', () => {
         return { rows: [] };
       });
 
-      await expect(load('2026-12-01-10-59-57-414-widen-user-profession-to-150').down()).rejects.toBe(error);
+      await expect((await load('2026-12-01-10-59-57-414-widen-user-profession-to-150')).down()).rejects.toBe(error);
       expect(emitted().some((s) => s.startsWith('ALTER TABLE'))).toBe(false);
     });
   });

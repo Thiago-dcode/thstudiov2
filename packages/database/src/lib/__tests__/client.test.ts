@@ -2,21 +2,28 @@ import { InvalidDatabaseClientException } from '../client/exceptions';
 import { DatabaseConfig } from '@repo/common-lib/types/database';
 
 // Mock the database drivers before importing the clients
-jest.mock('mysql2/promise', () => ({
-  createPool: jest.fn().mockReturnValue({
-    getConnection: jest.fn().mockResolvedValue({}),
-    end: jest.fn().mockResolvedValue({}),
-    query: jest.fn().mockResolvedValue([[], {}]),
-  }),
-}));
+vi.mock('mysql2/promise', () => {
+  const mysql = {
+    createPool: vi.fn().mockReturnValue({
+      getConnection: vi.fn().mockResolvedValue({}),
+      end: vi.fn().mockResolvedValue({}),
+      query: vi.fn().mockResolvedValue([[], {}]),
+    }),
+  };
+  // The client imports the default export; keep the named createPool for direct imports.
+  return { ...mysql, default: mysql };
+});
 
-jest.mock('pg', () => ({
-  Pool: jest.fn().mockImplementation(() => ({
-    connect: jest.fn().mockResolvedValue({}),
-    end: jest.fn().mockResolvedValue({}),
-    query: jest.fn().mockResolvedValue({ rows: [], rowCount: 0 }),
-    on: jest.fn(),
-  })),
+vi.mock('pg', () => ({
+  // A constructor mock: Vitest only allows `new` on a function implementation, not an arrow.
+  Pool: vi.fn().mockImplementation(function () {
+    return {
+      connect: vi.fn().mockResolvedValue({}),
+      end: vi.fn().mockResolvedValue({}),
+      query: vi.fn().mockResolvedValue({ rows: [], rowCount: 0 }),
+      on: vi.fn(),
+    };
+  }),
 }));
 
 // Now import after mocking
@@ -43,7 +50,7 @@ describe('Client Initialization', () => {
 
   beforeEach(async () => {
     // Clear any existing client instance
-    jest.resetModules();
+    vi.resetModules();
     // Reset the module to clear the singleton
     await killClient();
   });
@@ -162,7 +169,7 @@ describe('Client Initialization', () => {
     };
 
     beforeEach(async () => {
-      jest.resetModules();
+      vi.resetModules();
       await killClient();
     });
 

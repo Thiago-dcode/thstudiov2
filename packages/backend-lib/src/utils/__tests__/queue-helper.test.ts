@@ -1,17 +1,17 @@
-const add = jest.fn();
-const close = jest.fn();
-const addBulk = jest.fn();
-const queueNames: string[] = [];
+const add = vi.hoisted(() => (vi.fn()));
+const close = vi.hoisted(() => (vi.fn()));
+const addBulk = vi.hoisted(() => (vi.fn()));
+const queueNames: string[] = vi.hoisted(() => ([]));
 
 // No Redis: every `new Queue` is a stub recording what was added to it.
-jest.mock('bullmq', () => ({
-  Queue: jest.fn().mockImplementation((name: string) => {
+vi.mock('bullmq', () => ({
+  Queue: vi.fn().mockImplementation(function (name: string) {
     queueNames.push(name);
     return { add, close, addBulk, name };
   }),
-  QueueEvents: jest.fn(),
+  QueueEvents: vi.fn(),
 }));
-jest.mock('@repo/common-lib/config', () => ({
+vi.mock('@repo/common-lib/config', () => ({
   config: () => ({ redis: { url: 'redis://stub' } }),
 }));
 

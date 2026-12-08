@@ -1,21 +1,21 @@
-const mockRedisCtor = jest.fn();
-jest.mock('ioredis', () => ({
+const mockRedisCtor = vi.hoisted(() => (vi.fn()));
+vi.mock('ioredis', () => ({
   __esModule: true,
   default: class FakeRedis {
     constructor(...args: unknown[]) {
       mockRedisCtor(...args);
     }
-    rpush = jest.fn().mockResolvedValue(1);
-    llen = jest.fn().mockResolvedValue(0);
+    rpush = vi.fn().mockResolvedValue(1);
+    llen = vi.fn().mockResolvedValue(0);
     multi = () => {
       const tx = { lrange: () => tx, del: () => tx, exec: async () => [[null, []], [null, 0]] };
       return tx;
     };
   },
 }));
-const mockConfig = jest.fn(() => ({ redis: { url: 'redis://stub:6379' } }));
-jest.mock('@repo/common-lib/config', () => ({ config: () => mockConfig() }));
-jest.mock('../../utils/critical-alert-mail', () => ({ criticalAlertMail: jest.fn() }));
+const mockConfig = vi.hoisted(() => (vi.fn(() => ({ redis: { url: 'redis://stub:6379' } }))));
+vi.mock('@repo/common-lib/config', () => ({ config: () => mockConfig() }));
+vi.mock('../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn() }));
 
 import { InMemoryLogBuffer } from '../../services/log-service/buffers/in-memory-log.buffer';
 import { RedisLogBuffer } from '../../services/log-service/buffers/redis-log.buffer';
@@ -80,15 +80,11 @@ describe('process logBuffer singleton', () => {
     expect(('log' + 'Storage') in logging).toBe(false);
   });
 
-  it('AC-2: two isolated loads of the module return the same instance', () => {
-    let a: unknown;
-    let b: unknown;
-    jest.isolateModules(() => {
-      a = require('../logging').logBuffer;
-    });
-    jest.isolateModules(() => {
-      b = require('../logging').logBuffer;
-    });
+  it('AC-2: two isolated loads of the module return the same instance', async () => {
+    vi.resetModules();
+    const a = (await import('../logging')).logBuffer;
+    vi.resetModules();
+    const b = (await import('../logging')).logBuffer;
     expect(a).toBe(b);
     expect(a).toBe(logging.logBuffer);
     expect(a).toBe((globalThis as Record<symbol, unknown>)[LOG_BUFFER_KEY]);

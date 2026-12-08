@@ -154,9 +154,9 @@ describe('PLAN_DEFINITIONS (seed data)', () => {
     expect(toMinorUnits(amount('pro', 'YEARLY')!)).toBe(9000);
   });
 
-  it('AC-10: the data file is not a seed (no main export)', () => {
+  it('AC-10: the data file is not a seed (no main export)', async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const mod = require('../plans');
+    const mod = (await import('../plans'));
     expect(mod.main).toBeUndefined();
   });
 });

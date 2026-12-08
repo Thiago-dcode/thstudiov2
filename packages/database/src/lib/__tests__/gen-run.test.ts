@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import path from 'node:path';
 import { introspectTables, registerGenerator, resolveConfig, runGen, type GenConfig, type GenDeps, type PlannedWrite } from '../gen';
 import { header } from '../gen/core/naming';
@@ -92,11 +93,11 @@ const FILES = {
 /** In-memory disk + DB. `write` applies create/update like applyWrites. */
 const fakes = (initial: Record<string, string> = { [APP_PATH]: APP }, db: Record<string, IntrospectedTable> = DB) => {
   const disk = new Map(Object.entries(initial));
-  const log = { info: jest.fn(), warn: jest.fn(), success: jest.fn() };
+  const log = { info: vi.fn(), warn: vi.fn(), success: vi.fn() };
   const deps: GenDeps = {
-    introspect: jest.fn(async (tables: string[]) => tables.filter((t) => t in db).map((t) => db[t]!)),
-    read: jest.fn((file: string) => disk.get(file) ?? null),
-    write: jest.fn((plan: PlannedWrite[]) => {
+    introspect: vi.fn(async (tables: string[]) => tables.filter((t) => t in db).map((t) => db[t]!)),
+    read: vi.fn((file: string) => disk.get(file) ?? null),
+    write: vi.fn((plan: PlannedWrite[]) => {
       for (const item of plan) if (item.status === 'create' || item.status === 'update') disk.set(item.path, item.content);
     }),
     log,
@@ -104,8 +105,8 @@ const fakes = (initial: Record<string, string> = { [APP_PATH]: APP }, db: Record
   return { disk, deps, log };
 };
 const ALL = ['types', 'repo', 'module'];
-const infoLines = (log: { info: jest.Mock }) => log.info.mock.calls.map((c) => String(c[0]));
-const warnLines = (log: { warn: jest.Mock }) => log.warn.mock.calls.map((c) => String(c[0]));
+const infoLines = (log: { info: Mock }) => log.info.mock.calls.map((c) => String(c[0]));
+const warnLines = (log: { warn: Mock }) => log.warn.mock.calls.map((c) => String(c[0]));
 
 describe('runGen: write path', () => {
   it('AC-13: gen:all renders types -> repo -> module per entity and writes them in one batch', async () => {
@@ -127,7 +128,7 @@ describe('runGen: write path', () => {
     const { deps } = fakes();
     await runGen({ actions: ALL, flags: {}, config: config() }, deps);
     expect(deps.introspect).toHaveBeenCalledTimes(1);
-    expect((deps.introspect as jest.Mock).mock.calls[0][0].sort()).toEqual(['tags', 'user_review_translations', 'user_reviews']);
+    expect((deps.introspect as Mock).mock.calls[0][0].sort()).toEqual(['tags', 'user_review_translations', 'user_reviews']);
   });
 
   it('AC-13: with no entities, every manifest entity is generated', async () => {
@@ -223,7 +224,7 @@ describe('runGen: check (AC-3, AC-13)', () => {
   const generate = async () => {
     const f = fakes();
     await runGen({ actions: ALL, flags: { register: true }, config: config() }, f.deps);
-    (f.deps.write as jest.Mock).mockClear();
+    (f.deps.write as Mock).mockClear();
     f.log.info.mockClear();
     return f;
   };
@@ -306,7 +307,7 @@ describe('runGen: all-or-nothing (AC-4, AC-5)', () => {
   });
 
   it('AC-5: introspectTables itself throws the same message for a missing table (bound parameters)', async () => {
-    const query = jest.fn(async (sql: string) =>
+    const query = vi.fn(async (sql: string) =>
       sql.includes('information_schema.columns')
         ? { rows: [{ table_name: 'user_reviews', column_name: 'id', data_type: 'integer', udt_name: 'int4', is_nullable: 'NO' }] }
         : { rows: [] },
@@ -392,7 +393,7 @@ describe('runGen: invalid input (AC-7)', () => {
 describe('runGen: logging (AC-21)', () => {
   it('AC-21: a refused run logs no error itself (the CLI handler prints the single error line)', async () => {
     const { deps, log } = fakes({ [APP_PATH]: APP, [FILES.repo]: 'hand written\n' });
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(runGen({ actions: ALL, flags: {}, config: config() }, deps)).rejects.toThrow(/Refusing to overwrite/);
     expect(errorSpy).not.toHaveBeenCalled();
     expect(log.info).not.toHaveBeenCalled();

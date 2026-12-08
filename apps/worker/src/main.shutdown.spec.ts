@@ -1,13 +1,14 @@
-const order: string[] = [];
-const mockWorkers: any[] = [];
-const mockWorkerCtor = jest.fn();
+import type { MockInstance } from 'vitest';
+const order: string[] = vi.hoisted(() => ([]));
+const mockWorkers: any[] = vi.hoisted(() => ([]));
+const mockWorkerCtor = vi.hoisted(() => (vi.fn()));
 
-jest.mock('bullmq', () => ({
+vi.mock('bullmq', () => ({
   Worker: class {
-    on = jest.fn();
+    on = vi.fn();
     isRunning = () => true;
-    backend = { client: Promise.resolve({ status: 'ready', get: jest.fn() }) };
-    close = jest.fn(async () => {
+    backend = { client: Promise.resolve({ status: 'ready', get: vi.fn() }) };
+    close = vi.fn(async () => {
       order.push('worker.close');
     });
     constructor(...args: unknown[]) {
@@ -17,63 +18,65 @@ jest.mock('bullmq', () => ({
   },
   Queue: class {},
 }));
-jest.mock('express', () => () => ({
-  get: jest.fn(),
-  listen: jest.fn(() => ({ close: jest.fn(() => order.push('server.close')) })),
+vi.mock('express', () => ({
+  default: () => ({
+    get: vi.fn(),
+    listen: vi.fn(() => ({ close: vi.fn(() => order.push('server.close')) })),
+  }),
 }));
-jest.mock('@repo/database', () => ({
-  init: jest.fn().mockResolvedValue(undefined),
-  getClient: jest.fn(),
-  killClient: jest.fn(async () => {
+vi.mock('@repo/database', () => ({
+  init: vi.fn().mockResolvedValue(undefined),
+  getClient: vi.fn(),
+  killClient: vi.fn(async () => {
     order.push('killClient');
   }),
 }));
-jest.mock('@repo/common-lib/config', () => ({
+vi.mock('@repo/common-lib/config', () => ({
   config: () => ({ redis: { url: 'redis://localhost:6379' }, database: {}, backup: { cron: '0 0 * * *' } }),
 }));
-const mockScheduleLogFlush = jest.fn(async () => {
+const mockScheduleLogFlush = vi.hoisted(() => (vi.fn(async () => {
   order.push('scheduleLogFlush');
-});
-const mockScheduleBackup = jest.fn(async () => {
+})));
+const mockScheduleBackup = vi.hoisted(() => (vi.fn(async () => {
   order.push('scheduleDatabaseBackup');
-});
-jest.mock('./schedulers', () => ({
-  withQueue: jest.fn(async () => undefined),
+})));
+vi.mock('./schedulers', () => ({
+  withQueue: vi.fn(async () => undefined),
   scheduleDatabaseBackup: () => mockScheduleBackup(),
   scheduleLogFlush: () => mockScheduleLogFlush(),
 }));
-jest.mock('./job-runner', () => ({
+vi.mock('./job-runner', () => ({
   jobResolver: { 'media-queue': {}, log: {} },
-  runWorkerJob: jest.fn(),
+  runWorkerJob: vi.fn(),
 }));
 
 import { logBuffer } from '@repo/backend-lib/config/logging';
 
 describe('worker main', () => {
   let handlers: Record<string, () => Promise<void>>;
-  let settle: jest.SpyInstance;
-  let flush: jest.SpyInstance;
-  let exit: jest.SpyInstance;
+  let settle: MockInstance;
+  let flush: MockInstance;
+  let exit: MockInstance;
   let startup: { backup: number; logFlush: number; queues: unknown[]; order: string[] };
 
   beforeAll(async () => {
     handlers = {};
-    jest.spyOn(process, 'on').mockImplementation(((event: string, fn: () => Promise<void>) => {
+    vi.spyOn(process, 'on').mockImplementation(((event: string, fn: () => Promise<void>) => {
       handlers[event] = fn;
       return process;
     }) as never);
-    settle = jest.spyOn(logBuffer, 'settle').mockImplementation(async () => {
+    settle = vi.spyOn(logBuffer, 'settle').mockImplementation(async () => {
       order.push('settle');
     });
-    flush = jest.spyOn(logBuffer, 'flush');
-    exit = jest.spyOn(process, 'exit').mockImplementation((() => {
+    flush = vi.spyOn(logBuffer, 'flush');
+    exit = vi.spyOn(process, 'exit').mockImplementation((() => {
       order.push('exit');
     }) as never);
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    require('./main');
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    await import('./main');
     // bootstrap() is fire-and-forget; wait until it registered the handlers
     for (let i = 0; i < 50 && !handlers.SIGTERM; i++) await new Promise((r) => setTimeout(r, 10));
-    // the jest config resets mocks between tests, so record what bootstrap did now
+    // the Vitest base preset resets mocks between tests (clearMocks), so record what bootstrap did now
     startup = {
       backup: mockScheduleBackup.mock.calls.length,
       logFlush: mockScheduleLogFlush.mock.calls.length,
@@ -108,13 +111,13 @@ describe('worker main', () => {
 
   it('AC-13: a settle that never resolves is bounded (5 s timeout) and the worker still exits', async () => {
     order.length = 0;
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     settle.mockImplementation(() => new Promise<void>(() => undefined));
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const done = handlers.SIGINT();
-    await jest.advanceTimersByTimeAsync(5100);
+    await vi.advanceTimersByTimeAsync(5100);
     await done;
-    jest.useRealTimers();
+    vi.useRealTimers();
     expect(order).toContain('exit');
     expect(flush).not.toHaveBeenCalled();
   });

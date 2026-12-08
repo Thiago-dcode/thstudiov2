@@ -98,7 +98,7 @@ describe('FileLogDriver deferred globalContext snapshot', () => {
   });
 
   it('writes with appendFile only: an existing file is never truncated and writeFile is not used', async () => {
-    const writeSpy = jest.spyOn(fsp, 'writeFile');
+    const writeSpy = vi.spyOn(fsp, 'writeFile');
     const logger = fileLogger({}, buffer);
     logger.info('one');
     await buffer.flush();
@@ -175,12 +175,12 @@ describe('FileLogDriver callback', () => {
     buffer = fileBuffer(folder);
   });
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     fs.rmSync(folder, { recursive: true, force: true });
   });
 
   it('calls the callback when the line is logged, before any flush; the write waits for the flush', async () => {
-    const callback = jest.fn().mockResolvedValue(undefined);
+    const callback = vi.fn().mockResolvedValue(undefined);
     fileLogger({ service: 'worker', callback }, buffer).info('x');
     expect(callback).toHaveBeenCalledWith(expect.objectContaining({ service: 'worker', message: 'x' }), undefined);
     expect(fs.existsSync(path.join(folder, 'worker'))).toBe(false);
@@ -191,7 +191,7 @@ describe('FileLogDriver callback', () => {
   it('flush never waits for a slow callback; settle does', async () => {
     let release!: () => void;
     let done = false;
-    const callback = jest.fn(() => new Promise<void>((resolve) => { release = resolve; }).then(() => { done = true; }));
+    const callback = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }).then(() => { done = true; }));
     fileLogger({ service: 'api', callback }, buffer).critical('boom');
     await buffer.flush();
     expect(fs.readdirSync(path.join(folder, 'api'))).toHaveLength(1);
@@ -203,9 +203,9 @@ describe('FileLogDriver callback', () => {
   });
 
   it('the callback runs even when the write fails', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    jest.spyOn(fsp, 'appendFile').mockRejectedValue(new Error('disk full'));
-    const callback = jest.fn().mockResolvedValue(undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(fsp, 'appendFile').mockRejectedValue(new Error('disk full'));
+    const callback = vi.fn().mockResolvedValue(undefined);
     fileLogger({ service: 'api', callback }, buffer).critical('boom');
     await buffer.flush();
     await buffer.settle();
@@ -220,13 +220,13 @@ describe('FileLogDriver failing id/globalContext', () => {
     buffer = fileBuffer(folder);
   });
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     fs.rmSync(folder, { recursive: true, force: true });
   });
 
   it('a throwing id/globalContext gives nothing, still writes the line and runs the callback', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    const callback = jest.fn().mockResolvedValue(undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const callback = vi.fn().mockResolvedValue(undefined);
     const logger = fileLogger({
       service: 'api',
       callback,

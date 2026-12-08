@@ -1,16 +1,17 @@
-const created: { cfg: Record<string, unknown>; logger: Record<string, jest.Mock> }[] = [];
-jest.mock('../../config/logging', () => {
-  const actual = jest.requireActual('../../config/logging');
+import type { Mock } from 'vitest';
+const created: { cfg: Record<string, unknown>; logger: Record<string, Mock> }[] = vi.hoisted(() => ([]));
+vi.mock('../../config/logging', async () => {
+  const actual = (await vi.importActual<any>('../../config/logging'));
   // Every factory hands its service and overrides to one mock, as the real ones build one config.
   const create = (_storage: unknown, cfg: Record<string, unknown>) => {
       const id = cfg.id;
       const logger = {
-        info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn(), critical: jest.fn(),
-        flush: jest.fn().mockResolvedValue(undefined),
+        info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), critical: vi.fn(),
+        flush: vi.fn().mockResolvedValue(undefined),
         get id() {
           return typeof id === 'function' ? (id as () => unknown)() : id ?? null;
         },
-      } as unknown as Record<string, jest.Mock>;
+      } as unknown as Record<string, Mock>;
       created.push({ cfg, logger });
       return logger;
     };
@@ -39,7 +40,7 @@ const last = () => created[created.length - 1];
 beforeEach(() => {
   created.length = 0;
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 describe('withJobTrace / readJobTrace', () => {
   it('round-trips the id', () => {
@@ -65,7 +66,7 @@ describe('withJobTrace / readJobTrace', () => {
 
 describe('enqueueJob', () => {
   it('attaches the trace id from the log config and logs with that config', async () => {
-    const queue = { name: 'q', add: jest.fn().mockResolvedValue({ id: '9' }) } as any;
+    const queue = { name: 'q', add: vi.fn().mockResolvedValue({ id: '9' }) } as any;
     const data = { a: 1 };
     await enqueueJob(queue, 'n', data, { attempts: 2 }, { service: 'api', id: () => 'REQ' });
     const [, passedData, opts] = queue.add.mock.calls[0];
@@ -76,7 +77,7 @@ describe('enqueueJob', () => {
   });
 
   it('silent jobs write no line', async () => {
-    const queue = { name: 'q', add: jest.fn().mockResolvedValue({ id: '9' }) } as any;
+    const queue = { name: 'q', add: vi.fn().mockResolvedValue({ id: '9' }) } as any;
     await enqueueJob(queue, JOB_FLUSH_LOGS, {});
     expect(last().logger.info).not.toHaveBeenCalled();
   });
@@ -120,10 +121,10 @@ describe('jobLogConfig without a trace', () => {
 });
 
 describe('AC-6: the carrier a caller hands over', () => {
-  const queue = () => ({ name: 'q', add: jest.fn().mockResolvedValue({ id: '9' }), addBulk: jest.fn().mockResolvedValue([]) }) as any;
+  const queue = () => ({ name: 'q', add: vi.fn().mockResolvedValue({ id: '9' }), addBulk: vi.fn().mockResolvedValue([]) }) as any;
 
   it('only service, id and globalContext are read: a carrier cannot inject defaultOptions, format or a callback', async () => {
-    const callback = jest.fn();
+    const callback = vi.fn();
     const globalContext = () => ({ path: '/x' });
     const carrier = { service: 'api', id: 'T', globalContext, defaultOptions: { channel: 'auth' }, format: 'logfmt', callback: undefined, extra: 1 } as any;
     await enqueueJob(queue(), 'n', {}, undefined, carrier);
@@ -167,7 +168,7 @@ describe('AC-6: the carrier a caller hands over', () => {
   });
 
   it('the carrier globalContext reaches the logger of a job line', async () => {
-    const globalContext = jest.fn(() => jobLogContext(job()));
+    const globalContext = vi.fn(() => jobLogContext(job()));
     await runJobWithLogs(job(), async () => 1, { log: { service: 'worker', globalContext } });
     expect(last().cfg.globalContext).toBe(globalContext);
   });

@@ -1,4 +1,4 @@
-jest.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: jest.fn().mockResolvedValue(undefined) }));
+vi.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn().mockResolvedValue(undefined) }));
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,25 +12,25 @@ import { LogContext, LogEntryBase } from '../types';
 import * as logServiceIndex from '../index';
 
 class SpyDriver extends LogDriver<LogEntryBase> {
-  process = jest.fn(async (_logContext: LogContext, _entry: LogEntryBase): Promise<void> => undefined);
+  process = vi.fn(async (_logContext: LogContext, _entry: LogEntryBase): Promise<void> => undefined);
 }
 
 const fakeRedis = () => {
   const lists = new Map<string, string[]>();
   return {
     lists,
-    rpush: jest.fn(async (key: string, value: string) => {
+    rpush: vi.fn(async (key: string, value: string) => {
       const list = lists.get(key) ?? [];
       list.push(value);
       lists.set(key, list);
       return list.length;
     }),
-    llen: jest.fn(async (key: string) => lists.get(key)?.length ?? 0),
-    multi: jest.fn(),
+    llen: vi.fn(async (key: string) => lists.get(key)?.length ?? 0),
+    multi: vi.fn(),
   };
 };
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 describe('AC-1 buffer file layout and exports', () => {
   const dir = path.join(__dirname, '..');
@@ -94,7 +94,7 @@ describe('AC-6 settle', () => {
   it('AC-6: never calls flush(), never writes through the driver', async () => {
     const driver = new SpyDriver();
     const buffer = new InMemoryLogBuffer(driver);
-    const flush = jest.spyOn(buffer, 'flush');
+    const flush = vi.spyOn(buffer, 'flush');
     new LogService({ callback: async () => undefined }, buffer).info('x');
     await buffer.settle();
     expect(flush).not.toHaveBeenCalled();
@@ -116,7 +116,7 @@ describe('AC-6 settle', () => {
     const redis = fakeRedis();
     const driver = new SpyDriver();
     const buffer = new RedisLogBuffer(driver, redis as unknown as Redis);
-    const flush = jest.spyOn(buffer, 'flush');
+    const flush = vi.spyOn(buffer, 'flush');
     const logger = new LogService({ service: 'api' }, buffer);
     logger.info('x');
     await buffer.settle();
@@ -148,7 +148,7 @@ describe('AC-6 settle', () => {
 describe('RedisLogBuffer lazy factory', () => {
   it('AC-8: a factory is not called by the constructor, is called once on first add, and is memoized', async () => {
     const redis = fakeRedis();
-    const factory = jest.fn(() => redis as unknown as Redis);
+    const factory = vi.fn(() => redis as unknown as Redis);
     const buffer = new RedisLogBuffer(new SpyDriver(), factory);
     expect(factory).not.toHaveBeenCalled();
 
@@ -162,14 +162,14 @@ describe('RedisLogBuffer lazy factory', () => {
 
   it('AC-8: the factory is also resolved on first length()', async () => {
     const redis = fakeRedis();
-    const factory = jest.fn(() => redis as unknown as Redis);
+    const factory = vi.fn(() => redis as unknown as Redis);
     const buffer = new RedisLogBuffer(new SpyDriver(), factory);
     await buffer.length();
     expect(factory).toHaveBeenCalledTimes(1);
   });
 
   it('AC-8: a factory that throws costs no line: it is written through the driver', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const driver = new SpyDriver();
     const buffer = new RedisLogBuffer(driver, () => {
       throw new Error('no config');

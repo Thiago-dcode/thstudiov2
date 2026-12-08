@@ -1,14 +1,15 @@
+import type { Mock } from 'vitest';
 import { AiService } from '../ai.service';
 import type { LLMService } from '@repo/backend-lib/services/llm-service';
 
 // AiService imports the logger relatively, so this is the module it gets.
-jest.mock('../../../config/logging', () => {
-  const actual = jest.requireActual('../../../config/logging');
-  const logger: Record<string, unknown> = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), critical: jest.fn() };
+vi.mock('../../../config/logging', async () => {
+  const actual = (await vi.importActual<any>('../../../config/logging'));
+  const logger: Record<string, unknown> = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
   return { ...actual, logService: { api: () => logger, worker: () => logger, dbcli: () => logger, web: () => logger, lib: () => logger } };
 });
-jest.mock('@repo/backend-lib/utils', () => ({
-  QueueHelper: { createLlmUsageJob: jest.fn(), createMediaModerationJob: jest.fn() },
+vi.mock('@repo/backend-lib/utils', () => ({
+  QueueHelper: { createLlmUsageJob: vi.fn(), createMediaModerationJob: vi.fn() },
 }));
 
 /** The stored review row the job passes in. */
@@ -25,7 +26,7 @@ const row = (review: string, overrides: Record<string, unknown> = {}) => ({
 }) as never;
 
 const replying = (body: unknown, usage: unknown = undefined) => {
-  const complete = jest.fn().mockResolvedValue({
+  const complete = vi.fn().mockResolvedValue({
     text: typeof body === 'string' ? body : JSON.stringify(body),
     usage,
   });
@@ -87,7 +88,7 @@ describe('AiService.validateReview', () => {
 
   it('records the token usage as VALIDATE_USER_REVIEW for the review author', async () => {
     const { service } = replying({ is_valid: true, not_valid_reason: '' }, { totalTokens: 120 });
-    const { QueueHelper } = jest.requireMock('@repo/backend-lib/utils') as { QueueHelper: { createLlmUsageJob: jest.Mock } };
+    const { QueueHelper } = ((await import('@repo/backend-lib/utils')) as any) as { QueueHelper: { createLlmUsageJob: Mock } };
     QueueHelper.createLlmUsageJob.mockClear();
 
     await service.validateReview(row('I like it a lot'));
@@ -100,7 +101,7 @@ describe('AiService.validateReview', () => {
 
   it('still records the usage when the reply cannot be used, then fails closed', async () => {
     const { service } = replying('not json', { totalTokens: 50 });
-    const { QueueHelper } = jest.requireMock('@repo/backend-lib/utils') as { QueueHelper: { createLlmUsageJob: jest.Mock } };
+    const { QueueHelper } = ((await import('@repo/backend-lib/utils')) as any) as { QueueHelper: { createLlmUsageJob: Mock } };
     QueueHelper.createLlmUsageJob.mockClear();
 
     await expect(service.validateReview(row('I like it a lot'))).rejects.toThrow();

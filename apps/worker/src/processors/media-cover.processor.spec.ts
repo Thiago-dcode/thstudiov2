@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Job } from 'bullmq';
 import { QueueHelper } from '@repo/backend-lib/utils';
 import { UserLimits } from '@repo/common-lib/utils/user-limits';
@@ -37,20 +38,20 @@ describe('MediaProcessor video cover', () => {
 
     beforeEach(() => {
         // Every one of these opens a real BullMQ Redis connection and hangs the run.
-        jest.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined);
-        jest.spyOn(QueueHelper, 'createStorageRequestJob').mockResolvedValue(undefined);
-        jest.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined);
-        jest.spyOn(QueueHelper, 'createUpdateProfileStatusJob').mockResolvedValue(undefined);
-        jest.spyOn(UserLimits, 'storageSize').mockReturnValue(true);
-        jest.spyOn(QueueHelper, 'createDeleteReplacedMediaObjectJob').mockResolvedValue(undefined);
-        jest.spyOn(QueueHelper, 'createInvalidateMediaSeoCacheJob').mockResolvedValue(undefined);
-        jest.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob').mockResolvedValue(undefined);
+        vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined);
+        vi.spyOn(QueueHelper, 'createStorageRequestJob').mockResolvedValue(undefined);
+        vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined);
+        vi.spyOn(QueueHelper, 'createUpdateProfileStatusJob').mockResolvedValue(undefined);
+        vi.spyOn(UserLimits, 'storageSize').mockReturnValue(true);
+        vi.spyOn(QueueHelper, 'createDeleteReplacedMediaObjectJob').mockResolvedValue(undefined);
+        vi.spyOn(QueueHelper, 'createInvalidateMediaSeoCacheJob').mockResolvedValue(undefined);
+        vi.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob').mockResolvedValue(undefined);
     });
 
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => vi.restoreAllMocks());
 
     const buildLogger = () => {
-        const log = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+        const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
         return (() => log) as any;
     };
 
@@ -66,11 +67,11 @@ describe('MediaProcessor video cover', () => {
             };
             const compressService = {
                 config: { driver: 'sharp' },
-                getSizeCompressed: jest.fn().mockReturnValue(20_000_000),
-                extractVideoFrames: jest
+                getSizeCompressed: vi.fn().mockReturnValue(20_000_000),
+                extractVideoFrames: vi
                     .fn()
                     .mockResolvedValue([frame(90_000, 3.2), frame(9_000, 0.4), frame(9_000, 2)]),
-                optimizeVideo: jest.fn().mockResolvedValue({
+                optimizeVideo: vi.fn().mockResolvedValue({
                     filename: 'hero.mp4',
                     // Under PREVIEW_TARGET_BYTES, so the video is its own preview.
                     size: 4_000_000,
@@ -81,12 +82,12 @@ describe('MediaProcessor video cover', () => {
                     bitRate: 3_000_000,
                     reencoded: true,
                 }),
-                getImageShape: jest.fn().mockResolvedValue('LANDSCAPE'),
-                getImageAspectRatio: jest.fn().mockResolvedValue('16:9'),
+                getImageShape: vi.fn().mockResolvedValue('LANDSCAPE'),
+                getImageAspectRatio: vi.fn().mockResolvedValue('16:9'),
             };
             const mediaRepository = {
-                findOneByColumn: jest.fn().mockResolvedValue(uploading),
-                updateById: jest.fn().mockResolvedValue({ ...finishedVideo }),
+                findOneByColumn: vi.fn().mockResolvedValue(uploading),
+                updateById: vi.fn().mockResolvedValue({ ...finishedVideo }),
             };
             const processor = new MediaProcessor(
                 {
@@ -95,25 +96,25 @@ describe('MediaProcessor video cover', () => {
                     attemptsMade: 0,
                 } as unknown as Job,
                 {
-                    getBuffer: jest.fn().mockResolvedValue(Buffer.alloc(64)),
-                    write: jest.fn().mockResolvedValue(true),
-                    delete: jest.fn().mockResolvedValue(true),
-                    getUrl: jest.fn().mockResolvedValue('https://cdn.test/x'),
+                    getBuffer: vi.fn().mockResolvedValue(Buffer.alloc(64)),
+                    write: vi.fn().mockResolvedValue(true),
+                    delete: vi.fn().mockResolvedValue(true),
+                    getUrl: vi.fn().mockResolvedValue('https://cdn.test/x'),
                 } as any,
                 compressService as any,
                 {
-                    moderateContent: jest.fn().mockResolvedValue({
+                    moderateContent: vi.fn().mockResolvedValue({
                         moderation: { is_allowed: true, severity: 0, reason: null },
                     }),
                 } as any,
                 mediaRepository as any,
-                { findByUserId: jest.fn().mockResolvedValue({ storage_used_mb: 0 }) } as any,
+                { findByUserId: vi.fn().mockResolvedValue({ storage_used_mb: 0 }) } as any,
                 {
-                    findUserActivePlan: jest.fn().mockResolvedValue(null),
-                    findFreePlan: jest.fn().mockResolvedValue({ name: 'Free' }),
+                    findUserActivePlan: vi.fn().mockResolvedValue(null),
+                    findFreePlan: vi.fn().mockResolvedValue({ name: 'Free' }),
                 } as any,
                 buildLogger(),
-                { record: jest.fn().mockResolvedValue(false) } as any,
+                { record: vi.fn().mockResolvedValue(false) } as any,
             );
 
             await processor.processMedia();
@@ -157,29 +158,29 @@ describe('MediaProcessor video cover', () => {
             attemptsMade?: number;
         } = {}) => {
             const storageService = {
-                exists: jest.fn().mockResolvedValue(true),
-                getBuffer: jest.fn().mockResolvedValue(Buffer.alloc(64)),
-                write: jest.fn().mockResolvedValue(true),
-                delete: jest.fn().mockResolvedValue(true),
-                getUrl: jest.fn().mockResolvedValue('https://cdn.test/cover'),
+                exists: vi.fn().mockResolvedValue(true),
+                getBuffer: vi.fn().mockResolvedValue(Buffer.alloc(64)),
+                write: vi.fn().mockResolvedValue(true),
+                delete: vi.fn().mockResolvedValue(true),
+                getUrl: vi.fn().mockResolvedValue('https://cdn.test/cover'),
             };
             const compressService = {
-                extractVideoFrameAt: jest.fn().mockResolvedValue(frame(70_000, 4.5)),
-                getImageShape: jest.fn().mockResolvedValue('LANDSCAPE'),
-                getImageAspectRatio: jest.fn().mockResolvedValue('16:9'),
+                extractVideoFrameAt: vi.fn().mockResolvedValue(frame(70_000, 4.5)),
+                getImageShape: vi.fn().mockResolvedValue('LANDSCAPE'),
+                getImageAspectRatio: vi.fn().mockResolvedValue('16:9'),
             };
             const aiService = {
-                moderateContent: jest.fn().mockResolvedValue({
+                moderateContent: vi.fn().mockResolvedValue({
                     moderation: { is_allowed: isAllowed, severity: isAllowed ? 0 : 9, reason: 'x' },
                 }),
             };
             const mediaRepository = {
-                findOneByColumn: jest
+                findOneByColumn: vi
                     .fn()
                     .mockResolvedValueOnce(row)
                     .mockResolvedValueOnce(latest ?? row)
                     .mockResolvedValue(row),
-                updateById: jest.fn().mockResolvedValue({}),
+                updateById: vi.fn().mockResolvedValue({}),
             };
             const processor = new MediaProcessor(
                 {
@@ -195,7 +196,7 @@ describe('MediaProcessor video cover', () => {
                 {} as any,
                 {} as any,
                 buildLogger(),
-                { record: jest.fn().mockResolvedValue(false) } as any,
+                { record: vi.fn().mockResolvedValue(false) } as any,
             );
             return { processor, storageService, compressService, mediaRepository };
         };
@@ -214,7 +215,7 @@ describe('MediaProcessor video cover', () => {
             expect(update.thumbnail_time_seconds).toBe(4.5);
             // An orphan now, but caches still hand its key out: deleted later, never on the spot.
             expect(storageService.delete).not.toHaveBeenCalled();
-            const [scheduled, delayMs] = (QueueHelper.createDeleteReplacedMediaObjectJob as jest.Mock)
+            const [scheduled, delayMs] = (QueueHelper.createDeleteReplacedMediaObjectJob as Mock)
                 .mock.calls[0]!;
             expect(scheduled).toEqual({ media_id: 21, path: PREVIOUS_COVER });
             // Outlives the day-long SEO metadata cache that serves `og:image` by path.
@@ -232,7 +233,7 @@ describe('MediaProcessor video cover', () => {
         });
 
         it('still finishes the cover change when the edge purge cannot be enqueued', async () => {
-            (QueueHelper.createPurgeArtistEdgeCacheJob as jest.Mock).mockRejectedValueOnce(
+            (QueueHelper.createPurgeArtistEdgeCacheJob as Mock).mockRejectedValueOnce(
                 new Error('redis down'),
             );
             const { processor, mediaRepository } = build();
@@ -332,8 +333,8 @@ describe('MediaProcessor.deleteReplacedObject', () => {
     const PATH = 'users/u/media/m/hero-preview-0.webp';
 
     const run = async (row: Record<string, unknown> | null) => {
-        const storageService = { delete: jest.fn().mockResolvedValue(true) };
-        const log = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+        const storageService = { delete: vi.fn().mockResolvedValue(true) };
+        const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
         const processor = new MediaProcessor(
             {
                 name: 'delete-replaced-media-object',
@@ -342,11 +343,11 @@ describe('MediaProcessor.deleteReplacedObject', () => {
             storageService as any,
             {} as any,
             {} as any,
-            { findOneByColumn: jest.fn().mockResolvedValue(row) } as any,
+            { findOneByColumn: vi.fn().mockResolvedValue(row) } as any,
             {} as any,
             {} as any,
             (() => log) as any,
-            { record: jest.fn().mockResolvedValue(false) } as any,
+            { record: vi.fn().mockResolvedValue(false) } as any,
         );
         await processor.deleteReplacedObject();
         return storageService;

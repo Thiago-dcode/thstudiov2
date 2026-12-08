@@ -24,9 +24,9 @@ describe('web logger isolation (AC-21)', () => {
   let added: LogEntry[];
   beforeEach(() => {
     added = [];
-    jest.spyOn(logBuffer, 'add').mockImplementation((_logContext, entry) => void added.push(entry));
+    vi.spyOn(logBuffer, 'add').mockImplementation((_logContext, entry) => void added.push(entry));
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-21: inside a run every line has service web, channel web, the call operation, the run id and the context as request', async () => {
     await withLogTrace(async () => {

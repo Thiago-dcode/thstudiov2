@@ -1,6 +1,6 @@
-const mockHandle = jest.fn();
-jest.mock('./processors/media.processor', () => ({ MediaProcessor: { handle: (job: unknown) => mockHandle(job) } }));
-jest.mock('./processors/backup.processor', () => ({ BackupProcessor: { handle: jest.fn().mockResolvedValue({ status: 'done' }) } }));
+const mockHandle = vi.hoisted(() => (vi.fn()));
+vi.mock('./processors/media.processor', () => ({ MediaProcessor: { handle: (job: unknown) => mockHandle(job) } }));
+vi.mock('./processors/backup.processor', () => ({ BackupProcessor: { handle: vi.fn().mockResolvedValue({ status: 'done' }) } }));
 
 import { logBuffer, type LogEntry } from '@repo/backend-lib/config/logging';
 import { JOB_FLUSH_LOGS, JOB_PROCESS_MEDIA, LOG_QUEUE, MEDIA_QUEUE } from '@repo/common-lib/constants/queues';
@@ -20,9 +20,9 @@ describe('runWorkerJob', () => {
   beforeEach(() => {
     mockHandle.mockReset();
     added = [];
-    jest.spyOn(logBuffer, 'add').mockImplementation((_logContext, entry) => void added.push(entry));
+    vi.spyOn(logBuffer, 'add').mockImplementation((_logContext, entry) => void added.push(entry));
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => vi.restoreAllMocks());
 
   it('AC-14: runs the resolved handler; lifecycle lines carry the carrier id and the worker service', async () => {
     mockHandle.mockResolvedValue('ok');
@@ -49,7 +49,7 @@ describe('runWorkerJob', () => {
   });
 
   it('AC-14: handler errors propagate unchanged and nothing is flushed', async () => {
-    const flush = jest.spyOn(logBuffer, 'flush');
+    const flush = vi.spyOn(logBuffer, 'flush');
     const failure = new Error('ffmpeg exploded');
     mockHandle.mockRejectedValue(failure);
     await expect(runWorkerJob(MEDIA_QUEUE, fakeJob())).rejects.toBe(failure);
@@ -57,7 +57,7 @@ describe('runWorkerJob', () => {
   });
 
   it('the scheduled log flush job flushes the buffer once and writes no lifecycle lines', async () => {
-    const flush = jest.spyOn(logBuffer, 'flush').mockResolvedValue(undefined);
+    const flush = vi.spyOn(logBuffer, 'flush').mockResolvedValue(undefined);
     expect(jobResolver[LOG_QUEUE][JOB_FLUSH_LOGS]).toBeDefined();
     await runWorkerJob(LOG_QUEUE, fakeJob({ name: JOB_FLUSH_LOGS, opts: { attempts: 1 } }));
     expect(flush).toHaveBeenCalledTimes(1);
@@ -70,14 +70,14 @@ describe('runWorkerJob', () => {
   });
 
   it('AC-11: the flush job runs the real buffer flush once and writes no Job started/completed lines', async () => {
-    const flush = jest.spyOn(logBuffer, 'flush').mockResolvedValue(undefined);
+    const flush = vi.spyOn(logBuffer, 'flush').mockResolvedValue(undefined);
     await runWorkerJob(LOG_QUEUE, fakeJob({ name: JOB_FLUSH_LOGS, opts: { attempts: 1 } }));
     expect(flush).toHaveBeenCalledTimes(1);
     expect(added.filter((e) => /^Job (started|completed)/.test(e.message))).toEqual([]);
   });
 
   it('AC-12: a non-log queue still writes lifecycle lines with service worker and the carrier id, and never flushes', async () => {
-    const flush = jest.spyOn(logBuffer, 'flush');
+    const flush = vi.spyOn(logBuffer, 'flush');
     mockHandle.mockResolvedValue('ok');
     await runWorkerJob(MEDIA_QUEUE, fakeJob());
     expect(added.map((e) => e.message)).toEqual(['Job started', 'Job completed']);

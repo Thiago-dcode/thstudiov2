@@ -1,4 +1,4 @@
-jest.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: jest.fn() }));
+vi.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn() }));
 
 import { MailService, Mailable } from '../mail.service';
 import type { EmailDriver } from '../email-drivers/email-driver';
@@ -13,7 +13,7 @@ class TestMail extends Mailable {
 }
 
 const setup = () => {
-  const add = jest.fn().mockResolvedValue({ id: 'j1' });
+  const add = vi.fn().mockResolvedValue({ id: 'j1' });
   const queue = { add, name: 'mail' };
   const service = new MailService({} as EmailDriver, queue as never);
   return { service, add };

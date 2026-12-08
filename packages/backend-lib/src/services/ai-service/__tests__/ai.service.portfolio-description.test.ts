@@ -1,4 +1,4 @@
-jest.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: jest.fn() }));
+vi.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn() }));
 
 import { AiService } from '../ai.service';
 import type { LLMService } from '@repo/backend-lib/services/llm-service';
@@ -8,8 +8,8 @@ const portfolio = (description: string | null) =>
   ({ title: 'T', description, categories: [], media: [], collections: [] }) as unknown as FullPortfolio;
 
 const contextFor = async (description: string | null) => {
-  const service = AiService.instance({ complete: jest.fn() } as unknown as LLMService);
-  const generate = jest
+  const service = AiService.instance({ complete: vi.fn() } as unknown as LLMService);
+  const generate = vi
     .spyOn(service as unknown as { generateEntityMetadata: (args: unknown) => Promise<unknown> }, 'generateEntityMetadata')
     .mockResolvedValue({ translations: [] });
   await service.generatePortfolioMetadata(

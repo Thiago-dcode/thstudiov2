@@ -9,12 +9,12 @@ import {
 } from '../builder/columnBuilder';
 import { ColumnAttributes } from '@repo/common-lib/types/database';
 import { DEFAULT_DATABASE_SETTINGS, SQL_FUNCTIONS } from '@repo/common-lib/constants/database';
-jest.mock('../client', () => {
+vi.mock('../client', () => {
   const Client = (config: FullDatabaseConfig) => {
     return {
       _config: config,
-      connect: jest.fn().mockResolvedValue(undefined),
-      query: jest.fn().mockResolvedValue([]),
+      connect: vi.fn().mockResolvedValue(undefined),
+      query: vi.fn().mockResolvedValue([]),
       set config(config: FullDatabaseConfig) {
         this._config = config;
       },
@@ -28,7 +28,7 @@ jest.mock('../client', () => {
 
   return {
     __esModule: true,
-    initClient: jest.fn(async (config: DatabaseConfig) => {
+    initClient: vi.fn(async (config: DatabaseConfig) => {
       config.settings = {
         ...DEFAULT_DATABASE_SETTINGS,
         ...config?.settings,
@@ -56,15 +56,15 @@ jest.mock('../client', () => {
       }
       return mockClient;
     }),
-    getClient: jest.fn(() => {
+    getClient: vi.fn(() => {
       return mockClient;
     }),
-    getClientConfig: jest.fn(() => {
+    getClientConfig: vi.fn(() => {
       return currentClientType;
     }),
-    connect: jest.fn().mockResolvedValue(undefined),
-    query: jest.fn().mockResolvedValue([]),
-    killClient: jest.fn(async () => {
+    connect: vi.fn().mockResolvedValue(undefined),
+    query: vi.fn().mockResolvedValue([]),
+    killClient: vi.fn(async () => {
       mockClient = null;
       currentClientType = null;
     }),
@@ -73,7 +73,7 @@ jest.mock('../client', () => {
 describe('ColumnBuilder', () => {
   beforeEach(async () => {
     // Initialize client for tests
-    const { initClient } = require('../client');
+    const { initClient } = (await import('../client'));
     await initClient({
       host: 'localhost',
       port: 5432,
@@ -85,9 +85,9 @@ describe('ColumnBuilder', () => {
   });
 
   afterEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     // Clean up after each test
-    const { killClient } = require('../client');
+    const { killClient } = (await import('../client'));
     await killClient();
   });
   describe('DEFAULT_COLUMN_OPTIONS', () => {

@@ -1,4 +1,4 @@
-jest.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: jest.fn().mockResolvedValue(undefined) }));
+vi.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn().mockResolvedValue(undefined) }));
 
 import type Redis from 'ioredis';
 import { LogService } from '../log.service';
@@ -33,7 +33,7 @@ const memoryLogger = <T extends LogObjectEntry = Ctx>(config: LogConfig<T> = {})
 
 /** Logs through the console driver on flush and returns what it printed. */
 const printed = async (config: LogConfig<Ctx>) => {
-  const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   const buffer = new InMemoryLogBuffer(new ConsoleLogDriver<LogEntryBase>());
   const logger = new LogService<Ctx, LogEntryBase>(config, buffer);
   logger.info('hello', { a: 1 });
@@ -41,7 +41,7 @@ const printed = async (config: LogConfig<Ctx>) => {
   return spy.mock.calls.map((call) => call[0] as string);
 };
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => vi.restoreAllMocks());
 
 describe('LogService calls', () => {
   it('level methods take exactly two arguments: a message and options', () => {
@@ -182,8 +182,8 @@ describe('LogService per-line resolution', () => {
   });
 
   it('a throwing resolver never loses the line: service falls back to unknown, id and globalContext to nothing', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    const callback = jest.fn().mockResolvedValue(undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const callback = vi.fn().mockResolvedValue(undefined);
     const { logger, buffer, driver } = memoryLogger<Ctx>({
       callback,
       service: () => { throw new Error('service boom'); },
@@ -201,7 +201,7 @@ describe('LogService per-line resolution', () => {
 
   it('reads globalContext once per line: the entry and the callback see the same value', async () => {
     let calls = 0;
-    const callback = jest.fn().mockResolvedValue(undefined);
+    const callback = vi.fn().mockResolvedValue(undefined);
     const { logger, buffer, driver } = memoryLogger<Ctx>({ callback, globalContext: () => ({ id: `r${++calls}` }) });
     logger.info('x');
     await buffer.settle();
@@ -251,7 +251,7 @@ describe('LogService entry builder', () => {
   it('a custom builder gets the line and its globalContext and decides the entry', async () => {
     const driver = new MemoryDriver();
     const buffer = new InMemoryLogBuffer(driver);
-    const builder = jest.fn((logContext: LogContext, globalContext?: Ctx) => ({
+    const builder = vi.fn((logContext: LogContext, globalContext?: Ctx) => ({
       timestamp: logContext.timestamp.toISOString(),
       level: logContext.level.toUpperCase(),
       service: logContext.service,
@@ -268,7 +268,7 @@ describe('LogService entry builder', () => {
 
 describe('LogService callback', () => {
   it('is called with the line and its globalContext as soon as it is logged, before any flush', () => {
-    const callback = jest.fn().mockResolvedValue(undefined);
+    const callback = vi.fn().mockResolvedValue(undefined);
     memoryLogger<Ctx>({ service: 'api', id: 'i', globalContext: () => ({ id: 'r' }), callback }).logger.info('m');
     expect(callback).toHaveBeenCalledTimes(1);
     expect(callback.mock.calls[0][0]).toMatchObject({ service: 'api', level: 'info', id: 'i', message: 'm' });
@@ -276,7 +276,7 @@ describe('LogService callback', () => {
   });
 
   it('a rejecting callback is swallowed and reported', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { logger, buffer } = memoryLogger({ callback: () => Promise.reject(new Error('boom')) });
     logger.info('m');
     await buffer.settle();
@@ -284,7 +284,7 @@ describe('LogService callback', () => {
   });
 
   it('the line is still queued when the callback fails', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { logger, buffer, driver } = memoryLogger({ callback: () => Promise.reject(new Error('boom')) });
     logger.critical('kept');
     await buffer.settle();
@@ -295,7 +295,7 @@ describe('LogService callback', () => {
   it('settle waits for a slow callback, and flush does not', async () => {
     let release!: () => void;
     let done = false;
-    const callback = jest.fn(() => new Promise<void>((resolve) => { release = resolve; }).then(() => { done = true; }));
+    const callback = vi.fn(() => new Promise<void>((resolve) => { release = resolve; }).then(() => { done = true; }));
     const { logger, buffer, driver } = memoryLogger({ callback });
     logger.critical('boom');
     await buffer.flush();
@@ -310,10 +310,10 @@ describe('LogService callback', () => {
 
 describe('ConsoleLogDriver through LogService', () => {
   it('prints one line per entry, routed by the lowercase level, with no trailing blank line', async () => {
-    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const debugSpy = jest.spyOn(console, 'debug').mockImplementation(() => undefined);
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
     const buffer = new InMemoryLogBuffer(new ConsoleLogDriver<LogEntryBase>());
     const logger = new LogService<Ctx, LogEntryBase>({}, buffer);
     for (const level of ['info', 'success', 'error', 'critical', 'warn', 'debug'] as const) logger[level](level);
@@ -338,19 +338,19 @@ describe('ConsoleLogDriver through LogService', () => {
 const fakeRedis = (lists: Map<string, string[]> = new Map()) => {
   const redis = {
     lists,
-    rpush: jest.fn(async (key: string, value: string) => {
+    rpush: vi.fn(async (key: string, value: string) => {
       const list = lists.get(key) ?? [];
       list.push(value);
       lists.set(key, list);
       return list.length;
     }),
-    llen: jest.fn(async (key: string) => lists.get(key)?.length ?? 0),
+    llen: vi.fn(async (key: string) => lists.get(key)?.length ?? 0),
     /** Only negative ranges, as the buffer uses them: keep the last `-start` items. */
-    ltrim: jest.fn(async (key: string, start: number) => {
+    ltrim: vi.fn(async (key: string, start: number) => {
       lists.set(key, (lists.get(key) ?? []).slice(start));
       return 'OK';
     }),
-    multi: jest.fn(() => {
+    multi: vi.fn(() => {
       let key = '';
       const tx = {
         lrange: (k: string) => { key = k; return tx; },
@@ -392,10 +392,10 @@ describe('InMemoryLogBuffer', () => {
   });
 
   it('a failed write is reported, never thrown, and the rest of the batch is still written', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const buffer = new InMemoryLogBuffer(new ConsoleLogDriver<LogEntryBase>());
     const logger = new LogService({}, buffer);
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
     logger.info('big', { n: BigInt(10) });
     logger.info('fine');
     await expect(buffer.flush()).resolves.toBeUndefined();
@@ -405,7 +405,7 @@ describe('InMemoryLogBuffer', () => {
 
   it('settle waits for running callbacks and never flushes', async () => {
     const buffer = new InMemoryLogBuffer(new MemoryDriver());
-    const flush = jest.spyOn(buffer, 'flush');
+    const flush = vi.spyOn(buffer, 'flush');
     let done = false;
     new LogService({ callback: async () => { await new Promise((r) => setTimeout(r, 5)); done = true; } }, buffer).info('x');
     await buffer.settle();
@@ -417,7 +417,7 @@ describe('InMemoryLogBuffer', () => {
 
 describe('RedisLogBuffer', () => {
   it('caps the list at maxLength, keeping the newest lines, and warns once', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const redis = fakeRedis();
     const driver = new MemoryDriver();
     const buffer = new RedisLogBuffer(driver, redis as unknown as Redis, 'logs:pending', 3);
@@ -436,7 +436,7 @@ describe('RedisLogBuffer', () => {
   });
 
   it('a failed trim is reported and never costs the pushed line', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const redis = fakeRedis();
     redis.ltrim.mockRejectedValueOnce(new Error('OOM'));
     const driver = new MemoryDriver();
@@ -498,7 +498,7 @@ describe('RedisLogBuffer', () => {
   });
 
   it('skips malformed and non-entry stored values (a path in `service` included), still writes the rest', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const stored = (service: string) => JSON.stringify({
       logContext: { timestamp: new Date().toISOString(), service, level: 'info', message: 'ok', format: 'json', id: null },
       entry: { timestamp: 't', service, level: 'info', message: 'ok', format: 'json' },
@@ -522,7 +522,7 @@ describe('RedisLogBuffer', () => {
   });
 
   it('skips a stored line whose timestamp is invalid', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const bad = JSON.stringify({
       logContext: { timestamp: 'not a date', service: 'api', level: 'info', message: 'x', format: 'json', id: null },
       entry: { message: 'x' },
@@ -534,7 +534,7 @@ describe('RedisLogBuffer', () => {
   });
 
   it('a Redis error in flush is reported, never thrown, and the lines stay queued', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const lists = new Map([['logs:pending', ['x']]]);
     const redis = fakeRedis(lists);
     redis.multi.mockImplementationOnce(() => ({
@@ -562,7 +562,7 @@ describe('RedisLogBuffer', () => {
   });
 
   it('when Redis is down the line is written directly with its context, never lost', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const redis = fakeRedis();
     redis.rpush.mockRejectedValueOnce(new Error('ECONNREFUSED'));
     const driver = new MemoryDriver();
@@ -574,7 +574,7 @@ describe('RedisLogBuffer', () => {
   });
 
   it('an unserialisable line is reported, and logging never throws', () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const redis = fakeRedis();
     const buffer = new RedisLogBuffer(new MemoryDriver(), redis as unknown as Redis);
     expect(() => new LogService({}, buffer).info('big', { n: BigInt(1) })).not.toThrow();
@@ -584,12 +584,9 @@ describe('RedisLogBuffer', () => {
 });
 
 describe('process logBuffer', () => {
-  it('a second copy of config/logging (another bundle) gets the same logBuffer', () => {
-    let copy: unknown;
-    jest.isolateModules(() => {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      copy = require('../../../config/logging').logBuffer;
-    });
+  it('a second copy of config/logging (another bundle) gets the same logBuffer', async () => {
+    vi.resetModules();
+    const copy = (await import('../../../config/logging')).logBuffer;
     expect(copy).toBe(logBuffer);
   });
 

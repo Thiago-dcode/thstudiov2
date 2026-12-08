@@ -12,8 +12,6 @@ export const nestJsConfig = [
     languageOptions: {
       globals: {
         ...globals.node,
-        // Jest stays until backend-lib moves to Vitest; apps/api is on Vitest.
-        ...globals.jest,
         ...globals.vitest,
       },
       sourceType: "commonjs",

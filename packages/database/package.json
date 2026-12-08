@@ -6,8 +6,8 @@
   "scripts": {
     "build": "tsc --incremental false",
     "dev": "tsc --watch",
-    "test": "jest  --passWithNoTests --config ./jest.config.ts ",
-    "test:watch": "jest  --passWithNoTests --config ./jest.config.ts  --watch",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest --passWithNoTests",
     "dbcli": "pnpm build && node dist/src/bin/cli.js",
     "make:types": "pnpm dbcli make:types --out ../common-lib/src/schemas/generated --enums-import ../../constants/enums --types-import ../../types/database",
     "gen:all": "pnpm dbcli gen:all"
@@ -43,16 +43,14 @@
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
-    "@repo/jest-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
     "@swc/cli": "^0.8.2",
     "@swc/core": "^1.16.21",
     "@types/bcrypt": "^6.0.0",
-    "@types/jest": "30.0.0",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
-    "jest": "30.5.2",
-    "ts-jest": "29.4.15",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "vitest": "5.1.2"
   }
 }
