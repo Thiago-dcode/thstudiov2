@@ -7,9 +7,9 @@
  * links are what let search engines treat them as the same entity (docs/brand-search).
  */
 export const SOCIAL = {
-  instagram: "https://www.instagram.com/official_a11studio",
-  linkedin: "https://www.linkedin.com/company/official-a11studio",
-  youtube: "https://www.youtube.com/@official_a11studio",
+  instagram: "https://www.instagram.com/a11studio_platform",
+  linkedin: "https://www.linkedin.com/company/a11studio-platform",
+  youtube: "https://www.youtube.com/@a11studio_platform",
   pinterest: "https://www.pinterest.com/a11studio",
 } as const;
 
