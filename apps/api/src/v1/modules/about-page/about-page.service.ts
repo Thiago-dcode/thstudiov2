@@ -9,7 +9,7 @@ import {
 } from '@repo/common-lib/types/about-page';
 import { generateUUID } from '@repo/common-lib/utils/uuid';
 import { UpdateAboutPageRequest } from './requests/update-about-page.request';
-import { AiService } from '@repo/backend-lib/services/ai-service';
+import { AiModerationService } from '@repo/backend-lib/services/ai-moderation-service';
 import { MediaModerationException } from 'src/common/exceptions/media-moderation-exception';
 import { RequestService } from 'src/common/services/request.service';
 import {
@@ -24,7 +24,7 @@ export class AboutPageService {
   constructor(
     private readonly aboutPageRepository: AboutPageRepositoy,
     private readonly helpers: Helpers,
-    private readonly aiService: AiService,
+    private readonly aiModerationService: AiModerationService,
     private readonly requestService: RequestService,
     private readonly eventEmitter: EventEmitter2,
   ) {}
@@ -54,7 +54,7 @@ export class AboutPageService {
         targetQuality: 90,
       });
       const photoUrl = await this.helpers.getAsset(photoPath);
-      const { moderation } = await this.aiService.moderateContent(photoUrl, {
+      const { moderation } = await this.aiModerationService.moderateContent(photoUrl, {
         user_id: userId,
       }, this.requestService.traceCarrier());
       if (!moderation.is_allowed) {
@@ -93,7 +93,7 @@ export class AboutPageService {
         targetQuality: 90,
       });
       const photoUrl = await this.helpers.getAsset(newPhotoPath);
-      const { moderation } = await this.aiService.moderateContent(photoUrl, {
+      const { moderation } = await this.aiModerationService.moderateContent(photoUrl, {
         user_id: aboutPage.user_id,
       }, this.requestService.traceCarrier());
       if (!moderation.is_allowed) {

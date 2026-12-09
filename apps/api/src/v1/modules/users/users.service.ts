@@ -47,7 +47,7 @@ import { FindUserRequest } from './requests/find-user.request';
 import { Helpers } from 'src/common/services/helpers.service';
 import { UpdateUserPasswordRequest } from './requests/update-user-password.request';
 import { compare, hash } from '@repo/common-lib/utils/hash';
-import { AiService } from '@repo/backend-lib/services/ai-service';
+import { AiModerationService } from '@repo/backend-lib/services/ai-moderation-service';
 import { MediaModerationException } from 'src/common/exceptions/media-moderation-exception';
 import { ApiException } from 'src/common/exceptions/api-exception';
 import { descriptiveFilename, versionedAssetPath } from 'src/common/utils/asset-path.util';
@@ -115,7 +115,7 @@ export class UserService {
     private readonly helpers: Helpers,
     private readonly requestService: RequestService,
     private readonly notifyNewUserMail: NotifyNewUserMail,
-    private readonly aiService: AiService,
+    private readonly aiModerationService: AiModerationService,
     private readonly profileStatusService: ProfileStatusService,
     private readonly userSessionsService: UserSessionsService,
     private readonly tempUploads: TempUploadService,
@@ -405,7 +405,7 @@ export class UserService {
     // Inline, not a CDN URL: the provider had to download a just-written key, always a CDN cache
     // miss, and timed out on it ("Unable to download content from the provided URL"). The bytes
     // are already in hand and bounded (0.3MB avatar / 1MB banner after re-encoding).
-    const { moderation } = await this.aiService.moderateContent(
+    const { moderation } = await this.aiModerationService.moderateContent(
       `data:image/webp;base64,${optimized.toString('base64')}`,
       { user_id: user.id },
       this.requestService.traceCarrier(),

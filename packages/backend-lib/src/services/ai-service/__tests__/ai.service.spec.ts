@@ -1,3 +1,4 @@
+import { fakeLlm } from '../../__tests__/fake-llm';
 import { AiService } from '../ai.service';
 import { QueueHelper } from '@repo/backend-lib/utils';
 import type { LLMService } from '@repo/backend-lib/services/llm-service';
@@ -28,19 +29,21 @@ const offeredTypes = (prompt: string): string[] =>
 
 const META = { media_id: 1, user_id: 1, media_type: 'IMAGE' as const };
 
+const T = { seo_title: 'A dog on the beach', seo_description: 'A dog runs along the shore.', seo_alt: 'A dog on a beach' };
+
 /** A model reply that, deliberately, also tries to pick a discipline the artist did not choose. */
 const reply = (category_ids: number[]) => ({
   text: JSON.stringify({
     seo_filename: 'a-dog-on-the-beach',
     category_ids,
-    translations: { EN: { seo_title: 'A dog on the beach', seo_description: 'A dog runs along the shore.', seo_alt: 'A dog on a beach' } },
+    translations: { EN: T, ES: T, PT: T },
   }),
   usage: undefined,
 });
 
 const setup = (category_ids: number[]) => {
   const complete = vi.fn().mockResolvedValue(reply(category_ids));
-  const service = AiService.instance({ complete } as unknown as LLMService);
+  const service = AiService.instance(fakeLlm(complete));
   const promptOf = () => {
     const content = complete.mock.calls[0][0].messages[1].content as { type: string; text?: string }[];
     return content.find((part) => part.type === 'text')!.text!;
@@ -158,7 +161,7 @@ describe('AiService.generateMediaMetadata categories', () => {
 
   it('returns no categories on an unparseable reply, so the caller leaves the stored ones alone', async () => {
     const complete = vi.fn().mockResolvedValue({ text: 'not json', usage: undefined });
-    const service = AiService.instance({ complete } as unknown as LLMService);
+    const service = AiService.instance(fakeLlm(complete));
 
     const result = await service.generateMediaMetadata(
       'https://img/1.webp',
@@ -169,40 +172,6 @@ describe('AiService.generateMediaMetadata categories', () => {
     );
 
     expect(result.category_ids).toEqual([]);
-  });
-});
-
-describe('AiService.moderateContent', () => {
-  const moderate = (text: string) => {
-    const complete = vi.fn().mockResolvedValue({ text, usage: undefined });
-    return AiService.instance({ complete } as unknown as LLMService).moderateContent(
-      'https://cdn.example.test/m.jpg',
-      { user_id: 1 },
-    );
-  };
-
-  beforeEach(() => vi.clearAllMocks());
-
-  // A refusal or a reply without a numeric severity used to come back as "allowed, severity 0"
-  // and the upload was published. It must fail closed, and must not record a verdict (no strike).
-  it.each([
-    ["a plain-text refusal", "I'm sorry, I can't help with that."],
-    ['truncated JSON', '{"is_allowed": true, "sever'],
-    ['a string severity', '{"is_allowed": true, "severity": "9"}'],
-    ['a rejection without a severity', '{"is_allowed": false}'],
-  ])('fails closed on %s', async (_label, text) => {
-    await expect(moderate(text)).rejects.toThrow('no usable verdict');
-    expect(QueueHelper.createMediaModerationJob).not.toHaveBeenCalled();
-  });
-
-  it('still records a well-formed verdict', async () => {
-    const result = await moderate('{"is_allowed": false, "severity": 9, "content_type": "x", "reason": "r"}');
-
-    expect(result.moderation.is_allowed).toBe(false);
-    expect(QueueHelper.createMediaModerationJob).toHaveBeenCalledWith(
-      expect.objectContaining({ is_allowed: false, severity: 9 }),
-      {},
-    );
   });
 });
 
@@ -223,7 +192,7 @@ describe('AiService structured outputs', () => {
   it('asks for the media schema and parses the reply', async () => {
     const { service, complete } = (() => {
       const complete = vi.fn().mockResolvedValue(reply([1]));
-      return { service: AiService.instance({ complete } as unknown as LLMService), complete };
+      return { service: AiService.instance(fakeLlm(complete)), complete };
     })();
 
     await service.generateMediaMetadata('https://img/1.webp', CATEGORIES, META);
@@ -236,7 +205,7 @@ describe('AiService structured outputs', () => {
 
   it('asks for the entity schema', async () => {
     const complete = vi.fn().mockResolvedValue({ text: '{"translations":{}}', usage: undefined });
-    await AiService.instance({ complete } as unknown as LLMService).generateUserMetadata(
+    await AiService.instance(fakeLlm(complete)).generateUserMetadata(
       { name: 'Ana', surname: null, categories: [] } as never,
       { user_id: 1 },
     );
@@ -244,19 +213,5 @@ describe('AiService structured outputs', () => {
     const { responseFormat } = complete.mock.calls[0][0];
     expect(responseFormat.name).toBe('entity_metadata');
     assertStrict(responseFormat.schema);
-  });
-
-  it('asks for the moderation schema, and fails closed when the model refuses', async () => {
-    const { QueueHelper } = ((await import('@repo/backend-lib/utils')) as any);
-    const complete = vi.fn().mockResolvedValue({ text: '', refusal: "I can't help with that.", usage: undefined });
-
-    await expect(
-      AiService.instance({ complete } as unknown as LLMService).moderateContent('https://cdn.example.test/m.jpg', { user_id: 1 }),
-    ).rejects.toThrow('no usable verdict');
-
-    const { responseFormat } = complete.mock.calls[0][0];
-    expect(responseFormat.name).toBe('content_moderation');
-    assertStrict(responseFormat.schema);
-    expect(QueueHelper.createMediaModerationJob).not.toHaveBeenCalled();
   });
 });
