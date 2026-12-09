@@ -10,7 +10,7 @@ import { Job } from "bullmq";
 import { StorageService } from '@repo/backend-lib/services/storage-service';
 import { FactoryStorageService } from '@repo/backend-lib/services/storage-service';
 import { compressConfig, s3StorageConfig } from "@repo/backend-lib/config/storage";
-import { AiService } from "@repo/backend-lib/services/ai-service";
+import { AiModerationService } from "@repo/backend-lib/services/ai-moderation-service";
 import { FactoryLLMService } from "@repo/backend-lib/services/llm-service";
 import { openAiLLMConfig } from "@repo/backend-lib/config/llm";
 import { workerLogger, workerTraceCarrier, type WorkerLogger } from "../logging";
@@ -71,7 +71,7 @@ export class MediaProcessor {
         private readonly job: Job,
         private readonly storageService: StorageService,
         private readonly compressService: CompressService,
-        private readonly aiService: AiService,
+        private readonly aiModerationService: AiModerationService,
         private readonly mediaRepository: MediaRepository,
         private readonly userExtraDataRepository: UserExtraDataRepository,
         private readonly plansRepository: PlansRepository,
@@ -84,7 +84,7 @@ export class MediaProcessor {
             job,
             FactoryStorageService.create(s3StorageConfig),
             FactoryCompressService.create(compressConfig),
-            AiService.instance(FactoryLLMService.create(openAiLLMConfig)),
+            AiModerationService.instance(FactoryLLMService.create(openAiLLMConfig)),
             MediaRepository.instance(),
             UserExtraDataRepository.instance(),
             PlansRepository.instance(),
@@ -394,7 +394,7 @@ export class MediaProcessor {
             // request yields a single verdict, a single usage record and a single moderation
             // job — three calls would have to be reconciled into one decision here, and any
             // rule for doing that is a rule for letting a bad frame through.
-            const { moderation } = await this.aiService.moderateContent(
+            const { moderation } = await this.aiModerationService.moderateContent(
                 await Promise.all(
                     previewPaths.map((path) => this.storageService.getUrl(path)),
                 ),
@@ -426,7 +426,7 @@ export class MediaProcessor {
                 VIDEO_SAMPLE_FRAME_MAX_EDGE_PX,
             )
             : [];
-        const { moderation } = await this.aiService.moderateContent(
+        const { moderation } = await this.aiModerationService.moderateContent(
             gifFrames.length
                 ? gifFrames.map((frame) => `data:image/jpeg;base64,${frame.toString('base64')}`)
                 : await this.storageService.getUrl(sourcePath),
@@ -722,7 +722,7 @@ export class MediaProcessor {
         }
 
         try {
-            const { moderation } = await this.aiService.moderateContent(
+            const { moderation } = await this.aiModerationService.moderateContent(
                 await this.storageService.getUrl(newKey),
                 { user_id: media.user_id },
                 this.traceLog(),

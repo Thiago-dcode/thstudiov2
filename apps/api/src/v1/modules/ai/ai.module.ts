@@ -3,6 +3,7 @@ import { LLMService } from '@repo/backend-lib/services/llm-service';
 import { FactoryLLMService } from '@repo/backend-lib/services/llm-service';
 import { openAiLLMConfig } from '@repo/backend-lib/config/llm';
 import { AiService } from '@repo/backend-lib/services/ai-service';
+import { AiModerationService } from '@repo/backend-lib/services/ai-moderation-service';
 
 @Module({
   providers: [
@@ -19,7 +20,14 @@ import { AiService } from '@repo/backend-lib/services/ai-service';
       },
       inject: [LLMService],
     },
+    {
+      provide: AiModerationService,
+      useFactory: (llmService: LLMService) => {
+        return AiModerationService.instance(llmService);
+      },
+      inject: [LLMService],
+    },
   ],
-  exports: [AiService],
+  exports: [AiService, AiModerationService],
 })
 export class AiModule { }

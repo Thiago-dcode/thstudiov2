@@ -1,6 +1,6 @@
 import { Processor } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
-import { AiService } from '@repo/backend-lib/services/ai-service';
+import { AiModerationService } from '@repo/backend-lib/services/ai-moderation-service';
 import { JOB_VALIDATE_USER_REVIEW, USER_REVIEWS_QUEUE } from '@repo/common-lib/constants/queues';
 import type { ValidateUserReviewJobInput } from '@repo/common-lib/types/user-review';
 import { GlobalProcessor } from 'src/common/processors/global.processor';
@@ -17,7 +17,7 @@ export class UserReviewsProcessor extends GlobalProcessor {
 
   constructor(
     private readonly userReviewsRepository: UserReviewsRepository,
-    private readonly aiService: AiService,
+    private readonly aiModerationService: AiModerationService,
     private readonly requestService: RequestService,
   ) {
     super();
@@ -45,7 +45,7 @@ export class UserReviewsProcessor extends GlobalProcessor {
     }
 
     // Throws on an AI failure: BullMQ retries, and the review stays not valid meanwhile.
-    const verdict = await this.aiService.validateReview(review, apiTraceCarrier());
+    const verdict = await this.aiModerationService.validateReview(review, apiTraceCarrier());
     if (!verdict.is_valid) {
       this.logger.info('User review not valid', {
         review_id,

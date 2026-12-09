@@ -1,3 +1,4 @@
+import { fakeLlm } from '../../__tests__/fake-llm';
 vi.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn() }));
 
 import { AiService } from '../ai.service';
@@ -16,7 +17,7 @@ const service = (description: string | null) =>
   }) as unknown as FullService;
 
 const contextFor = async (description: string | null) => {
-  const ai = AiService.instance({ complete: vi.fn() } as unknown as LLMService);
+  const ai = AiService.instance(fakeLlm(vi.fn()));
   const generate = vi
     .spyOn(ai as unknown as { generateEntityMetadata: (args: unknown) => Promise<unknown> }, 'generateEntityMetadata')
     .mockResolvedValue({ translations: [] });

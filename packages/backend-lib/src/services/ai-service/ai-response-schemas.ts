@@ -1,88 +1,40 @@
-import type { LLMJsonSchemaFormat } from '@repo/backend-lib/services/llm-service';
-import type { ContentModerationFields } from '@repo/common-lib/types/ai';
-import type { EnumType } from '@repo/common-lib/constants/enums';
-import { MODERATION_SEVERITY } from '@repo/common-lib/constants/enums';
+import { z } from 'zod';
 
 /**
- * Structured Outputs schemas (strict) for the AiService replies. Strict mode requires every
- * property in `required` and `additionalProperties: false` on every object. Each schema is built
- * once and never varies per call, so OpenAI's processed-schema cache and the prompt-cache prefix
- * stay warm. Length limits are NOT expressed here (`maxLength` is not a supported keyword): the
- * prompt asks for them and `sanitizeSeoText` enforces them.
+ * The reply contract of every AiService call. `LLMService.completeToJson` turns each schema into
+ * the provider's strict JSON schema (every property required, no extra keys) and validates the
+ * reply against the same schema, so the `.describe()` texts are what tells the model what to write.
+ * Build them once and keep them stable: the provider caches the processed schema, and a new one
+ * costs extra latency on its first request. Length limits are NOT expressed here (`maxLength` is
+ * not a supported keyword): the prompt asks for them and `sanitizeSeoText` enforces them.
  */
 
-const object = (properties: Record<string, unknown>) => ({
-  type: 'object',
-  properties,
-  required: Object.keys(properties),
-  additionalProperties: false,
-});
+const SEO_TITLE = z.string().describe('SEO title, plain text.');
+const SEO_DESCRIPTION = z.string().describe('One or two complete sentences, plain text.');
 
-const text = (description: string) => ({ type: 'string', description });
+/** One object per locale. Keep the keys in step with `SEO_LOCALES`. */
+const perLocale = <T extends z.ZodType>(fields: T) =>
+  z.object({
+    EN: fields.describe('Written in EN.'),
+    ES: fields.describe('Written in ES.'),
+    PT: fields.describe('Written in PT.'),
+  });
 
-/** `{ EN: {...}, ES: {...}, PT: {...} }` — one object per locale, keyed like `SEO_LOCALES`. */
-const translationsSchema = (
-  locales: readonly EnumType<'LANGUAGE_CODE'>[],
-  fields: Record<string, unknown>,
-) =>
-  object(Object.fromEntries(locales.map((lc) => [lc, { ...object(fields), description: `Written in ${lc}.` }])));
-
-const SEO_TITLE = text('SEO title, plain text.');
-const SEO_DESCRIPTION = text('One or two complete sentences, plain text.');
-
-export const mediaMetadataFormat = (locales: readonly EnumType<'LANGUAGE_CODE'>[]): LLMJsonSchemaFormat => ({
-  name: 'media_metadata',
-  schema: object({
-    seo_filename: {
-      type: 'string',
-      description: 'Lowercase, hyphen-separated, language-neutral file name without extension.',
-      pattern: '^[a-z0-9_-]+$',
-    },
-    category_ids: {
-      type: 'array',
-      description: 'Ids from the CATEGORIES list only.',
-      items: { type: 'integer' },
-    },
-    translations: translationsSchema(locales, {
+export const mediaMetadataSchema = z.object({
+  seo_filename: z
+    .string()
+    .regex(/^[a-z0-9_-]+$/)
+    .describe('Lowercase, hyphen-separated, language-neutral file name without extension.'),
+  category_ids: z.array(z.number().int()).describe('Ids from the CATEGORIES list only.'),
+  translations: perLocale(
+    z.object({
       seo_title: SEO_TITLE,
       seo_description: SEO_DESCRIPTION,
-      seo_alt: text('Literal accessibility description of the visible content.'),
+      seo_alt: z.string().describe('Literal accessibility description of the visible content.'),
     }),
-  }),
+  ),
 });
 
-export const entityMetadataFormat = (locales: readonly EnumType<'LANGUAGE_CODE'>[]): LLMJsonSchemaFormat => ({
-  name: 'entity_metadata',
-  schema: object({
-    translations: translationsSchema(locales, {
-      seo_title: SEO_TITLE,
-      seo_description: SEO_DESCRIPTION,
-    }),
-  }),
+export const entityMetadataSchema = z.object({
+  translations: perLocale(z.object({ seo_title: SEO_TITLE, seo_description: SEO_DESCRIPTION })),
 });
-
-const CONTENT_TYPES: ContentModerationFields['content_type'][] = [
-  'photograph', 'painting', 'illustration', 'digital_art', 'mixed_media', 'unknown',
-];
-
-export const contentModerationFormat: LLMJsonSchemaFormat = {
-  name: 'content_moderation',
-  schema: object({
-    is_allowed: { type: 'boolean' },
-    severity: {
-      type: 'integer',
-      minimum: MODERATION_SEVERITY.SAFE,
-      maximum: MODERATION_SEVERITY.CRITICAL,
-    },
-    content_type: { type: 'string', enum: CONTENT_TYPES },
-    reason: text('Empty when severity is 6 or lower.'),
-  }),
-};
-
-export const reviewValidationFormat: LLMJsonSchemaFormat = {
-  name: 'review_validation',
-  schema: object({
-    is_valid: { type: 'boolean' },
-    not_valid_reason: text('Very short English note for developers. Empty string when is_valid is true.'),
-  }),
-};

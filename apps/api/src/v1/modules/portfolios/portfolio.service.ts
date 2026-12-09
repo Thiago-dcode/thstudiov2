@@ -22,7 +22,7 @@ import { TABLES_ENUM } from "@repo/common-lib/constants/enums";
 import { UpdateProfileStatusEvent } from "../profile-status/events/update-profile-status.event";
 import { ArtistPublicPagesChangedEvent } from "../edge-cache/events/artist-public-pages-changed.event";
 import { HomepageChangedEvent } from "../edge-cache/events/homepage-changed.event";
-import { AiService } from "@repo/backend-lib/services/ai-service";
+import { AiModerationService } from "@repo/backend-lib/services/ai-moderation-service";
 import { MediaModerationException } from "src/common/exceptions/media-moderation-exception";
 import { ApiException } from "src/common/exceptions/api-exception";
 import { Query } from "@repo/database/facades";
@@ -75,7 +75,7 @@ export class PortfolioService {
     private readonly userExtraDataService: UserExtraDataService,
     private readonly eventEmitter: EventEmitter2,
     private readonly helpers: Helpers,
-    private readonly aiService: AiService,
+    private readonly aiModerationService: AiModerationService,
     private readonly layoutService: LayoutService,
     private readonly publicViewer: PublicViewerService,
     private readonly userMilestonesService: UserMilestonesService,
@@ -269,7 +269,7 @@ export class PortfolioService {
 
       // Moderate content using the stored thumbnail
       const thumbnailUrl = await this.helpers.getAsset(thumbnailPath);
-      const { moderation } = await this.aiService.moderateContent(thumbnailUrl, {
+      const { moderation } = await this.aiModerationService.moderateContent(thumbnailUrl, {
         user_id: request.user_id,
       }, this.requestService.traceCarrier());
 
@@ -409,7 +409,7 @@ export class PortfolioService {
 
       // Moderate content using the stored thumbnail
       const thumbnailUrl = await this.helpers.getAsset(thumbnailPath);
-      const { moderation } = await this.aiService.moderateContent(thumbnailUrl, {
+      const { moderation } = await this.aiModerationService.moderateContent(thumbnailUrl, {
         user_id: portfolio.user_id,
       }, this.requestService.traceCarrier());
 

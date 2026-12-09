@@ -1,5 +1,4 @@
 import type { EnumType } from '@repo/common-lib/constants/enums';
-import { entityMetadataFormat, mediaMetadataFormat } from './ai-response-schemas';
 
 /**
  * Constants used by {@link AiService}: prompts, SEO length caps, Structured Outputs schemas and
@@ -112,14 +111,6 @@ export const MEDIA_SEO_FILENAME_MAX = 100;
 
 /** App languages we generate SEO for, in one multilingual call. Matches i18n `LANGUAGE_CODE`. */
 export const SEO_LOCALES: EnumType<'LANGUAGE_CODE'>[] = ['EN', 'ES', 'PT'];
-
-
-
-/** Structured Outputs schemas, built once so every call sends the identical (cacheable) schema. */
-export const MEDIA_METADATA_FORMAT = mediaMetadataFormat(SEO_LOCALES);
-
-
-export const ENTITY_METADATA_FORMAT = entityMetadataFormat(SEO_LOCALES);
 
 
 
