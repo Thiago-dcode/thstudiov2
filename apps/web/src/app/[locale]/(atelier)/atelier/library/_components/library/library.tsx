@@ -8,6 +8,7 @@ import type {
   UserFolderContents,
   UserFolderWithMediaCount,
 } from "@repo/common-lib/types/user-folder";
+import type { BatchMediaUpdateNotification } from "@repo/common-lib/types/user-notification";
 import { queryParamBuilder } from "@repo/common-lib/utils/query-builder";
 import {
   createContext,
@@ -19,6 +20,7 @@ import {
 } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
+import { revalidateUserMediaAction } from "@/modules/media/server-actions/revalidate-user-media.action";
 import { moveMediaToFolderAction } from "@/modules/user-folders/server-actions/move-media-to-folder.action";
 import { useSubscribeToUserNotification } from "@/modules/user-notifications/hooks/useSubscribeToUserNotification";
 import type { FolderMediaCounts } from "./folder-media-counts";
@@ -150,12 +152,25 @@ function useLiveMedia(
     [belongsHere, update],
   );
 
+  const router = useRouter();
+  const refreshAfterBatch = useCallback(
+    async ({ user_id, payload }: BatchMediaUpdateNotification) => {
+      // A delete frees storage, which the `user-${id}` tag caches; the grid itself is uncached.
+      if (payload?.action === "DELETE")
+        await revalidateUserMediaAction(user_id);
+      router.refresh();
+    },
+    [router],
+  );
+
   useSubscribeToUserNotification({
     callbackId: "library-media",
     createUpdateMediaCallback: upsert,
     generateMetadataMediaCallback: upsert,
     onDeleteMediaCallback: ({ id }) =>
       update((list) => list.filter((m) => m.id !== id)),
+    // A folder batch sends one notification, not one per media, so reload the page's data instead.
+    onBatchMediaUpdateEndCallback: refreshAfterBatch,
   });
 
   return live.loaded === loaded ? live.list : loaded;

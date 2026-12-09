@@ -17,6 +17,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { Button } from "@repo/ui/components/shadcn/button";
 import { cn } from "@repo/ui/lib/utils";
 import { GripVertical } from "lucide-react";
 import NextImage from "next/image";
@@ -72,7 +73,8 @@ export function PortfolioDemoBoard({
   copy: PortfolioDemoCopy;
   photos: PortfolioDemoPhoto[];
 }) {
-  const { order, setOrder, layout, setLayout } = useFirstMinutes().portfolio;
+  const { portfolio, navigation } = useFirstMinutes();
+  const { order, setOrder, layout, setLayout } = portfolio;
   const dndId = useId();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -149,6 +151,16 @@ export function PortfolioDemoBoard({
           </ul>
         </SortableContext>
       </DndContext>
+
+      <Button
+        size={"sm"}
+        onClick={() => {
+          navigation.goToDemo("showcase");
+        }}
+        className="px-8 self-end"
+      >
+        See result
+      </Button>
     </div>
   );
 }

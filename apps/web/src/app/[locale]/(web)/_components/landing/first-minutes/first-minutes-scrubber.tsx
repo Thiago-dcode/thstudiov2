@@ -11,6 +11,7 @@ import {
 import {
   SECTION_WIDTH_CLASS,
   STEP_BODY_CLASS,
+  StepDemoBlock,
   StepDescription,
   StepNumber,
   StepScreenshot,
@@ -31,6 +32,7 @@ export function FirstMinutesScrubber({
   demos,
   nextStepLabel,
   seeResultLabel,
+  demoNote,
 }: StepsProps) {
   const [active, setActive] = useState(0);
   /** Handle position (0–1) while dragging; null when resting on a dot. */
@@ -42,13 +44,16 @@ export function FirstMinutesScrubber({
   const { register } = useFirstMinutes().navigation;
 
   // Lets a step's demo send the visitor to another step (step 4's "Edit portfolio" → step 3).
-  // `goToStep` only touches refs and a state setter, so the first one registered stays valid.
-  useEffect(() => {
-    register((demo) => {
-      const index = steps.findIndex((step) => step.demo === demo);
-      if (index >= 0) goToStep(index);
-    });
-  }, [register, steps]);
+  // `goToStep` only touches refs and a state setter, so the first one registered stays valid. The
+  // cleanup unregisters it when this layout unmounts (see `register` in the provider).
+  useEffect(
+    () =>
+      register((demo) => {
+        const index = steps.findIndex((step) => step.demo === demo);
+        if (index >= 0) goToStep(index);
+      }),
+    [register, steps],
+  );
 
   if (!steps.length) return null;
 
@@ -220,7 +225,12 @@ export function FirstMinutesScrubber({
             )}
           </div>
           {step.demo ? (
-            <div className="laptop:col-span-7">{demos[step.demo]}</div>
+            <StepDemoBlock
+              step={step}
+              demos={demos}
+              demoNote={demoNote}
+              className="laptop:col-span-7"
+            />
           ) : (
             <StepScreenshot step={step} className="laptop:col-span-7" />
           )}

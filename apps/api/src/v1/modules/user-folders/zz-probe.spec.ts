@@ -1,4 +1,6 @@
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
+import { QueueHelper } from '@repo/backend-lib/utils';
+import { BatchMediaUpdatesService } from '../batch-media-updates/batch-media-updates.service';
 import { RequestService } from 'src/common/services/request.service';
 import { DeleteUserFolderRequest } from './requests/delete-user-folder.request';
 import { UserFoldersService } from './user-folders.service';
@@ -90,17 +92,28 @@ describe('folder deletion probe regressions', () => {
       log: () => logger,
       traceCarrier: () => ({ id: () => 'folder-probe-trace' }),
     };
+    // Round 3: the request records a DELETE batch and queues; the snapshot is taken by the job.
+    let batch: Record<string, unknown> | null = null;
+    const batchRepository = {
+      create: vi.fn(async (data: Record<string, unknown>) => (batch = { id: 77, error_message: null, ...data })),
+      findById: vi.fn(async () => (batch ? { ...batch, folder_id: folderExists ? batch.folder_id : null } : null)),
+      setEndState: vi.fn(async (_id: number, data: Record<string, unknown>) => { Object.assign(batch!, data); }),
+    };
+    const enqueue = vi.spyOn(QueueHelper, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
+    vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
     const service = new UserFoldersService(
       folders as never,
       mediaService as never,
       mediaRepository as never,
       requestService as never,
+      new BatchMediaUpdatesService(batchRepository as never),
     );
 
-    const deletion = requestStorage.run(
+    await requestStorage.run(
       { requestId: 'folder-probe-trace', user: OWNER, method: 'DELETE' } as never,
       () => service.remove(USER_ID, FOLDER_PUBLIC_ID, true),
     );
+    const deletion = service.removeFolderInJob(enqueue.mock.calls[0][0]);
     await snapshotTaken;
 
     // The snapshot has both ids, but a move commits before the atomic subtree-membership mark.
@@ -108,7 +121,8 @@ describe('folder deletion probe regressions', () => {
     releaseSnapshot();
     const result = await deletion;
 
-    expect(result).toMatchObject({ status: 'deleted', deleted: [101], errors: [] });
+    expect(result).toEqual({ status: 'deleted', count: 1 });
+    expect(batch).toMatchObject({ status: 'success', count: 1 });
     expect(folders.markSnapshotMediaForDeletion).toHaveBeenCalledWith(USER_ID, FOLDER_ID, [101, 102]);
     expect(media.get(101)?.requested_to_delete_at).toBeInstanceOf(Date);
     expect(media.get(102)).toMatchObject({ folder_id: 20, requested_to_delete_at: null });
@@ -116,7 +130,9 @@ describe('folder deletion probe regressions', () => {
       { id: USER_ID, public_id: USER_PUBLIC_ID },
       [expect.objectContaining({ id: 101 })],
       'folder',
+      { notify: false },
     );
+    vi.restoreAllMocks();
   });
 
   it('AC-5: a move requested after the mark filters the tombstone out of the write', async () => {

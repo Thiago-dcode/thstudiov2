@@ -1,6 +1,6 @@
 import { UserFolderSchema } from '../schemas/user-folder';
 import type { EnumType } from '../constants/enums';
-import type { DeleteManyMediaError, Media } from './media';
+import type { DeleteManyMediaError, Media, UpdateManyMediaFields } from './media';
 import type { OffsetPaginationRequest } from './request';
 
 export type UserFolder = Omit<UserFolderSchema, 'created_at' | 'updated_at'>;
@@ -49,6 +49,24 @@ export type MoveMediaToFolderBody = { media_ids: number[] };
 /** What a move did: how many of the requested media were the user's and now sit in the folder. */
 export type MoveMediaToFolderResult = { moved: number; folder_public_id: string };
 
+/**
+ * Body of `PATCH users/:id/folders/:public_id/media/batch`: the same changes applied to every live
+ * media in the folder, or in its whole tree with `include_children`.
+ */
+export type UpdateFolderMediaInput = { include_children: boolean; update: UpdateManyMediaFields };
+
+/** A folder media edit is queued: the counts arrive later as a `BATCH_MEDIA_UPDATE` notification. */
+export type UpdateFolderMediaResult = { queued: true };
+
+/**
+ * Job payload of a folder media edit. The batch row (`batch_media_updates`) holds the owner, the
+ * folder and the scope; the job reads them from there, so it never trusts a copy in the payload.
+ */
+export type UpdateFolderMediaJobInput = {
+  batch_id: number;
+  update: UpdateManyMediaFields;
+};
+
 /** How to pick one of the user's folders: by its numeric id, or by the public UUID. */
 export type UserFolderLookup = { id: number } | { public_id: string };
 
@@ -78,11 +96,12 @@ export type DeleteUserFolderResult = {
   errors: DeleteManyMediaError[];
 };
 
-/** Job payload of a folder delete with too many media to delete inside the request. */
+/**
+ * Job payload of a folder delete. The batch row (`batch_media_updates`, action DELETE) holds the
+ * owner, the folder and the state; the job takes the media snapshot itself, so nothing outside it
+ * is ever deleted.
+ */
 export type DeleteUserFolderJobInput = {
-  user_id: number;
+  batch_id: number;
   user_public_id: string;
-  folder_id: number;
-  /** Snapshot taken at request time: nothing outside it is ever deleted. */
-  media_ids: number[];
 };

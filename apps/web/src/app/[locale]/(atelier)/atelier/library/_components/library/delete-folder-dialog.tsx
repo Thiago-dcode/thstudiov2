@@ -82,17 +82,19 @@ export function DeleteFolderDialog({
           refresh();
           return;
         }
-        if (data.status === "queued") toast.success(t("queued"));
+        const queued = data.status === "queued";
+        if (queued) toast.success(t("queued"));
         else if (data.moved > 0) {
           toast.success(t("moved", { count: data.moved }));
         } else toast.success(t("deleted"));
         close();
         if (folder.public_id !== currentFolder.public_id) {
-          refresh();
+          // Queued: nothing is gone yet. The batch's end notification refreshes the library.
+          if (!queued) refresh();
           return;
         }
-        // The open folder is going away: leave without refreshing its URL (it would 404), and
-        // replace it so Back doesn't return to it.
+        // The open folder is going away (now, or when the queued job ends): leave without
+        // refreshing its URL (it would 404), and replace it so Back doesn't return to it.
         router.replace(
           folderHref(parentTarget ?? { public_id: "", is_root: true }),
         );

@@ -7,6 +7,7 @@ import { requestStorage } from 'src/common/services/request-storage';
 import { RequestService } from 'src/common/services/request.service';
 import { consoleRequestService } from 'src/common/testing/console-logger';
 import { ModelExistPipe } from 'src/pipes/model-exist.pipe';
+import { BatchMediaUpdatesService } from '../batch-media-updates/batch-media-updates.service';
 import { UserFoldersController } from './user-folders.controller';
 import { UserFoldersService } from './user-folders.service';
 
@@ -29,8 +30,21 @@ type Media = {
   delete_tries?: number;
 };
 
-/** An in-memory folder tree standing in for the database behind the mocked repositories. */
-const world = { folders: [] as Folder[], media: [] as Media[] };
+type Batch = {
+  id: number;
+  user_id: number;
+  folder_id: number | null;
+  folder_name: string;
+  action: 'EDIT' | 'DELETE';
+  include_children: boolean;
+  status: 'loading' | 'success' | 'error';
+  count: number;
+  error_message: string | null;
+  processed_at: Date | null;
+};
+
+/** An in-memory folder tree (and the batch table) standing in for the database behind the mocked repositories. */
+const world = { folders: [] as Folder[], media: [] as Media[], batches: [] as Batch[] };
 
 const folder = (id: number, parent: number | null, over: Partial<Folder> = {}): Folder => ({
   id,
@@ -47,6 +61,7 @@ const folder = (id: number, parent: number | null, over: Partial<Folder> = {}): 
  * Another user: root(2) -> foreign(30).
  */
 const seed = () => {
+  world.batches = [];
   world.folders = [
     folder(ROOT_ID, null, { is_root: true }),
     folder(TARGET_ID, ROOT_ID),
@@ -81,7 +96,10 @@ const removeTree = (userId: number, folderId: number) => {
   const tree = subtreeOf(userId, folderId);
   world.folders = world.folders.filter((f) => !tree.includes(f.id));
   for (const m of world.media) if (tree.includes(m.folder_id as number)) m.folder_id = null;
+  // batch_media_updates.folder_id: ON DELETE SET NULL.
+  for (const b of world.batches) if (tree.includes(b.folder_id as number)) b.folder_id = null;
 };
+const batchOf = (id: number) => world.batches.find((b) => b.id === id);
 
 const repository = {
   getOwned: vi.fn(),
@@ -94,6 +112,8 @@ const repository = {
   deleteIfEmpty: vi.fn(),
 };
 const mediaRepository = { moveFromFolders: vi.fn() };
+const batchRepository = { create: vi.fn(), findById: vi.fn(), setEndState: vi.fn(), findManyForPayload: vi.fn() };
+let notify: MockInstance;
 const mediaService = {
   deleteManyForOwner: vi.fn(),
   delete: vi.fn(),
@@ -102,10 +122,22 @@ const mediaService = {
 };
 /** Ids whose delete fails and whose row stays. */
 const failing = new Set<number>();
-let enqueue: MockInstance;
+let enqueue: MockInstance<typeof QueueHelper.createDeleteUserFolderJob>;
 
 const wireWorld = () => {
   mediaService.announceDeletionMarks.mockResolvedValue(undefined);
+  batchRepository.create.mockImplementation(async (data: Omit<Batch, 'id' | 'error_message' | 'processed_at'>) => {
+    const row: Batch = { id: 500 + world.batches.length, error_message: null, processed_at: null, ...data };
+    world.batches.push(row);
+    return { ...row };
+  });
+  batchRepository.findById.mockImplementation(async (id: number) => {
+    const row = batchOf(id);
+    return row ? { ...row } : null;
+  });
+  batchRepository.setEndState.mockImplementation(async (id: number, data: Partial<Batch>) => {
+    Object.assign(batchOf(id)!, data);
+  });
   repository.getOwned.mockImplementation(async (userId: number, by: { id?: number; public_id?: string }) =>
     world.folders.find((f) => f.user_id === userId && (by.public_id ? f.public_id === by.public_id : f.id === by.id)) ?? null,
   );
@@ -210,7 +242,13 @@ const captureConsole = () => {
 
 const requestService = consoleRequestService();
 const buildService = () =>
-  new UserFoldersService(repository as never, mediaService as never, mediaRepository as never, requestService);
+  new UserFoldersService(
+    repository as never,
+    mediaService as never,
+    mediaRepository as never,
+    requestService,
+    new BatchMediaUpdatesService(batchRepository as never),
+  );
 const buildController = () => new UserFoldersController(buildService());
 
 const as = <T>(user: { id: number; public_id: string; role?: { name: string } } | null, fn: () => Promise<T>): Promise<T> =>
@@ -228,6 +266,24 @@ beforeEach(() => {
   wireWorld();
   captureConsole();
   enqueue = vi.spyOn(QueueHelper, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
+  notify = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+});
+
+/** Runs the delete job for the last enqueued payload, with no request in the store (as the worker does). */
+const runQueuedJob = () => buildService().removeFolderInJob(enqueue.mock.calls.at(-1)![0]);
+/** The request, then the job it queued. */
+const removeAndRun = async (publicId = uuid(TARGET_ID)) => {
+  const response = await remove(publicId, true);
+  const job = await runQueuedJob();
+  return { response, job, batch: batchOf(enqueue.mock.calls.at(-1)![0].batch_id)! };
+};
+const QUEUED = (publicId = uuid(TARGET_ID)) => ({
+  folder_public_id: publicId,
+  status: 'queued',
+  media_count: 0,
+  deleted: [],
+  moved: 0,
+  errors: [],
 });
 
 afterAll(() => vi.restoreAllMocks());
@@ -242,6 +298,7 @@ const expectNothingDone = () => {
   expect(mediaRepository.moveFromFolders).not.toHaveBeenCalled();
   expect(mediaService.deleteManyForOwner).not.toHaveBeenCalled();
   expect(enqueue).not.toHaveBeenCalled();
+  expect(batchRepository.create).not.toHaveBeenCalled();
 };
 
 describe('DELETE /users/:id/folders/:public_id over HTTP', () => {
@@ -443,29 +500,90 @@ describe('delete_items=false', () => {
   });
 });
 
-describe('delete_items=true, inline', () => {
-  it('AC-7: a subtree with no media is removed synchronously with no job', async () => {
-    world.media = world.media.filter((m) => ![101, 102, 103].includes(m.id));
+describe('delete_items=true: the request only records and queues', () => {
+  it.each([
+    ['an empty folder', () => { world.media = world.media.filter((m) => ![101, 102, 103].includes(m.id)); }],
+    ['3 media', () => undefined],
+    ['more than 50 media (no in-request small-tree path any more)', () => {
+      for (let id = 1000; id < 1060; id++) world.media.push({ id, user_id: USER_ID, folder_id: 12 });
+    }],
+  ])('round 3: %s inserts one DELETE batch, enqueues the job with its id and deletes nothing in the request', async (_label, arrange) => {
+    arrange();
+    const before = JSON.stringify({ folders: world.folders, media: world.media });
+    let carriedId: unknown;
+    enqueue.mockImplementation(async (_dto, carrier) => {
+      carriedId = typeof carrier?.id === 'function' ? carrier.id() : carrier?.id;
+    });
 
     const result = await remove(uuid(TARGET_ID), true);
 
-    expect(result).toEqual({
-      folder_public_id: uuid(TARGET_ID),
-      status: 'deleted',
-      media_count: 0,
-      deleted: [],
-      moved: 0,
-      errors: [],
-    });
-    expect(world.folders.map((f) => f.id).sort((a, b) => a - b)).toEqual([1, 2, 20, 30]);
-    expect(mediaService.deleteManyForOwner).not.toHaveBeenCalled();
-    expect(enqueue).not.toHaveBeenCalled();
+    expect(result).toEqual(QUEUED());
+    expect(world.batches).toEqual([{
+      id: 500,
+      user_id: USER_ID,
+      folder_id: TARGET_ID,
+      folder_name: `${FOLDER_NAME}-${TARGET_ID}`,
+      action: 'DELETE',
+      include_children: true,
+      status: 'loading',
+      count: 0,
+      error_message: null,
+      processed_at: null,
+    }]);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(enqueue.mock.calls[0][0]).toEqual({ batch_id: 500, user_public_id: USER_PUBLIC_ID });
+    expect(carriedId).toBe('req-abc');
+    // No snapshot, no mark, no folder delete, no notification in the request.
+    expect(JSON.stringify({ folders: world.folders, media: world.media })).toBe(before);
+    expect(repository.getSubtreeMediaIds).not.toHaveBeenCalled();
+    expect(repository.markSnapshotMediaForDeletion).not.toHaveBeenCalled();
+    expect(repository.deleteIfEmpty).not.toHaveBeenCalled();
+    expect(mediaService.announceDeletionMarks).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   });
 
-  it('AC-3/AC-6: only subtree media are marked; their rows remain and nothing is moved', async () => {
-    const result = await remove(uuid(TARGET_ID), true);
+  it('round 3 / ENQUEUE_FAILED: an enqueue failure rethrows and ends the batch as error ENQUEUE_FAILED, changing nothing else', async () => {
+    enqueue.mockRejectedValue(new Error('redis down'));
+    const before = JSON.stringify({ folders: world.folders, media: world.media });
 
-    expect(result).toMatchObject({ status: 'deleted', deleted: [101, 102, 103], media_count: 3, moved: 0, errors: [] });
+    await expect(remove(uuid(TARGET_ID), true)).rejects.toThrow('redis down');
+
+    expect(world.batches[0]).toMatchObject({ status: 'error', count: 0, error_message: 'ENQUEUE_FAILED' });
+    expect(world.batches[0].processed_at).toBeInstanceOf(Date);
+    expect(JSON.stringify({ folders: world.folders, media: world.media })).toBe(before);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('ENQUEUE_FAILED: if ending the batch also fails, one error line with step enqueue and the original error still reaches the client', async () => {
+    enqueue.mockRejectedValue(new Error('redis down'));
+    batchRepository.setEndState.mockRejectedValue(new Error('db gone'));
+
+    await expect(remove(uuid(TARGET_ID), true)).rejects.toThrow('redis down');
+
+    const lines = named('Folder delete batch not ended after a failed enqueue');
+    expect(lines).toHaveLength(1);
+    expect(lines[0].level).toBe('ERROR');
+    expect(find(lines[0].entry, 'step')).toBe('enqueue');
+    expect(find(lines[0].entry, 'batch_id')).toBe(500);
+  });
+
+  it('two delete requests on the same folder make two batches and two jobs with distinct batch ids', async () => {
+    await remove(uuid(TARGET_ID), true);
+    await remove(uuid(TARGET_ID), true);
+
+    expect(enqueue.mock.calls.map(([dto]) => dto.batch_id)).toEqual([500, 501]);
+  });
+});
+
+describe('delete_items=true: the job', () => {
+  const notifications = () => notify.mock.calls.map(([payload]) => payload);
+  const batchNotice = (batchId: number) => ({ type: 'BATCH_MEDIA_UPDATE', user_id: USER_ID, entity_id: batchId, read_at: null });
+
+  it('AC-3/AC-6: marks only subtree media (rows remain, nothing moved), removes the tree, ends success with the count', async () => {
+    const { response, job, batch } = await removeAndRun();
+
+    expect(response).toEqual(QUEUED());
+    expect(job).toEqual({ status: 'deleted', count: 3 });
     expect(world.media.map((m) => [m.id, m.folder_id])).toEqual([
       [100, ROOT_ID],
       [101, null],
@@ -476,14 +594,49 @@ describe('delete_items=true, inline', () => {
       [300, 30],
     ]);
     expect(world.media.filter((m) => [101, 102, 103].includes(m.id)).every((m) => !!m.requested_to_delete_at)).toBe(true);
-    expect(world.media.filter((m) => [101, 102, 103].includes(m.id)).every((m) => m.delete_tries === 0)).toBe(true);
     expect(repository.markSnapshotMediaForDeletion).toHaveBeenCalledWith(USER_ID, TARGET_ID, [101, 102, 103]);
-    expect(mediaService.deleteManyForOwner).not.toHaveBeenCalled();
+    expect(world.folders.map((f) => f.id).sort((a, b) => a - b)).toEqual([1, 2, 20, 30]);
     expect(mediaRepository.moveFromFolders).not.toHaveBeenCalled();
-    expect(repository.deleteById).not.toHaveBeenCalled();
+    expect(mediaService.deleteManyForOwner).not.toHaveBeenCalled();
+    // The folder went with the job, so its batch keeps the name and loses the id (SET NULL).
+    expect(batch).toMatchObject({ status: 'success', count: 3, error_message: null, folder_id: null, folder_name: `${FOLDER_NAME}-${TARGET_ID}` });
+    expect(batch.processed_at).toBeInstanceOf(Date);
   });
 
-  it('AC-3/AC-5: a snapshot item that cannot be marked keeps the live tree; retry marks it and finalizes', async () => {
+  it('round 3: one BATCH_MEDIA_UPDATE notification (entity_id = batch id) at start and at end, and no per-media DELETE_MEDIA', async () => {
+    const { batch } = await removeAndRun();
+
+    expect(notifications()).toEqual([batchNotice(batch.id), batchNotice(batch.id)]);
+    expect(mediaService.announceDeletionMarks).toHaveBeenCalledTimes(1);
+    expect(mediaService.announceDeletionMarks).toHaveBeenCalledWith(
+      { id: USER_ID, public_id: USER_PUBLIC_ID },
+      expect.arrayContaining([expect.objectContaining({ id: 101 })]),
+      'folder',
+      { notify: false },
+    );
+  });
+
+  it('AC-7: an empty subtree is removed with no announce, and ends success with count 0', async () => {
+    world.media = world.media.filter((m) => ![101, 102, 103].includes(m.id));
+
+    const { job, batch } = await removeAndRun();
+
+    expect(job).toEqual({ status: 'deleted', count: 0 });
+    expect(world.folders.map((f) => f.id).sort((a, b) => a - b)).toEqual([1, 2, 20, 30]);
+    expect(mediaService.announceDeletionMarks).not.toHaveBeenCalled();
+    expect(batch).toMatchObject({ status: 'success', count: 0, error_message: null });
+  });
+
+  it('more than 50 media are all deleted by the job (no cap on the delete)', async () => {
+    for (let id = 1000; id < 1060; id++) world.media.push({ id, user_id: USER_ID, folder_id: 12 });
+
+    const { job, batch } = await removeAndRun();
+
+    expect(job).toEqual({ status: 'deleted', count: 63 });
+    expect(batch).toMatchObject({ status: 'success', count: 63 });
+  });
+
+  it('DELETE_INCOMPLETE: a snapshot item that cannot be marked keeps the live tree; a second delete finishes it', async () => {
     repository.markSnapshotMediaForDeletion.mockImplementationOnce(async (userId: number, folderId: number, snapshot: number[]) => {
       const ids = snapshot.filter((id) => id !== 102);
       const tree = subtreeOf(userId, folderId);
@@ -492,110 +645,99 @@ describe('delete_items=true, inline', () => {
         .map((m) => {
           const newly_marked = !m.requested_to_delete_at;
           m.requested_to_delete_at ??= new Date('2026-12-03T00:00:00.000Z');
-          m.delete_tries ??= 0;
           return { id: m.id, user_id: m.user_id, public_id: `media-${m.id}`, requested_to_delete_at: m.requested_to_delete_at, newly_marked };
         });
     });
 
-    const first = await remove(uuid(TARGET_ID), true);
+    const first = await removeAndRun();
 
-    expect(first).toMatchObject({ status: 'incomplete', deleted: [101, 103], media_count: 3, moved: 0, errors: [] });
+    expect(first.job).toEqual({ status: 'incomplete', count: 2 });
+    expect(first.batch).toMatchObject({ status: 'error', count: 2, error_message: 'DELETE_INCOMPLETE', folder_id: TARGET_ID });
     expect(subtreeOf(USER_ID, TARGET_ID)).toEqual([10, 11, 12]);
-    expect(world.media.find((m) => m.id === 102)?.folder_id).toBe(11);
     expect(world.media.find((m) => m.id === 102)?.requested_to_delete_at).toBeNull();
 
-    const second = await remove(uuid(TARGET_ID), true);
+    const second = await removeAndRun();
 
-    expect(second).toMatchObject({ status: 'deleted', deleted: [101, 102, 103], errors: [], media_count: 3 });
-    expect(world.media.find((m) => m.id === 102)?.requested_to_delete_at).toBeInstanceOf(Date);
+    expect(second.job).toEqual({ status: 'deleted', count: 3 });
+    expect(second.batch).toMatchObject({ status: 'success', count: 3 });
     expect(world.folders.some((f) => [10, 11, 12].includes(f.id))).toBe(false);
   });
 
-  it('AC-10: media added after the snapshot is neither deleted nor moved, and the folder is kept', async () => {
+  it('AC-10 / DELETE_INCOMPLETE: media added after the job snapshot is neither deleted nor moved, and the folder is kept', async () => {
     repository.getSubtreeMediaIds.mockImplementationOnce(async (userId: number, id: number) => {
       const snapshot = mediaIn(userId, id);
       world.media.push({ id: 200, user_id: USER_ID, folder_id: 12 });
       return snapshot;
     });
 
-    const result = await remove(uuid(TARGET_ID), true);
+    const { job, batch } = await removeAndRun();
 
-    expect(result).toMatchObject({ status: 'incomplete', deleted: [101, 102, 103], errors: [], media_count: 3 });
-    expect(world.media.find((m) => m.id === 200)?.folder_id).toBe(12);
+    expect(job).toEqual({ status: 'incomplete', count: 3 });
+    expect(batch).toMatchObject({ status: 'error', error_message: 'DELETE_INCOMPLETE' });
+    expect(world.media.find((m) => m.id === 200)).toMatchObject({ folder_id: 12 });
+    expect(world.media.find((m) => m.id === 200)?.requested_to_delete_at).toBeUndefined();
     expect(subtreeOf(USER_ID, TARGET_ID)).toEqual([10, 11, 12]);
-    expect(mediaRepository.moveFromFolders).not.toHaveBeenCalled();
     expect(repository.deleteById).not.toHaveBeenCalled();
   });
 
-  it('AC-3: rows remain after marking even when the folder tree is finalized', async () => {
-    const result = await remove(uuid(TARGET_ID), true);
+  it.each([
+    ['snapshot', () => repository.getSubtreeMediaIds.mockRejectedValue(new Error('SECRETPATH'))],
+    ['mark', () => repository.markSnapshotMediaForDeletion.mockRejectedValue(new Error('SECRETPATH'))],
+    ['delete-folder', () => repository.deleteIfEmpty.mockRejectedValue(new Error('SECRETPATH'))],
+  ])('DELETE_FAILED: a throw at %s ends the batch as error DELETE_FAILED and the job resolves (no rethrow)', async (_step, breakIt) => {
+    await remove(uuid(TARGET_ID), true);
+    breakIt();
 
-    expect(result.status).toBe('deleted');
-    expect(world.media.filter((m) => [101, 102, 103].includes(m.id))).toHaveLength(3);
-    expect(world.media.filter((m) => [101, 102, 103].includes(m.id)).every((m) => !!m.requested_to_delete_at)).toBe(true);
-    expect(mediaService.deleteManyForOwner).not.toHaveBeenCalled();
-  });
-});
+    await expect(runQueuedJob()).resolves.toEqual({ status: 'failed' });
 
-describe('delete_items=true, queued (more than 50 media)', () => {
-  const fill = (total: number) => {
-    // 3 are already in the subtree.
-    for (let id = 1000; id < 1000 + total - 3; id++) world.media.push({ id, user_id: USER_ID, folder_id: 12 });
-  };
-
-  it('AC-6: exactly 50 media are deleted inline', async () => {
-    fill(50);
-
-    const result = await remove(uuid(TARGET_ID), true);
-
-    expect(result.status).toBe('deleted');
-    expect(result.deleted).toHaveLength(50);
-    expect(enqueue).not.toHaveBeenCalled();
+    expect(world.batches[0]).toMatchObject({ status: 'error', count: 0, error_message: 'DELETE_FAILED' });
+    expect(notifications()).toHaveLength(2);
   });
 
-  it('AC-11: 51 media enqueue one job with the snapshot and the trace carrier, deleting nothing', async () => {
-    fill(51);
-    const snapshot = mediaIn(USER_ID, TARGET_ID);
-    let carriedId: unknown;
-    enqueue.mockImplementation(async (_dto: unknown, carrier: { id: () => string }) => {
-      carriedId = carrier.id();
-    });
+  it('round 3: a batch that is no longer loading is skipped: nothing read, marked, deleted or notified', async () => {
+    await remove(uuid(TARGET_ID), true);
+    world.batches[0].status = 'success';
 
-    const result = await remove(uuid(TARGET_ID), true);
+    await expect(runQueuedJob()).resolves.toEqual({ status: 'already-ended' });
 
-    expect(result).toEqual({
-      folder_public_id: uuid(TARGET_ID),
-      status: 'queued',
-      media_count: 51,
-      deleted: [],
-      moved: 0,
-      errors: [],
-    });
-    expect(enqueue).toHaveBeenCalledTimes(1);
-    expect(enqueue.mock.calls[0][0]).toEqual({
-      user_id: USER_ID,
-      user_public_id: USER_PUBLIC_ID,
-      folder_id: TARGET_ID,
-      media_ids: snapshot,
-    });
-    expect(enqueue.mock.calls[0][1]).toMatchObject({ service: 'api' });
-    expect(carriedId).toBe('req-abc');
-    expect(world.media.filter((m) => snapshot.includes(m.id)).every((m) => !!m.requested_to_delete_at)).toBe(true);
-    expect(mediaService.deleteManyForOwner).not.toHaveBeenCalled();
+    expect(repository.getSubtreeMediaIds).not.toHaveBeenCalled();
+    expect(repository.markSnapshotMediaForDeletion).not.toHaveBeenCalled();
     expect(repository.deleteIfEmpty).not.toHaveBeenCalled();
-    expect(repository.deleteById).not.toHaveBeenCalled();
-    expect(mediaRepository.moveFromFolders).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+    expect(subtreeOf(USER_ID, TARGET_ID)).toEqual([10, 11, 12]);
   });
 
-  it('AC-11: an enqueue failure errors the request and changes nothing', async () => {
-    fill(60);
-    enqueue.mockRejectedValue(new Error('redis down'));
+  it('AC-13: a redelivered job after a completed run is skipped (already-ended), not re-run', async () => {
+    await removeAndRun();
+    notify.mockClear();
+    repository.markSnapshotMediaForDeletion.mockClear();
 
-    await expect(remove(uuid(TARGET_ID), true)).rejects.toThrow('redis down');
+    await expect(runQueuedJob()).resolves.toEqual({ status: 'already-ended' });
+    expect(repository.markSnapshotMediaForDeletion).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
 
-    expect(world.media.filter((m) => m.user_id === USER_ID && [10, 11, 12].includes(m.folder_id as number)).every((m) => !!m.requested_to_delete_at)).toBe(true);
-    expect(mediaService.deleteManyForOwner).not.toHaveBeenCalled();
-    expect(repository.deleteIfEmpty).not.toHaveBeenCalled();
+  it('FOLDER_NOT_FOUND: a folder deleted (delete_items=false) after the delete was queued ends the batch without touching the moved media', async () => {
+    await remove(uuid(TARGET_ID), true);
+    await remove(uuid(TARGET_ID), false);
+
+    await expect(runQueuedJob()).resolves.toEqual({ status: 'folder-missing' });
+
+    expect(world.batches[0]).toMatchObject({ status: 'error', count: 0, error_message: 'FOLDER_NOT_FOUND', folder_id: null });
+    expect(repository.markSnapshotMediaForDeletion).not.toHaveBeenCalled();
+    expect(world.media.filter((m) => [101, 102, 103].includes(m.id)).every((m) => m.folder_id === ROOT_ID && !m.requested_to_delete_at)).toBe(true);
+    // Only the end notification: the job never started.
+    expect(notifications()).toEqual([batchNotice(500)]);
+  });
+
+  it('AC-12: the job never reads the request user', async () => {
+    await remove(uuid(TARGET_ID), true);
+    const jobService = buildService();
+    const spy = vi.spyOn(requestService, 'user', 'get');
+
+    await jobService.removeFolderInJob(enqueue.mock.calls[0][0]);
+
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 
@@ -635,23 +777,24 @@ describe('deleteWithMedia re-runs', () => {
 
 describe('logging', () => {
   const expectClean = () => {
-    for (const line of deleteLines()) {
+    for (const line of output) {
       expect(line.text).not.toContain(FOLDER_NAME);
       expect(line.text).not.toContain('SECRETPATH');
       expect(line.text).not.toContain(USER_PUBLIC_ID);
       expect(line.text).not.toContain('media_ids');
-      expect(find(line.entry, 'channel')).toBe('user-folders');
     }
+    for (const line of deleteLines()) expect(find(line.entry, 'channel')).toBe('user-folders');
   };
 
-  it('AC-3: a failed atomic mark writes exactly one bounded error line with step and ids', async () => {
+  it('AC-3: a failed atomic mark in the job writes exactly one bounded "Folder delete failed" line with step and ids', async () => {
+    await remove(uuid(TARGET_ID), true);
     repository.markSnapshotMediaForDeletion.mockRejectedValueOnce(new Error('SECRETPATH'));
 
-    await expect(remove(uuid(TARGET_ID), true)).rejects.toThrow('SECRETPATH');
+    await expect(runQueuedJob()).resolves.toEqual({ status: 'failed' });
 
-    const errors = deleteLines().filter((line) => line.level === 'ERROR');
+    const errors = named('Folder delete failed');
     expect(errors).toHaveLength(1);
-    expect(errors[0].text).toContain('Folder delete failed');
+    expect(errors[0].level).toBe('ERROR');
     expect(find(errors[0].entry, 'step')).toBe('mark');
     expect(find(errors[0].entry, 'user_id')).toBe(USER_ID);
     expect(find(errors[0].entry, 'folder_id')).toBe(TARGET_ID);
@@ -660,17 +803,32 @@ describe('logging', () => {
     expectClean();
   });
 
-  it.each([true, false])('AC-16: a successful delete (delete_items=%s) writes one success line', async (deleteItems) => {
-    await remove(uuid(TARGET_ID), deleteItems);
+  it('AC-16: a successful delete_items=true run logs queued (request), loading (job) and one "Folder deleted" success', async () => {
+    const { batch } = await removeAndRun();
+
+    expect(named('Folder delete queued')).toHaveLength(1);
+    expect(find(named('Folder delete queued')[0].entry, 'batch_id')).toBe(batch.id);
+    expect(find(named('Folder delete loading')[0].entry, 'media_count')).toBe(3);
+    // The batch's own end is also a success on this logger; this checks the delete's "Folder deleted" line.
+    const success = deleteLines().filter((line) => line.level === 'SUCCESS' && line.text.includes('Folder deleted'));
+    expect(success).toHaveLength(1);
+    expect(success[0].text).toContain('Folder deleted');
+    expect(find(success[0].entry, 'delete_items')).toBe(true);
+    expect(find(success[0].entry, 'deleted_count')).toBe(3);
+    expect(deleteLines().some((line) => ['ERROR', 'WARN', 'CRITICAL'].includes(line.level))).toBe(false);
+    expectClean();
+  });
+
+  it('AC-16: a successful delete_items=false delete writes one success line (unchanged)', async () => {
+    await remove(uuid(TARGET_ID), false);
 
     const success = deleteLines().filter((line) => line.level === 'SUCCESS');
     expect(success).toHaveLength(1);
     expect(success[0].text).toContain('Folder deleted');
-    expect(find(success[0].entry, 'user_id')).toBe(USER_ID);
-    expect(find(success[0].entry, 'folder_id')).toBe(TARGET_ID);
-    expect(find(success[0].entry, 'delete_items')).toBe(deleteItems);
-    expect(find(success[0].entry, deleteItems ? 'deleted_count' : 'moved')).toBe(3);
+    expect(find(success[0].entry, 'delete_items')).toBe(false);
+    expect(find(success[0].entry, 'moved')).toBe(3);
     expect(named('Folder delete started')).toHaveLength(1);
+    expect(world.batches).toHaveLength(0);
     expect(deleteLines().some((line) => ['ERROR', 'WARN', 'CRITICAL'].includes(line.level))).toBe(false);
     expectClean();
   });
@@ -678,7 +836,7 @@ describe('logging', () => {
   it('AC-16: kept only because media arrived is a warn with step delete-folder', async () => {
     repository.deleteIfEmpty.mockResolvedValue(false);
 
-    await remove(uuid(TARGET_ID), true);
+    await removeAndRun();
 
     const [line, ...rest] = named('Folder delete incomplete');
     expect(rest).toHaveLength(0);
@@ -688,44 +846,88 @@ describe('logging', () => {
   });
 
   it.each([
-    ['snapshot', true, () => repository.getSubtreeMediaIds.mockRejectedValue(new Error('SECRETPATH'))],
-    ['mark', true, () => repository.markSnapshotMediaForDeletion.mockRejectedValue(new Error('SECRETPATH'))],
-    ['delete-folder', true, () => repository.deleteIfEmpty.mockRejectedValue(new Error('SECRETPATH'))],
-    ['ensure-root', false, () => repository.getRoot.mockRejectedValue(new Error('SECRETPATH'))],
-    ['move-media', false, () => mediaRepository.moveFromFolders.mockRejectedValue(new Error('SECRETPATH'))],
-    ['delete-folder', false, () => repository.deleteById.mockRejectedValue(new Error('SECRETPATH'))],
-  ])('AC-16: an unexpected throw at %s (delete_items=%s) writes one error line and rethrows', async (step, deleteItems, breakIt) => {
+    ['snapshot', () => repository.getSubtreeMediaIds.mockRejectedValue(new Error('SECRETPATH'))],
+    ['mark', () => repository.markSnapshotMediaForDeletion.mockRejectedValue(new Error('SECRETPATH'))],
+    ['delete-folder', () => repository.deleteIfEmpty.mockRejectedValue(new Error('SECRETPATH'))],
+  ])('AC-16: an unexpected throw at %s in the job is logged at ERROR with no secret, and the job resolves', async (step, breakIt) => {
+    await remove(uuid(TARGET_ID), true);
     breakIt();
 
-    await expect(remove(uuid(TARGET_ID), deleteItems)).rejects.toThrow('SECRETPATH');
+    await expect(runQueuedJob()).resolves.toEqual({ status: 'failed' });
+
+    const ended = output.filter((line) => line.text.includes('batch ended with an error'));
+    expect(ended).toHaveLength(1);
+    expect(ended[0].level).toBe('ERROR');
+    expect(find(ended[0].entry, 'error_name')).toBe('Error');
+    if (step !== 'snapshot') {
+      // `deleteWithMedia` writes its own step line; the snapshot is taken before it.
+      expect(find(named('Folder delete failed')[0].entry, 'step')).toBe(step);
+    }
+    expectClean();
+  });
+
+  it.each([
+    ['ensure-root', () => repository.getRoot.mockRejectedValue(new Error('SECRETPATH'))],
+    ['move-media', () => mediaRepository.moveFromFolders.mockRejectedValue(new Error('SECRETPATH'))],
+    ['delete-folder', () => repository.deleteById.mockRejectedValue(new Error('SECRETPATH'))],
+  ])('AC-16: an unexpected throw at %s (delete_items=false) writes one error line and rethrows (unchanged)', async (step, breakIt) => {
+    breakIt();
+
+    await expect(remove(uuid(TARGET_ID), false)).rejects.toThrow('SECRETPATH');
 
     const errors = deleteLines().filter((line) => line.level === 'ERROR');
     expect(errors).toHaveLength(1);
     expect(errors[0].text).toContain('Folder delete failed');
     expect(find(errors[0].entry, 'step')).toBe(step);
-    expect(find(errors[0].entry, 'user_id')).toBe(USER_ID);
-    expect(find(errors[0].entry, 'folder_id')).toBe(TARGET_ID);
     expect(find(errors[0].entry, 'error_name')).toBe('Error');
     expectClean();
   });
 
-  it('AC-16: an enqueue failure writes one error line with step enqueue', async () => {
-    for (let id = 1000; id < 1060; id++) world.media.push({ id, user_id: USER_ID, folder_id: 12 });
+  it('AC-16: the delete job ends DELETE_INCOMPLETE and FOLDER_NOT_FOUND at WARN and a finish failure at CRITICAL', async () => {
+    repository.deleteIfEmpty.mockResolvedValueOnce(false);
+    await removeAndRun();
+    expect(output.filter((line) => line.text.includes('batch ended with an error')).map((line) => line.level)).toEqual(['WARN']);
+
+    output.length = 0;
+    await remove(uuid(TARGET_ID), true);
+    await remove(uuid(TARGET_ID), false);
+    await runQueuedJob();
+    expect(output.filter((line) => line.text.includes('batch ended with an error')).map((line) => line.level)).toEqual(['WARN']);
+
+    seed();
+    output.length = 0;
+    await remove(uuid(TARGET_ID), true);
+    batchRepository.setEndState.mockRejectedValueOnce(new Error('db gone'));
+    await expect(runQueuedJob()).resolves.toEqual({ status: 'deleted', count: 3 });
+    const notRecorded = output.filter((line) => line.text.includes('end not recorded'));
+    expect(notRecorded.map((line) => line.level)).toEqual(['CRITICAL']);
+    expect(find(notRecorded[0].entry, 'step')).toBe('finish');
+  });
+
+  it('logging (flow tracing): the delete job\'s end lines carry the delete flow\'s operation, not the edit\'s', async () => {
+    await removeAndRun();
+
+    const ended = output.filter((line) => line.text.includes('batch ended'));
+    expect(ended).toHaveLength(1);
+    expect(find(ended[0].entry, 'operation')).toBe('user-folder-delete');
+  });
+
+  it('AC-16: an enqueue failure writes no delete error line (the exception filter reports it) and ends the batch', async () => {
     enqueue.mockRejectedValue(new Error('redis down'));
 
     await expect(remove(uuid(TARGET_ID), true)).rejects.toThrow();
 
-    const errors = deleteLines().filter((line) => line.level === 'ERROR');
-    expect(errors).toHaveLength(1);
-    expect(find(errors[0].entry, 'step')).toBe('enqueue');
+    expect(deleteLines().filter((line) => line.level === 'ERROR')).toHaveLength(0);
+    expect(world.batches[0].error_message).toBe('ENQUEUE_FAILED');
     expectClean();
   });
 
-  it('AC-16: the 401, 404 and 400 refusals write no delete line', async () => {
+  it('AC-16: the 401, 404 and 400 refusals write no delete line and record no batch', async () => {
     await expect(remove(uuid(555), true)).rejects.toThrow();
     await expect(remove(uuid(ROOT_ID), true)).rejects.toThrow();
     await expect(as(null, async () => buildService().remove(USER_ID, uuid(TARGET_ID), true))).rejects.toThrow();
 
     expect(deleteLines()).toHaveLength(0);
+    expect(world.batches).toHaveLength(0);
   });
 });

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { IsUserAuthPipe } from 'src/pipes/is-user-auth.pipe';
 import { IsUserIdOwnerPipe } from 'src/pipes/is-user-id-owner.pipe';
 import { ModelExistPipe } from 'src/pipes/model-exist.pipe';
@@ -7,6 +7,7 @@ import { CreateUserFolderRequest } from './requests/create-user-folder.request';
 import { DeleteUserFolderRequest } from './requests/delete-user-folder.request';
 import { MoveMediaToFolderRequest } from './requests/move-media-to-folder.request';
 import { RenameUserFolderRequest } from './requests/rename-user-folder.request';
+import { UpdateFolderMediaRequest } from './requests/update-folder-media.request';
 import { IndexUserFolderMediaRequest } from './requests/index-user-folder-media.request';
 import { UserFoldersService } from './user-folders.service';
 
@@ -90,5 +91,20 @@ export class UserFoldersController {
     @Body() body: MoveMediaToFolderRequest,
   ) {
     return this.userFoldersService.moveMedia(id, publicId, body.media_ids);
+  }
+
+  /**
+   * Queues the same edit for every live media in one of the user's folders, or its whole tree
+   * with `include_children`. The edit runs in a job: answers `202` once it is queued, and the
+   * counts arrive later as a `BATCH_MEDIA_UPDATE` notification.
+   */
+  @Patch(':id/folders/:public_id/media/batch')
+  @HttpCode(HttpStatus.ACCEPTED)
+  updateMedia(
+    @Param('id', ParseIntPipe, new ModelExistPipe('users'), IsUserAuthPipe) id: number,
+    @Param('public_id', new ParseUUIDPipe({ version: '4' })) publicId: string,
+    @Body() body: UpdateFolderMediaRequest,
+  ) {
+    return this.userFoldersService.updateMedia(id, publicId, body);
   }
 }

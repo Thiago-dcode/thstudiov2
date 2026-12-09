@@ -2,6 +2,7 @@
 
 import type { Media } from "@repo/common-lib/types/media";
 import type {
+  BatchMediaUpdateNotification,
   DeleteMediaNotificationPayload,
   NewContactNotificationPayload,
 } from "@repo/common-lib/types/user-notification";
@@ -16,6 +17,8 @@ type SubscribeToUserNotificationCallbacks = {
   generateMetadataMediaCallback?: NotificationHandler<Media>;
   failedGenerateMediaMetadataCallback?: NotificationHandler<Media>;
   onDeleteMediaCallback?: NotificationHandler<DeleteMediaNotificationPayload>;
+  /** A folder batch (edit or delete) ended, `success` or `error`; never called while `loading`. */
+  onBatchMediaUpdateEndCallback?: NotificationHandler<BatchMediaUpdateNotification>;
 };
 
 export const useSubscribeToUserNotification = ({
@@ -25,6 +28,7 @@ export const useSubscribeToUserNotification = ({
   generateMetadataMediaCallback,
   failedGenerateMediaMetadataCallback,
   onDeleteMediaCallback,
+  onBatchMediaUpdateEndCallback,
 }: {
   callbackId: string;
 } & SubscribeToUserNotificationCallbacks) => {
@@ -36,6 +40,7 @@ export const useSubscribeToUserNotification = ({
     generateMetadataMediaCallback,
     failedGenerateMediaMetadataCallback,
     onDeleteMediaCallback,
+    onBatchMediaUpdateEndCallback,
   });
   callbacksRef.current = {
     newContactCallback,
@@ -43,6 +48,7 @@ export const useSubscribeToUserNotification = ({
     generateMetadataMediaCallback,
     failedGenerateMediaMetadataCallback,
     onDeleteMediaCallback,
+    onBatchMediaUpdateEndCallback,
   };
 
   useEffect(() => {
@@ -72,6 +78,15 @@ export const useSubscribeToUserNotification = ({
         }
         case "DELETE_MEDIA": {
           return callbacks.onDeleteMediaCallback?.(notification.payload);
+        }
+        case "BATCH_MEDIA_UPDATE": {
+          // A null payload is a batch row already gone; `loading` has nothing new to show yet.
+          if (
+            !notification.payload ||
+            notification.payload.status === "loading"
+          )
+            return;
+          return callbacks.onBatchMediaUpdateEndCallback?.(notification);
         }
       }
     });

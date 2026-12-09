@@ -279,7 +279,12 @@ describe('logging contract outside the api (source scan)', () => {
         "apps/web/src/modules/media/server-actions/delete-many-media.action.ts",
         "apps/web/src/modules/media/server-actions/delete-media.action.ts",
         'apps/web/src/modules/user-folders/server-actions/delete-user-folder.action.ts',
+        'apps/web/src/modules/user-folders/server-actions/update-folder-media.action.ts',
       ]);
+      // folder-batch-edit-job AC-21: the folder media action traces under the action context
+      const updateFolderMedia = read(join(ROOT, 'apps/web/src/modules/user-folders/server-actions/update-folder-media.action.ts'));
+      expect(updateFolderMedia).toMatch(/kind:\s*['"]action['"]/);
+      expect(updateFolderMedia).toMatch(/operation:\s*['"]update-folder-media['"]/);
       // delete-folder AC-28: one web line per failed delete, under the action context
       const deleteFolder = read(join(ROOT, 'apps/web/src/modules/user-folders/server-actions/delete-user-folder.action.ts'));
       expect(deleteFolder).toMatch(/kind:\s*['"]action['"]/);

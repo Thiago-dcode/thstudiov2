@@ -19,11 +19,14 @@ import { MediaRepository } from '../media/media.repository';
 import { UserContactsRepository } from '../user-contacts/user-contacts.repository';
 import { IndexUserNotificationRequest } from './requests/index-user-notification.request';
 import { UserNotificationsRepository } from './user-notifications.repository';
+import { BatchMediaUpdatesService } from '../batch-media-updates/batch-media-updates.service';
+import type { BatchMediaUpdateForPayload } from '../batch-media-updates/batch-media-updates.service';
 
 /** The entities a batch of notifications points at, read once per `getPayload` call. */
 type PayloadSources = {
   contacts: Map<number, UserContactSchema>;
   media: Map<number, Media>;
+  batchUpdates: Map<number, BatchMediaUpdateForPayload>;
 };
 
 /**
@@ -39,6 +42,7 @@ const ENTITY_SOURCE: Record<
   GENERATE_MEDIA_METADATA: 'media',
   FAILED_GENERATE_MEDIA_METADATA: 'media',
   DELETE_MEDIA: null,
+  BATCH_MEDIA_UPDATE: 'batchUpdates',
 };
 
 const isMediaPayloadNotification = (
@@ -71,6 +75,7 @@ export class UserNotificationsService {
     private readonly userContactsRepository: UserContactsRepository,
     private readonly mediaRepository: MediaRepository,
     private readonly helpers: Helpers,
+    private readonly batchMediaUpdatesService: BatchMediaUpdatesService,
   ) {}
 
   async create(data: CreateUserNotificationInput): Promise<UserNotificationRow> {
@@ -170,16 +175,23 @@ export class UserNotificationsService {
 
     return await Promise.all(
       rows.map(async (row) => {
+        // A batch that is still loading (or past the stale cut-off) describes only this instant, so
+        // it is never kept in the cache, whatever it reads as now.
+        let pendingBatch = false;
         const cached = await this.helpers.cacheRemember<UserNotification>(
           CACHE_KEY_USER_NOTIFICATION_PAYLOAD(row.id),
-          async () => this.build(row, await resolveSources()),
+          async () => {
+            const sources = await resolveSources();
+            pendingBatch = row.type === 'BATCH_MEDIA_UPDATE' && sources.batchUpdates.get(row.entity_id)?.loading === true;
+            return this.build(row, sources);
+          },
           { ttl: USER_NOTIFICATION_PAYLOAD_CACHE_TTL },
         );
 
         // A payload for an entity that is still being processed only describes this instant, so
         // the key is dropped again and the next read rebuilds it - otherwise a media that finished
         // uploading a second later would keep reporting `UPLOADING` for the whole TTL.
-        if (!this.isCacheable(cached)) {
+        if (pendingBatch || (row.type !== 'BATCH_MEDIA_UPDATE' && !this.isCacheable(cached))) {
           await this.invalidatePayload(row.id);
         }
 
@@ -238,7 +250,7 @@ export class UserNotificationsService {
 
   private build(
     row: UserNotificationRow,
-    { contacts, media }: PayloadSources,
+    { contacts, media, batchUpdates }: PayloadSources,
   ): UserNotification {
     switch (row.type) {
       case 'NEW_CONTACT': {
@@ -259,11 +271,30 @@ export class UserNotificationsService {
           payload: media.get(row.entity_id) ?? null,
         };
       case 'DELETE_MEDIA':
+        // Never null: the row is written with the deleted media id.
         return {
           ...row,
           type: row.type,
           payload: { id: row.entity_id },
         };
+      case 'BATCH_MEDIA_UPDATE': {
+        // Read from the batch row on every build, so a `loading` notification shows its live state.
+        // Null when the batch row is gone.
+        const batch = batchUpdates.get(row.entity_id);
+        return {
+          ...row,
+          type: row.type,
+          payload: batch
+            ? {
+                action: batch.action,
+                folderName: batch.folder_name,
+                quantity: batch.count,
+                status: batch.status,
+                error_message: batch.status === 'error' ? batch.error_message : null,
+              }
+            : null,
+        };
+      }
       default: {
         // Exhaustive: a new `NOTIFICATION_TYPE` has to be given a payload above before it compiles.
         const unsupported: never = row.type;
@@ -280,6 +311,7 @@ export class UserNotificationsService {
     const ids: Record<keyof PayloadSources, Set<number>> = {
       contacts: new Set(),
       media: new Set(),
+      batchUpdates: new Set(),
     };
     for (const row of rows) {
       const source = ENTITY_SOURCE[row.type];
@@ -287,14 +319,18 @@ export class UserNotificationsService {
     }
 
     // `findManyByIds` short-circuits on an empty list, so a page of one kind hits one table.
-    const [contacts, media] = await Promise.all([
+    const [contacts, media, batchUpdates] = await Promise.all([
       this.userContactsRepository.findManyByIds([...ids.contacts]),
       this.mediaRepository.findManyByIds([...ids.media]),
+      ids.batchUpdates.size
+        ? this.batchMediaUpdatesService.findManyForPayload([...ids.batchUpdates])
+        : Promise.resolve([]),
     ]);
 
     return {
       contacts: new Map(contacts.map((contact) => [contact.id, contact])),
       media: new Map(media.map((entity) => [entity.id, entity])),
+      batchUpdates: new Map(batchUpdates.map((batch) => [batch.id, batch])),
     };
   }
 
@@ -302,7 +338,10 @@ export class UserNotificationsService {
    * Whether a payload is final enough to keep. Only media payloads have a lifecycle; a contact
    * preview is settled the moment it is written.
    */
-  private isCacheable({ payload }: UserNotification): boolean {
+  private isCacheable(notification: UserNotification): boolean {
+    // Batch payloads are judged where they are built (`pendingBatch`): their status is not a media one.
+    if (notification.type === 'BATCH_MEDIA_UPDATE') return true;
+    const { payload } = notification;
     if (!payload || !('status' in payload)) return true;
     return CACHEABLE_MEDIA_STATUSES.includes(payload.status);
   }

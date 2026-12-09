@@ -84,46 +84,70 @@ const messages = {
     firstMinutes: {
       badge: "How it works",
       title: "Your first 15 minutes on A11STUDIO",
-      lead: "From a folder of photos to a portfolio clients can find. No code, no templates, no hosting.",
+      lead: "From a folder of work to a portfolio clients can find, in about 15 minutes. A11STUDIO is fast by default, so your time goes into your art, not the setup.",
       /** Phones: the button under each step that moves on to the next one. */
       nextStep: "Next step",
       /** The last "next step" link: it leads to the published result. */
       seeResult: "See the result",
+      /** The "About this demo" link above each step's demo (its body is the step's `demoNote`). */
+      demoNote: {
+        label: "About this demo",
+        title: "Just a taste",
+      },
       steps: [
         {
           time: "00:00",
           title: "Upload your best work",
           description:
-            "Don't lose hours uploading and setting up each piece one by one. Drop in a batch, pick the folder, place and categories once for all of it, and your work is organized from minute one.",
+            "Drop in a batch and set its folder, location and categories just once. Organized from minute one.",
           demo: "upload",
+          demoNote:
+            "Nothing is uploaded here. The real upload dialog has more options, so every batch goes up exactly the way you want.",
           imageAlt: "An interactive preview of the A11STUDIO upload dialog",
         },
         {
-          time: "06:00",
-          title: "Let A11STUDIO write the metadata",
+          time: "03:00",
+          title: "You get your own library",
           description:
-            "Switch on AI metadata and every photo gets a search-friendly file name, plus a title, description and alt text in English, Spanish and Portuguese. Refine the words whenever you like.",
-          demo: "metadata",
+            "Move a whole batch into folders, edit it or delete it in one go. Less time organizing, more time creating.",
+          demo: "library",
+          demoNote:
+            "This demo shows only a few of the library's features. The real library gives you a full set of tools to speed up your work.",
           imageAlt:
-            "An interactive preview of AI writing a title, description and alt text for a photo",
+            "An interactive preview of the A11STUDIO library: select work and move it into folders",
+        },
+        {
+          time: "07:00",
+          title: "Let A11STUDIO handle the technical side",
+          description:
+            "A11STUDIO reads your art and writes accurate metadata to help it show up in Google Search. You upload, we take care of the rest.",
+          demo: "metadata",
+          demoNote:
+            "These results were written in advance for one piece. In A11STUDIO, AI writes them for your own work, and you can edit every word.",
+          imageAlt:
+            "An interactive preview of AI writing a title, description and alt text for a piece of work",
         },
         {
           time: "10:00",
           title: "Create your portfolio",
           description:
-            "Pick your strongest shots for one specialty, drag them into the order that tells your story, and try each layout until it feels right. No code, no fiddly templates, and you can change it anytime.",
+            "Pick your strongest work, drag it into the order you want and try each layout. No code, and you can change it anytime.",
           demo: "portfolio",
+          demoNote:
+            "This demo uses a few sample pieces and only the basics. The real editor gives you more tools to shape how your work is presented.",
           imageAlt:
-            "An interactive preview of a portfolio: reorder the photos and switch between masonry, uniform and column layouts",
+            "An interactive preview of a portfolio: reorder the work and switch between masonry, uniform and column layouts",
         },
         {
           time: "15:00",
           title: "Show it to the world",
           description:
-            "Your work gets its own address, like <link>this one</link>: fast, search-friendly, and one link to share anywhere: your bio, your email signature, your next pitch.",
+            "Your work gets its own address, like <link>this one</link>. One link to share anywhere. Behind the scenes, A11STUDIO has understood your work and written accurate metadata to help it show up in Google Search.",
           demo: "showcase",
+          demoNote:
+            "This is only a preview. Your real portfolio is published at its own address, ready to share.",
           imageAlt:
-            "A preview of the published portfolio, with the order and layout chosen in the step before",
+            "A preview of the published portfolio, with the order and layout chosen in the previous step",
         },
       ],
       /** The interactive upload dialog in step 1: one popup per part of the dialog. */
@@ -134,19 +158,19 @@ const messages = {
         hotspots: {
           header: {
             title: "Twenty per batch, as many batches as you like",
-            body: "Add up to 20 photos or videos at a time. Got more? Start another batch right after.",
+            body: "Add up to 20 pieces at a time, images or videos. Got more? Start another batch right after.",
           },
           files: {
             title: "Edit any file before it goes up",
-            body: "Open a photo to give it its own title, description, place or categories. Only that photo changes.",
+            body: "Open any piece to give it its own title, description, place or categories. Only that piece changes.",
           },
           folder: {
             title: "Straight into the right folder",
             body: "Choose where this batch goes, or make a new folder right here.",
           },
           compression: {
-            title: "Detail or lightness, your call",
-            body: "Choose more detail or lighter files that load fast, for the whole batch or photo by photo. Included in paid plans.",
+            title: "Sharper or lighter, your call",
+            body: "Choose more detail or lighter files that load fast, for the whole batch or piece by piece. Included in paid plans.",
           },
           location: {
             title: "Say where, once",
@@ -154,7 +178,7 @@ const messages = {
           },
           categories: {
             title: "Up to five categories",
-            body: "Say what it is or its style. Leave it empty and AI picks them for you.",
+            body: "Say what it shows or its style. Leave it empty and AI picks them for you.",
           },
           ai: {
             title: "Let AI do the writing",
@@ -166,14 +190,33 @@ const messages = {
           },
         },
       },
-      /** The AI metadata demo in step 2: a fixed set of results for one photo. */
+      /** The library demo in step 2: the folder names, the hint and the reset link. */
+      libraryDemo: {
+        hint: "Select your work, then move it all at once.",
+        selectAll: "Select all",
+        startOver: "Start over",
+        /** Popovers on the bar's Edit and Delete: the demo explains them instead of doing them. */
+        edit: {
+          title: "Edit them all at once",
+          body: "Change the title, categories or location of all the selected work in one go, ideal for work that shares the same traits. You can also have AI write their metadata.",
+        },
+        delete: {
+          title: "Delete in one go",
+          body: "Remove all the selected work at once. You confirm first, and deleted work also leaves your portfolios and collections.",
+        },
+        folders: {
+          lanzarote: "Lanzarote 2026",
+          portraits: "Portraits",
+        },
+      },
+      /** The AI metadata demo in step 3: a fixed set of results for one piece. */
       metadataDemo: {
         imageAlt:
           "A happy brindle dog with tall ears and its tongue out, two dogs behind it on the grass",
         generate: "Generate metadata with AI",
         again: "Generate again",
         generating: "Writing…",
-        empty: "Press the button and see what AI writes for this photo.",
+        empty: "Press the button and see what AI writes for this piece.",
         fields: {
           title: "Title",
           description: "Description",
@@ -258,19 +301,19 @@ const messages = {
           },
         ],
       },
-      /** The portfolio demo in step 3: drag to reorder, switch layouts. */
+      /** The portfolio demo in step 4: drag to reorder, switch layouts. */
       portfolioDemo: {
-        hint: "Drag a photo by its handle to reorder it.",
+        hint: "Drag a piece by its handle to reorder it.",
         layout: "Layout",
         layouts: {
           masonry: "Masonry",
           uniform: "Uniform",
           columns: "Columns",
         },
-        dragLabel: "Reorder photo {number}",
-        photoLabel: "Photo {number}",
+        dragLabel: "Reorder piece {number}",
+        photoLabel: "Piece {number}",
       },
-      /** The published portfolio in step 4, built from what was arranged in step 3. Made-up title and description. */
+      /** The published portfolio in step 5, built from what was arranged in step 4. Made-up title and description. */
       showcaseDemo: {
         title: "Light & Distance",
         description:
@@ -2792,11 +2835,49 @@ const messages = {
         moved:
           "{count, plural, one {Folder deleted. # item moved to Library.} other {Folder deleted. # items moved to Library.}}",
         queued:
-          "Deletion continues in the background. The folder stays listed until it's done.",
+          "Deletion continues in the background. You'll get a notification when it's done.",
         incompleteFailed:
           "The folder was kept: {failed, plural, one {# item} other {# items}} couldn't be deleted ({deleted} deleted). Confirm again to retry.",
         incompleteNewItems:
           "The folder was kept because new items arrived in it. Confirm again to retry.",
+      },
+      folderBatchEdit: {
+        open: "Edit media…",
+        title: "Edit media in folder",
+        titleRoot: "Edit media in Library",
+        description:
+          "Change every item in “{name}”. Fields on Keep stay as they are.",
+        descriptionRoot:
+          "Change every item at the top of your Library. Fields on Keep stay as they are.",
+        includeChildren: "Include subfolders",
+        includeChildrenHint:
+          "Also change the items in every folder inside this one.",
+        summary: {
+          titleSet:
+            'Title → "{value}" on every item in this {subfolders, select, true {folder and its subfolders} other {folder}}',
+          titleRemoved:
+            "Title removed from every item in this {subfolders, select, true {folder and its subfolders} other {folder}}",
+          categoriesSet:
+            "Categories → {value} on every item in this {subfolders, select, true {folder and its subfolders} other {folder}}",
+          categoriesRemoved:
+            "Categories removed from every item in this {subfolders, select, true {folder and its subfolders} other {folder}}",
+          locationSet:
+            "Location → {value} on every item in this {subfolders, select, true {folder and its subfolders} other {folder}}",
+          locationRemoved:
+            "Location removed from every item in this {subfolders, select, true {folder and its subfolders} other {folder}}",
+          visibilityPublic:
+            "Visibility → Public on every item in this {subfolders, select, true {folder and its subfolders} other {folder}}",
+          visibilityPrivate:
+            "Visibility → Private on every item in this {subfolders, select, true {folder and its subfolders} other {folder}}",
+        },
+        skipNote: "Items still processing or blocked are skipped.",
+        draftWarning:
+          "Some items have unsaved edits. Saving them later replaces this change on those items.",
+        apply: "Apply to folder",
+        busy: "Applying changes…",
+        queued:
+          "Your changes are being applied. You'll get a notification when they're done.",
+        failed: "Couldn't update the media in this folder. Try again.",
       },
     },
     media: {
@@ -3293,6 +3374,7 @@ const messages = {
         GENERATE_MEDIA_METADATA: "Media metadata generated",
         FAILED_GENERATE_MEDIA_METADATA: "Media metadata generation failed",
         DELETE_MEDIA: "Media deleted",
+        BATCH_MEDIA_UPDATE: "Batch media update",
       },
       status: {
         read: "Read",
@@ -3335,6 +3417,31 @@ const messages = {
         publicId: "Media ID",
         untitledMedia: "Untitled media",
         deletedMedia: "This media was deleted",
+        batchMediaUpdate: {
+          loading:
+            "{action, select, DELETE {Deleting the media in “{name}”…} other {Applying your changes to “{name}”…}}",
+          success:
+            "{action, select, DELETE {“{name}”: {quantity, plural, =0 {no media deleted} one {# media deleted} other {# media deleted}}} other {“{name}”: {quantity, plural, =0 {no media updated} one {# media updated} other {# media updated}}}}",
+          error:
+            "{action, select, DELETE {Couldn't delete “{name}”} other {Couldn't update the media in “{name}”}}",
+          errors: {
+            FOLDER_NOT_FOUND:
+              "The folder was gone before the change could run.",
+            NO_MEDIA: "The folder had no media to change.",
+            TOO_MANY_MEDIA:
+              "It holds more than {limit} media. Try a subfolder instead.",
+            ENQUEUE_FAILED: "It couldn't be started. Try again.",
+            UPDATE_FAILED:
+              "Something went wrong while saving. Some media may have changed. Try again.",
+            STALE:
+              "It took too long and was stopped. Check the folder and try again.",
+            DELETE_FAILED:
+              "Something went wrong while deleting. Some media may already be gone. Try again.",
+            DELETE_INCOMPLETE:
+              "Some media couldn't be deleted, so the folder was kept. Try again.",
+            unknown: "Something went wrong. Try again.",
+          },
+        },
         thumbnailAlt: "{title} preview",
         noThumbnail: "No preview available",
         seoTitle: "Generated title",

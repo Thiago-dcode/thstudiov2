@@ -7,7 +7,8 @@ import { StorageService } from '@repo/backend-lib/services/storage-service';
 import { UserService } from '../users/users.service';
 import { generateUUID } from '@repo/common-lib/utils/uuid';
 import { QueueHelper } from '@repo/backend-lib/utils';
-import { CreateMediaInput, CreateMediaUploadUrl, DeleteManyMediaError, DeleteManyMediaResult, Media, MediaIndexRequest, MediaWithUser, UpdateMediaInternalInput } from '@repo/common-lib/types/media';
+import { CreateMediaInput, CreateMediaUploadUrl, DeleteManyMediaError, DeleteManyMediaResult, Media, MediaIndexRequest, MediaWithUser, UpdateManyMediaFields, UpdateMediaInternalInput } from '@repo/common-lib/types/media';
+import { MAX_MEDIA_FOLDER_UPDATE } from '@repo/common-lib/constants/limits';
 import { EntitySeoMetadata, MediaSeoTranslation } from '@repo/common-lib/types/ai';
 import { cleanObj } from '@repo/common-lib/utils/object';
 import {
@@ -55,6 +56,25 @@ const DELETE_SIDE_EFFECT_MESSAGES: Record<DeleteSideEffectStep, string> = {
   'edge-purge': 'Artist edge purge emitted',
   'logical-metrics': 'Logical media metrics refresh queued',
   'profile-status': 'Profile media status refreshed',
+};
+
+/** A folder media edit with more eligible media than `MAX_MEDIA_FOLDER_UPDATE`. Thrown before any write. */
+export class FolderMediaOverLimitError extends Error {
+  constructor(
+    readonly count: number,
+    readonly limit: number,
+  ) {
+    super(`Folder media edit over the limit: ${count} > ${limit}`);
+    this.name = 'FolderMediaOverLimitError';
+  }
+}
+
+/** What a folder media edit wrote. Busy and blocked media are left out and only counted. */
+export type FolderMediaBatchCounts = {
+  updated: number;
+  skipped_busy: number;
+  skipped_blocked: number;
+  categories_applied: number;
 };
 
 @Injectable()
@@ -675,11 +695,16 @@ export class MediaService {
     return true;
   }
 
-  /** Request-time effects after one or more rows have been tombstoned. All are repeat-safe. */
+  /**
+   * Request-time effects after one or more rows have been tombstoned. All are repeat-safe.
+   * `notify: false` skips the per-media DELETE_MEDIA notification: a folder batch sends one
+   * BATCH_MEDIA_UPDATE for the whole batch instead. Everything else still runs.
+   */
   async announceDeletionMarks(
     owner: MediaOwner,
     media: MarkedMediaDeletion[],
     mode?: 'folder',
+    { notify = true }: { notify?: boolean } = {},
   ): Promise<void> {
     if (mode === 'folder') {
       this.deleteLog.info('Media deletion started', {
@@ -695,14 +720,16 @@ export class MediaService {
         media_id: item.id,
         public_id: item.public_id,
       });
-      await this.runDeleteSideEffect('notification', owner.id, item.id, async () => {
-        await QueueHelper.createOrUpdateUserNotificationJob({
-          type: 'DELETE_MEDIA',
-          user_id: owner.id,
-          entity_id: item.id,
-          read_at: null,
-        }, this.requestService.traceCarrier());
-      });
+      if (notify) {
+        await this.runDeleteSideEffect('notification', owner.id, item.id, async () => {
+          await QueueHelper.createOrUpdateUserNotificationJob({
+            type: 'DELETE_MEDIA',
+            user_id: owner.id,
+            entity_id: item.id,
+            read_at: null,
+          }, this.requestService.traceCarrier());
+        });
+      }
       await this.runDeleteSideEffect('seo-cache', owner.id, item.id, async () => {
         await this.invalidateSeoCache(item.public_id);
       });
@@ -987,13 +1014,7 @@ export class MediaService {
   public async updateMany({ media, update }: UpdateManyMediaRequest): Promise<Media[]> {
     const userId = this.requestService.user.id;
     const ids = [...new Set(media)];
-    // Key names only: the values (title, place) stay out of the logs.
-    const fields = Object.entries(update)
-      .filter(([, value]) => value !== undefined)
-      .map(([key]) => key);
-    if (!fields.length) {
-      throw new BadRequestException('Nothing to update');
-    }
+    const fields = this.batchUpdateFields(update);
 
     const log = this.requestService.log('media', { operation: 'update-many' });
     log.info('Batch media update started', { user_id: userId, media_count: ids.length, fields });
@@ -1017,6 +1038,122 @@ export class MediaService {
       throw new ConflictException(MEDIA_BUSY_MESSAGE);
     }
 
+    const { categoriesApplied } = await this.applyBatchUpdate(existing, ids, userId, update, { log });
+    log.success('Batch media updated', {
+      user_id: userId,
+      media_count: ids.length,
+      fields,
+      categories_applied: categoriesApplied,
+    });
+
+    // With `categories`: the card's saved state comes from this response, not a page reload.
+    return this.signBatchResult(ids, await this.mediaRepository.findManyByIdsWithCategories(ids));
+  }
+
+  /**
+   * {@link updateMany} over every live media in one of the user's folders (or its whole tree), as
+   * the folders service resolved them. Unlike a hand-picked selection, busy and blocked media don't
+   * reject the request: they are left out and counted, so one upload still processing doesn't
+   * block the whole folder. Runs in the folder media job, so it takes the owner as an argument.
+   *
+   * @throws FolderMediaOverLimitError when more than {@link MAX_MEDIA_FOLDER_UPDATE} media are
+   * eligible. Nothing is written.
+   */
+  public async updateManyInFolder(
+    userId: number,
+    folder: { id: number },
+    includeChildren: boolean,
+    mediaIds: number[],
+    update: UpdateManyMediaFields,
+  ): Promise<FolderMediaBatchCounts> {
+    const fields = this.batchUpdateFields(update);
+
+    const log = this.requestService.log('media', { operation: 'update-folder-media' });
+    const context = { user_id: userId, folder_id: folder.id, include_children: includeChildren };
+
+    const rows = await this.mediaRepository.findManyByIds(mediaIds);
+    // Can't happen while the repository scopes the ids by owner.
+    const foreignCount = rows.filter((item) => item.user_id !== userId).length;
+    if (foreignCount) {
+      log.critical('Batch media update on foreign media', {
+        user_id: userId,
+        folder_id: folder.id,
+        foreign_count: foreignCount,
+      });
+      throw new UnauthorizedException();
+    }
+
+    let skippedBusy = 0;
+    let skippedBlocked = 0;
+    const eligible: Media[] = [];
+    for (const item of rows as (Media & { requested_to_delete_at?: Date | null })[]) {
+      // The read already leaves marked media out; a row marked since is never written.
+      if (item.requested_to_delete_at) continue;
+      if (item.blocked_at) skippedBlocked++;
+      else if (MediaHelper.isLoading(item)) skippedBusy++;
+      else eligible.push(item);
+    }
+
+    if (eligible.length > MAX_MEDIA_FOLDER_UPDATE) {
+      throw new FolderMediaOverLimitError(eligible.length, MAX_MEDIA_FOLDER_UPDATE);
+    }
+
+    let categoriesApplied = 0;
+    if (eligible.length) {
+      ({ categoriesApplied } = await this.applyBatchUpdate(
+        eligible,
+        eligible.map((item) => item.id),
+        userId,
+        update,
+        { log, logContext: { folder_id: folder.id } },
+      ));
+    }
+    log.success('Folder media batch updated', {
+      ...context,
+      updated: eligible.length,
+      skipped_busy: skippedBusy,
+      skipped_blocked: skippedBlocked,
+      fields,
+      categories_applied: categoriesApplied,
+    });
+
+    return {
+      updated: eligible.length,
+      skipped_busy: skippedBusy,
+      skipped_blocked: skippedBlocked,
+      categories_applied: categoriesApplied,
+    };
+  }
+
+  /**
+   * The key names a batch edit sets, for its log lines (the values, title and place, stay out).
+   * @throws BadRequestException when none is set.
+   */
+  public batchUpdateFields(update: UpdateManyMediaFields): string[] {
+    const fields = Object.entries(update)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key);
+    if (!fields.length) {
+      throw new BadRequestException('Nothing to update');
+    }
+    return fields;
+  }
+
+  /**
+   * Writes one batch edit to `rows`, already checked (owned, not blocked, not busy), in the order
+   * of `ids` (the same media), then drops their cached SEO and purges the owner's edge cache.
+   * `logContext` is added to the failure line.
+   *
+   * There is no transaction, so everything that can reject the request (the categories, resolving
+   * the place) runs before the first write.
+   */
+  private async applyBatchUpdate(
+    rows: Media[],
+    ids: number[],
+    userId: number,
+    update: UpdateManyMediaFields,
+    { log, logContext = {} }: { log: ApiLogger; logContext?: Record<string, unknown> },
+  ): Promise<{ categoriesApplied: number }> {
     const { title, category_ids, location, is_active } = update;
 
     // Checked once for the whole batch: a replace with nothing selectable would wipe every media.
@@ -1048,7 +1185,7 @@ export class MediaService {
       }
 
       if (category_ids !== undefined) {
-        // One media at a time: each is a delete plus a handful of inserts, and a 100-media batch
+        // One media at a time: each is a delete plus a handful of inserts, and a large batch
         // fired at once would take every connection in the pool.
         for (const [done, id] of ids.entries()) {
           // Before the call: a step that throws midway may already have deleted the old rows. The
@@ -1061,6 +1198,7 @@ export class MediaService {
             log.error('Batch media update failed', {
               step: 'replace-categories',
               user_id: userId,
+              ...logContext,
               media_id: id,
               done,
               media_count: ids.length,
@@ -1074,20 +1212,12 @@ export class MediaService {
       // No transaction: the rows written so far stay written, so the cached SEO and the owner's
       // public pages must not keep serving what they showed before. A purge problem here must not
       // replace the error that is being reported.
-      if (written) await this.announceBatchUpdated(existing, userId, { strict: false });
+      if (written) await this.announceBatchUpdated(rows, userId, { strict: false });
       throw error;
     }
 
-    await this.announceBatchUpdated(existing, userId, { strict: true });
-    log.success('Batch media updated', {
-      user_id: userId,
-      media_count: ids.length,
-      fields,
-      categories_applied: selectable.length,
-    });
-
-    // With `categories`: the card's saved state comes from this response, not a page reload.
-    return this.signBatchResult(ids, await this.mediaRepository.findManyByIdsWithCategories(ids));
+    await this.announceBatchUpdated(rows, userId, { strict: true });
+    return { categoriesApplied: selectable.length };
   }
 
   /**

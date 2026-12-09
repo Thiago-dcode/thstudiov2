@@ -17,7 +17,7 @@ vi.mock('@repo/common-lib/config', () => ({
 import { JOB_DELETE_USER_FOLDER, USER_FOLDERS_QUEUE } from '@repo/common-lib/constants/queues';
 import { QueueHelper } from '../queue-helper';
 
-const DTO = { user_id: 7, user_public_id: 'user-public-uuid', folder_id: 42, media_ids: [1, 2, 3] };
+const DTO = { batch_id: 610, user_public_id: 'user-public-uuid' };
 
 describe('QueueHelper.createDeleteUserFolderJob', () => {
   beforeEach(() => {
@@ -26,7 +26,7 @@ describe('QueueHelper.createDeleteUserFolderJob', () => {
     queueNames.length = 0;
   });
 
-  it('AC-11: one job on the user-folders queue with the payload and a deterministic jobId', async () => {
+  it('round 3: one job on the user-folders queue with { batch_id, user_public_id } and the jobId delete-user-folder-${batch_id}', async () => {
     await QueueHelper.createDeleteUserFolderJob(DTO);
 
     expect(queueNames).toEqual([USER_FOLDERS_QUEUE]);
@@ -36,7 +36,7 @@ describe('QueueHelper.createDeleteUserFolderJob', () => {
     expect(data).toEqual(DTO);
     expect(opts).toEqual(
       expect.objectContaining({
-        jobId: 'delete-user-folder-42',
+        jobId: 'delete-user-folder-610',
         priority: 10,
         removeOnComplete: true,
         removeOnFail: true,
@@ -45,6 +45,18 @@ describe('QueueHelper.createDeleteUserFolderJob', () => {
       }),
     );
     expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('round 3: the jobId is per batch: a second delete of the same folder (new batch) gets a new id, the same batch the same id', async () => {
+    await QueueHelper.createDeleteUserFolderJob(DTO);
+    await QueueHelper.createDeleteUserFolderJob({ ...DTO, batch_id: 611 });
+    await QueueHelper.createDeleteUserFolderJob(DTO);
+
+    expect(add.mock.calls.map((call) => call[2].jobId)).toEqual([
+      'delete-user-folder-610',
+      'delete-user-folder-611',
+      'delete-user-folder-610',
+    ]);
   });
 
   it('AC-11: the queue and job names match the plan', () => {

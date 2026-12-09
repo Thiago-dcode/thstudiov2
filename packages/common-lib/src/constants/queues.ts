@@ -17,6 +17,9 @@ export const MEDIA_QUEUE = 'media' as const;
 export const MEDIA_UPDATE_QUEUE = 'media-update' as const;
 // Large folder deletes, apart from `media-update` so a long one doesn't hold edits back.
 export const USER_FOLDERS_QUEUE = 'user-folders' as const;
+// Folder-wide batch edits, apart from `media-update` and `user-folders`: a batch resolves and writes up to
+// `MAX_MEDIA_FOLDER_UPDATE` media, so it must not hold single-media edits or folder deletes back.
+export const MEDIA_FOLDER_UPDATE_QUEUE = 'media-folder-update' as const;
 // Thumbnail regeneration and video cover changes run strictly one job at a time (global
 // concurrency 1, set by the worker).
 export const MEDIA_THUMBNAIL_QUEUE = 'media-thumbnails' as const;
@@ -58,6 +61,7 @@ export const JOB_UPDATE_PROFILE_STATUS = 'update-profile-status' as const;
 export const JOB_PROCESS_MEDIA = 'process-media' as const;
 export const JOB_UPDATE_MEDIA = 'update-media' as const;
 export const JOB_DELETE_USER_FOLDER = 'delete-user-folder' as const;
+export const JOB_UPDATE_FOLDER_MEDIA = 'update-folder-media' as const;
 export const JOB_REGENERATE_MEDIA_THUMBNAIL = 'regenerate-media-thumbnail' as const;
 export const JOB_SET_VIDEO_THUMBNAIL = 'set-video-thumbnail' as const;
 export const JOB_DELETE_REPLACED_MEDIA_OBJECT = 'delete-replaced-media-object' as const;

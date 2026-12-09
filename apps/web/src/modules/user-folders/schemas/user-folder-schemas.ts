@@ -8,6 +8,7 @@ import {
   requiredString,
   type Translator,
 } from "@/lib/validation/zod-helpers";
+import { updateManyMediaFieldsSchema } from "@/modules/media/schemas/media-shemas";
 
 /** Same rule as the API: required, at most `FOLDER_NAME_MAX_CHARS` once trimmed. */
 const folderName = (t: Translator) =>
@@ -33,6 +34,14 @@ export const deleteUserFolderSchema = (_t: Translator) =>
   z.object({
     public_id: z.uuid(),
     delete_items: z.boolean(),
+  });
+
+/** A folder media edit: the folder, whether its subfolders count, and the shared batch changes. */
+export const updateFolderMediaSchema = (t: Translator) =>
+  z.object({
+    folder_public_id: z.uuid(),
+    include_children: z.boolean(),
+    update: updateManyMediaFieldsSchema(t),
   });
 
 export const moveMediaToFolderSchema = (t: Translator) =>

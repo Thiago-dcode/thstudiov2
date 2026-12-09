@@ -13,6 +13,25 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useDateTimeFormat } from "@/lib/hooks/useDateTimeFormat";
 
+/**
+ * A batch's id is an internal batch row, so it is referenced by what happened to its folder
+ * (editing or deleting, and the outcome) instead. A null payload is a batch row already gone.
+ */
+const referenceOf =
+  (t: ReturnType<typeof useTranslations>) =>
+  (notification: UserNotification) => {
+    if (notification.type !== "BATCH_MEDIA_UPDATE") {
+      return t("referenceValue", { id: String(notification.entity_id) });
+    }
+    const { payload } = notification;
+    if (!payload) return "—";
+    return t(`card.batchMediaUpdate.${payload.status}`, {
+      action: payload.action,
+      name: payload.folderName,
+      quantity: payload.quantity,
+    });
+  };
+
 export const NotificationsList = ({
   notifications,
 }: {
@@ -20,6 +39,7 @@ export const NotificationsList = ({
 }) => {
   const t = useTranslations("atelier.notifications");
   const formatDate = useDateTimeFormat();
+  const reference = referenceOf(t);
   const [selected, setSelected] = useState<UserNotification | null>(null);
 
   return (
@@ -58,7 +78,7 @@ export const NotificationsList = ({
                 {unread ? t("status.unread") : t("status.read")}
               </span>
               <span className="text-xs text-text-muted truncate">
-                {t("referenceValue", { id: String(notification.entity_id) })}
+                {reference(notification)}
               </span>
               <span className="text-xs text-text-muted tablet:text-right whitespace-nowrap">
                 {formatDate(notification.updated_at)}
@@ -103,9 +123,7 @@ export const NotificationsList = ({
                   <dt className="text-xs uppercase tracking-wide text-text-muted">
                     {t("dialog.reference")}
                   </dt>
-                  <dd>
-                    {t("referenceValue", { id: String(selected.entity_id) })}
-                  </dd>
+                  <dd>{reference(selected)}</dd>
                 </div>
                 <div className="flex flex-col gap-0.5">
                   <dt className="text-xs uppercase tracking-wide text-text-muted">

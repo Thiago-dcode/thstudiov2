@@ -32,8 +32,12 @@ type PortfolioState = {
 type NavigationState = {
   /** Shows the step with this demo and brings the timeline into view. */
   goToDemo: (demo: StepDemo) => void;
-  /** Called by the timeline, which knows the steps and how to move between them. */
-  register: (goToDemo: (demo: StepDemo) => void) => void;
+  /**
+   * Called by the layout on screen (scrubber or accordion), which knows the steps and how to move
+   * between them. Returns the cleanup that unregisters it, so a layout that unmounts (the switch
+   * between them on resize or after hydration) never keeps steering the other one.
+   */
+  register: (goToDemo: (demo: StepDemo) => void) => () => void;
 };
 
 type FirstMinutesState = {
@@ -56,14 +60,25 @@ export function FirstMinutesProvider({
 }) {
   const [order, setOrder] = useState(initialPortfolioOrder);
   const [layout, setLayout] = useState<DemoLayout>("masonry");
-  const goToDemoRef = useRef<((demo: StepDemo) => void) | null>(null);
+  /**
+   * Every registered layout, latest last. A list, not one slot: on a fresh load both layouts mount
+   * and register before the one that doesn't match the viewport unmounts, and its cleanup must
+   * leave the other's registration in place.
+   */
+  const handlersRef = useRef<((demo: StepDemo) => void)[]>([]);
 
   // Stable: a ref, so registering and navigating never re-render the steps.
   const navigation = useMemo<NavigationState>(
     () => ({
-      goToDemo: (demo) => goToDemoRef.current?.(demo),
+      goToDemo: (demo) => handlersRef.current.at(-1)?.(demo),
       register: (goToDemo) => {
-        goToDemoRef.current = goToDemo;
+        const entry = (demo: StepDemo) => goToDemo(demo);
+        handlersRef.current = [...handlersRef.current, entry];
+        return () => {
+          handlersRef.current = handlersRef.current.filter(
+            (handler) => handler !== entry,
+          );
+        };
       },
     }),
     [],

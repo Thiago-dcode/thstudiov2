@@ -11,7 +11,8 @@ import {
   type StepDemo,
 } from "./first-minutes.shared";
 import { FirstMinutesProvider } from "./first-minutes-context";
-import { FirstMinutesScrubber } from "./first-minutes-scrubber";
+import { FirstMinutesSteps } from "./first-minutes-steps";
+import { LibraryDemo } from "./library-demo";
 import { MetadataDemo } from "./metadata-demo";
 import { PortfolioDemo } from "./portfolio-demo";
 import { PORTFOLIO_DEMO_PHOTOS } from "./portfolio-demo.data";
@@ -44,12 +45,18 @@ export async function FirstMinutesSection({
             title={`${t("title")}`}
             standfirst={t("lead")}
           />
-          <FirstMinutesScrubber
+          {/* Accordion on phones, scrubber from tablet up: one or the other is rendered. */}
+          <FirstMinutesSteps
             steps={steps}
             nextStepLabel={t("nextStep")}
             seeResultLabel={t("seeResult")}
+            demoNote={{
+              label: t("demoNote.label"),
+              title: t("demoNote.title"),
+            }}
             demos={{
               upload: <UploadDemo label={demoLabel("upload")} />,
+              library: <LibraryDemo label={demoLabel("library")} />,
               metadata: <MetadataDemo label={demoLabel("metadata")} />,
               portfolio: <PortfolioDemo label={demoLabel("portfolio")} />,
               showcase: <ShowcaseDemo label={demoLabel("showcase")} />,

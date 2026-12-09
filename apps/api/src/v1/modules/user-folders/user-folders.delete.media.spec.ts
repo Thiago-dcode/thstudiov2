@@ -6,6 +6,7 @@ import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT, UPDATE_PROFILE_STATUS_EVENT } from '
 import { JOB_DELETE_USER_FOLDER } from '@repo/common-lib/constants/queues';
 import { requestStorage } from 'src/common/services/request-storage';
 import { consoleRequestService } from 'src/common/testing/console-logger';
+import { BatchMediaUpdatesService } from '../batch-media-updates/batch-media-updates.service';
 import { MediaService } from '../media/media.service';
 import { UserFoldersProcessor } from './user-folders.processor';
 import { UserFoldersService } from './user-folders.service';
@@ -49,10 +50,13 @@ const storage = { deleteDirectory: vi.fn() };
 const helpers = { deleteCached: vi.fn() };
 const events = { emit: vi.fn() };
 const requestService = consoleRequestService();
+const BATCH_ID = 700;
+/** The one batch row behind the mocked batch repository. */
+let batch: Record<string, unknown> | null = null;
+const batchRepository = { create: vi.fn(), findById: vi.fn(), setEndState: vi.fn() };
 
 let notify: MockInstance;
 let metrics: MockInstance;
-let enqueue: MockInstance;
 
 const buildMedia = () =>
   new MediaService(
@@ -66,7 +70,13 @@ const buildMedia = () =>
     {} as never,
   );
 const buildFolders = () =>
-  new UserFoldersService(foldersRepository as never, buildMedia(), mediaRepository as never, requestService);
+  new UserFoldersService(
+    foldersRepository as never,
+    buildMedia(),
+    mediaRepository as never,
+    requestService,
+    new BatchMediaUpdatesService(batchRepository as never),
+  );
 
 const asUser = <T>(user: unknown, fn: () => Promise<T>) =>
   requestStorage.run({ requestId: 'req-media', user, method: null } as never, fn);
@@ -74,13 +84,13 @@ const asUser = <T>(user: unknown, fn: () => Promise<T>) =>
 const purges = () => events.emit.mock.calls.filter(([name]) => name === ARTIST_PUBLIC_PAGES_CHANGED_EVENT);
 const statusEvents = () => events.emit.mock.calls.filter(([name]) => name === UPDATE_PROFILE_STATUS_EVENT);
 
-const runJob = (media_ids: number[], attemptsMade = 0) => {
-  const processor = new UserFoldersProcessor(buildFolders(), requestService);
+const runJob = (attemptsMade = 0) => {
+  const processor = new UserFoldersProcessor(buildFolders());
   return processor.process({
     id: 'job-1',
     name: JOB_DELETE_USER_FOLDER,
     queueName: 'user-folders',
-    data: { user_id: USER_ID, user_public_id: USER_PUBLIC_ID, folder_id: FOLDER_ID, media_ids },
+    data: { batch_id: BATCH_ID, user_public_id: USER_PUBLIC_ID },
     attemptsMade,
     opts: { attempts: 3 },
   } as never);
@@ -92,6 +102,15 @@ beforeEach(() => {
   for (const method of ['log', 'warn', 'error', 'debug'] as const) vi.spyOn(console, method).mockImplementation(() => undefined);
   rows = [];
   folderExists = true;
+  batch = null;
+  batchRepository.create.mockImplementation(async (data: Record<string, unknown>) => {
+    batch = { id: BATCH_ID, error_message: null, processed_at: null, ...data };
+    return { ...batch };
+  });
+  batchRepository.findById.mockImplementation(async () => (batch ? { ...batch, folder_id: folderExists ? batch.folder_id : null } : null));
+  batchRepository.setEndState.mockImplementation(async (_id: number, data: Record<string, unknown>) => {
+    Object.assign(batch!, data);
+  });
 
   mediaRepository.findById.mockImplementation(async (id: number) => {
     const row = rows.find((r) => r.id === id);
@@ -152,7 +171,8 @@ beforeEach(() => {
   helpers.deleteCached.mockResolvedValue(undefined);
   notify = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
   metrics = vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
-  enqueue = vi.spyOn(QueueHelper, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
+  // The request enqueues; the spec runs the job itself (`runJob`), so the enqueue is only stubbed.
+  vi.spyOn(QueueHelper, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
 });
 
 afterAll(() => vi.restoreAllMocks());
@@ -169,45 +189,70 @@ const expectFullDelete = (ids: number[]) => {
   expect(rows.filter((row) => ids.includes(row.id)).every((row) => !!row.requested_to_delete_at)).toBe(true);
 };
 
-describe('delete_items=true through the real MediaService', () => {
-  it('AC-6: each media is marked immediately with coalesced owner side effects and no storage delete', async () => {
+const deleteMediaNotices = () => notify.mock.calls.map(([payload]) => payload).filter((payload) => payload.type === 'DELETE_MEDIA');
+const batchNotices = () => notify.mock.calls.map(([payload]) => payload).filter((payload) => payload.type === 'BATCH_MEDIA_UPDATE');
+
+/** The folder delete as the user sees it: the request records and queues, then the worker runs the job. */
+const deleteFolder = async () => {
+  const response = await asUser(OWNER, async () => buildFolders().remove(USER_ID, FOLDER_PUBLIC_ID, true));
+  const job = await runJob();
+  return { response, job };
+};
+
+describe('delete_items=true through the real MediaService (round 3: batch delete)', () => {
+  it('round 3: the batch delete sends no per-media DELETE_MEDIA, only the BATCH_MEDIA_UPDATE start and end', async () => {
     seed(3);
 
-    const result = await asUser(OWNER, async () => buildFolders().remove(USER_ID, FOLDER_PUBLIC_ID, true));
+    const { response, job } = await deleteFolder();
 
-    expect(result).toMatchObject({ status: 'deleted', deleted: [1, 2, 3], errors: [], media_count: 3 });
-    expectFullDelete([1, 2, 3]);
+    expect(response).toMatchObject({ status: 'queued', deleted: [], media_count: 0 });
+    expect(job).toEqual({ status: 'deleted', count: 3 });
+    expect(deleteMediaNotices()).toEqual([]);
+    expect(batchNotices()).toEqual([
+      { type: 'BATCH_MEDIA_UPDATE', user_id: USER_ID, entity_id: BATCH_ID, read_at: null },
+      { type: 'BATCH_MEDIA_UPDATE', user_id: USER_ID, entity_id: BATCH_ID, read_at: null },
+    ]);
+  });
+
+  it('round 3 / AC-6: every other per-media effect still runs: SEO cache per media, one purge, one metrics job, one profile status', async () => {
+    seed(3);
+
+    await deleteFolder();
+
+    expect(storage.deleteDirectory).not.toHaveBeenCalled();
+    expect(mediaRepository.deleteById).not.toHaveBeenCalled();
+    expect(helpers.deleteCached.mock.calls.map(([key]) => key)).toEqual([1, 2, 3].map((id) => CACHE_KEY_MEDIA_SEO(`media-${id}`)));
+    expect(metrics.mock.calls.map(([userId]) => userId)).toEqual([USER_ID]);
+    expect(statusEvents()).toHaveLength(1);
     expect(purges()).toHaveLength(1);
     expect(purges()[0][1]).toMatchObject({ userId: USER_ID });
+    expect(rows.every((row) => !!row.requested_to_delete_at)).toBe(true);
     expect(folderExists).toBe(false);
-    expect(enqueue).not.toHaveBeenCalled();
   });
 
-  it('AC-6: 50 media are marked inline with exactly one owner purge', async () => {
-    seed(50);
+  it('AC-6: 120 media are marked by the job with exactly one owner purge and no DELETE_MEDIA', async () => {
+    seed(120);
 
-    const result = await asUser(OWNER, async () => buildFolders().remove(USER_ID, FOLDER_PUBLIC_ID, true));
+    const { job } = await deleteFolder();
 
-    expect(result.deleted).toHaveLength(50);
+    expect(job).toEqual({ status: 'deleted', count: 120 });
     expect(purges()).toHaveLength(1);
-    expect(enqueue).not.toHaveBeenCalled();
+    expect(deleteMediaNotices()).toHaveLength(0);
   });
 
-  it('AC-7: an empty subtree is deleted with no purge, no storage call and no job', async () => {
-    const result = await asUser(OWNER, async () => buildFolders().remove(USER_ID, FOLDER_PUBLIC_ID, true));
+  it('AC-7: an empty subtree is deleted with no purge, no storage call and only the batch notifications', async () => {
+    const { job } = await deleteFolder();
 
-    expect(result).toMatchObject({ status: 'deleted', media_count: 0, deleted: [] });
+    expect(job).toEqual({ status: 'deleted', count: 0 });
     expect(storage.deleteDirectory).not.toHaveBeenCalled();
     expect(events.emit).not.toHaveBeenCalled();
-    expect(enqueue).not.toHaveBeenCalled();
     expect(folderExists).toBe(false);
+    expect(notify.mock.calls.every(([payload]) => payload.type === 'BATCH_MEDIA_UPDATE')).toBe(true);
   });
 
-  it('AC-6: a repeat mark is idempotent and does not create duplicate notification rows', async () => {
+  it('AC-6: a repeat mark is idempotent (the original tombstone time is kept)', async () => {
     seed(3);
-
-    const first = await asUser(OWNER, async () => buildFolders().remove(USER_ID, FOLDER_PUBLIC_ID, true));
-    expect(first).toMatchObject({ status: 'deleted', deleted: [1, 2, 3], errors: [] });
+    await deleteFolder();
     const originalTime = rows[1].requested_to_delete_at;
 
     await asUser(OWNER, async () => buildMedia().announceDeletionMarks(OWNER, rows.map((row) => ({
@@ -216,11 +261,10 @@ describe('delete_items=true through the real MediaService', () => {
       public_id: row.public_id,
       requested_to_delete_at: row.requested_to_delete_at!,
       newly_marked: false,
-    }))));
+    })), 'folder', { notify: false }));
 
     expect(rows[1].requested_to_delete_at).toBe(originalTime);
-    expect(notify).toHaveBeenCalledTimes(6);
-    expect(folderExists).toBe(false);
+    expect(deleteMediaNotices()).toHaveLength(0);
   });
 
   it('AC-8: a media of another user in the id list is never deleted', async () => {
@@ -239,39 +283,46 @@ describe('delete_items=true through the real MediaService', () => {
 });
 
 describe('the delete-user-folder job through the real services', () => {
-  it('AC-12: with no request user, marks the snapshot and finalizes folder metadata only', async () => {
+  it('AC-12: with no request user, the job marks the snapshot, finalizes the folder and ends the batch', async () => {
     seed(120);
-    const ids = rows.map((r) => r.id);
+    await asUser(OWNER, async () => buildFolders().remove(USER_ID, FOLDER_PUBLIC_ID, true));
     expect(requestService.user).toBeNull();
-    const result = await runJob(ids);
 
-    expect(result).toMatchObject({ status: 'deleted', errors: [] });
+    const result = await runJob();
+
+    expect(result).toEqual({ status: 'deleted', count: 120 });
     expect(storage.deleteDirectory).not.toHaveBeenCalled();
     expect(mediaRepository.deleteById).not.toHaveBeenCalled();
-    expect(helpers.deleteCached).not.toHaveBeenCalled();
-    expect(notify).not.toHaveBeenCalled();
-    expect(metrics).not.toHaveBeenCalled();
-    expect(statusEvents()).toHaveLength(0);
     expect(rows.every((row) => !!row.requested_to_delete_at)).toBe(true);
-    expect(purges()).toHaveLength(0);
     expect(folderExists).toBe(false);
     expect(foldersRepository.deleteIfEmpty).toHaveBeenCalledTimes(1);
     expect(foldersRepository.deleteById).not.toHaveBeenCalled();
+    expect(batch).toMatchObject({ status: 'success', count: 120, error_message: null });
   });
 
-  it('AC-13: redelivery is idempotent and does not hard-delete media', async () => {
+  it('AC-13: a redelivered job after a completed run is skipped and does not hard-delete or re-announce', async () => {
     seed(60);
-    const ids = rows.map((r) => r.id);
-    await expect(runJob(ids)).resolves.toMatchObject({ status: 'deleted', deleted: ids });
-    expect(storage.deleteDirectory).not.toHaveBeenCalled();
+    await deleteFolder();
     events.emit.mockClear();
-    await expect(runJob(ids, 2)).resolves.toMatchObject({ status: 'deleted', deleted: [], errors: [] });
+    notify.mockClear();
+
+    await expect(runJob(2)).resolves.toEqual({ status: 'already-ended' });
     expect(storage.deleteDirectory).not.toHaveBeenCalled();
     expect(events.emit).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   });
 });
 
-describe('the existing media delete routes are unchanged', () => {
+describe('the existing media delete routes still send DELETE_MEDIA', () => {
+  it('round 3: a selection delete (deleteMany) sends one DELETE_MEDIA per media', async () => {
+    seed(3);
+
+    await asUser(OWNER, () => buildMedia().deleteMany({ media: [1, 2, 3] }));
+
+    expect(deleteMediaNotices()).toEqual([1, 2, 3].map((id) => ({ type: 'DELETE_MEDIA', user_id: USER_ID, entity_id: id, read_at: null })));
+    expect(batchNotices()).toEqual([]);
+  });
+
   it('AC-1: delete(id) marks the caller\'s media with no request-path S3 or row delete', async () => {
     seed(2);
 

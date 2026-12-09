@@ -3,9 +3,15 @@ import { cn } from "@repo/ui/lib/utils";
 import NextImage from "next/image";
 import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
+import { DemoNote } from "./demo-note";
 
 /** Interactive stand-ins for a screenshot, keyed by a step's `demo`. */
-export type StepDemo = "upload" | "metadata" | "portfolio" | "showcase";
+export type StepDemo =
+  | "upload"
+  | "library"
+  | "metadata"
+  | "portfolio"
+  | "showcase";
 
 export type Step = {
   time: string;
@@ -26,6 +32,8 @@ export type Step = {
   | {
       /** Shows this interactive demo instead of a screenshot. Same in every locale. */
       demo: StepDemo;
+      /** Body of the demo's "About this demo" popover: it's a taste, the real feature has more. */
+      demoNote?: string;
       image?: never;
     }
 );
@@ -38,7 +46,35 @@ export type StepsProps = {
   nextStepLabel: string;
   /** Replaces `nextStepLabel` on the link into the last step (the result). */
   seeResultLabel: string;
+  /** The "About this demo" link and its popover title, shared by every step's demo. */
+  demoNote: { label: string; title: string };
 };
+
+/** A step's demo, with its "About this demo" link above it when the step has a note. */
+export function StepDemoBlock({
+  step,
+  demos,
+  demoNote,
+  className,
+}: {
+  step: Step & { demo: StepDemo };
+  demos: StepsProps["demos"];
+  demoNote: StepsProps["demoNote"];
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex flex-col gap-2", className)}>
+      {step.demoNote && (
+        <DemoNote
+          label={demoNote.label}
+          title={demoNote.title}
+          body={step.demoNote}
+        />
+      )}
+      {demos[step.demo]}
+    </div>
+  );
+}
 
 /**
  * To change a screenshot, replace the file. Served as-is (`unoptimized`): they are already small
