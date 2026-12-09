@@ -238,6 +238,29 @@ export class UserFoldersRepository extends BaseRepository {
   }
 
   /**
+   * The ids of the user's live media (not marked for deletion) in that folder, or in its whole tree
+   * with `includeChildren`. `withUnfiled` also takes media with no folder, which sit in the root.
+   */
+  async getLiveMediaIds(
+    userId: number,
+    folderId: number,
+    { includeChildren, withUnfiled }: { includeChildren: boolean; withUnfiled: boolean },
+  ): Promise<number[]> {
+    const inFolder = includeChildren ? 'm.folder_id IN (SELECT id FROM subtree)' : 'm.folder_id = $1';
+    // Grouped, so the unfiled branch never escapes the owner and live-media clauses.
+    const folderMatch = withUnfiled ? `(${inFolder} OR m.folder_id IS NULL)` : `(${inFolder})`;
+    const result = await Query.raw(
+      `${includeChildren ? SUBTREE_CTE : ''}
+       SELECT m.id FROM ${TABLES_ENUM.MEDIA} m
+       WHERE m.user_id = $2 AND m.requested_to_delete_at IS NULL AND ${folderMatch}
+       ORDER BY m.id;`,
+      [folderId, userId],
+    );
+
+    return rawRows<{ id: number | string }>(result).map((row) => Number(row.id));
+  }
+
+  /**
    * Tombstone only the snapshotted media that are still in this owner's subtree at the atomic
    * update. Rows moved out before the statement wins are not marked; existing tombstones are
    * returned too so request-side effects can be retried safely.

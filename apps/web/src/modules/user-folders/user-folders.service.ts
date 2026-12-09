@@ -10,6 +10,8 @@ import type {
   MoveMediaToFolderBody,
   MoveMediaToFolderResult,
   RenameUserFolderBody,
+  UpdateFolderMediaInput,
+  UpdateFolderMediaResult,
   UserFolder,
   UserFolderContents,
   UserFolderMediaQueryParams,
@@ -131,6 +133,21 @@ class UserFoldersService extends BaseService {
   ): Promise<ApiResponse<MoveMediaToFolderResult>> {
     return await this.fetchApi.patch({
       resource: `/${userId}/folders/${publicId}/media`,
+      body,
+    });
+  }
+
+  /**
+   * Applies the same changes to every live media in the user's folder `publicId` (and its
+   * subfolders with `include_children`). Busy and blocked media are skipped and only counted.
+   */
+  async updateMedia(
+    userId: number,
+    publicId: string,
+    body: UpdateFolderMediaInput,
+  ): Promise<ApiResponse<UpdateFolderMediaResult>> {
+    return await this.fetchApi.patch({
+      resource: `/${userId}/folders/${publicId}/media/batch`,
       body,
     });
   }

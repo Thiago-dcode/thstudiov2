@@ -79,6 +79,25 @@ export type DeleteMediaNotification = UserNotificationBase & {
 };
 
 /**
+ * `entity_id` -> `batch_media_updates.id`, one per folder edit. Read from that row on every
+ * build, never stored on the notification. `folderName` is the name stored on the batch row;
+ * `quantity` is the media actually written; `error_message` is the reason code, set only when
+ * `status` is `error` (null otherwise); `payload` is null when the batch row is gone.
+ */
+export type BatchMediaUpdateNotificationPayload = {
+  action: EnumType<'BATCH_MEDIA_UPDATE_ACTION'>;
+  folderName: string;
+  quantity: number;
+  status: EnumType<'BATCH_MEDIA_UPDATE_STATUS'>;
+  error_message: EnumType<'BATCH_MEDIA_UPDATE_ERROR_CODE'> | null;
+};
+
+export type BatchMediaUpdateNotification = UserNotificationOf<
+  'BATCH_MEDIA_UPDATE',
+  BatchMediaUpdateNotificationPayload
+>;
+
+/**
  * Discriminated on `type`: narrowing a `UserNotification` by its type also narrows `payload`,
  * so a card/handler written for one type cannot read another type's fields.
  */
@@ -87,7 +106,8 @@ export type UserNotification =
   | CreateUpdateMediaNotification
   | GenerateMediaMetadataNotification
   | FailedGenerateMediaMetadataNotification
-  | DeleteMediaNotification;
+  | DeleteMediaNotification
+  | BatchMediaUpdateNotification;
 
 /** Picks the member(s) of the union for the given type(s), e.g. for component/handler props. */
 export type UserNotificationOfType<T extends UserNotification['type']> =

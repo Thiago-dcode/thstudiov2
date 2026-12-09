@@ -33,7 +33,16 @@ export const ENUMS = {
     'GENERATE_USER_METADATA',
     'VALIDATE_USER_REVIEW',
   ] as const,
-  NOTIFICATION_TYPE: ['NEW_CONTACT', 'CREATE_UPDATE_MEDIA', 'GENERATE_MEDIA_METADATA', 'DELETE_MEDIA', 'FAILED_GENERATE_MEDIA_METADATA'] as const,
+  NOTIFICATION_TYPE: ['NEW_CONTACT', 'CREATE_UPDATE_MEDIA', 'GENERATE_MEDIA_METADATA', 'DELETE_MEDIA', 'FAILED_GENERATE_MEDIA_METADATA', 'BATCH_MEDIA_UPDATE'] as const,
+  /** Lifecycle of a folder media batch notification: inserted `loading`, then `success` or `error`. */
+  BATCH_MEDIA_UPDATE_STATUS: ['loading', 'success', 'error'] as const,
+  /** What a folder batch does: a media edit, or the folder's delete (its media too). */
+  BATCH_MEDIA_UPDATE_ACTION: ['EDIT', 'DELETE'] as const,
+  /**
+   * Why a batch ended as `error`, stored in `batch_media_updates.error_message` and translated by the web
+   * (`card.batchMediaUpdate.errors.<CODE>`). A code, never text: no title, place or error message.
+   */
+  BATCH_MEDIA_UPDATE_ERROR_CODE: ['FOLDER_NOT_FOUND', 'NO_MEDIA', 'TOO_MANY_MEDIA', 'ENQUEUE_FAILED', 'UPDATE_FAILED', 'STALE', 'DELETE_FAILED', 'DELETE_INCOMPLETE'] as const,
   PROJECT_STATUS: [
     'NOT_STARTED',
     'PENDING',
@@ -86,6 +95,7 @@ export const TABLES_ENUM = {
   PROFILE_STATUS: 'profile_status',
   USER_CONTACTS: 'user_contacts',
   USER_NOTIFICATIONS: 'user_notifications',
+  BATCH_MEDIA_UPDATES: 'batch_media_updates',
   ADMIN_USERS: 'admin_users',
   ADMIN_USERS_ROLES: 'admin_users_roles',
   ROLES: 'roles',

@@ -81,44 +81,67 @@ const messages = {
     firstMinutes: {
       badge: "Cómo funciona",
       title: "Tus primeros 15 minutos en A11STUDIO",
-      lead: "De una carpeta de fotos a un portafolio que los clientes pueden encontrar. Sin código, sin plantillas, sin hosting.",
+      lead: "De una carpeta con tu trabajo a un portafolio que los clientes pueden encontrar, en unos 15 minutos. A11STUDIO es rápido por defecto, para que tu tiempo vaya a tu arte y no a la configuración.",
       /** Phones: the button under each step that moves on to the next one. */
       nextStep: "Siguiente paso",
       /** The last "next step" link: it leads to the published result. */
       seeResult: "Ver resultado",
+      demoNote: {
+        label: "Sobre esta demo",
+        title: "Solo una muestra",
+      },
       steps: [
         {
           time: "00:00",
           title: "Sube tu mejor trabajo",
           description:
-            "No pierdas horas subiendo y configurando cada pieza por separado. Arrastra una tanda, elige carpeta, lugar y categorías una sola vez para todas, y tu trabajo queda ordenado desde el primer minuto.",
+            "Arrastra una tanda y elige carpeta, ubicación y categorías una sola vez para toda la tanda. Todo ordenado desde el primer minuto.",
           demo: "upload",
+          demoNote:
+            "Aquí no se sube nada. El diálogo real tiene más opciones para que cada tanda suba justo como quieres.",
           imageAlt: "Una vista interactiva del diálogo de subida de A11STUDIO",
         },
         {
-          time: "06:00",
-          title: "Deja que A11STUDIO escriba los metadatos",
+          time: "03:00",
+          title: "Tienes tu propia biblioteca",
           description:
-            "Activa los metadatos con IA y cada foto recibe un nombre de archivo optimizado, además de título, descripción y texto alternativo en español, inglés y portugués. Retoca los textos cuando quieras.",
-          demo: "metadata",
+            "Mueve una tanda entera a carpetas, edítala o bórrala de una vez. Menos tiempo organizando, más tiempo creando.",
+          demo: "library",
+          demoNote:
+            "Esta demo muestra solo algunas funciones de la biblioteca. La biblioteca real te da un conjunto completo de herramientas para acelerar tu trabajo.",
           imageAlt:
-            "Una vista interactiva de la IA escribiendo título, descripción y texto alternativo para una foto",
+            "Una vista interactiva de la biblioteca de A11STUDIO: selecciona obras y muévelas a carpetas",
+        },
+        {
+          time: "07:00",
+          title: "Deja que A11STUDIO se encargue de la parte técnica",
+          description:
+            "A11STUDIO lee tu arte y escribe metadatos precisos para ayudar a que aparezca en Google Search. Tú subes, nosotros nos encargamos del resto.",
+          demo: "metadata",
+          demoNote:
+            "Estos resultados se escribieron de antemano para una sola obra. En A11STUDIO, la IA los escribe para tu propio trabajo, y puedes editar cada palabra.",
+          imageAlt:
+            "Una vista interactiva de la IA escribiendo título, descripción y texto alternativo para una obra",
         },
         {
           time: "10:00",
           title: "Crea tu portafolio",
           description:
-            "Elige tus mejores fotos de una especialidad, arrástralas al orden que cuenta tu historia y prueba cada diseño hasta que te convenza. Sin código ni plantillas complicadas, y puedes cambiarlo cuando quieras.",
+            "Elige tus mejores obras, ordénalas arrastrando y prueba cada diseño. Sin código, y puedes cambiarlo cuando quieras.",
           demo: "portfolio",
+          demoNote:
+            "Esta demo usa unas pocas obras de ejemplo y solo lo básico. El editor real te da más herramientas para decidir cómo se presenta tu trabajo.",
           imageAlt:
-            "Una vista interactiva de un portafolio: ordena las fotos y cambia entre los diseños mosaico, uniforme y columnas",
+            "Una vista interactiva de un portafolio: ordena las obras y cambia entre los diseños mosaico, uniforme y columnas",
         },
         {
           time: "15:00",
           title: "Muéstralo al mundo",
           description:
-            "Tu trabajo tiene su propia dirección, como <link>esta</link>: rápido, fácil de encontrar en buscadores y un solo enlace para compartir donde quieras: tu bio, tu firma de correo, tu próxima propuesta.",
+            "Tu trabajo tiene su propia dirección, como <link>esta</link>. Un solo enlace para compartir donde quieras. Detrás de escena, A11STUDIO ya entendió tu trabajo y escribió metadatos precisos para ayudar a que aparezca en Google Search.",
           demo: "showcase",
+          demoNote:
+            "Esto es solo una vista previa. Tu portafolio real se publica en su propia dirección, listo para compartir.",
           imageAlt:
             "Una vista del portafolio publicado, con el orden y el diseño elegidos en el paso anterior",
         },
@@ -131,22 +154,22 @@ const messages = {
         hotspots: {
           header: {
             title: "Veinte por tanda, todas las que quieras",
-            body: "Añade hasta 20 fotos o videos a la vez. ¿Tienes más? Empieza otra tanda justo después.",
+            body: "Añade hasta 20 obras a la vez, imágenes o videos. ¿Tienes más? Empieza otra tanda justo después.",
           },
           files: {
             title: "Edita cada archivo antes de subirlo",
-            body: "Abre una foto para darle su propio título, descripción, lugar o categorías. Solo cambia esa foto.",
+            body: "Abre una obra para darle su propio título, descripción, lugar o categorías. Solo cambia esa obra.",
           },
           folder: {
             title: "Directo a la carpeta correcta",
             body: "Elige dónde va esta tanda, o crea una carpeta nueva aquí mismo.",
           },
           compression: {
-            title: "Detalle o ligereza, tú decides",
-            body: "Elige más detalle o archivos más ligeros que cargan rápido, para toda la tanda o foto a foto. Incluido en los planes de pago.",
+            title: "Más nitidez o más ligereza, tú decides",
+            body: "Elige más detalle o archivos más ligeros que cargan rápido, para toda la tanda u obra por obra. Incluido en los planes de pago.",
           },
           location: {
-            title: "Dilo una sola vez",
+            title: "Indica el lugar una sola vez",
             body: "Indica el lugar de toda la tanda, para que te encuentren por ubicación.",
           },
           categories: {
@@ -163,14 +186,32 @@ const messages = {
           },
         },
       },
-      /** La demo de metadatos con IA del paso 2: un conjunto fijo de resultados para una foto. */
+      /** La demo de biblioteca del paso 2: nombres de carpeta, la pista y el enlace para reiniciar. */
+      libraryDemo: {
+        hint: "Selecciona obras y muévelas todas a la vez.",
+        selectAll: "Seleccionar todo",
+        startOver: "Empezar de nuevo",
+        edit: {
+          title: "Edítalas todas a la vez",
+          body: "Cambia el título, las categorías o el lugar de todas las obras seleccionadas de una vez, ideal para trabajos con características parecidas. También puedes pedirle a la IA que escriba sus metadatos.",
+        },
+        delete: {
+          title: "Bórralas de una vez",
+          body: "Elimina todas las obras seleccionadas a la vez. Primero lo confirmas, y las obras borradas también salen de tus portafolios y colecciones.",
+        },
+        folders: {
+          lanzarote: "Lanzarote 2026",
+          portraits: "Retratos",
+        },
+      },
+      /** La demo de metadatos con IA del paso 3: un conjunto fijo de resultados para una obra. */
       metadataDemo: {
         imageAlt:
           "Un perro atigrado feliz de orejas altas con la lengua fuera, con dos perros detrás sobre la hierba",
         generate: "Generar metadatos con IA",
         again: "Generar otra vez",
         generating: "Escribiendo…",
-        empty: "Pulsa el botón y mira lo que la IA escribe para esta foto.",
+        empty: "Pulsa el botón y mira lo que la IA escribe para esta obra.",
         fields: {
           title: "Título",
           description: "Descripción",
@@ -255,23 +296,23 @@ const messages = {
           },
         ],
       },
-      /** La demo de portafolio del paso 3: arrastra para ordenar, cambia de diseño. */
+      /** La demo de portafolio del paso 4: arrastra para ordenar, cambia de diseño. */
       portfolioDemo: {
-        hint: "Arrastra una foto por su asa para cambiarla de sitio.",
+        hint: "Arrastra una obra por su asa para cambiarla de sitio.",
         layout: "Diseño",
         layouts: {
           masonry: "Mosaico",
           uniform: "Uniforme",
           columns: "Columnas",
         },
-        dragLabel: "Mover la foto {number}",
-        photoLabel: "Foto {number}",
+        dragLabel: "Mover la obra {number}",
+        photoLabel: "Obra {number}",
       },
-      /** El portafolio publicado del paso 4, hecho con lo que se ordenó en el paso 3. Título y descripción inventados. */
+      /** El portafolio publicado del paso 5, hecho con lo que se ordenó en el paso 4. Título y descripción inventados. */
       showcaseDemo: {
         title: "Luz y distancia",
         description:
-          "Fotografía de viaje entre costas, ciudades y carreteras tranquilas, con luz natural y ordenada para mirarse despacio.",
+          "Fotografía de viaje entre costas, ciudades y carreteras tranquilas, con luz natural y pensada para mirarse con calma.",
         /** Shown in the fake address bar: a11studio.com/{username}/portfolios/{slug}. */
         username: "tu-nombre",
         slug: "luz-y-distancia",
@@ -2802,11 +2843,51 @@ const messages = {
         moved:
           "{count, plural, one {Carpeta eliminada. # elemento movido a la Biblioteca.} other {Carpeta eliminada. # elementos movidos a la Biblioteca.}}",
         queued:
-          "La eliminación continúa en segundo plano. La carpeta seguirá en la lista hasta que termine.",
+          "La eliminación continúa en segundo plano. Recibirás una notificación cuando termine.",
         incompleteFailed:
           "La carpeta se ha conservado: no se {failed, plural, one {pudo eliminar # elemento} other {pudieron eliminar # elementos}} (eliminados: {deleted}). Confirma de nuevo para reintentarlo.",
         incompleteNewItems:
           "La carpeta se ha conservado porque han llegado elementos nuevos. Confirma de nuevo para reintentarlo.",
+      },
+      folderBatchEdit: {
+        open: "Editar medios…",
+        title: "Editar los medios de la carpeta",
+        titleRoot: "Editar los medios de la Biblioteca",
+        description:
+          "Cambia todos los elementos de “{name}”. Los campos en Mantener no cambian.",
+        descriptionRoot:
+          "Cambia todos los elementos del nivel principal de tu Biblioteca. Los campos en Mantener no cambian.",
+        includeChildren: "Incluir subcarpetas",
+        includeChildrenHint:
+          "Cambia también los elementos de todas las carpetas que contiene.",
+        summary: {
+          titleSet:
+            'Título → "{value}" en todos los elementos de {subfolders, select, true {esta carpeta y sus subcarpetas} other {esta carpeta}}',
+          titleRemoved:
+            "Título eliminado de todos los elementos de {subfolders, select, true {esta carpeta y sus subcarpetas} other {esta carpeta}}",
+          categoriesSet:
+            "Categorías → {value} en todos los elementos de {subfolders, select, true {esta carpeta y sus subcarpetas} other {esta carpeta}}",
+          categoriesRemoved:
+            "Categorías eliminadas de todos los elementos de {subfolders, select, true {esta carpeta y sus subcarpetas} other {esta carpeta}}",
+          locationSet:
+            "Ubicación → {value} en todos los elementos de {subfolders, select, true {esta carpeta y sus subcarpetas} other {esta carpeta}}",
+          locationRemoved:
+            "Ubicación eliminada de todos los elementos de {subfolders, select, true {esta carpeta y sus subcarpetas} other {esta carpeta}}",
+          visibilityPublic:
+            "Visibilidad → Pública en todos los elementos de {subfolders, select, true {esta carpeta y sus subcarpetas} other {esta carpeta}}",
+          visibilityPrivate:
+            "Visibilidad → Privada en todos los elementos de {subfolders, select, true {esta carpeta y sus subcarpetas} other {esta carpeta}}",
+        },
+        skipNote:
+          "Los elementos que aún se están procesando o que están bloqueados se omiten.",
+        draftWarning:
+          "Algunos elementos tienen cambios sin guardar. Si los guardas después, reemplazarán este cambio en esos elementos.",
+        apply: "Aplicar a la carpeta",
+        busy: "Aplicando los cambios…",
+        queued:
+          "Tus cambios se están aplicando. Recibirás una notificación cuando terminen.",
+        failed:
+          "No se pudieron actualizar los medios de esta carpeta. Inténtalo de nuevo.",
       },
     },
     media: {
@@ -3312,6 +3393,7 @@ const messages = {
         FAILED_GENERATE_MEDIA_METADATA:
           "Error al generar metadatos del contenido",
         DELETE_MEDIA: "Contenido eliminado",
+        BATCH_MEDIA_UPDATE: "Edición en lote de contenido",
       },
       status: {
         read: "Leída",
@@ -3354,6 +3436,31 @@ const messages = {
         publicId: "ID del archivo",
         untitledMedia: "Archivo sin título",
         deletedMedia: "Este contenido fue eliminado",
+        batchMediaUpdate: {
+          loading:
+            "{action, select, DELETE {Eliminando el contenido de “{name}”…} other {Aplicando tus cambios en “{name}”…}}",
+          success:
+            "{action, select, DELETE {“{name}”: {quantity, plural, =0 {no se eliminó ningún contenido} one {# contenido eliminado} other {# contenidos eliminados}}} other {“{name}”: {quantity, plural, =0 {no se actualizó ningún contenido} one {# contenido actualizado} other {# contenidos actualizados}}}}",
+          error:
+            "{action, select, DELETE {No se pudo eliminar “{name}”} other {No se pudo actualizar el contenido de “{name}”}}",
+          errors: {
+            FOLDER_NOT_FOUND:
+              "La carpeta ya no existía cuando se iba a aplicar el cambio.",
+            NO_MEDIA: "La carpeta no tenía contenido que cambiar.",
+            TOO_MANY_MEDIA:
+              "Contiene más de {limit} contenidos. Prueba con una subcarpeta.",
+            ENQUEUE_FAILED: "No se pudo iniciar. Inténtalo de nuevo.",
+            UPDATE_FAILED:
+              "Algo falló al guardar. Puede que parte del contenido haya cambiado. Inténtalo de nuevo.",
+            STALE:
+              "Tardó demasiado y se detuvo. Revisa la carpeta e inténtalo de nuevo.",
+            DELETE_FAILED:
+              "Algo falló al eliminar. Puede que parte del contenido ya no esté. Inténtalo de nuevo.",
+            DELETE_INCOMPLETE:
+              "Parte del contenido no se pudo eliminar, así que la carpeta se conservó. Inténtalo de nuevo.",
+            unknown: "Algo salió mal. Inténtalo de nuevo.",
+          },
+        },
         thumbnailAlt: "Vista previa de {title}",
         noThumbnail: "Sin vista previa disponible",
         seoTitle: "Título generado",

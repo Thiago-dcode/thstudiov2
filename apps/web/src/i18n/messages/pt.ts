@@ -83,44 +83,67 @@ const messages = {
     firstMinutes: {
       badge: "Como funciona",
       title: "Seus primeiros 15 minutos na A11STUDIO",
-      lead: "De uma pasta de fotos a um portfólio que os clientes conseguem encontrar. Sem código, sem templates, sem hospedagem.",
+      lead: "De uma pasta com o seu trabalho a um portfólio que os clientes conseguem encontrar, em cerca de 15 minutos. A A11STUDIO é rápida por padrão, para o seu tempo ir para a sua arte, não para a configuração.",
       /** Phones: the button under each step that moves on to the next one. */
       nextStep: "Próximo passo",
       /** The last "next step" link: it leads to the published result. */
       seeResult: "Ver resultado",
+      demoNote: {
+        label: "Sobre esta demo",
+        title: "Só uma amostra",
+      },
       steps: [
         {
           time: "00:00",
           title: "Envie seu melhor trabalho",
           description:
-            "Não perca horas enviando e configurando cada peça uma por uma. Arraste um lote, escolha pasta, local e categorias uma vez só para todas, e seu trabalho fica organizado desde o primeiro minuto.",
+            "Arraste um lote e escolha pasta, local e categorias uma vez só para o lote inteiro. Tudo organizado desde o primeiro minuto.",
           demo: "upload",
+          demoNote:
+            "Nada é enviado aqui. A janela de envio real tem mais opções para que cada lote suba do jeito que você quer.",
           imageAlt: "Uma prévia interativa da janela de envio da A11STUDIO",
         },
         {
-          time: "06:00",
-          title: "Deixe a A11STUDIO escrever os metadados",
+          time: "03:00",
+          title: "Você ganha sua própria biblioteca",
           description:
-            "Ative os metadados com IA e cada foto ganha um nome de arquivo otimizado, além de título, descrição e texto alternativo em português, inglês e espanhol. Ajuste os textos quando quiser.",
-          demo: "metadata",
+            "Mova um lote inteiro para pastas, edite ou apague tudo de uma vez. Menos tempo organizando, mais tempo criando.",
+          demo: "library",
+          demoNote:
+            "Esta demo mostra só algumas funções da biblioteca. A biblioteca real traz um conjunto completo de ferramentas para acelerar o seu trabalho.",
           imageAlt:
-            "Uma prévia interativa da IA escrevendo título, descrição e texto alternativo para uma foto",
+            "Uma prévia interativa da biblioteca da A11STUDIO: selecione obras e mova para pastas",
+        },
+        {
+          time: "07:00",
+          title: "Deixe a A11STUDIO cuidar da parte técnica",
+          description:
+            "A A11STUDIO lê a sua arte e escreve metadados precisos para ajudá-la a aparecer no Google Search. Você envia, nós cuidamos do resto.",
+          demo: "metadata",
+          demoNote:
+            "Estes resultados foram escritos com antecedência para uma única obra. Na A11STUDIO, a IA escreve para o seu próprio trabalho, e você pode editar cada palavra.",
+          imageAlt:
+            "Uma prévia interativa da IA escrevendo título, descrição e texto alternativo para uma obra",
         },
         {
           time: "10:00",
           title: "Crie seu portfólio",
           description:
-            "Escolha suas melhores fotos de uma especialidade, arraste-as para a ordem que conta a sua história e experimente cada layout até gostar. Sem código nem templates complicados, e você pode mudar quando quiser.",
+            "Escolha suas melhores obras, arraste-as para a ordem certa e experimente cada layout. Sem código, e você pode mudar quando quiser.",
           demo: "portfolio",
+          demoNote:
+            "Esta demo usa algumas obras de exemplo e só o básico. O editor real traz mais ferramentas para definir como o seu trabalho é apresentado.",
           imageAlt:
-            "Uma prévia interativa de um portfólio: ordene as fotos e alterne entre os layouts mosaico, uniforme e colunas",
+            "Uma prévia interativa de um portfólio: ordene as obras e alterne entre os layouts mosaico, uniforme e colunas",
         },
         {
           time: "15:00",
           title: "Mostre ao mundo",
           description:
-            "Seu trabalho ganha um endereço próprio, como <link>este</link>: rápido, fácil de achar nos buscadores e um só link para compartilhar onde quiser: sua bio, sua assinatura de e-mail, sua próxima proposta.",
+            "Seu trabalho ganha um endereço próprio, como <link>este</link>. Um só link para compartilhar onde quiser. Nos bastidores, a A11STUDIO já entendeu o seu trabalho e escreveu metadados precisos para ajudá-lo a aparecer no Google Search.",
           demo: "showcase",
+          demoNote:
+            "Isto é só uma prévia. Seu portfólio real é publicado em um endereço próprio, pronto para compartilhar.",
           imageAlt:
             "Uma prévia do portfólio publicado, com a ordem e o layout escolhidos no passo anterior",
         },
@@ -133,19 +156,19 @@ const messages = {
         hotspots: {
           header: {
             title: "Vinte por lote, quantos lotes quiser",
-            body: "Adicione até 20 fotos ou vídeos de uma vez. Tem mais? Comece outro lote logo em seguida.",
+            body: "Adicione até 20 obras de uma vez, imagens ou vídeos. Tem mais? Comece outro lote logo em seguida.",
           },
           files: {
             title: "Edite cada arquivo antes de enviar",
-            body: "Abra uma foto para dar a ela seu próprio título, descrição, local ou categorias. Só essa foto muda.",
+            body: "Abra uma obra para dar a ela seu próprio título, descrição, local ou categorias. Só essa obra muda.",
           },
           folder: {
             title: "Direto para a pasta certa",
             body: "Escolha para onde vai este lote, ou crie uma pasta nova aqui mesmo.",
           },
           compression: {
-            title: "Detalhe ou leveza, você decide",
-            body: "Escolha mais detalhe ou arquivos mais leves que carregam rápido, para o lote inteiro ou foto por foto. Incluído nos planos pagos.",
+            title: "Mais nitidez ou mais leveza, você decide",
+            body: "Escolha mais detalhe ou arquivos mais leves que carregam rápido, para o lote inteiro ou obra por obra. Incluído nos planos pagos.",
           },
           location: {
             title: "Diga onde, uma vez só",
@@ -165,14 +188,32 @@ const messages = {
           },
         },
       },
-      /** A demo de metadados com IA do passo 2: um conjunto fixo de resultados para uma foto. */
+      /** A demo de biblioteca do passo 2: nomes de pasta, a dica e o link para recomeçar. */
+      libraryDemo: {
+        hint: "Selecione obras e mova todas de uma vez.",
+        selectAll: "Selecionar tudo",
+        startOver: "Recomeçar",
+        edit: {
+          title: "Edite todas de uma vez",
+          body: "Mude o título, as categorias ou o local de todas as obras selecionadas de uma vez, ideal para trabalhos com características parecidas. Você também pode pedir para a IA escrever os metadados delas.",
+        },
+        delete: {
+          title: "Apague de uma vez",
+          body: "Remova todas as obras selecionadas de uma vez. Você confirma antes, e as obras apagadas também saem dos seus portfólios e coleções.",
+        },
+        folders: {
+          lanzarote: "Lanzarote 2026",
+          portraits: "Retratos",
+        },
+      },
+      /** A demo de metadados com IA do passo 3: um conjunto fixo de resultados para uma obra. */
       metadataDemo: {
         imageAlt:
-          "Um cão tigrado feliz de orelhas altas com a língua de fora, com dois cães atrás na grama",
+          "Um cachorro tigrado feliz, de orelhas altas e com a língua de fora, com dois cachorros atrás na grama",
         generate: "Gerar metadados com IA",
         again: "Gerar de novo",
         generating: "Escrevendo…",
-        empty: "Toque no botão e veja o que a IA escreve para esta foto.",
+        empty: "Toque no botão e veja o que a IA escreve para esta obra.",
         fields: {
           title: "Título",
           description: "Descrição",
@@ -257,19 +298,19 @@ const messages = {
           },
         ],
       },
-      /** A demo de portfólio do passo 3: arraste para ordenar, troque o layout. */
+      /** A demo de portfólio do passo 4: arraste para ordenar, troque o layout. */
       portfolioDemo: {
-        hint: "Arraste uma foto pela alça para mudá-la de lugar.",
+        hint: "Arraste uma obra pela alça para mudá-la de lugar.",
         layout: "Layout",
         layouts: {
           masonry: "Mosaico",
           uniform: "Uniforme",
           columns: "Colunas",
         },
-        dragLabel: "Mover a foto {number}",
-        photoLabel: "Foto {number}",
+        dragLabel: "Mover a obra {number}",
+        photoLabel: "Obra {number}",
       },
-      /** O portfólio publicado do passo 4, feito com o que foi ordenado no passo 3. Título e descrição inventados. */
+      /** O portfólio publicado do passo 5, feito com o que foi ordenado no passo 4. Título e descrição inventados. */
       showcaseDemo: {
         title: "Luz e distância",
         description:
@@ -2800,11 +2841,50 @@ const messages = {
         moved:
           "{count, plural, one {Pasta excluída. # item movido para a Biblioteca.} other {Pasta excluída. # itens movidos para a Biblioteca.}}",
         queued:
-          "A exclusão continua em segundo plano. A pasta permanece na lista até terminar.",
+          "A exclusão continua em segundo plano. Você receberá uma notificação quando terminar.",
         incompleteFailed:
           "A pasta foi mantida: não foi possível excluir {failed, plural, one {# item} other {# itens}} (excluídos: {deleted}). Confirme de novo para tentar outra vez.",
         incompleteNewItems:
           "A pasta foi mantida porque chegaram itens novos. Confirme de novo para tentar outra vez.",
+      },
+      folderBatchEdit: {
+        open: "Editar mídia…",
+        title: "Editar a mídia da pasta",
+        titleRoot: "Editar a mídia da Biblioteca",
+        description:
+          "Altere todos os itens de “{name}”. Os campos em Manter continuam como estão.",
+        descriptionRoot:
+          "Altere todos os itens do nível principal da sua Biblioteca. Os campos em Manter continuam como estão.",
+        includeChildren: "Incluir subpastas",
+        includeChildrenHint:
+          "Altera também os itens de todas as pastas dentro desta.",
+        summary: {
+          titleSet:
+            'Título → "{value}" em todos os itens {subfolders, select, true {desta pasta e das subpastas} other {desta pasta}}',
+          titleRemoved:
+            "Título removido de todos os itens {subfolders, select, true {desta pasta e das subpastas} other {desta pasta}}",
+          categoriesSet:
+            "Categorias → {value} em todos os itens {subfolders, select, true {desta pasta e das subpastas} other {desta pasta}}",
+          categoriesRemoved:
+            "Categorias removidas de todos os itens {subfolders, select, true {desta pasta e das subpastas} other {desta pasta}}",
+          locationSet:
+            "Local → {value} em todos os itens {subfolders, select, true {desta pasta e das subpastas} other {desta pasta}}",
+          locationRemoved:
+            "Local removido de todos os itens {subfolders, select, true {desta pasta e das subpastas} other {desta pasta}}",
+          visibilityPublic:
+            "Visibilidade → Pública em todos os itens {subfolders, select, true {desta pasta e das subpastas} other {desta pasta}}",
+          visibilityPrivate:
+            "Visibilidade → Privada em todos os itens {subfolders, select, true {desta pasta e das subpastas} other {desta pasta}}",
+        },
+        skipNote: "Itens ainda em processamento ou bloqueados são ignorados.",
+        draftWarning:
+          "Alguns itens têm alterações não salvas. Se você salvá-las depois, elas substituem esta mudança nesses itens.",
+        apply: "Aplicar à pasta",
+        busy: "Aplicando as alterações…",
+        queued:
+          "Suas alterações estão sendo aplicadas. Você receberá uma notificação quando terminarem.",
+        failed:
+          "Não foi possível atualizar a mídia desta pasta. Tente novamente.",
       },
     },
     media: {
@@ -3306,6 +3386,7 @@ const messages = {
         GENERATE_MEDIA_METADATA: "Metadados de mídia gerados",
         FAILED_GENERATE_MEDIA_METADATA: "Falha ao gerar metadados da mídia",
         DELETE_MEDIA: "Mídia excluída",
+        BATCH_MEDIA_UPDATE: "Edição em lote de mídia",
       },
       status: {
         read: "Lida",
@@ -3348,6 +3429,31 @@ const messages = {
         publicId: "ID do arquivo",
         untitledMedia: "Arquivo sem título",
         deletedMedia: "Esta mídia foi excluída",
+        batchMediaUpdate: {
+          loading:
+            "{action, select, DELETE {Excluindo as mídias de “{name}”…} other {Aplicando suas alterações em “{name}”…}}",
+          success:
+            "{action, select, DELETE {“{name}”: {quantity, plural, =0 {nenhuma mídia excluída} one {# mídia excluída} other {# mídias excluídas}}} other {“{name}”: {quantity, plural, =0 {nenhuma mídia atualizada} one {# mídia atualizada} other {# mídias atualizadas}}}}",
+          error:
+            "{action, select, DELETE {Não foi possível excluir “{name}”} other {Não foi possível atualizar as mídias de “{name}”}}",
+          errors: {
+            FOLDER_NOT_FOUND:
+              "A pasta já não existia quando a alteração ia ser aplicada.",
+            NO_MEDIA: "A pasta não tinha mídias para alterar.",
+            TOO_MANY_MEDIA:
+              "Ela tem mais de {limit} mídias. Tente uma subpasta.",
+            ENQUEUE_FAILED: "Não foi possível iniciar. Tente novamente.",
+            UPDATE_FAILED:
+              "Algo deu errado ao salvar. Algumas mídias podem ter mudado. Tente novamente.",
+            STALE:
+              "Demorou demais e foi interrompida. Confira a pasta e tente novamente.",
+            DELETE_FAILED:
+              "Algo deu errado ao excluir. Algumas mídias podem já ter sido removidas. Tente novamente.",
+            DELETE_INCOMPLETE:
+              "Algumas mídias não puderam ser excluídas, então a pasta foi mantida. Tente novamente.",
+            unknown: "Algo deu errado. Tente novamente.",
+          },
+        },
         thumbnailAlt: "Pré-visualização de {title}",
         noThumbnail: "Sem pré-visualização disponível",
         seoTitle: "Título gerado",

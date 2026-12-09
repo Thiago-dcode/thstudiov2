@@ -9,6 +9,7 @@ import { UserNotificationsGateway } from './user-notifications.gateway';
 import { AuthCoreModule } from '../auth/auth-core.module';
 import { MediaModule } from '../media/media.module';
 import { UserContactsModule } from '../user-contacts/user-contacts.module';
+import { BatchMediaUpdatesModule } from '../batch-media-updates/batch-media-updates.module';
 
 @Module({
   imports: [
@@ -16,6 +17,8 @@ import { UserContactsModule } from '../user-contacts/user-contacts.module';
     // The entities notifications point at: their repositories back the card payloads.
     MediaModule,
     UserContactsModule,
+    // The batch rows that `BATCH_MEDIA_UPDATE` notifications read their payload from.
+    BatchMediaUpdatesModule,
     BullModule.registerQueue({ name: USER_NOTIFICATIONS_QUEUE }),
   ],
   controllers: [UserNotificationsController],

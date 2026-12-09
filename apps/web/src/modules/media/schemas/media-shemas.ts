@@ -107,20 +107,27 @@ export const updateMediaSchema = (t: Translator) =>
     })
     .partial();
 
-/** Body of `PATCH /media/batch`. Absent leaves a field alone; `""`, `[]` and `null` remove it. */
+/**
+ * The changes of a batch edit (`PATCH /media/batch`, a folder media edit). Absent leaves a field
+ * alone; `""`, `[]` and `null` remove it. At least one field must be set.
+ */
+export const updateManyMediaFieldsSchema = (t: Translator) =>
+  z
+    .object({
+      title: mediaTitleSchema(t).optional(),
+      category_ids: categoryIdsSchema,
+      location: locationInputSchema.nullable().optional(),
+      is_active: z.boolean().optional(),
+    })
+    .refine((update) =>
+      Object.values(update).some((value) => value !== undefined),
+    );
+
+/** Body of `PATCH /media/batch`. */
 export const updateManyMediaSchema = (t: Translator) =>
   z.object({
     media: mediaIdsSchema(MAX_MEDIA_UPDATE_BATCH),
-    update: z
-      .object({
-        title: mediaTitleSchema(t).optional(),
-        category_ids: categoryIdsSchema,
-        location: locationInputSchema.nullable().optional(),
-        is_active: z.boolean().optional(),
-      })
-      .refine((update) =>
-        Object.values(update).some((value) => value !== undefined),
-      ),
+    update: updateManyMediaFieldsSchema(t),
   });
 
 /** Body of `POST /media/delete-many`. */

@@ -1,9 +1,21 @@
+import { QueueHelper } from '@repo/backend-lib/utils';
+import { logService } from '@repo/backend-lib/config/logging';
 import { JOB_DELETE_USER_FOLDER, USER_FOLDERS_QUEUE } from '@repo/common-lib/constants/queues';
-import { consoleRequestService } from 'src/common/testing/console-logger';
+import type { MockInstance } from 'vitest';
+import { consoleLogger, consoleRequestService } from 'src/common/testing/console-logger';
+import { BatchMediaUpdatesService } from '../batch-media-updates/batch-media-updates.service';
 import { UserFoldersProcessor } from './user-folders.processor';
 import { UserFoldersService } from './user-folders.service';
 
-const DATA = { user_id: 7, user_public_id: 'user-public-uuid', folder_id: 10, media_ids: [91001, 91002] };
+/**
+ * The delete processor contract after round 3: it hands `{ batch_id, user_public_id }` to
+ * `removeFolderInJob` and resolves with its result on every outcome, so BullMQ never retries an
+ * outcome and never writes its permanent-failure line. The batch row records the outcome.
+ */
+
+const BATCH_ID = 610;
+const DATA = { batch_id: BATCH_ID, user_public_id: 'user-public-uuid' };
+const LOADING = { id: BATCH_ID, user_id: 7, folder_id: 10, folder_name: 'SECRETFOLDER', action: 'DELETE', include_children: true, status: 'loading', count: 0 };
 
 const repository = {
   getSubtreeMediaIds: vi.fn(),
@@ -12,39 +24,21 @@ const repository = {
   getOwned: vi.fn(),
 };
 const mediaService = { announceDeletionMarks: vi.fn(), deleteManyForOwner: vi.fn() };
+const batchRepository = { findById: vi.fn(), setEndState: vi.fn() };
 const requestService = consoleRequestService();
+let notify: MockInstance;
 
 type Line = { level: string; text: string; entry: Record<string, unknown> };
 let output: Line[] = [];
 
-const find = (value: unknown, key: string): unknown => {
-  if (!value || typeof value !== 'object') return undefined;
-  const record = value as Record<string, unknown>;
-  if (key in record) return record[key];
-  for (const child of Object.values(record)) {
-    const hit = find(child, key);
-    if (hit !== undefined) return hit;
-  }
-  return undefined;
-};
-const flowLines = () => output.filter((line) => find(line.entry, 'operation') === 'user-folder-delete');
-const at = (level: string) => flowLines().filter((line) => line.level === level);
+const at = (level: string) => output.filter((line) => line.level === level);
 
-const run = ({ attemptsMade = 0, name = JOB_DELETE_USER_FOLDER as string } = {}) => {
-  const service = new UserFoldersService(repository as never, mediaService as never, {} as never, requestService);
-  return new UserFoldersProcessor(service).process({
-    id: 'job-1',
-    name,
-    queueName: USER_FOLDERS_QUEUE,
-    data: DATA,
-    attemptsMade,
-    opts: { attempts: 3 },
-  } as never);
-};
-
-const failedMedia = () => {
-  repository.deleteIfEmpty.mockResolvedValue(false);
-};
+const build = () =>
+  new UserFoldersProcessor(
+    new UserFoldersService(repository as never, mediaService as never, {} as never, requestService, new BatchMediaUpdatesService(batchRepository as never)),
+  );
+const run = ({ attemptsMade = 2, name = JOB_DELETE_USER_FOLDER as string } = {}) =>
+  build().process({ id: 'job-1', name, queueName: USER_FOLDERS_QUEUE, data: DATA, attemptsMade, opts: { attempts: 3 } } as never);
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -62,97 +56,99 @@ beforeEach(() => {
       output.push({ level: String(entry.level ?? ''), text, entry });
     });
   }
+  // The job wrapper's queue and failed-job loggers print too, so every line is read.
+  vi.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger(cfg));
+  notify = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+  batchRepository.findById.mockResolvedValue({ ...LOADING });
+  batchRepository.setEndState.mockResolvedValue(undefined);
   repository.getSubtreeMediaIds.mockResolvedValue([91001, 91002]);
-  repository.markSnapshotMediaForDeletion.mockImplementation(async (_userId: number, _folderId: number, ids: number[]) => {
-    if (await repository.getOwned(DATA.user_id, { id: DATA.folder_id }) === null) return [];
-    return ids.map((id) => ({
-      id,
-      user_id: DATA.user_id,
-      public_id: `media-${id}`,
-      requested_to_delete_at: new Date(),
-      newly_marked: true,
-    }));
-  });
+  repository.markSnapshotMediaForDeletion.mockImplementation(async (_userId: number, _folderId: number, ids: number[]) =>
+    ids.map((id) => ({ id, user_id: 7, public_id: `media-${id}`, requested_to_delete_at: new Date(), newly_marked: true })),
+  );
   repository.getOwned.mockResolvedValue({ id: 10 });
   repository.deleteIfEmpty.mockResolvedValue(true);
   mediaService.announceDeletionMarks.mockResolvedValue(undefined);
-  mediaService.deleteManyForOwner.mockResolvedValue({ deleted: [91001, 91002], errors: [] });
 });
 
 afterAll(() => vi.restoreAllMocks());
 
-describe('UserFoldersProcessor', () => {
-  it('AC-16: a successful job writes one success line and nothing at error or critical', async () => {
-    await expect(run()).resolves.toMatchObject({ status: 'deleted' });
+const ended = () => batchRepository.setEndState.mock.calls.map(([, state]) => state.error_message ?? state.status);
 
-    expect(at('SUCCESS')).toHaveLength(1);
-    expect(at('ERROR')).toHaveLength(0);
-    expect(at('CRITICAL')).toHaveLength(0);
+describe('UserFoldersProcessor (delete job, round 3)', () => {
+  it.each([
+    ['success', () => undefined, { status: 'deleted', count: 2 }, 'success'],
+    ['incomplete (live media kept the folder)', () => repository.deleteIfEmpty.mockResolvedValue(false), { status: 'incomplete', count: 2 }, 'DELETE_INCOMPLETE'],
+    ['a thrown mark', () => repository.markSnapshotMediaForDeletion.mockRejectedValue(new TypeError('SECRETPATH')), { status: 'failed' }, 'DELETE_FAILED'],
+    ['a thrown snapshot', () => repository.getSubtreeMediaIds.mockRejectedValue(new TypeError('SECRETPATH')), { status: 'failed' }, 'DELETE_FAILED'],
+    ['folder_id nulled', () => batchRepository.findById.mockResolvedValue({ ...LOADING, folder_id: null }), { status: 'folder-missing' }, 'FOLDER_NOT_FOUND'],
+  ])('on the final attempt, %s resolves (no rethrow) and ends the batch with its code', async (_label, arrange, result, code) => {
+    arrange();
+
+    await expect(run()).resolves.toEqual(result);
+
+    expect(ended()).toEqual([code]);
+    expect(output.some((line) => line.text.includes('Job completed'))).toBe(true);
+    expect(output.some((line) => /Job (attempt )?failed/.test(line.text))).toBe(false);
   });
 
-  it('AC-13: a job for a folder that is already gone succeeds as a no-op', async () => {
-    repository.getSubtreeMediaIds.mockResolvedValue([]);
-    repository.deleteIfEmpty.mockResolvedValue(false);
-    repository.getOwned.mockResolvedValue(null);
+  it('the job data is { batch_id, user_public_id }: the payload carries no snapshot, folder id or folder name', async () => {
+    await run();
 
-    await expect(run({ attemptsMade: 1 })).resolves.toEqual({ status: 'deleted', deleted: [], errors: [] });
-
-    expect(mediaService.deleteManyForOwner).not.toHaveBeenCalled();
-    expect(repository.getOwned).toHaveBeenCalledWith(7, { id: 10 });
+    expect(batchRepository.findById).toHaveBeenCalledWith(BATCH_ID);
+    expect(repository.getSubtreeMediaIds).toHaveBeenCalledWith(7, 10);
+    expect(mediaService.announceDeletionMarks).toHaveBeenCalledWith(
+      { id: 7, public_id: 'user-public-uuid' },
+      expect.any(Array),
+      'folder',
+      { notify: false },
+    );
   });
 
-  it.each([0, 1])('AC-14/AC-16: live media keeps the folder and is retried; attempt after %s failures is not critical', async (attemptsMade) => {
-    failedMedia();
+  it.each(['success', 'error'])('skips a batch that is already %s: no snapshot, no write, no notification', async (status) => {
+    batchRepository.findById.mockResolvedValue({ ...LOADING, status });
 
-    await expect(run({ attemptsMade })).rejects.toThrow();
+    await expect(run()).resolves.toEqual({ status: 'already-ended' });
 
-    expect(at('CRITICAL')).toHaveLength(0);
-    expect(at('WARN')).toHaveLength(1);
+    expect(repository.getSubtreeMediaIds).not.toHaveBeenCalled();
+    expect(repository.markSnapshotMediaForDeletion).not.toHaveBeenCalled();
+    expect(batchRepository.setEndState).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+    expect(at('WARN').some((line) => line.text.includes('already ended'))).toBe(true);
   });
 
-  it('AC-16: the final incomplete attempt leaves permanent failure logging to GlobalProcessor', async () => {
-    failedMedia();
+  it('a missing batch row is a warn and a no-op', async () => {
+    batchRepository.findById.mockResolvedValue(null);
 
-    await expect(run({ attemptsMade: 2 })).rejects.toThrow();
-
-    expect(at('CRITICAL')).toHaveLength(0);
-    for (const line of flowLines()) {
-      expect(line.text).not.toContain('SECRETPATH');
-      expect(line.text).not.toContain(DATA.user_public_id);
-      expect(line.text).not.toContain('91002');
-    }
+    await expect(run()).resolves.toEqual({ status: 'batch-missing' });
+    expect(repository.getSubtreeMediaIds).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   });
 
-  it('AC-16: an unexpected throw is handled by GlobalProcessor and always rethrown', async () => {
+  it('a failed batch lookup is logged at ERROR and resolves failed (the row stays loading until the stale cut-off)', async () => {
+    batchRepository.findById.mockRejectedValue(new Error('db down'));
+
+    await expect(run()).resolves.toEqual({ status: 'failed' });
+    expect(at('ERROR').some((line) => line.text.includes('batch lookup failed'))).toBe(true);
+    expect(repository.getSubtreeMediaIds).not.toHaveBeenCalled();
+  });
+
+  it('no line of any outcome carries the folder name, the user public id or a thrown message', async () => {
     repository.markSnapshotMediaForDeletion.mockRejectedValue(new TypeError('SECRETPATH'));
-
-    await expect(run({ attemptsMade: 0 })).rejects.toThrow('SECRETPATH');
-    expect(at('CRITICAL')).toHaveLength(0);
-
-    await expect(run({ attemptsMade: 2 })).rejects.toThrow('SECRETPATH');
-    expect(at('CRITICAL')).toHaveLength(0);
-    for (const line of flowLines()) expect(line.text).not.toContain('SECRETPATH');
-  });
-
-  it.each([0, 2])('AC-14: live media keeps the folder and retries (attemptsMade %s)', async (attemptsMade) => {
+    await run();
+    repository.markSnapshotMediaForDeletion.mockResolvedValue([]);
     repository.deleteIfEmpty.mockResolvedValue(false);
+    await run();
 
-    await expect(run({ attemptsMade })).rejects.toThrow('live media remains');
-
-    expect(at('WARN')).toHaveLength(1);
-    expect(at('WARN')[0].text).toContain('Folder delete incomplete');
+    for (const line of output) {
+      expect(line.text).not.toContain('SECRETPATH');
+      expect(line.text).not.toContain('SECRETFOLDER');
+      expect(line.text).not.toContain(DATA.user_public_id);
+    }
     expect(at('CRITICAL')).toHaveLength(0);
   });
 
-  it('AC-14: failed deletes whose folder is nevertheless gone do not throw', async () => {
-    failedMedia();
-    repository.getOwned.mockResolvedValue(null);
-
-    await expect(run()).resolves.toMatchObject({ status: 'deleted' });
-  });
-
-  it('AC-12: an unknown job name throws', async () => {
+  it('an unknown job name throws', async () => {
     await expect(run({ name: 'something-else' })).rejects.toThrow('something-else');
-    expect(mediaService.deleteManyForOwner).not.toHaveBeenCalled();
+    expect(batchRepository.findById).not.toHaveBeenCalled();
   });
 });

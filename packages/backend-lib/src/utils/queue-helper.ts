@@ -29,6 +29,7 @@ import {
     JOB_SET_VIDEO_THUMBNAIL,
     JOB_DELETE_REPLACED_MEDIA_OBJECT,
     JOB_DELETE_USER_FOLDER,
+    JOB_UPDATE_FOLDER_MEDIA,
     JOB_INVALIDATE_MEDIA_SEO_CACHE,
     JOB_UPDATE_MEDIA,
     JOB_UPDATE_PROFILE_STATUS,
@@ -39,6 +40,7 @@ import {
     MAIL_QUEUE,
     MEDIA_QUEUE,
     MEDIA_THUMBNAIL_QUEUE,
+    MEDIA_FOLDER_UPDATE_QUEUE,
     MEDIA_UPDATE_QUEUE,
     STORAGE_REQUESTS_QUEUE,
     USER_CONTACTS_QUEUE,
@@ -69,7 +71,7 @@ import { CreateOrUpdateLocationPayload } from '@repo/common-lib/types/location';
 import { CreateUserStorageRequestInput } from '@repo/common-lib/types/user-storage-request';
 import { CreateOrUpdateEmailPreferencePayload } from '@repo/common-lib/types/email-preferences';
 import { CreateUserNotificationInput } from '@repo/common-lib/types/user-notification';
-import type { DeleteUserFolderJobInput } from '@repo/common-lib/types/user-folder';
+import type { DeleteUserFolderJobInput, UpdateFolderMediaJobInput } from '@repo/common-lib/types/user-folder';
 import { UpdateProfileStatusJobInput } from '@repo/common-lib/types/profile-status';
 import { MailJob } from '@repo/common-lib/types/mail';
 import { AccountDeletionJobInput, CompleteAccountInvitationJobInput } from '@repo/common-lib/types/user';
@@ -645,12 +647,32 @@ export class QueueHelper {
         const queue = QueueHelper.createQueue(USER_FOLDERS_QUEUE);
         try {
             await enqueueJob(queue, JOB_DELETE_USER_FOLDER, dto, {
-                jobId: `delete-user-folder-${dto.folder_id}`,
+                // Keyed on the batch: one row per request, so a retry of the same job reuses it.
+                jobId: `delete-user-folder-${dto.batch_id}`,
                 priority: 10,
                 removeOnComplete: true,
                 removeOnFail: true,
                 attempts: 3,
                 backoff: { type: 'exponential', delay: 1000 },
+            }, log);
+        } finally {
+            await queue.close();
+        }
+    }
+
+    /**
+     * Folder-wide batch edit. Every enqueue runs (unique `jobId`) and never retries: a retry would
+     * re-resolve and re-write a partly applied batch, so `attempts: 1`.
+     */
+    static async createUpdateFolderMediaJob(dto: UpdateFolderMediaJobInput, log: LogTraceCarrier = {}) {
+        const queue = QueueHelper.createQueue(MEDIA_FOLDER_UPDATE_QUEUE);
+        try {
+            await enqueueJob(queue, JOB_UPDATE_FOLDER_MEDIA, dto, {
+                jobId: `update-folder-media-${dto.batch_id}-${uniqueJobSuffix()}`,
+                priority: 10,
+                removeOnComplete: true,
+                removeOnFail: true,
+                attempts: 1,
             }, log);
         } finally {
             await queue.close();

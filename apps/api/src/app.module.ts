@@ -73,6 +73,7 @@ import { HealthModule } from './common/health/health.module';
 // gen:imports:start
 import { UserReviewsModule } from './v1/modules/user-reviews/user-reviews.module';
 import { UserReviewPromptsModule } from './v1/modules/user-review-prompts/user-review-prompts.module';
+import { BatchMediaUpdatesModule } from './v1/modules/batch-media-updates/batch-media-updates.module';
 // gen:imports:end
 /** Feature modules mounted at `api/v1/*` (not under `admin/`). */
 const API_V1_MODULES = [
@@ -120,6 +121,7 @@ const API_V1_MODULES = [
   // gen:modules:start
   UserReviewsModule,
   UserReviewPromptsModule,
+  BatchMediaUpdatesModule,
   // gen:modules:end
 ];
 const ADMIN_V1_MODULES = [

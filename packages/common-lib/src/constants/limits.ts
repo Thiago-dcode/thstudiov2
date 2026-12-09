@@ -170,6 +170,18 @@ export const MAX_MEDIA_METADATA_BATCH = 20;
  * than an edit batch.
  */
 export const MAX_MEDIA_DELETE_BATCH = 50;
+/**
+ * Upper bound on the eligible media of one folder media edit (`PATCH users/:id/folders/:public_id/media/batch`).
+ * The request only enqueues the edit; the job checks this cap before it writes anything. A folder
+ * over the cap writes nothing and ends its batch as `error` with `TOO_MANY_MEDIA` (the batch gets its
+ * start and end notifications), not a rejection at request time.
+ */
+export const MAX_MEDIA_FOLDER_UPDATE = 500;
+/**
+ * A folder media batch still `loading` this long after it was queued is read as `error`: its job was
+ * lost (a stalled or crashed worker), so its notification must not spin forever.
+ */
+export const BATCH_MEDIA_UPDATE_STALE_AFTER_MS = 60 * 60 * 1000;
 /** Most media moved to another folder in one request. */
 export const MAX_MEDIA_MOVE_BATCH = 100;
 /** Ids one owner media list read (`GET /users/:id/media?ids[]=`) may ask for. */

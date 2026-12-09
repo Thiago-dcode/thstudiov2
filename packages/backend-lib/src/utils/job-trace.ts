@@ -261,6 +261,11 @@ export async function runJobWithLogs<T>(
 const BODY_KEYS = new Set(['html', 'text']);
 /** Mail envelope fields: recipients and subjects are PII on disk and in Loki. */
 const ENVELOPE_KEYS = new Set(['to', 'from', 'cc', 'bcc', 'replyto', 'subject']);
+/**
+ * Edit payloads (a folder batch's `update`: title, place, categories). Only the key names are kept, so a
+ * failed job can say which fields it touched without logging the values.
+ */
+const VALUE_KEYS = new Set(['update']);
 
 /**
  * The loggable copy of a job's data. Bodies become their size, envelope fields are redacted, and
@@ -276,6 +281,9 @@ export const redactJobData = (data: unknown): unknown => {
                 return [key, `[redacted, ${value.length} chars]`];
             }
             if (ENVELOPE_KEYS.has(key.toLowerCase().replace(/[_-]/g, ''))) return [key, '[redacted]'];
+            if (VALUE_KEYS.has(key) && value && typeof value === 'object' && !Array.isArray(value)) {
+                return [key, Object.fromEntries(Object.keys(value).map((field) => [field, '[redacted]']))];
+            }
             return [key, redactJobData(value)];
         }),
     );

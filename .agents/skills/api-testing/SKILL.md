@@ -142,7 +142,11 @@ Pretty-print when helpful: pipe to `jq` (bash) or `ConvertFrom-Json | ConvertTo-
 
 ## Postgres verification (MCP)
 
-Use **`CallMcpTool`** with `server: "user-postgres"`, `toolName: "query"`, `arguments: { "sql": "..." }`.
+> The current Postgres MCP is `mcp__postgres__execute_sql` (load it with ToolSearch). It runs **any** SQL,
+> writes included, so keep to SELECT unless you are setting up or cleaning fixtures you own. For async flows
+> (queue jobs, notifications) and anything that edits or deletes user data, follow `e2e-testing`.
+
+Older setups used **`CallMcpTool`** with `server: "user-postgres"`, `toolName: "query"`, `arguments: { "sql": "..." }`.
 
 Rules:
 

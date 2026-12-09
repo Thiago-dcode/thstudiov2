@@ -1,7 +1,10 @@
 "use client";
 
+import { ENUMS } from "@repo/common-lib/constants/enums";
+import { MAX_MEDIA_FOLDER_UPDATE } from "@repo/common-lib/constants/limits";
 import type { Media } from "@repo/common-lib/types/media";
 import type {
+  BatchMediaUpdateNotificationPayload,
   DeleteMediaNotificationPayload,
   MediaNotification,
   NewContactNotificationPayload,
@@ -27,6 +30,7 @@ import {
   type LucideIcon,
   Mail,
   Sparkles,
+  SquarePen,
   Trash2,
   TriangleAlert,
   Upload,
@@ -48,6 +52,7 @@ const TYPE_ICONS: Record<UserNotification["type"], LucideIcon> = {
   GENERATE_MEDIA_METADATA: Sparkles,
   FAILED_GENERATE_MEDIA_METADATA: TriangleAlert,
   DELETE_MEDIA: Trash2,
+  BATCH_MEDIA_UPDATE: SquarePen,
 };
 
 const isInFlight = (status: Media["status"]) =>
@@ -389,6 +394,80 @@ const DeleteMediaDetails = ({
   );
 };
 
+const BATCH_ERROR_CODES: readonly string[] =
+  ENUMS.BATCH_MEDIA_UPDATE_ERROR_CODE;
+
+/** The translated reason for a failed batch; a code this build doesn't know reads as generic. */
+const batchErrorReason = (
+  t: ReturnType<typeof useCardTranslations>,
+  code: BatchMediaUpdateNotificationPayload["error_message"],
+) =>
+  code && BATCH_ERROR_CODES.includes(code)
+    ? t(`card.batchMediaUpdate.errors.${code}`, {
+        limit: MAX_MEDIA_FOLDER_UPDATE,
+      })
+    : t("card.batchMediaUpdate.errors.unknown");
+
+/** One line per batch state: still running, done with a count, or failed with a reason. */
+const BatchMediaUpdateStatus = ({
+  payload,
+}: {
+  payload: BatchMediaUpdateNotificationPayload;
+}) => {
+  const t = useCardTranslations();
+  // `action` picks the ICU branch: editing vs deleting.
+  const values = {
+    action: payload.action,
+    name: payload.folderName,
+    quantity: payload.quantity,
+  };
+
+  switch (payload.status) {
+    case "loading":
+      return (
+        <span className="flex items-center gap-1.5 text-text-muted min-w-0">
+          <Loader2 className="size-3.5 animate-spin shrink-0" aria-hidden />
+          <span className="truncate">
+            {t("card.batchMediaUpdate.loading", values)}
+          </span>
+        </span>
+      );
+    case "error":
+      return (
+        <span className="flex flex-col gap-1 min-w-0">
+          <span className="flex items-center gap-1.5 text-error min-w-0">
+            <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">
+              {t("card.batchMediaUpdate.error", values)}
+            </span>
+          </span>
+          <span className="text-xs text-text-muted font-normal">
+            {batchErrorReason(t, payload.error_message)}
+          </span>
+        </span>
+      );
+    case "success":
+      return (
+        <span className="flex items-center gap-1.5 min-w-0">
+          <CircleCheck className="size-3.5 shrink-0 text-success" aria-hidden />
+          <span className="truncate">
+            {t("card.batchMediaUpdate.success", values)}
+          </span>
+        </span>
+      );
+  }
+};
+
+const BatchMediaUpdateDetails = ({
+  payload,
+}: {
+  payload: BatchMediaUpdateNotificationPayload;
+}) => (
+  <div className="text-sm">
+    <BatchMediaUpdateStatus payload={payload} />
+  </div>
+);
+
 const ContactDetails = ({
   payload,
 }: {
@@ -463,6 +542,20 @@ const resolveViews = (
       return {
         preview: <DeleteMediaPreview payload={notification.payload} />,
         details: <DeleteMediaDetails payload={notification.payload} />,
+      };
+    case "BATCH_MEDIA_UPDATE":
+      return {
+        // Null once the folder delete cascaded the batch row away.
+        preview: notification.payload ? (
+          <BatchMediaUpdateStatus payload={notification.payload} />
+        ) : (
+          <Unavailable />
+        ),
+        details: notification.payload ? (
+          <BatchMediaUpdateDetails payload={notification.payload} />
+        ) : (
+          <Unavailable />
+        ),
       };
   }
 };

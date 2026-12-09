@@ -1,17 +1,21 @@
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { QueueHelper } from '@repo/backend-lib/utils';
-import { MAX_MEDIA_DELETE_BATCH } from '@repo/common-lib/constants/limits';
-import type { DeleteManyMediaError, Media } from '@repo/common-lib/types/media';
-import { CreateUserFolderInput, DeleteUserFolderJobInput, DeleteUserFolderResult, UpdateUserFolderInput, MoveMediaToFolderResult, UserFolder, UserFolderContents, UserFolderLookup } from '@repo/common-lib/types/user-folder';
+import type { DeleteManyMediaError, Media, UpdateManyMediaFields } from '@repo/common-lib/types/media';
+import { CreateUserFolderInput, DeleteUserFolderJobInput, DeleteUserFolderResult, UpdateFolderMediaJobInput, UpdateFolderMediaResult, UpdateUserFolderInput, MoveMediaToFolderResult, UserFolder, UserFolderContents, UserFolderLookup } from '@repo/common-lib/types/user-folder';
 import { RequestService } from 'src/common/services/request.service';
 import type { ApiLogger } from 'src/common/services/request.service';
 import { withMediaNotificationSerialization } from 'src/common/utils/media-notification-serialization';
 import { MediaRepository } from '../media/media.repository';
-import { MediaService } from '../media/media.service';
+import { FolderMediaOverLimitError, MediaService } from '../media/media.service';
 import { IndexMediaRequest } from '../user-media/requests/index-media.request';
 import { IndexUserFolderMediaRequest } from './requests/index-user-folder-media.request';
 import { CreateUserFolderRequest } from './requests/create-user-folder.request';
+import { UpdateFolderMediaRequest } from './requests/update-folder-media.request';
+import { BatchMediaUpdatesService, BatchMediaUpdateErrorCode } from '../batch-media-updates/batch-media-updates.service';
 import { UserFoldersRepository } from './user-folders.repository';
+
+/** Name of a thrown error for logs and `error_message`; never its message (it can hold a title). */
+const errorName = (error: unknown): string => (error instanceof Error ? error.name : 'Unknown error');
 
 /** What deleting a folder together with its media ended up doing. */
 export type DeleteFolderWithMediaResult = Pick<DeleteUserFolderResult, 'status' | 'deleted' | 'errors'>;
@@ -21,18 +25,47 @@ type DeleteFolderStep = 'snapshot' | 'ensure-root' | 'move-media' | 'mark' | 'en
 /** `folder_id` is optional here: a folder created without a parent goes into the user's root. */
 export type CreateUserFolderPayload = Omit<CreateUserFolderInput, 'user_id' | 'folder_id'> & { folder_id?: number };
 
+/** The owner, folder and snapshot of one folder delete (the job takes the snapshot). */
+type FolderDeleteScope = { user_id: number; user_public_id: string; folder_id: number; media_ids: number[] };
+
+/** The owner, folder, scope and edit of one folder media write (the batch row supplies the first three). */
+type FolderMediaScope = { user_id: number; folder_id: number; include_children: boolean; update: UpdateManyMediaFields };
+
+/** How a folder delete job ended. Every outcome but `failed` and `batch-missing` has ended the batch. */
+export type DeleteFolderJobResult =
+  | { status: 'deleted'; count: number }
+  | { status: 'incomplete'; count: number }
+  | { status: 'folder-missing' }
+  | { status: 'already-ended' }
+  | { status: 'batch-missing' }
+  | { status: 'failed' };
+
+/** How a folder media job ended. `updated` is the only success; the others end the batch as `error`. */
+export type UpdateFolderMediaJobResult =
+  | { status: 'folder-missing' }
+  | { status: 'over-cap' }
+  | { status: 'no-media' }
+  | { status: 'batch-missing' }
+  | { status: 'already-ended' }
+  | { status: 'failed' }
+  | { status: 'updated'; count: number };
+
 @Injectable()
 export class UserFoldersService {
   /** One flow, whether the request or the job runs it; the trace id is read per line. */
   private readonly deleteLog: ApiLogger;
+  /** Folder media batch edits, queued by the request and run by the job. */
+  private readonly mediaLog: ApiLogger;
 
   constructor(
     private readonly userFoldersRepository: UserFoldersRepository,
     private readonly mediaService: MediaService,
     private readonly mediaRepository: MediaRepository,
     private readonly requestService: RequestService,
+    private readonly batchMediaUpdatesService: BatchMediaUpdatesService,
   ) {
     this.deleteLog = this.requestService.log('user-folders', { operation: 'user-folder-delete' });
+    this.mediaLog = this.requestService.log('media', { operation: 'update-folder-media' });
   }
 
   /** Every folder of the user. The root is created first, so a first visit never lists nothing. */
@@ -187,6 +220,270 @@ export class UserFoldersService {
   }
 
   /**
+   * Queues the same edit for every live media in one of the user's folders, or in its whole tree
+   * with `include_children`. The request only validates, records the batch as `loading` and
+   * enqueues the job: the job creates the notification and does the work. Owner only, like a
+   * delete: an admin can't edit someone's library in bulk.
+   *
+   * @throws UnauthorizedException when the caller isn't the user.
+   * @throws NotFoundException when the folder doesn't exist or isn't the user's.
+   * @throws BadRequestException when nothing is set.
+   */
+  async updateMedia(userId: number, publicId: string, body: UpdateFolderMediaRequest): Promise<UpdateFolderMediaResult> {
+    if (this.requestService.user?.id !== userId) {
+      throw new UnauthorizedException();
+    }
+
+    const folder = await this.userFoldersRepository.getOwned(userId, { public_id: publicId });
+    if (!folder) {
+      throw new NotFoundException('Folder not found');
+    }
+
+    const fields = this.mediaService.batchUpdateFields(body.update);
+
+    const batch = await this.batchMediaUpdatesService.create({
+      user_id: userId,
+      folder_id: folder.id,
+      folder_name: folder.name,
+      action: 'EDIT',
+      include_children: body.include_children,
+    });
+    try {
+      await QueueHelper.createUpdateFolderMediaJob({ batch_id: batch.id, update: body.update }, this.requestService.traceCarrier());
+    } catch (error) {
+      // Nothing will run for this row, so it ends now instead of reading as loading. The API error
+      // still reaches the client.
+      try {
+        await this.batchMediaUpdatesService.finish(batch.id, { status: 'error', count: 0, errorCode: 'ENQUEUE_FAILED' });
+      } catch (finishError) {
+        this.mediaLog.error('Folder media batch not ended after a failed enqueue', {
+          user_id: userId,
+          folder_id: folder.id,
+          batch_id: batch.id,
+          step: 'enqueue',
+          error_name: errorName(finishError),
+        });
+      }
+      throw error;
+    }
+    this.mediaLog.info('Folder media batch queued', {
+      user_id: userId,
+      folder_id: folder.id,
+      batch_id: batch.id,
+      include_children: body.include_children,
+      fields,
+    });
+
+    return { queued: true };
+  }
+
+  /**
+   * The folder media job. Runs with no request: the owner, the folder and the scope come from the
+   * batch row, `update` from the payload. It never throws: BullMQ's permanent-failure line would
+   * log this payload, and the payload holds the edit values. A batch that is no longer `loading`
+   * (a stalled job re-run) is left alone. Otherwise the job sends the `loading` notification, does
+   * the work, and ends the batch as `success` (count written) or `error`, sending the notification
+   * again each time. Both notifications go through the queue, whose upsert keeps one per batch.
+   */
+  async updateMediaInJob({ batch_id, update }: UpdateFolderMediaJobInput): Promise<UpdateFolderMediaJobResult> {
+    let batch: Awaited<ReturnType<BatchMediaUpdatesService['findById']>>;
+    try {
+      batch = await this.batchMediaUpdatesService.findById(batch_id);
+    } catch (error) {
+      this.mediaLog.error('Folder media batch skipped: batch lookup failed', { batch_id, step: 'resolve-batch', error_name: errorName(error) });
+      return { status: 'failed' };
+    }
+    if (!batch) {
+      this.mediaLog.warn('Folder media batch skipped: batch not found', { batch_id, step: 'resolve-batch' });
+      return { status: 'batch-missing' };
+    }
+    if (batch.status !== 'loading') {
+      this.mediaLog.warn('Folder media batch skipped: already ended', { batch_id, step: 'resolve-batch', batch_status: batch.status });
+      return { status: 'already-ended' };
+    }
+    const { user_id: userId, folder_id: folderId } = batch;
+    if (folderId === null) {
+      await this.endBatch(batch_id, { log: this.mediaLog, userId, folderId, status: 'error', count: 0, errorCode: 'FOLDER_NOT_FOUND', level: 'warn' });
+      return { status: 'folder-missing' };
+    }
+
+    let result: UpdateFolderMediaJobResult;
+    try {
+      await this.notifyBatch(batch_id, userId);
+      this.mediaLog.info('Folder media batch loading', { user_id: userId, folder_id: folderId, batch_id });
+      result = await this.applyFolderMediaUpdate({
+        user_id: userId,
+        folder_id: folderId,
+        include_children: batch.include_children,
+        update,
+      });
+    } catch (error) {
+      // The shared core has logged the failing step; this line only records the end state.
+      await this.endBatch(batch_id, { log: this.mediaLog, userId, folderId, status: 'error', count: 0, errorCode: 'UPDATE_FAILED', level: 'error', errorName: errorName(error) });
+      return { status: 'failed' };
+    }
+
+    if (result.status === 'updated') {
+      await this.endBatch(batch_id, { log: this.mediaLog, userId, folderId, status: 'success', count: result.count, errorCode: null, level: 'success' });
+    } else {
+      // Expected, user-caused outcomes: the job already logged its own `warn`.
+      const errorCode = result.status === 'over-cap' ? 'TOO_MANY_MEDIA'
+        : result.status === 'no-media' ? 'NO_MEDIA'
+        : 'FOLDER_NOT_FOUND';
+      await this.endBatch(batch_id, { log: this.mediaLog, userId, folderId, status: 'error', count: 0, errorCode, level: 'warn' });
+    }
+    return result;
+  }
+
+  /** The resolve, cap and write of a folder media job. Its failures are the job's failures. */
+  private async applyFolderMediaUpdate({ user_id, folder_id, include_children, update }: FolderMediaScope): Promise<UpdateFolderMediaJobResult> {
+    const folder = await this.userFoldersRepository.getOwned(user_id, { id: folder_id });
+    if (!folder) {
+      this.mediaLog.warn('Folder media batch skipped: folder not found', {
+        user_id,
+        folder_id,
+        step: 'resolve-folder',
+      });
+      return { status: 'folder-missing' };
+    }
+
+    const mediaIds = await this.userFoldersRepository.getLiveMediaIds(user_id, folder.id, {
+      includeChildren: include_children,
+      withUnfiled: folder.is_root,
+    });
+    this.mediaLog.info('Folder media batch resolved', {
+      user_id,
+      folder_id,
+      include_children,
+      media_count: mediaIds.length,
+    });
+    if (!mediaIds.length) {
+      this.mediaLog.warn('Folder media batch skipped: no media in scope', { user_id, folder_id, step: 'resolve-media' });
+      return { status: 'no-media' };
+    }
+
+    let counts: Awaited<ReturnType<MediaService['updateManyInFolder']>>;
+    try {
+      counts = await this.mediaService.updateManyInFolder(user_id, folder, include_children, mediaIds, update);
+    } catch (error) {
+      if (error instanceof FolderMediaOverLimitError) {
+        this.mediaLog.warn('Folder media batch over the limit', {
+          user_id,
+          folder_id,
+          media_count: error.count,
+          limit: error.limit,
+          step: 'cap',
+        });
+        return { status: 'over-cap' };
+      }
+      throw error;
+    }
+
+    return { status: 'updated', count: counts.updated };
+  }
+
+  /**
+   * The folder delete job (action DELETE). Runs with no request, like the edit job, and never
+   * throws: BullMQ's permanent-failure line would log the payload. A batch that is no longer
+   * `loading` is left alone. Otherwise it sends the `loading` notification, takes the snapshot of
+   * the folder's tree, deletes it with the same logic as before, and ends the batch with the count
+   * deleted (`success`), or a code (`DELETE_INCOMPLETE`, `DELETE_FAILED`). A folder already gone ends
+   * as `FOLDER_NOT_FOUND`. The folder's own row goes with the job, so its batch keeps `folder_id` null.
+   */
+  async removeFolderInJob({ batch_id, user_public_id }: DeleteUserFolderJobInput): Promise<DeleteFolderJobResult> {
+    let batch: Awaited<ReturnType<BatchMediaUpdatesService['findById']>>;
+    try {
+      batch = await this.batchMediaUpdatesService.findById(batch_id);
+    } catch (error) {
+      this.deleteLog.error('Folder delete skipped: batch lookup failed', { batch_id, step: 'resolve-batch', error_name: errorName(error) });
+      return { status: 'failed' };
+    }
+    if (!batch) {
+      this.deleteLog.warn('Folder delete skipped: batch not found', { batch_id, step: 'resolve-batch' });
+      return { status: 'batch-missing' };
+    }
+    if (batch.status !== 'loading') {
+      this.deleteLog.warn('Folder delete skipped: already ended', { batch_id, step: 'resolve-batch', batch_status: batch.status });
+      return { status: 'already-ended' };
+    }
+    const { user_id: userId, folder_id: folderId } = batch;
+    if (folderId === null) {
+      await this.endBatch(batch_id, { log: this.deleteLog, userId, folderId, status: 'error', count: 0, errorCode: 'FOLDER_NOT_FOUND', level: 'warn' });
+      return { status: 'folder-missing' };
+    }
+
+    let result: Awaited<ReturnType<UserFoldersService['deleteWithMedia']>>;
+    try {
+      await this.notifyBatch(batch_id, userId);
+      const mediaIds = await this.userFoldersRepository.getSubtreeMediaIds(userId, folderId);
+      this.deleteLog.info('Folder delete loading', { user_id: userId, folder_id: folderId, batch_id, media_count: mediaIds.length });
+      result = await this.deleteWithMedia({ user_id: userId, user_public_id, folder_id: folderId, media_ids: mediaIds });
+    } catch (error) {
+      await this.endBatch(batch_id, { log: this.deleteLog, userId, folderId, status: 'error', count: 0, errorCode: 'DELETE_FAILED', level: 'error', errorName: errorName(error) });
+      return { status: 'failed' };
+    }
+
+    if (result.status === 'deleted') {
+      await this.endBatch(batch_id, { log: this.deleteLog, userId, folderId, status: 'success', count: result.deleted.length, errorCode: null, level: 'success' });
+      return { status: 'deleted', count: result.deleted.length };
+    }
+    // Media moved into the tree after the snapshot kept the folder: the batch says so.
+    await this.endBatch(batch_id, { log: this.deleteLog, userId, folderId, status: 'error', count: result.deleted.length, errorCode: 'DELETE_INCOMPLETE', level: 'warn' });
+    return { status: 'incomplete', count: result.deleted.length };
+  }
+
+  /** Sends the batch notification (`entity_id` = batch id) through the queue; its state is read from the row. */
+  private async notifyBatch(batchId: number, userId: number): Promise<void> {
+    await QueueHelper.createOrUpdateUserNotificationJob({
+      type: 'BATCH_MEDIA_UPDATE',
+      user_id: userId,
+      entity_id: batchId,
+      read_at: null,
+    }, this.requestService.traceCarrier());
+  }
+
+  /**
+   * Sets the batch's end state, then sends the notification again. A failed end write is
+   * `critical`: the row stays `loading` (read as `error` after the stale cut-off) with no other
+   * trace. A failed notification is `error`: the row is final and the next read shows it.
+   */
+  private async endBatch(
+    batchId: number,
+    { log, userId, folderId, status, count, errorCode, level, errorName: thrownName }: {
+      /** The flow's own logger (edit: `update-folder-media`, delete: `user-folder-delete`). */
+      log: ApiLogger;
+      userId: number;
+      folderId: number | null;
+      status: 'success' | 'error';
+      count: number;
+      errorCode: BatchMediaUpdateErrorCode | null;
+      level: 'success' | 'warn' | 'error';
+      /** The thrown error's name, for the log line only: it never reaches `error_message`. */
+      errorName?: string;
+    },
+  ): Promise<void> {
+    const context = { user_id: userId, folder_id: folderId, batch_id: batchId, batch_status: status };
+    try {
+      await this.batchMediaUpdatesService.finish(batchId, { status, count, errorCode });
+    } catch (error) {
+      log.critical('Folder media batch end not recorded', { ...context, step: 'finish', error_name: errorName(error) });
+      return;
+    }
+    try {
+      await this.notifyBatch(batchId, userId);
+    } catch (error) {
+      log.error('Folder media batch notification not sent', { ...context, step: 'notify-end', error_name: errorName(error) });
+    }
+    if (level === 'success') {
+      log.success('Folder media batch ended', { ...context, count });
+    } else if (level === 'warn') {
+      log.warn('Folder media batch ended with an error', context);
+    } else {
+      log.error('Folder media batch ended with an error', { ...context, error_name: thrownName });
+    }
+  }
+
+  /**
    * Deletes one of the user's folders and every folder under it. The media in that tree is either
    * deleted with it (`deleteItems`) or moved to the user's root. Owner only: media is deleted
    * from the caller's own storage, so an admin can't do it on their behalf.
@@ -210,7 +507,7 @@ export class UserFoldersService {
     }
 
     return deleteItems
-      ? this.removeWithMedia({ user_id: userId, user_public_id: user.public_id, folder_id: folder.id }, folder.public_id)
+      ? this.removeWithMedia({ user_id: userId, user_public_id: user.public_id, folder_id: folder.id, folder_name: folder.name }, folder.public_id)
       : this.removeKeepingMedia(userId, folder);
   }
 
@@ -219,7 +516,7 @@ export class UserFoldersService {
    * once no live media remains. The hard-delete pass owns physical media deletion.
    */
   async deleteWithMedia(
-    { user_id, user_public_id, folder_id, media_ids }: DeleteUserFolderJobInput,
+    { user_id, user_public_id, folder_id, media_ids }: FolderDeleteScope,
     { announceMarks = true }: { announceMarks?: boolean } = {},
   ): Promise<DeleteFolderWithMediaResult> {
     let deleted: number[] = [];
@@ -243,10 +540,12 @@ export class UserFoldersService {
         snapshot_count: media_ids.length,
       });
       if (announceMarks && marked.length) {
+        // The batch's own BATCH_MEDIA_UPDATE notification is the one the web gets for this delete.
         await this.mediaService.announceDeletionMarks(
           { id: user_id, public_id: user_public_id },
           marked,
           'folder',
+          { notify: false },
         );
       }
 
@@ -273,61 +572,49 @@ export class UserFoldersService {
     }
   }
 
-  /** `delete_items=true`: small trees are deleted inside the request, big ones by a job. */
+  /**
+   * `delete_items=true`: the folder and its media are removed by a job. The request records the
+   * batch (action DELETE, `loading`) and enqueues the job, which takes the snapshot, marks, deletes,
+   * and ends the batch. `media_count` is 0: the request no longer counts the media.
+   */
   private async removeWithMedia(
-    target: Omit<DeleteUserFolderJobInput, 'media_ids'>,
+    target: { user_id: number; user_public_id: string; folder_id: number; folder_name: string },
     folderPublicId: string,
   ): Promise<DeleteUserFolderResult> {
-    const { user_id, folder_id } = target;
-    let step: DeleteFolderStep = 'snapshot';
-    let mediaIds: number[];
+    const { user_id, user_public_id, folder_id, folder_name } = target;
+    const batch = await this.batchMediaUpdatesService.create({
+      user_id,
+      folder_id,
+      folder_name,
+      action: 'DELETE',
+      include_children: true,
+    });
     try {
-      mediaIds = await this.userFoldersRepository.getSubtreeMediaIds(user_id, folder_id);
-      this.deleteLog.info('Folder delete started', { user_id, folder_id, delete_items: true, media_count: mediaIds.length });
-
-      if (mediaIds.length > MAX_MEDIA_DELETE_BATCH) {
-        step = 'mark';
-        const marked = await withMediaNotificationSerialization(() =>
-          this.userFoldersRepository.markSnapshotMediaForDeletion(
-            user_id,
-            folder_id,
-            mediaIds,
-          ),
-        );
-        this.deleteLog.info('Folder media marked for deletion', {
-          step: 'mark',
+      await QueueHelper.createDeleteUserFolderJob({ batch_id: batch.id, user_public_id }, this.requestService.traceCarrier());
+    } catch (error) {
+      // Nothing will run for this row: end it now, as for an edit. The API error still reaches the client.
+      try {
+        await this.batchMediaUpdatesService.finish(batch.id, { status: 'error', count: 0, errorCode: 'ENQUEUE_FAILED' });
+      } catch (finishError) {
+        this.deleteLog.error('Folder delete batch not ended after a failed enqueue', {
           user_id,
           folder_id,
-          media_count: marked.length,
-          snapshot_count: mediaIds.length,
+          batch_id: batch.id,
+          step: 'enqueue',
+          error_name: errorName(finishError),
         });
-        if (marked.length) {
-          await this.mediaService.announceDeletionMarks(
-            { id: user_id, public_id: target.user_public_id },
-            marked,
-            'folder',
-          );
-        }
-        step = 'enqueue';
-        await QueueHelper.createDeleteUserFolderJob({ ...target, media_ids: mediaIds }, this.requestService.traceCarrier());
-        this.deleteLog.info('Folder delete queued', { user_id, folder_id, media_count: mediaIds.length });
-        return {
-          folder_public_id: folderPublicId,
-          status: 'queued',
-          media_count: mediaIds.length,
-          deleted: [],
-          moved: 0,
-          errors: [],
-        };
       }
-    } catch (error) {
-      this.logDeleteFailure(error, step, { user_id, folder_id });
       throw error;
     }
-
-    // Outside the try: it reports its own failures.
-    const result = await this.deleteWithMedia({ ...target, media_ids: mediaIds });
-    return { folder_public_id: folderPublicId, media_count: mediaIds.length, moved: 0, ...result };
+    this.deleteLog.info('Folder delete queued', { user_id, folder_id, batch_id: batch.id, delete_items: true });
+    return {
+      folder_public_id: folderPublicId,
+      status: 'queued',
+      media_count: 0,
+      deleted: [],
+      moved: 0,
+      errors: [],
+    };
   }
 
   /** `delete_items=false`: everything in the tree moves to the root, then the folders go. */

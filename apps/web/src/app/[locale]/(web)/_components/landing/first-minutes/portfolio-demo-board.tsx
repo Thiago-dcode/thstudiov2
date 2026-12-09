@@ -23,6 +23,7 @@ import NextImage from "next/image";
 import { type CSSProperties, useId } from "react";
 import { type DemoLayout, useFirstMinutes } from "./first-minutes-context";
 import type { PortfolioDemoPhoto } from "./portfolio-demo.data";
+import { Button } from "@repo/ui/components/shadcn/button";
 
 export type PortfolioDemoCopy = {
   /** Accessible name of the whole demo. */
@@ -72,7 +73,8 @@ export function PortfolioDemoBoard({
   copy: PortfolioDemoCopy;
   photos: PortfolioDemoPhoto[];
 }) {
-  const { order, setOrder, layout, setLayout } = useFirstMinutes().portfolio;
+  const { portfolio,navigation } = useFirstMinutes();
+  const {order, setOrder, layout, setLayout} = portfolio;
   const dndId = useId();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -149,6 +151,12 @@ export function PortfolioDemoBoard({
           </ul>
         </SortableContext>
       </DndContext>
+
+      <Button size={'sm'} onClick={()=>{
+        navigation.goToDemo('showcase')
+      }} className="px-8 self-end">
+        See result
+      </Button>
     </div>
   );
 }
@@ -179,12 +187,12 @@ function SortablePhoto({
   const masonryStyle: CSSProperties =
     layout === "masonry"
       ? {
-          flexGrow: photo.ratio * 100,
-          flexBasis: `calc(var(--row) * ${photo.ratio})`,
-          aspectRatio: String(photo.ratio),
-          // Same safety cap as the real layout.
-          maxHeight: "calc(var(--row) * 1.75)",
-        }
+        flexGrow: photo.ratio * 100,
+        flexBasis: `calc(var(--row) * ${photo.ratio})`,
+        aspectRatio: String(photo.ratio),
+        // Same safety cap as the real layout.
+        maxHeight: "calc(var(--row) * 1.75)",
+      }
       : {};
 
   return (

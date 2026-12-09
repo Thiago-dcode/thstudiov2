@@ -22,14 +22,8 @@ export class UserFoldersProcessor extends GlobalProcessor {
     }
   }
 
-  /** Throws while a failed media keeps the folder alive, so BullMQ retries what is left. */
+  /** Never throws: the batch row records the outcome (see `removeFolderInJob`). */
   private async deleteFolder(job: Job<DeleteUserFolderJobInput>) {
-    const result = await this.userFoldersService.deleteWithMedia(job.data, { announceMarks: false });
-    // A live media moved into the subtree after the request snapshot keeps the folder alive.
-    // Retry metadata cleanup; the request-time tombstones and hard-delete pass own media rows.
-    if (result.status === 'incomplete') {
-      throw new Error('Folder delete incomplete: live media remains in the subtree');
-    }
-    return result;
+    return await this.userFoldersService.removeFolderInJob(job.data);
   }
 }
