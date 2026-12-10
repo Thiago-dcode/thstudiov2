@@ -2,6 +2,7 @@ import type {
   Collection,
   CollectionIndexRequest,
   CreateCollectionPayload,
+  OwnerCollection,
   UpdateCollectionPayload,
 } from "@repo/common-lib/types/collection";
 import type { HighlightCount } from "@repo/common-lib/types/general";
@@ -28,6 +29,15 @@ class CollectionService extends BaseService {
   ): Promise<ApiResponse<Collection[]>> {
     return await this.fetchApi.get({
       resource: request ? queryParamBuilder("", request) : "",
+    });
+  }
+  /** The signed-in artist's own collections, empty ones included. Scoped by the session. */
+  async findAllForOwner(
+    request?: Omit<CollectionIndexRequest, "user_id">,
+  ): Promise<ApiResponse<OwnerCollection[]>> {
+    return await this.fetchApi.get({
+      resource: queryParamBuilder("/mine", request),
+      cacheOptions: { cache: "no-cache" },
     });
   }
   async getHighlightCount(): Promise<ApiResponse<HighlightCount>> {

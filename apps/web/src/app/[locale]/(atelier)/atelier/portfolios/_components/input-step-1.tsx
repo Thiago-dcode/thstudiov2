@@ -22,6 +22,7 @@ import FormComponent from "@/lib/components/form-component";
 import { PermalinkInfo } from "@/lib/components/permalink-note";
 import { MenuBar } from "@/lib/components/rich-text-editor/menu-bar/menu-bar";
 import { SlugPreview } from "@/lib/components/slug-preview";
+import { hasVisibleMedia } from "@/lib/utils/visible-media";
 import CategoryCombobox from "@/modules/categories/components/category-combobox";
 
 import { GetCategoriesProvider } from "@/modules/categories/providers/getCategories.provider";
@@ -124,6 +125,7 @@ const ThumbnailInput = () => {
 
 const FirstStepInputs = () => {
   const t = useTranslations("atelier.portfolios.form");
+  const tCard = useTranslations("atelier.common.moduleCard");
   const {
     user,
     portfolioInput,
@@ -181,6 +183,11 @@ const FirstStepInputs = () => {
                       currentPortfolio.slug,
                     )}
                     note={t("permalinkFrozenNote")}
+                    hiddenNote={
+                      hasVisibleMedia(currentPortfolio)
+                        ? undefined
+                        : tCard("hiddenEmpty")
+                    }
                   />
                 ) : (
                   t("titleInfo")

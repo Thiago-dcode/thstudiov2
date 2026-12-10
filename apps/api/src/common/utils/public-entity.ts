@@ -20,3 +20,15 @@ export const listedEntitySql = (alias: string): string =>
 export const PUBLIC_UNPAGINATED_MAX_ROWS = 100;
 
 export { isHiddenFromPublic } from '@repo/common-lib/utils/public-entity';
+
+/**
+ * The one "has visible media" rule for portfolios and collections (an empty one is not public
+ * anywhere). Lives in common-lib because `artistShareReadySql` needs it too; see the source file.
+ */
+export {
+  visibleMediaSql,
+  collectionHasVisibleMediaSql,
+  portfolioHasVisibleMediaSql,
+  publicPortfolioSql,
+  publicCollectionSql,
+} from '@repo/common-lib/utils/visible-media-sql';

@@ -20,9 +20,7 @@ export default async function CollectionListPage() {
   if (!userAuth) {
     redirect("/");
   }
-  const collectionsResponse = await collectionService.findAll({
-    user_id: userAuth.id,
-  });
+  const collectionsResponse = await collectionService.findAllForOwner();
 
   if (collectionsResponse.error) {
     return <div>{collectionsResponse?.error?.message || t("loadError")}</div>;
@@ -48,6 +46,7 @@ export default async function CollectionListPage() {
             created_at: collection.created_at,
             updated_at: collection.updated_at,
             is_blocked: Boolean(collection.blocked_at),
+            has_visible_media: collection.has_visible_media,
             media: (
               <CollectionCover
                 collection={collection}

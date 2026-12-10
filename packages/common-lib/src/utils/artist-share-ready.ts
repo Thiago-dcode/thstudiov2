@@ -1,9 +1,11 @@
 import { TABLES_ENUM } from '../constants/enums';
+import { publicCollectionSql, publicPortfolioSql } from './visible-media-sql';
 
 /**
  * Whether an artist profile is complete enough to be shared and indexed as a real artist page.
  *
- * All four signals are required (strict AND): a share card or a search result built from a profile
+ * All four signals are required (strict AND; the published-work signal is a public portfolio OR a
+ * public collection, each non-empty): a share card or a search result built from a profile
  * that is still being filled in reads as a finished portfolio and cannot be un-cached once a
  * messenger or crawler has seen it. The same predicate gates the sitemap enumeration, so discovery
  * and per-page robots can never disagree.
@@ -13,15 +15,21 @@ export type ArtistShareReadyInput = {
   profession?: string | null;
   city?: string | null;
   state?: string | null;
-  /** At least one portfolio that is active, indexable and not blocked. */
+  /**
+   * At least one portfolio that is active, indexable, not blocked and has visible media
+   * (`publicPortfolioSql`): an empty portfolio is a 404, so it can't make an artist public.
+   */
   has_public_portfolio: boolean;
+  /** At least one collection that is public by the same rule (`publicCollectionSql`). */
+  has_public_collection: boolean;
 };
 
 const isFilled = (value?: string | null): boolean => Boolean(value?.trim());
 
 export function isArtistShareReady(input: ArtistShareReadyInput): boolean {
   return (
-    input.has_public_portfolio &&
+    // Published work: one public portfolio or one public collection is enough.
+    (input.has_public_portfolio || input.has_public_collection) &&
     isFilled(input.name) &&
     isFilled(input.profession) &&
     // Either half of the locality is enough — the visible summary and JSON-LD both fall back to state.
@@ -52,6 +60,9 @@ export const visibleAccountSql = (alias: string): string =>
  * the disagreement the share-ready gate exists to prevent. Also excludes banned, deactivated and
  * pending-deletion accounts and non-artist roles (support).
  *
+ * The work half uses the entity rules alone (`publicPortfolioSql` / `publicCollectionSql`), never
+ * `PUBLIC_*_PREDICATE`: those call this function, so using them here would recurse.
+ *
  * `userIdExpr` is interpolated verbatim, so it must be a trusted column reference, never input.
  */
 export const artistShareReadySql = (userIdExpr: string): string => `EXISTS (
@@ -67,9 +78,14 @@ export const artistShareReadySql = (userIdExpr: string): string => `EXISTS (
         WHERE sr_a.user_id = sr_u.id
           AND (BTRIM(COALESCE(sr_a.city, '')) <> '' OR BTRIM(COALESCE(sr_a.state, '')) <> '')
       )
-      AND EXISTS (
-        SELECT 1 FROM ${TABLES_ENUM.PORTFOLIOS} sr_p
-        WHERE sr_p.user_id = sr_u.id AND sr_p.blocked_at IS NULL
-          AND sr_p.is_active = true AND sr_p.is_indexable = true
+      AND (
+        EXISTS (
+          SELECT 1 FROM ${TABLES_ENUM.PORTFOLIOS} sr_p
+          WHERE sr_p.user_id = sr_u.id AND ${publicPortfolioSql('sr_p')}
+        )
+        OR EXISTS (
+          SELECT 1 FROM ${TABLES_ENUM.COLLECTIONS} sr_c
+          WHERE sr_c.user_id = sr_u.id AND ${publicCollectionSql('sr_c')}
+        )
       )
   )`;

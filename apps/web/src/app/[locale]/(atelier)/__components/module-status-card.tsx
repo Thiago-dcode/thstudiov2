@@ -19,6 +19,8 @@ export type AtelierModuleItem = {
   title: string;
   is_active: boolean;
   is_blocked: boolean;
+  /** `false`: no public media yet, so the public page is a 404. Omitted for modules without the rule. */
+  has_visible_media?: boolean;
   /** For the list's "Auto-order" helper. ISO strings over the wire. */
   created_at: Date | string;
   updated_at: Date | string;
@@ -98,16 +100,22 @@ export function ModuleStatusCard({
     });
   };
 
-  const isHidden = isHiddenFromPublic({
-    is_active: displayed.is_active,
-    blocked_at: item.is_blocked ? new Date(0) : null,
-  });
+  const isEmpty = item.has_visible_media === false;
+  const isHidden =
+    isEmpty ||
+    isHiddenFromPublic({
+      is_active: displayed.is_active,
+      blocked_at: item.is_blocked ? new Date(0) : null,
+    });
   const noteId = `${idPrefix}-${item.id}-note`;
+  // Blocked, then switched off, then empty: the first thing the owner can act on.
   const reason = item.is_blocked
     ? t("hiddenBlocked")
-    : isHidden
+    : !displayed.is_active
       ? t("hiddenInactive")
-      : null;
+      : isEmpty
+        ? t("hiddenEmpty")
+        : null;
 
   return (
     <ModuleCard
@@ -117,7 +125,7 @@ export function ModuleStatusCard({
       dragHandle={controls.dragHandle}
       className={controls.isDragging ? "pointer-events-none" : undefined}
       badges={
-        !displayed.is_active ? (
+        !displayed.is_active || isEmpty ? (
           <ModuleCard.Badge>{t("badgeNotPublic")}</ModuleCard.Badge>
         ) : null
       }

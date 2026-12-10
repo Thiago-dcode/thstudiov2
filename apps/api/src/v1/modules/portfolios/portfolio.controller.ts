@@ -42,6 +42,12 @@ export class PortfolioController {
     return await this.portfolioService.countHighlights();
   }
 
+  /** The atelier list: the caller's portfolios, empty ones included. Not public. */
+  @Get('mine')
+  async findAllForOwner(@Query() indexPortfolioRequest: IndexPortfolioRequest) {
+    return await this.portfolioService.findAllForOwner(indexPortfolioRequest);
+  }
+
   @Throttle(PUBLIC_READ_THROTTLE)
   @Public()
   @Get('featured')

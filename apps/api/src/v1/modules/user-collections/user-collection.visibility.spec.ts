@@ -60,3 +60,45 @@ describe('UserCollectionService by-username visibility', () => {
     expect(out.is_active).toBe(true);
   });
 });
+
+/** The empty-media rule has no owner exception on public routes (D3); the owner edits through `getForOwner`. */
+describe('UserCollectionService empty collection: public read vs owner read', () => {
+  const EMPTY = { id: 4, slug: 'dusk', user_id: 7, is_active: true, blocked_at: null, media: [] };
+
+  const buildSlug = (canSeeHidden: boolean) => {
+    const collectionRepository = {
+      getPublicBySlug: vi.fn().mockResolvedValue(null),
+      getBySlugForOwner: vi.fn().mockResolvedValue({ ...EMPTY }),
+      getNeighbours: vi.fn().mockResolvedValue({ next: null, prev: null }),
+      getTagsByCollectionId: vi.fn().mockResolvedValue([]),
+    };
+    const svc = new UserCollectionService(
+      collectionRepository as unknown as CollectionRepository,
+      { findByUsernameCompact: vi.fn().mockResolvedValue({ id: 7, username: 'ana' }) } as unknown as UserRepository,
+      { getAsset: vi.fn(async (p: string) => `signed:${p}`) } as unknown as Helpers,
+      { canSeeHidden: vi.fn().mockResolvedValue(canSeeHidden) } as unknown as PublicViewerService,
+    );
+    return { svc, collectionRepository };
+  };
+
+  it.each([
+    ['an anonymous visitor', false],
+    ['the owner', true],
+  ])('AC-3: both public slug reads (by username and by user id) return null for %s', async (_who, canSeeHidden) => {
+    const { svc, collectionRepository } = buildSlug(canSeeHidden);
+    expect(await svc.getByUsername('ana', 'dusk')).toBeNull();
+    expect(await svc.getByUsername('ana', 'dusk', { withNeighbours: true })).toBeNull();
+    expect(await svc.getById(7, 'dusk')).toBeNull();
+    expect(collectionRepository.getPublicBySlug).toHaveBeenCalledWith('dusk', 7);
+    expect(collectionRepository.getBySlugForOwner).not.toHaveBeenCalled();
+    expect(collectionRepository.getNeighbours).not.toHaveBeenCalled();
+  });
+
+  it('AC-14: getForOwner returns the empty collection through the owner read', async () => {
+    const { svc, collectionRepository } = buildSlug(false);
+    const collection = await svc.getForOwner(7, 'dusk');
+    expect(collectionRepository.getBySlugForOwner).toHaveBeenCalledWith('dusk', 7);
+    expect(collectionRepository.getPublicBySlug).not.toHaveBeenCalled();
+    expect(collection).toMatchObject({ id: 4, media: [] });
+  });
+});

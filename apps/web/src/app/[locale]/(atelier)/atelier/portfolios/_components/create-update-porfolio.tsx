@@ -33,6 +33,7 @@ export const CreateOrUpdatePortfolio = ({
     clear,
     handleStep,
     setPortfolio,
+    syncSavedPortfolio,
     currentPortfolio,
     isHydrated,
   } = usePortfolio();
@@ -41,11 +42,20 @@ export const CreateOrUpdatePortfolio = ({
   useEffect(() => {
     if (defaultPortfolio && currentPortfolio?.id !== defaultPortfolio.id) {
       setPortfolio(defaultPortfolio);
+    } else if (defaultPortfolio && currentPortfolio !== defaultPortfolio) {
+      // Same portfolio, fresh server copy after a save: keep the draft, refresh the stored row.
+      syncSavedPortfolio(defaultPortfolio);
     }
     if (!defaultPortfolio && currentPortfolio) {
       clear();
     }
-  }, [defaultPortfolio, setPortfolio, currentPortfolio, clear]);
+  }, [
+    defaultPortfolio,
+    setPortfolio,
+    syncSavedPortfolio,
+    currentPortfolio,
+    clear,
+  ]);
 
   const StepComponent = useMemo(
     () =>

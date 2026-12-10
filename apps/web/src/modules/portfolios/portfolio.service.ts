@@ -6,6 +6,7 @@ import type {
 import type {
   CreatePortfolioPayload,
   FullPortfolio,
+  OwnerPortfolio,
   Portfolio,
   PortfolioIndexRequest,
   UpdatePortfolioPayload,
@@ -30,6 +31,18 @@ class PortfolioService extends BaseService {
   ): Promise<ApiResponse<Portfolio[]>> {
     return await this.fetchApi.get({
       resource: request ? queryParamBuilder("", request) : "",
+    });
+  }
+  /**
+   * The signed-in artist's own portfolios, empty ones included (`has_visible_media` says whether
+   * the public sees them). The API scopes by the session, so there is no `user_id`.
+   */
+  async findAllForOwner(
+    request?: Omit<PortfolioIndexRequest, "user_id">,
+  ): Promise<ApiResponse<OwnerPortfolio[]>> {
+    return await this.fetchApi.get({
+      resource: queryParamBuilder("/mine", request),
+      cacheOptions: { cache: "no-cache" },
     });
   }
   /**

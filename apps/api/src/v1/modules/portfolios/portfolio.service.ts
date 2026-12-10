@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { MAX_HIGHLIGHT_PORTFOLIOS } from "@repo/common-lib/constants/highlights";
 import type { HighlightCount } from "@repo/common-lib/types/general";
-import type { FullPortfolio, Portfolio } from "@repo/common-lib/types/portfolio";
+import type { FullPortfolio, OwnerPortfolio, Portfolio } from "@repo/common-lib/types/portfolio";
 import { Helpers } from "src/common/services/helpers.service";
 import { CreatePortfolioRequest } from "./requests/create-portfolio.request";
 import { UpdatePortfolioRequest } from "./requests/update-portfolio.request";
@@ -105,6 +105,21 @@ export class PortfolioService {
         }
         return portfolio;
       }),
+    );
+  }
+
+  /**
+   * The atelier list (`GET /portfolios/mine`): every portfolio of the caller, empty, inactive and
+   * blocked included, with `has_visible_media`. Scoped by the session, never by a `user_id` param.
+   */
+  async findAllForOwner(data: IndexPortfolioRequest): Promise<OwnerPortfolio[]> {
+    // The repository sets `user_id` to the caller after the client filters.
+    const result = await this.portfolioRepository.getAllForOwner(this.requestService.user.id, data);
+    return Promise.all(
+      result.map(async (portfolio) => ({
+        ...portfolio,
+        thumbnail: portfolio.thumbnail ? await this.helpers.getAsset(portfolio.thumbnail) : portfolio.thumbnail,
+      })),
     );
   }
 

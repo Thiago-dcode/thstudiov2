@@ -25,7 +25,7 @@ const build = (opts: {
   neighbours?: { next: unknown; prev: unknown };
 }) => {
   const portfolioRepository = {
-    getBySlug: vi.fn().mockResolvedValue(opts.portfolio ?? null),
+    getPublicBySlug: vi.fn().mockResolvedValue(opts.portfolio ?? null),
     getNeighbours: vi.fn().mockResolvedValue(opts.neighbours ?? { next: null, prev: null }),
   };
   const helpers = { getAsset: vi.fn(async (p: string) => `signed:${p}`) };

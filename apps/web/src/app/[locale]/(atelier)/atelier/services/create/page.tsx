@@ -8,7 +8,7 @@ import {
 import { ResourceLimitReached } from "@/app/[locale]/(atelier)/__components/resource-limit-reached";
 import { getResourceLimitInfo } from "@/app/[locale]/(atelier)/__components/resource-limits";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
-import userPortfolioService from "@/modules/user-portfolios/user-portfolio.service";
+import portfolioService from "@/modules/portfolios/portfolio.service";
 import usersService from "@/modules/users/users.service";
 import { CreateOrUpdateService } from "../_components/create-update-service.component";
 
@@ -20,7 +20,7 @@ export default async function ServiceCreate() {
   }
 
   const [portfolios, metricsResponse] = await Promise.all([
-    userPortfolioService.getAllByUsername(userAuth.username),
+    portfolioService.findAllForOwner(),
     usersService.metrics(userAuth.id),
   ]);
 

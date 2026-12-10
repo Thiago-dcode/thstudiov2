@@ -20,6 +20,8 @@ export const AdminPageContainer = ({ children }: AdminPageContainerProps) => {
 type AdminPageTitleProps = {
   title: string | ReactNode;
   publicHref?: string;
+  /** Shown instead of the "View online" link when the public page would be a 404. */
+  publicHiddenReason?: string;
   info?: string;
   /** Sits right beside the title (e.g. a "new folder" icon); `children` go to the far side. */
   titleAction?: ReactNode;
@@ -29,6 +31,7 @@ type AdminPageTitleProps = {
 export const AdminPageTitle = async ({
   title,
   publicHref,
+  publicHiddenReason,
   info,
   titleAction,
   children,
@@ -37,7 +40,10 @@ export const AdminPageTitle = async ({
   return (
     <div className="flex  flex-col tablet:flex-row items-start justify-between gap-3">
       <div className="flex flex-col gap-2 w-full">
-        {publicHref && (
+        {publicHref && publicHiddenReason && (
+          <p className="text-xs text-text-muted">{publicHiddenReason}</p>
+        )}
+        {publicHref && !publicHiddenReason && (
           <Link
             href={publicHref}
             // New tab, so leaving the editor never discards unsaved changes.

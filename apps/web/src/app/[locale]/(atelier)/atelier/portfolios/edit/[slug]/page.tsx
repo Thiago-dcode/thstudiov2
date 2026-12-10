@@ -5,6 +5,7 @@ import {
   AdminPageContainer,
   AdminPageTitle,
 } from "@/app/[locale]/(atelier)/__components/admin-page.component";
+import { hasVisibleMedia } from "@/lib/utils/visible-media";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import userPortfolioService from "@/modules/user-portfolios/user-portfolio.service";
 import { CreateOrUpdatePortfolio } from "../../_components/create-update-porfolio";
@@ -16,6 +17,7 @@ type Props = {
 
 export default async function PortfolioDetail({ params }: Props) {
   const t = await getTranslations("atelier.portfolios");
+  const tCard = await getTranslations("atelier.common.moduleCard");
   const userAuth = await userSession();
   if (!userAuth) {
     redirect("/");
@@ -45,6 +47,9 @@ export default async function PortfolioDetail({ params }: Props) {
       <AdminPageTitle
         title={t("editTitlePrefix", { title: portfolio.title })}
         publicHref={publicHref}
+        publicHiddenReason={
+          hasVisibleMedia(portfolio) ? undefined : tCard("hiddenEmpty")
+        }
         info={t("pageInfo")}
       >
         <DeletePortfolioDialog

@@ -12,7 +12,7 @@ import { CACHE_KEY_COLLECTION_SEO } from "@repo/common-lib/constants/cache";
 import { QueueHelper, SINGLE_ENTITY_METADATA_DEBOUNCE_MS } from "@repo/backend-lib/utils";
 import { Helpers } from "src/common/services/helpers.service";
 import { ApiException } from "src/common/exceptions/api-exception";
-import { FullPortfolioCollection } from "@repo/common-lib/types/collection";
+import { FullPortfolioCollection, OwnerCollection } from "@repo/common-lib/types/collection";
 import { insertWithUniqueSlug, resolveEntitySlug } from "src/common/utils/slug.util";
 import { assertOwnedIds } from "src/common/utils/owned-ids.util";
 import type { SortModulesResult } from "@repo/common-lib/types/sort-module";
@@ -93,9 +93,42 @@ export class CollectionService {
     );
   }
 
-  async findPortfolioCollections(portfolioId: number): Promise<FullPortfolioCollection[]> {
-    const result = await this.collectionRepository.getPortfolioCollections(portfolioId);
+  /**
+   * The atelier list (`GET /collections/mine`): every collection of the caller, empty, inactive and
+   * blocked included, with `has_visible_media`. Scoped by the session, never by a `user_id` param.
+   */
+  async findAllForOwner(data: IndexCollectionRequest): Promise<OwnerCollection[]> {
+    // The repository sets `user_id` to the caller after the client filters.
+    const result = await this.collectionRepository.getAllForOwner(this.requestService.user.id, data);
+    return Promise.all(
+      result.map(async (co) => ({
+        ...co,
+        media: await Promise.all(
+          co.media.map(async (cm) =>
+            cm.thumbnail ? { ...cm, thumbnail: await this.helper.getAsset(cm.thumbnail) } : cm,
+          ),
+        ),
+      })),
+    );
+  }
 
+  /** The public portfolio page's collections: only ones with visible media. */
+  async findPortfolioCollections(portfolioId: number): Promise<FullPortfolioCollection[]> {
+    return this.signPortfolioCollections(
+      await this.collectionRepository.getPortfolioCollections(portfolioId),
+    );
+  }
+
+  /** The owner's portfolio editor: every attached collection, empty ones included. */
+  async findPortfolioCollectionsForOwner(portfolioId: number): Promise<FullPortfolioCollection[]> {
+    return this.signPortfolioCollections(
+      await this.collectionRepository.getPortfolioCollectionsForOwner(portfolioId),
+    );
+  }
+
+  private async signPortfolioCollections(
+    result: FullPortfolioCollection[],
+  ): Promise<FullPortfolioCollection[]> {
     return Promise.all(
       result.map(async (col) => ({
         ...col,

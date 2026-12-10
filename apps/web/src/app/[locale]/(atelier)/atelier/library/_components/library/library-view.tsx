@@ -1,7 +1,6 @@
 import type { GetAllUserMediaQueryParams } from "@repo/common-lib/types/media";
 import { firstString } from "@repo/common-lib/utils/parse-params";
 import { notFound, redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import userFoldersService from "@/modules/user-folders/user-folders.service";
 import usersService from "@/modules/users/users.service";
@@ -77,7 +76,6 @@ export const LibraryView = async ({
   }
 
   const folder = response.data;
-  const _t = await getTranslations("atelier.nav");
 
   return (
     <Library.Provider

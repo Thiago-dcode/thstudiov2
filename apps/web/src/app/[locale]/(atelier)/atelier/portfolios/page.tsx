@@ -20,9 +20,7 @@ export default async function Atelier() {
   if (!userAuth) {
     redirect("/");
   }
-  const portfoliosResponse = await portfolioService.findAll({
-    user_id: userAuth.id,
-  });
+  const portfoliosResponse = await portfolioService.findAllForOwner();
 
   if (portfoliosResponse.error) {
     return <div>{portfoliosResponse?.error?.message || t("loadError")}</div>;
@@ -48,6 +46,7 @@ export default async function Atelier() {
             created_at: portfolio.created_at,
             updated_at: portfolio.updated_at,
             is_blocked: Boolean(portfolio.blocked_at),
+            has_visible_media: portfolio.has_visible_media,
             media: (
               <PortfolioCard.Image
                 src={portfolio.thumbnail}

@@ -1,8 +1,8 @@
 "use server";
 
 import type {
-  Collection,
   CollectionIndexRequest,
+  OwnerCollection,
 } from "@repo/common-lib/types/collection";
 import type { ActionReturn } from "@repo/common-lib/types/response";
 import { getFriendlyApiErrors } from "@/modules/auth/helpers";
@@ -13,14 +13,11 @@ export type GetAllUserCollectionsParams = Omit<
   "user_id"
 >;
 
+/** The signed-in artist's collections, empty ones included. The API scopes by the session. */
 export const getAllUserCollectionsAction = async (
-  userId: number,
   params?: GetAllUserCollectionsParams,
-): Promise<ActionReturn<Collection[], undefined>> => {
-  const result = await collectionService.findAll({
-    ...params,
-    user_id: userId,
-  });
+): Promise<ActionReturn<OwnerCollection[], undefined>> => {
+  const result = await collectionService.findAllForOwner(params);
 
   if (result.data) {
     return {

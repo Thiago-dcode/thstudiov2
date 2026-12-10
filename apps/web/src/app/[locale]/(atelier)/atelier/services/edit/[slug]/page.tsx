@@ -6,7 +6,7 @@ import {
   AdminPageTitle,
 } from "@/app/[locale]/(atelier)/__components/admin-page.component";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
-import userPortfolioService from "@/modules/user-portfolios/user-portfolio.service";
+import portfolioService from "@/modules/portfolios/portfolio.service";
 import userServiceService from "@/modules/user-services/user-service.service";
 import { CreateOrUpdateService } from "../../_components/create-update-service.component";
 
@@ -24,7 +24,7 @@ export default async function ServiceEdit({ params }: Props) {
   const { slug } = await params;
   const [serviceResponse, portfolios] = await Promise.all([
     userServiceService.getByUsername(userAuth.username, slug),
-    userPortfolioService.getAllByUsername(userAuth.username),
+    portfolioService.findAllForOwner(),
   ]);
 
   if (serviceResponse.error) {

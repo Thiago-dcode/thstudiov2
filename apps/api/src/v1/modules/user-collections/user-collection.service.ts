@@ -9,7 +9,6 @@ import {
 import { EntitySeoMetadata } from "@repo/common-lib/types/ai";
 import { htmlToText } from "@repo/common-lib/utils/rich-text";
 import { COLLECTION_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
-import type { MediaVisibility } from "@repo/common-lib/types/media";
 import {
   CACHE_KEY_COLLECTION_SEO,
   SEO_METADATA_CACHE_TTL,
@@ -29,23 +28,28 @@ export class UserCollectionService {
     private readonly publicViewer: PublicViewerService,
   ) { }
 
-  /** The owner's editor: includes media they switched off, so a save keeps them in the collection. */
+  /**
+   * The owner's editor (route scoped by `IsUserAuthPipe`): the collection even when it is empty,
+   * with the media they switched off, so a save keeps them in the collection.
+   */
   async getForOwner(userId: number, slug: string): Promise<FullCollection> {
-    return this.getById(userId, slug, { includeInactive: true });
+    const collection = await this.collectionRepository.getBySlugForOwner(slug, userId);
+    if (!collection) return null;
+    return this.signFull(collection);
   }
 
-  async getById(
-    userId: number,
-    slug: string,
-    visibility: MediaVisibility = {},
-  ): Promise<FullCollection> {
-    const collection = await this.collectionRepository.getBySlug(slug, userId, visibility);
+  /** The public read: `null` when empty for everyone; inactive/blocked only for owner and admins. */
+  async getById(userId: number, slug: string): Promise<FullCollection> {
+    const collection = await this.collectionRepository.getPublicBySlug(slug, userId);
     if (!collection) return null;
     // Inactive and blocked collections exist only for their owner and admins: a 404 for anyone else.
     if (isHiddenFromPublic(collection) && !(await this.publicViewer.canSeeHidden(collection.user_id))) {
       return null;
     }
+    return this.signFull(collection);
+  }
 
+  private async signFull(collection: FullCollection): Promise<FullCollection> {
     const [media, tags] = await Promise.all([
       collection.media.length
         ? Promise.all(collection.media.map(async (media) => ({
@@ -62,10 +66,16 @@ export class UserCollectionService {
     return { ...collection, media, tags };
   }
 
-  /** Lean, locale-resolved SEO for generateMetadata — no full-graph load. */
+  /**
+   * Lean, locale-resolved SEO for generateMetadata — no full-graph load. The copy is cached; whether
+   * the collection exists publicly (not empty) and its `noindex` are read fresh on every call, since
+   * media changes never invalidate that cache (see `UserPortfolioService.getSeoMetadata`).
+   */
   async getSeoMetadata(username: string, slug: string): Promise<EntitySeoMetadata | null> {
     const user = await this.userRepository.findByUsernameCompact(username);
     if (!user) return null;
+    const state = await this.collectionRepository.getPublicStateBySlug(slug, user.id);
+    if (!state) return null;
     // Cache the cover PATH (stable); `og_image` is resolved per request like the other entities.
     const cached = await this.helpers.cacheRemember(
       CACHE_KEY_COLLECTION_SEO(user.id, slug),
@@ -79,7 +89,6 @@ export class UserCollectionService {
           seo_description: meta.seo_description,
           cover_path: meta.cover,
           canonical_path: artistCollectionPath(user.username, slug),
-          noindex: !meta.is_public,
         };
       },
       { ttl: SEO_METADATA_CACHE_TTL, append_language: true },
@@ -88,6 +97,8 @@ export class UserCollectionService {
     const { cover_path, ...rest } = cached;
     return {
       ...rest,
+      // After `rest`: entries cached before this rule still carry a stale `noindex` of their own.
+      noindex: !state.is_public,
       // Stored as rich-text HTML (or legacy plain text); metadata needs plain text. Flattened after the
       // cache so entries cached before rich text existed come out the same way.
       description: rest.description

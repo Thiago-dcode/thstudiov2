@@ -2442,6 +2442,7 @@ const messages = {
         badgeOnProfile: "On profile",
         badgeNotPublic: "Not public",
         hiddenInactive: "Turn on Public to show it to visitors",
+        hiddenEmpty: "Not public yet: add at least one visible media item.",
         hiddenBlocked: "Blocked by moderation. It can't be shown or changed.",
         invalidStatus:
           "We couldn't update this. Refresh the page and try again.",
