@@ -1,8 +1,10 @@
 import type { EntitySeoMetadata } from "@repo/common-lib/types/ai";
 import type {
+  CheckMediaDuplicatesInput,
   DeleteManyMediaInput,
   DeleteManyMediaResult,
   Media,
+  MediaDuplicateCheck,
   MediaIndexRequest,
   MediaWithUser,
   UpdateManyMediaInput,
@@ -82,6 +84,16 @@ class MediaService extends BaseService {
       body,
     });
   }
+  /** `POST /media/duplicates` — which of these fingerprints the caller already holds. */
+  async checkDuplicates(
+    body: CheckMediaDuplicatesInput,
+  ): Promise<ApiResponse<MediaDuplicateCheck[]>> {
+    return await this.fetchApi.post({
+      resource: "/duplicates",
+      body,
+    });
+  }
+
   async delete(id: number): Promise<ApiResponse<void>> {
     return await this.fetchApi.delete({
       resource: `/${id}`,

@@ -23,7 +23,7 @@ const repository = {
   deleteIfEmpty: vi.fn(),
   getOwned: vi.fn(),
 };
-const mediaService = { announceDeletionMarks: vi.fn(), deleteManyForOwner: vi.fn() };
+const mediaService = { announceDeletionMarks: vi.fn(), deleteManyForOwner: vi.fn(), invalidateDuplicateCache: vi.fn() };
 const batchRepository = { findById: vi.fn(), setEndState: vi.fn() };
 const requestService = consoleRequestService();
 let notify: MockInstance;

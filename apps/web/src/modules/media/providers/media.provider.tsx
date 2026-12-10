@@ -4,6 +4,7 @@ import type { GenerateManyMediaMetadataResult } from "@repo/common-lib/types/ai"
 import type {
   CreateMediaInputWithFile,
   Media,
+  MediaDuplicateCheck,
   UpdateManyMediaFields,
   UpdateManyMediaInput,
   UpdateMediaInput,
@@ -73,6 +74,13 @@ export type UploadMedia = {
   id?: number;
   previewUrl?: string;
   pending: boolean;
+  /** A new file still waiting on the server's duplicate check. Only creates set it. */
+  stagedPending?: boolean;
+  /**
+   * The server's answer to the duplicate check of this file's fingerprint: `true` when the owner
+   * already holds it live. Unset until the check has answered (and when it failed).
+   */
+  is_duplicated?: boolean;
   /**
    * Handed to a batch handler but still waiting for a concurrency slot.
    *
@@ -96,13 +104,22 @@ export type UploadMedia = {
 type MediaContextType = {
   mediaUploads: UploadMedia[];
   addMediaUploads: (
-    mediaInput: (CreateMediaInputWithFile & { previewUrl?: string })[],
+    mediaInput: (CreateMediaInputWithFile & {
+      previewUrl?: string;
+      stagedPending?: boolean;
+    })[],
   ) => void;
   handleRemoveCompleted: () => void;
   handleUploadUpdates: () => Promise<void>;
   handleUploadInserts: () => Promise<void>;
   upsertMediaUpload: (mediaUpload: UploadMedia) => void;
   removeMediaUpload: (uniqueId: number) => void;
+  /** Removes every staged card (not yet sent). Sent, failed and in-flight media are kept. */
+  clearStagedMedia: () => void;
+  /** Ends the staged batch's duplicate check; see `resolveStagedDuplicates`. */
+  resolveStagedDuplicates: (checks: MediaDuplicateCheck[] | null) => void;
+  /** A staged card's replace checkbox; see `setReplaceIfDuplicated`. */
+  setReplaceIfDuplicated: (uniqueId: number, replace: boolean) => void;
   uploadSingleMedia: (uniqueId: number) => Promise<void>;
   generateSeoSingleMedia: (media: Media) => Promise<ActionReturn<Media>>;
   generateManySeoMedia: (media: Media[]) => Promise<void>;
@@ -135,6 +152,8 @@ type MediaContextType = {
   mediaInProgress: UploadMedia[];
   mediaCreatesInProgress: UploadMedia[];
   generateUniqueMediaId: () => number;
+  /** Whether a file with this fingerprint is already in this tab's list. See `isMediaDuplicated`. */
+  isMediaDuplicated: (contentHash: string) => boolean;
 };
 
 // ============================================================================
@@ -154,6 +173,20 @@ export const useMedia = () => {
 // ============================================================================
 // Provider Component
 // ============================================================================
+
+/**
+ * A staged file the server found already in the library is skipped, unless its card's replace
+ * checkbox is on. Skipped files stay staged, so the user can still tick the box.
+ */
+export const isSkippedDuplicate = (m: UploadMedia) =>
+  !m.id && !!m.is_duplicated && !m.input.replace_if_duplicated;
+
+/**
+ * Picked but not sent: no row yet, not uploading, not waiting its turn after a submit (`enqueued`),
+ * and with no result. Only these are the create dialog's to show and change.
+ */
+const isStagedCreate = (m: UploadMedia) =>
+  !m.id && !m.pending && !m.enqueued && !m.data && !m.error;
 
 export const MediaProvider = ({ children }: { children: ReactNode }) => {
   const t = useTranslations();
@@ -268,6 +301,19 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
     };
   };
 
+  /**
+   * Whether a file with this fingerprint is already in this tab's list: staged, sending or sent.
+   * Derived from the list rather than kept in a side record, so removing a card frees its file to
+   * be picked again. Failed rows do not count, so a file that failed can be retried.
+   */
+  const isMediaDuplicated = useCallback(
+    (contentHash: string) =>
+      mediaUploadsRef.current.some(
+        (upload) => !upload.error && upload.input.content_hash === contentHash,
+      ),
+    [],
+  );
+
   // ============================================================================
   // State Management Functions
   // ============================================================================
@@ -310,22 +356,75 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
     });
   }, []);
 
+  /**
+   * Drops every staged card in one update: the ones not sent yet (no `id`), not running and not
+   * finished. Sent, failed and in-flight media stay. Same staged rule as `mediaStagedToCreate`.
+   */
+  const clearStagedMedia = useCallback(() => {
+    setMediaUploads((prev) => {
+      for (const m of prev) {
+        if (isStagedCreate(m) && m.previewUrl?.startsWith("blob:")) {
+          URL.revokeObjectURL(m.previewUrl);
+        }
+      }
+      return prev.filter((m) => !isStagedCreate(m));
+    });
+  }, []);
+
   const addMediaUploads = useCallback(
-    (mediaInput: (CreateMediaInputWithFile & { previewUrl?: string })[]) => {
+    (
+      mediaInput: (CreateMediaInputWithFile & {
+        previewUrl?: string;
+        stagedPending?: boolean;
+        is_duplicated?: boolean;
+      })[],
+    ) => {
       setMediaUploads((prev) => [
         ...prev,
         ...mediaInput.map(
-          ({ previewUrl, ...input }): UploadMedia => ({
-            input,
+          ({
             previewUrl,
-            action: "create",
-            pending: false,
-            unique_id: generateUniqueMediaId(),
-          }),
+            stagedPending = false,
+            is_duplicated,
+            ...input
+          }): UploadMedia => {
+            return {
+              input,
+              previewUrl,
+              action: "create",
+              pending: false,
+              stagedPending,
+              is_duplicated,
+              unique_id: generateUniqueMediaId(),
+            };
+          },
         ),
       ]);
     },
     [generateUniqueMediaId],
+  );
+
+  /**
+   * Ends the duplicate check of the staged batch. Each card still staging takes its answer for its
+   * fingerprint and stops staging. `null` (the check failed) releases the cards with no answer.
+   */
+  const resolveStagedDuplicates = useCallback(
+    (checks: MediaDuplicateCheck[] | null) => {
+      const duplicated = new Map(checks ?? []);
+      setMediaUploads((prev) =>
+        prev.map((upload) => {
+          if (!upload.stagedPending) return upload;
+          const hash = upload.input.content_hash;
+          return {
+            ...upload,
+            stagedPending: false,
+            is_duplicated:
+              checks && hash ? (duplicated.get(hash) ?? false) : undefined,
+          };
+        }),
+      );
+    },
+    [],
   );
 
   const handleRemoveCompleted = () => {
@@ -365,8 +464,7 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
    * change, and counts them against the per-selection limit.
    */
   const mediaStagedToCreate = useMemo(
-    () =>
-      mediaUploads.filter((m) => !m.id && !m.pending && !m.data && !m.error),
+    () => mediaUploads.filter(isStagedCreate),
     [mediaUploads],
   );
 
@@ -444,6 +542,7 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
     // out regardless, so an entry that had already succeeded could be uploaded twice.
     const media = mediaUploadsRef.current.find((m) => m.unique_id === uniqueId);
     if (!media || media.pending || media.data || media.error) return;
+    if (isSkippedDuplicate(media)) return;
 
     inFlightUploads.current.add(uniqueId);
     updateUploadByUniqueId(uniqueId, { pending: true, error: undefined });
@@ -517,6 +616,7 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
     const baseUpload: UploadMedia = currentMediaUpload
       ? {
           ...currentMediaUpload,
+          stagedPending: false,
           unique_id: currentMediaUpload.unique_id ?? generateUniqueMediaId(),
         }
       : {
@@ -528,6 +628,7 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
             seo_description: media.seo_description ?? "",
             seo_alt: media.seo_alt ?? "",
           },
+          stagedPending: false,
           action: "seo",
           previewUrl: media.thumbnail || undefined,
           id: media.id,
@@ -633,6 +734,7 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
           pending: true,
           error: undefined,
           unique_id: uniqueId,
+          stagedPending: false,
         });
       }
       return next;
@@ -795,6 +897,7 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
         pending: true,
         error: undefined,
         unique_id: generateUniqueMediaId(),
+        stagedPending: false,
       });
     }
 
@@ -941,6 +1044,7 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
             pending: true,
             error: undefined,
             unique_id: row.unique_id,
+            stagedPending: false,
           });
           continue;
         }
@@ -993,10 +1097,41 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
     );
   };
 
+  /** The replace checkbox of a staged card: on, the duplicate uploads; off, it is skipped. */
+  const setReplaceIfDuplicated = useCallback(
+    (uniqueId: number, replace: boolean) => {
+      setMediaUploads((prev) =>
+        prev.map((upload) =>
+          upload.unique_id === uniqueId
+            ? {
+                ...upload,
+                input: { ...upload.input, replace_if_duplicated: replace },
+              }
+            : upload,
+        ),
+      );
+    },
+    [],
+  );
+
   const handleUploadInserts = async () => {
-    const uploadsToInsert = mediaUploadsRef.current.filter(
-      (m) => !m.id && !m.pending && !m.data && !m.error,
+    const staged = mediaUploadsRef.current.filter(isStagedCreate);
+    const uploadsToInsert = staged.filter((m) => !isSkippedDuplicate(m));
+
+    // Skipped duplicates are not sent; a submit is their end too, so the dialog opens empty next time.
+    const skipped = new Set(
+      staged.filter(isSkippedDuplicate).map((m) => m.unique_id),
     );
+    if (skipped.size) {
+      setMediaUploads((prev) =>
+        prev.filter((m) => {
+          if (!skipped.has(m.unique_id)) return true;
+          if (m.previewUrl?.startsWith("blob:"))
+            URL.revokeObjectURL(m.previewUrl);
+          return false;
+        }),
+      );
+    }
     if (!uploadsToInsert.length) return;
 
     markEnqueued(uploadsToInsert);
@@ -1088,6 +1223,9 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
     handleRemoveCompleted,
     upsertMediaUpload,
     removeMediaUpload,
+    clearStagedMedia,
+    resolveStagedDuplicates,
+    setReplaceIfDuplicated,
     uploadSingleMedia,
     generateSeoSingleMedia,
     generateManySeoMedia,
@@ -1108,6 +1246,7 @@ export const MediaProvider = ({ children }: { children: ReactNode }) => {
     handleUploadUpdates,
     handleUploadInserts,
     generateUniqueMediaId,
+    isMediaDuplicated,
   };
 
   return (

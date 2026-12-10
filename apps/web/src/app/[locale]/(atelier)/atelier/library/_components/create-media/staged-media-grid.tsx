@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ALLOWED_FILE_TYPES,
   MAX_IMAGE_UPLOAD_MB,
   MAX_VIDEO_UPLOAD_MB,
 } from "@repo/common-lib/constants/limits";
@@ -11,7 +10,7 @@ import {
   useDragEndReset,
 } from "@repo/ui/components/custom/file-input";
 import { useInputFile } from "@repo/ui/contexts/file.provider";
-import { ImagePlus, MousePointerClick, TriangleAlert } from "lucide-react";
+import { ImagePlus, Loader2, MousePointerClick } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   type DragEvent,
@@ -22,7 +21,7 @@ import {
   useState,
 } from "react";
 import { useMedia } from "@/modules/media/providers/media.provider";
-import { MAX_FILES, possibleDuplicateIds } from "./staged-media.utils";
+import { MAX_FILES } from "./staged-media.utils";
 import { StagedMediaCard } from "./staged-media-card";
 import { StagedMediaDetailsDialog } from "./staged-media-details-dialog";
 import { UploadingIndicator } from "./uploading-indicator";
@@ -31,38 +30,39 @@ import { UploadingIndicator } from "./uploading-indicator";
  * The files themselves: the grid of staged cards, the errors the last pick produced, and the
  * dropzone that adds more. Fills the left pane from `tablet-lg` up and the full width below it.
  */
-export function StagedMediaGrid() {
+export function StagedMediaGrid({
+  isPreparing = false,
+}: {
+  /** The picked files are still being fingerprinted: the inputs are locked and say so. */
+  isPreparing?: boolean;
+}) {
   const t = useTranslations("atelier.media.upload");
   const tRoot = useTranslations();
-  const [error, setError] = useState<string>();
   const [selectedUniqueId, setSelectedUniqueId] = useState<number | null>(null);
   // The whole pane takes drops, not just the dropzone: once cards fill it, the "add more" strip is
   // a small target, and a file dropped a few pixels off it used to be opened by the browser.
   const inputRef = useRef<HTMLInputElement>(null);
   const internalDrag = useRef(false);
   const [isPaneDragging, setIsPaneDragging] = useState(false);
-  const { mediaPendingToCreate, mediaStagedToCreate, removeMediaUpload } =
-    useMedia();
-  const { errors: fileErrors, maxFileSizeBytes } = useInputFile();
+  const {
+    mediaPendingToCreate,
+    mediaStagedToCreate,
+    removeMediaUpload,
+    setReplaceIfDuplicated,
+  } = useMedia();
+  const {
+    files,
+    setFiles,
+    errors: fileErrors,
+    maxFileSizeBytes,
+  } = useInputFile();
 
-  // The limit applies to what is still being staged. Files already sent have left this dialog's
-  // hands, so counting them here would lock the picker for the length of a background upload.
-  const currentCount = mediaStagedToCreate.length;
+  const currentCount = files?.length ?? 0;
   const isMaxReached = currentCount >= MAX_FILES;
   const uploadingCount = useMemo(
     () => mediaPendingToCreate.filter((m) => m.pending).length,
     [mediaPendingToCreate],
   );
-
-  // Against everything still waiting on this tab — staged, queued or transferring — so a file
-  // picked again while the first batch uploads is caught too. Nothing leaves memory.
-  const duplicateIds = useMemo(
-    () => possibleDuplicateIds(mediaPendingToCreate),
-    [mediaPendingToCreate],
-  );
-  const stagedDuplicateCount = mediaStagedToCreate.filter((m) =>
-    duplicateIds.has(m.unique_id),
-  ).length;
 
   // Resolved from live state rather than held in state: a file that is removed or sent while
   // its dialog is open drops out of the list, and the dialog closes with it.
@@ -71,26 +71,6 @@ export function StagedMediaGrid() {
   );
   const selectedMedia =
     selectedIndex === -1 ? null : (mediaStagedToCreate[selectedIndex] ?? null);
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFiles = e.target.files;
-    if (!selectedFiles?.length) {
-      setError(undefined);
-      return;
-    }
-
-    // `FileInput` truncates the selection to what fits and hands us the untruncated one, so this
-    // explains what was left out rather than rejecting anything — the files that fit are already in.
-    const remainingSlots = MAX_FILES - currentCount;
-    if (selectedFiles.length > remainingSlots) {
-      setError(
-        t("maxFilesError", { max: MAX_FILES, remaining: remainingSlots }),
-      );
-      return;
-    }
-
-    setError(undefined);
-  };
 
   // Only files coming from outside the page. Dragging one of the page's own images (a staged
   // preview) can carry the "Files" type in Chromium, and must not open the overlay or re-add it.
@@ -145,8 +125,9 @@ export function StagedMediaGrid() {
       setIsPaneDragging(false);
       if (e.isDefaultPrevented()) return;
       e.preventDefault();
+      // A full input is disabled and takes no drop: the provider still gets it, to say why.
       if (isMaxReached) {
-        setError(t("maxFilesError", { max: MAX_FILES, remaining: 0 }));
+        setFiles(e.dataTransfer.files);
         return;
       }
       dropFilesIntoInput(inputRef.current, e.dataTransfer.files);
@@ -176,21 +157,42 @@ export function StagedMediaGrid() {
   // The provider keeps the valid files of a mixed selection and reports the rest, so name every
   // file that was left out and why — otherwise it just silently goes missing from the grid.
   const messages = useMemo(() => {
-    const list = (fileErrors ?? []).map(({ code, fileName, limitBytes }) =>
-      code === "too_large"
-        ? tRoot("validation.file.tooLarge", {
-            field: fileName,
-            // The cap is per-file (video is allowed far more than an image), so it comes off
-            // the error rather than off a single provider-level number.
-            mb: Math.floor(
-              (limitBytes ?? maxFileSizeBytes ?? 0) / (1024 * 1024),
-            ),
-          })
-        : tRoot("validation.file.invalidType", { field: fileName }),
+    const errors = fileErrors ?? [];
+    // Duplicates share one line, however many there are: "a.jpg, b.jpg are already in this upload."
+    const duplicates = errors.flatMap((e) =>
+      e.code === "duplicate" ? [e.fileName] : [],
     );
-    if (error) list.unshift(error);
+    const list = errors.flatMap(
+      ({ code, fileName, limitBytes, max = MAX_FILES, remaining = 0 }) => {
+        if (code === "duplicate") return [];
+        if (code === "too_many") return t("maxFilesError", { max, remaining });
+        if (code === "total_too_large") {
+          return t("totalTooLargeError", {
+            name: fileName,
+            gb: Math.floor((limitBytes ?? 0) / 1024 ** 3),
+          });
+        }
+        if (code === "invalid_type") {
+          return tRoot("validation.file.invalidType", { field: fileName });
+        }
+        return tRoot("validation.file.tooLarge", {
+          field: fileName,
+          // The cap is per-file (video is allowed far more than an image), so it comes off
+          // the error rather than off a single provider-level number.
+          mb: Math.floor((limitBytes ?? maxFileSizeBytes ?? 0) / (1024 * 1024)),
+        });
+      },
+    );
+    if (duplicates.length) {
+      list.push(
+        t("alreadyStagedError", {
+          names: duplicates.join(", "),
+          count: duplicates.length,
+        }),
+      );
+    }
     return list;
-  }, [fileErrors, maxFileSizeBytes, error, tRoot]);
+  }, [fileErrors, maxFileSizeBytes, t, tRoot]);
 
   const errorList = messages.length ? (
     <div role="alert" className="space-y-0.5">
@@ -202,7 +204,19 @@ export function StagedMediaGrid() {
     </div>
   ) : null;
 
-  if (currentCount === 0) {
+  // Stands in for the dropzone's label while the picked files are being prepared.
+  const preparingLabel = (
+    <p
+      role="status"
+      className="flex items-center justify-center gap-2 text-sm! font-medium text-text"
+    >
+      <Loader2 className="size-4 animate-spin" aria-hidden />
+      {t("preparingFiles")}
+    </p>
+  );
+
+  // By cards, not files: picked files have no card until they are prepared.
+  if (mediaStagedToCreate.length === 0) {
     return (
       <div
         className="relative flex h-full min-h-0 flex-col gap-2"
@@ -219,27 +233,27 @@ export function StagedMediaGrid() {
           <FileInput
             ref={inputRef}
             multiple
-            onChange={handleFileChange}
-            accept={ALLOWED_FILE_TYPES.join(",")}
             className="h-full [&>div]:h-full [&_label]:h-full [&_label]:min-h-0"
-            disabled={isMaxReached}
-            currentFiles={currentCount}
-            maxFiles={MAX_FILES}
+            disabled={isPreparing}
             labelContent={
-              <>
-                <p className="text-sm! font-medium text-text">
-                  {t("dropzoneTitle")}
-                </p>
-                <p className="mt-1 text-xs! text-text-muted">
-                  {t("dropzoneHint")}
-                </p>
-                <p className="mt-3 text-xs! text-text-muted">
-                  {t("dropzoneFormats", {
-                    imageMb: MAX_IMAGE_UPLOAD_MB,
-                    videoMb: MAX_VIDEO_UPLOAD_MB,
-                  })}
-                </p>
-              </>
+              isPreparing ? (
+                preparingLabel
+              ) : (
+                <>
+                  <p className="text-sm! font-medium text-text">
+                    {t("dropzoneTitle")}
+                  </p>
+                  <p className="mt-1 text-xs! text-text-muted">
+                    {t("dropzoneHint")}
+                  </p>
+                  <p className="mt-3 text-xs! text-text-muted">
+                    {t("dropzoneFormats", {
+                      imageMb: MAX_IMAGE_UPLOAD_MB,
+                      videoMb: MAX_VIDEO_UPLOAD_MB,
+                    })}
+                  </p>
+                </>
+              )
             }
             dragLabelContent={
               <p className="text-sm! font-medium text-text">
@@ -262,28 +276,35 @@ export function StagedMediaGrid() {
         <MousePointerClick className="size-3.5 shrink-0" aria-hidden />
         {t("gridHint")}
       </span>
-      {stagedDuplicateCount > 0 && (
-        <span
-          role="status"
-          className="flex items-center gap-1.5 text-xs text-warning"
-        >
-          <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-          {t("duplicateSummary", { count: stagedDuplicateCount })}
-        </span>
-      )}
       {/* Phones: natural height, the dialog body scrolls. A scroll box here has a content minimum
           of 0 and was squeezed to a sliver by the settings panel above it. */}
       <div className="flex-1 tablet-lg:min-h-0 tablet-lg:overflow-y-auto">
         <div className="grid grid-cols-2 gap-4 tablet-lg:grid-cols-3 laptop:grid-cols-4 desktop:grid-cols-5 desktop-lg:grid-cols-6">
           {mediaStagedToCreate.map((media, index) => (
-            <StagedMediaCard
-              key={media.unique_id}
-              media={media}
-              index={index}
-              isPossibleDuplicate={duplicateIds.has(media.unique_id)}
-              onOpenDetails={setSelectedUniqueId}
-              onRemove={removeMediaUpload}
-            />
+            <div key={media.unique_id} className="relative">
+              {/* Inert while staging: no pointer, focus or keyboard reaches the card under the overlay. */}
+              <div inert={media.stagedPending}>
+                <StagedMediaCard
+                  media={media}
+                  index={index}
+                  onOpenDetails={setSelectedUniqueId}
+                  onRemove={removeMediaUpload}
+                  onReplaceChange={setReplaceIfDuplicated}
+                />
+              </div>
+              {media.stagedPending && (
+                <div
+                  role="status"
+                  aria-label={t("preparingFiles")}
+                  className="absolute inset-0 z-10 flex items-center justify-center bg-bg/70 backdrop-blur-xs"
+                >
+                  <Loader2
+                    className="size-6 animate-spin text-text"
+                    aria-hidden
+                  />
+                </div>
+              )}
+            </div>
           ))}
         </div>
       </div>
@@ -293,21 +314,23 @@ export function StagedMediaGrid() {
       <FileInput
         ref={inputRef}
         multiple
-        onChange={handleFileChange}
-        accept={ALLOWED_FILE_TYPES.join(",")}
-        disabled={isMaxReached}
-        currentFiles={currentCount}
-        maxFiles={MAX_FILES}
+        disabled={isPreparing}
         className="min-h-0 gap-0.5 py-2 [&_svg]:h-4 [&_svg]:w-4"
         labelContent={
-          <>
-            <p className="text-sm! font-medium text-text">
-              {t("dropzoneAddMore")}
-            </p>
-            <p className="text-xs! text-text-muted">
-              {t("dropzoneRemaining", { remaining: MAX_FILES - currentCount })}
-            </p>
-          </>
+          isPreparing ? (
+            preparingLabel
+          ) : (
+            <>
+              <p className="text-sm! font-medium text-text">
+                {t("dropzoneAddMore")}
+              </p>
+              <p className="text-xs! text-text-muted">
+                {t("dropzoneRemaining", {
+                  remaining: MAX_FILES - currentCount,
+                })}
+              </p>
+            </>
+          )
         }
         dragLabelContent={
           <p className="text-sm! font-medium text-text">
@@ -319,9 +342,6 @@ export function StagedMediaGrid() {
       <StagedMediaDetailsDialog
         media={selectedMedia}
         index={selectedIndex === -1 ? 0 : selectedIndex}
-        isPossibleDuplicate={
-          !!selectedMedia && duplicateIds.has(selectedMedia.unique_id)
-        }
         onOpenChange={(open) => {
           if (!open) setSelectedUniqueId(null);
         }}

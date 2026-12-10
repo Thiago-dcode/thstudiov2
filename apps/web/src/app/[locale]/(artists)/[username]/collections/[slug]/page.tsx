@@ -167,7 +167,7 @@ export default async function Page({ params, searchParams }: Props) {
             labels={await getGalleryLabels()}
             defaultCurrentItem={defaultCurrentItem}
             items={collection.media.map((m) => ({
-              title: m.title,
+              title: m.title ?? undefined,
               description: m.seo_description ?? undefined,
               // `url` is nullable while a media is still processing; the gallery already
               // renders a placeholder for a missing one, so normalise null to undefined

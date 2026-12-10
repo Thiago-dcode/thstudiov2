@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsNotEmpty, IsPositive, IsString } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsPositive, IsString, Matches } from 'class-validator';
 import { ALLOWED_FILE_TYPES } from '@repo/common-lib/constants/limits';
 import type { MimeTypes } from '@repo/common-lib/types/general';
 import { IsUserAuth } from 'src/common/validators/is-user-auth.validtor';
@@ -26,4 +26,18 @@ export class CreateMediaUploadUrlRequest {
   @IsPositive()
   @ToInt()
   size: number;
+
+  /**
+   * SHA-256 hex of the file, computed by the client (`createFingerPrint`). Optional: when sent,
+   * the upload is refused if the owner already holds the same file.
+   */
+  @IsString()
+  @Matches(/^[a-f0-9]{64}$/)
+  @IsOptional()
+  content_hash?: string;
+
+  /** With a duplicate, the URL is still issued and `createAsync` updates the existing media. */
+  @IsBoolean()
+  @IsOptional()
+  replace_if_duplicated?: boolean;
 }

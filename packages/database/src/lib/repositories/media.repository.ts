@@ -24,7 +24,7 @@ import { Query } from '../facades';
 import { BaseRepository } from './base.repository';
 import { QueryBuilder } from '../builder/queryBuilder';
 
-export type MediaDeletionRecord = Pick<MediaSchema, 'id' | 'user_id' | 'public_id' | 'requested_to_delete_at'>;
+export type MediaDeletionRecord = Pick<MediaSchema, 'id' | 'user_id' | 'public_id' | 'requested_to_delete_at' | 'content_hash'>;
 
 export type MediaDeleteCandidate = Pick<MediaSchema, 'id' | 'user_id' | 'public_id' | 'delete_tries'> & {
   user_public_id: string;
@@ -245,7 +245,7 @@ export class MediaRepository extends BaseRepository {
   /** The deletion workflow's private projection; public formatters never serialize these fields. */
   async findDeletionRecordById(id: number): Promise<MediaDeletionRecord | null> {
     const result = await Query.raw(
-      `SELECT id, user_id, public_id, requested_to_delete_at
+      `SELECT id, user_id, public_id, requested_to_delete_at, content_hash
        FROM ${TABLES_ENUM.MEDIA} WHERE id = $1 LIMIT 1`,
       [id],
     );
@@ -257,7 +257,7 @@ export class MediaRepository extends BaseRepository {
   async findDeletionRecordsByIds(ids: number[]): Promise<MediaDeletionRecord[]> {
     if (!ids.length) return [];
     const result = await Query.raw(
-      `SELECT id, user_id, public_id, requested_to_delete_at
+      `SELECT id, user_id, public_id, requested_to_delete_at, content_hash
        FROM ${TABLES_ENUM.MEDIA} WHERE id = ANY($1::int[])`,
       [ids],
     );
@@ -270,7 +270,7 @@ export class MediaRepository extends BaseRepository {
       `UPDATE ${TABLES_ENUM.MEDIA}
        SET requested_to_delete_at = NOW(), delete_tries = 0, delete_last_attempt_at = NOW()
        WHERE id = $1 AND requested_to_delete_at IS NULL
-       RETURNING id, user_id, public_id, requested_to_delete_at`,
+       RETURNING id, user_id, public_id, requested_to_delete_at, content_hash`,
       [id],
     );
     const marked = rawRows<MediaDeletionRecord>(result)[0];
@@ -344,6 +344,7 @@ export class MediaRepository extends BaseRepository {
       user_id: Number(row.user_id),
       public_id: row.public_id,
       requested_to_delete_at: row.requested_to_delete_at,
+      content_hash: row.content_hash ?? null,
     };
   }
 
@@ -356,6 +357,66 @@ export class MediaRepository extends BaseRepository {
       .where('completed_at', 'IS NOT', null)
       .where('blocked_at', 'IS', null)
       .count();
+  }
+
+  /**
+   * Whether the owner already holds a live media (not tombstoned) with this content fingerprint.
+   * A missing or empty fingerprint never matches: uploads without one are not deduplicated.
+   */
+  async isMediaOwnerDuplicated(userId: number, contentHash: string | null | undefined): Promise<boolean> {
+    if (!contentHash) return false;
+    const count = await this.query()
+      .where('user_id', '=', userId)
+      .where('content_hash', '=', contentHash)
+      .where('requested_to_delete_at', 'IS', null)
+      .count();
+    return count > 0;
+  }
+
+  /** Ids of the owner's live media with this fingerprint, oldest first. Empty when none or no fingerprint. */
+  async findOwnerIdsByContentHash(userId: number, contentHash: string | null | undefined): Promise<number[]> {
+    if (!contentHash) return [];
+    const rows = await this.query()
+      .select(['media.id'])
+      .where('media.user_id', '=', userId)
+      .where('media.content_hash', '=', contentHash)
+      .where('media.requested_to_delete_at', 'IS', null)
+      .get<{ id: number }[]>();
+    return rows.map((row) => Number(row.id)).sort((a, b) => a - b);
+  }
+
+  /**
+   * The owner's oldest live media with this fingerprint, or `null`. A replacing upload updates this
+   * row in place, so its id and public id (and so its URLs) survive the replace.
+   */
+  async findLiveOwnerMediaByContentHash(
+    userId: number,
+    contentHash: string | null | undefined,
+  ): Promise<{ id: number; public_id: string } | null> {
+    if (!contentHash) return null;
+    const rows = await this.query()
+      .select(['media.id', 'media.public_id'])
+      .where('media.user_id', '=', userId)
+      .where('media.content_hash', '=', contentHash)
+      .where('media.requested_to_delete_at', 'IS', null)
+      .get<{ id: number; public_id: string }[]>();
+    if (!rows.length) return null;
+    const oldest = rows.reduce((a, b) => (Number(b.id) < Number(a.id) ? b : a));
+    return { id: Number(oldest.id), public_id: oldest.public_id };
+  }
+
+  /** The fingerprints among `hashes` that the owner already holds live, in one query. */
+  async findOwnerContentHashes(userId: number, hashes: string[]): Promise<string[]> {
+    if (!hashes.length) return [];
+    const result = await Query.raw(
+      `SELECT DISTINCT content_hash
+       FROM ${TABLES_ENUM.MEDIA}
+       WHERE user_id = $1
+         AND requested_to_delete_at IS NULL
+         AND content_hash = ANY($2::text[])`,
+      [userId, hashes],
+    );
+    return rawRows<{ content_hash: string }>(result).map((row) => row.content_hash);
   }
 
   /**
@@ -421,6 +482,7 @@ export class MediaRepository extends BaseRepository {
       previews_bytes: result.previews_bytes,
       video_preview: result.video_preview,
       video_preview_bytes: result.video_preview_bytes,
+      duration_seconds: result.duration_seconds ?? null,
       thumbnail_time_seconds: result.thumbnail_time_seconds ?? null,
       is_featured: result.is_featured,
       is_value_pillars: result.is_value_pillars,

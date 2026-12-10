@@ -1,21 +1,24 @@
 import { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 
-const hasFiles = (files?: FileList | File): boolean => {
+/** One file, or a list of them: a native `FileList`, or the array a `FileInputProvider` holds. */
+type PreviewFiles = FileList | File | readonly File[];
+
+const hasFiles = (files?: PreviewFiles): boolean => {
   if (!files) return false;
   if (files instanceof File) return true;
   return files.length > 0;
 };
 
-const filesAreEqual = (prev: FileList | File | undefined, current: FileList | File | undefined): boolean => {
+const filesAreEqual = (prev: PreviewFiles | undefined, current: PreviewFiles | undefined): boolean => {
   if (!prev || !current) return false;
-  
+
   // Handle single File case
   if (prev instanceof File && current instanceof File) {
     return prev.name === current.name && prev.size === current.size;
   }
-  
-  // Handle FileList case
-  if (prev instanceof FileList && current instanceof FileList) {
+
+  // Handle list case (FileList or array)
+  if (!(prev instanceof File) && !(current instanceof File)) {
     if (prev.length !== current.length) return false;
     return !Array.from(prev).some((file, i) => {
       const currentFile = current[i];
@@ -27,7 +30,7 @@ const filesAreEqual = (prev: FileList | File | undefined, current: FileList | Fi
   return false;
 };
 
-const createPreviewUrls = (files: FileList | File): string[] => {
+const createPreviewUrls = (files: PreviewFiles): string[] => {
   if (files instanceof File) {
     return [URL.createObjectURL(files)];
   }
@@ -51,7 +54,7 @@ export const usePreviewUrls = ({
   files,
 }: {
   defaultUrl?: string | string[];
-  files?: FileList |File;
+  files?: PreviewFiles;
 }) => {
   const defaultUrls = useMemo(
     () => {
@@ -71,7 +74,7 @@ export const usePreviewUrls = ({
 
   const [previewUrls, setPreviewUrls] = useState<string[]>(getInitialUrls);
   const prevUrlsRef = useRef<string[]>(getInitialUrls());
-  const prevFilesRef = useRef<FileList | File | undefined>(files);
+  const prevFilesRef = useRef<PreviewFiles | undefined>(files);
 
   // Cleanup function to revoke all blob URLs (doesn't set state to avoid infinite loops)
   const cleanup = useCallback(() => {

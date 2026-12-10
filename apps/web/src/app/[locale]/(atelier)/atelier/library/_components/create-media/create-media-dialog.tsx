@@ -1,7 +1,10 @@
 "use client";
 
 import { MAX_MEDIA_UPLOAD_FILES } from "@repo/common-lib/constants/limits";
-import type { CreateMediaInputWithFile } from "@repo/common-lib/types/media";
+import type {
+  CheckMediaDuplicatesInput,
+  MediaDuplicateCheck,
+} from "@repo/common-lib/types/media";
 import { MediaHelper } from "@repo/common-lib/utils/media";
 import { Button } from "@repo/ui/components/shadcn/button";
 import {
@@ -14,20 +17,24 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@repo/ui/components/shadcn/dialog";
-import { useInputFile } from "@repo/ui/contexts/file.provider";
+import { useFilesAdded, useInputFile } from "@repo/ui/contexts/file.provider";
 import { FolderOpen, Plus } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useSession } from "@/lib/providers/session.provider";
-import { useMedia } from "@/modules/media/providers/media.provider";
+import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
+import {
+  isSkippedDuplicate,
+  useMedia,
+} from "@/modules/media/providers/media.provider";
+import { checkMediaDuplicatesAction } from "@/modules/media/server-actions/check-media-duplicates.action";
 import { useUserData } from "@/modules/users/providers/user-data.provider";
 import { creditsSpentBy } from "./staged-media.utils";
 import { StagedMediaGrid } from "./staged-media-grid";
 import { useFolderPath, useUploadFolder } from "./upload-folder";
 import { UploadSettingsPanel } from "./upload-settings-panel";
-
 export function CreateMediaDialog({
   openFromQuery = false,
 }: {
@@ -43,9 +50,14 @@ export function CreateMediaDialog({
     handleUploadInserts,
     handleRemoveCompleted,
     addMediaUploads,
+    clearStagedMedia,
+    resolveStagedDuplicates,
     mediaStagedToCreate,
+    isMediaDuplicated,
   } = useMedia();
-  const { files } = useInputFile();
+  // Clearing the staged list asks first: two steps in the footer, not a nested dialog.
+  const [confirmingClear, setConfirmingClear] = useState(false);
+  const { replaceFiles, rejectFiles, isLoading: isHashing } = useInputFile();
   const { session } = useSession();
   const { metrics, aiCreditsInfo } = useUserData();
   const uploadFolder = useUploadFolder();
@@ -66,8 +78,89 @@ export function CreateMediaDialog({
   const storageLimit = metrics?.active_plan.storage_limit_mb ?? 0;
   const isStorageFull = storageLimit > 0 && storageUsed >= storageLimit;
   const hasStagedMedia = mediaStagedToCreate.length > 0;
+  // What Upload would really send: duplicates count only once their replace box is ticked.
+  const uploadableCount = mediaStagedToCreate.filter(
+    (m) => !isSkippedDuplicate(m),
+  ).length;
+  const showClearConfirm = confirmingClear && hasStagedMedia;
 
-  const addedFilesRef = useRef(new Set<File>());
+  // Every way of closing (the close button, Escape, the backdrop) leaves the confirm step too.
+  useEffect(() => {
+    if (!open) setConfirmingClear(false);
+  }, [open]);
+
+  // The hashes of the batch being checked; read by the action when the check runs.
+  const checkHashesRef = useRef<string[]>([]);
+  const { handleAction: checkDuplicates, isPending: isChecking } =
+    useHandleAction<CheckMediaDuplicatesInput, MediaDuplicateCheck[]>({
+      action: () => checkMediaDuplicatesAction(checkHashesRef.current),
+      // Answers (or a failed check, with no data) release the batch's cards from staging.
+      afterAction: async (result) => {
+        resolveStagedDuplicates(result.data);
+      },
+    });
+  // Fingerprinting (the input provider) and then the server's duplicate check. The inputs and the
+  // submit stay locked throughout, so nothing is sent before every file has its answer.
+  const loadingFiles = isHashing || isChecking;
+
+  // Each batch the input provider accepts, once: validated, fingerprinted, and already free of
+  // files picked twice or still staged.
+  useFilesAdded((accepted) => {
+    if (!session) return;
+
+    // A file this tab is already uploading (or just uploaded) has left the staged list, so the input
+    // provider no longer knows it, and the server has no row for it until the upload ends.
+    const inThisTab = accepted.filter(
+      (file) => file.content_hash && isMediaDuplicated(file.content_hash),
+    );
+    rejectFiles(inThisTab, "duplicate");
+    const added = accepted.filter((file) => !inThisTab.includes(file));
+    if (!added.length) return;
+
+    // The AI SEO checkbox only patches files that already exist. When "add more" appends a
+    // second batch, inherit the same on/off intent (and the same credit budget) so new cards
+    // are not silently excluded from metadata generation.
+    const metadataEnabled = mediaStagedToCreate.some(
+      (m) => m.input.generate_metadata,
+    );
+    let spent = creditsSpentBy(mediaStagedToCreate, aiCreditsInfo);
+
+    const newMediaUploads = added.map((file) => {
+      let generate_metadata = false;
+      if (metadataEnabled && aiCreditsInfo.hasCredits) {
+        const cost = aiCreditsInfo.costFor(
+          MediaHelper.getMediaTypeFromMimeType(file.type),
+        );
+        if (spent + cost <= aiCreditsInfo.remaining) {
+          spent += cost;
+          generate_metadata = true;
+        }
+      }
+
+      return {
+        file,
+        // Minted here, not by `usePreviewUrls`: a card outlives the pick that made it, and the
+        // media provider owns the URL and revokes it when the card goes.
+        previewUrl: URL.createObjectURL(file),
+        user_id: session.id,
+        generate_metadata,
+        content_hash: file.content_hash,
+        // The folder the library has open: the user changes it in the settings, or per file.
+        folder_public_id: uploadFolder?.defaultFolderPublicId,
+        // A card stays staging until the server has answered for its fingerprint. One without a
+        // fingerprint (no Web Crypto here) has nothing to ask about.
+        stagedPending: Boolean(file.content_hash),
+      };
+    });
+    addMediaUploads(newMediaUploads);
+
+    checkHashesRef.current = newMediaUploads.flatMap((upload) =>
+      upload.content_hash ? [upload.content_hash] : [],
+    );
+    if (!checkHashesRef.current.length) return;
+    // A thrown request never reaches `afterAction`: release the cards, or they stay staging.
+    checkDuplicates().catch(() => resolveStagedDuplicates(null));
+  });
 
   // While the dialog is open, a file dropped anywhere outside the media pane (header, settings
   // panel, or the backdrop around the dialog) would be opened by the browser, navigating away
@@ -92,62 +185,15 @@ export function CreateMediaDialog({
     router.replace("/atelier/library");
   }, [openFromQuery, openParam, router]);
 
-  // Previews are minted here rather than taken from `usePreviewUrls`, because a preview outlives
-  // the selection that produced it: once a file is handed to the provider its card stays on screen
-  // while it uploads, and picking a second batch replaces `files` — which had `usePreviewUrls`
-  // revoke the first batch's URLs out from under the cards still rendering them. The provider is
-  // now the sole owner and revokes in `removeMediaUpload` / `handleRemoveCompleted`.
+  // The input's files are the staged cards' files, so its count, its limit and its duplicate check
+  // follow every removal, upload and clear. A batch joins both in the same render (the provider
+  // hands it over as it takes it), so the two only differ when a card leaves.
   useEffect(() => {
-    if (!files?.length || !session) return;
-
-    const newMediaUploads: (CreateMediaInputWithFile & {
-      previewUrl?: string;
-    })[] = [];
-
-    // The AI SEO checkbox only patches files that already exist. When "add more" appends a
-    // second batch, inherit the same on/off intent (and the same credit budget) so new cards
-    // are not silently excluded from metadata generation.
-    const metadataEnabled = mediaStagedToCreate.some(
-      (m) => m.input.generate_metadata,
+    const staged = mediaStagedToCreate.flatMap((m) =>
+      m.input.file ? [m.input.file] : [],
     );
-    let spent = creditsSpentBy(mediaStagedToCreate, aiCreditsInfo);
-
-    for (const file of Array.from(files)) {
-      if (addedFilesRef.current.has(file)) continue;
-      addedFilesRef.current.add(file);
-
-      let generate_metadata = false;
-      if (metadataEnabled && aiCreditsInfo.hasCredits) {
-        const cost = aiCreditsInfo.costFor(
-          MediaHelper.getMediaTypeFromMimeType(file.type),
-        );
-        if (spent + cost <= aiCreditsInfo.remaining) {
-          spent += cost;
-          generate_metadata = true;
-        }
-      }
-
-      newMediaUploads.push({
-        file,
-        previewUrl: URL.createObjectURL(file),
-        user_id: session.id,
-        generate_metadata,
-        // The folder the library has open: the user changes it in the settings, or per file.
-        folder_public_id: uploadFolder?.defaultFolderPublicId,
-      });
-    }
-
-    if (newMediaUploads.length > 0) {
-      addMediaUploads(newMediaUploads);
-    }
-  }, [
-    files,
-    session,
-    addMediaUploads,
-    mediaStagedToCreate,
-    aiCreditsInfo,
-    uploadFolder?.defaultFolderPublicId,
-  ]);
+    replaceFiles(staged);
+  }, [mediaStagedToCreate, replaceFiles]);
 
   if (!session) return null;
 
@@ -202,7 +248,7 @@ export function CreateMediaDialog({
               and the body scrolls; it grows to fill any spare height so no blank band is left above
               the footer. From `tablet-lg` it fills the left column and the list scrolls inside. */}
           <section className="flex shrink-0 flex-1 flex-col p-4 tablet-lg:min-h-0 tablet-lg:p-6">
-            <StagedMediaGrid />
+            <StagedMediaGrid isPreparing={loadingFiles} />
           </section>
 
           {hasStagedMedia && (
@@ -218,17 +264,51 @@ export function CreateMediaDialog({
           {/* Driven by what is actually stageable, not by `files` — that only tracks the last
               selection, so the button lingered after every card had been removed or sent and did
               nothing when clicked. */}
-          {hasStagedMedia ? (
-            <Button
-              onClick={async () => {
-                setOpen(false);
-                await handleUploadInserts();
-              }}
-              variant={"primary"}
-              className="min-h-11 w-full min-w-0 truncate tablet:min-h-9"
-            >
-              {t("uploadButton", { count: mediaStagedToCreate.length })}
-            </Button>
+          {showClearConfirm ? (
+            <>
+              <Button
+                onClick={() => setConfirmingClear(false)}
+                variant="secondary"
+                className="min-h-11 w-full min-w-0 tablet:min-h-9"
+              >
+                {t("clearAllKeep")}
+              </Button>
+              <Button
+                onClick={() => {
+                  clearStagedMedia();
+                  setConfirmingClear(false);
+                }}
+                variant="destructive"
+                className="min-h-11 w-full min-w-0 truncate tablet:min-h-9"
+              >
+                {t("clearAllConfirm", { count: mediaStagedToCreate.length })}
+              </Button>
+            </>
+          ) : hasStagedMedia ? (
+            <>
+              <Button
+                onClick={async () => {
+                  // Submitting while files are still being prepared would send a list missing them.
+                  if (loadingFiles) return;
+                  setOpen(false);
+                  await handleUploadInserts();
+                }}
+                disabled={loadingFiles || uploadableCount === 0}
+                variant={"primary"}
+                className="min-h-11 w-full min-w-0 truncate tablet:min-h-9"
+              >
+                {t("uploadButton", { count: uploadableCount })}
+              </Button>
+              <Button
+                onClick={() => setConfirmingClear(true)}
+                disabled={loadingFiles}
+                variant="destructive"
+                size="sm"
+                className="min-h-11 w-full max-w-32 tablet:min-h-9"
+              >
+                {t("clearAll")}
+              </Button>
+            </>
           ) : null}
           <DialogClose asChild>
             <Button
@@ -236,7 +316,7 @@ export function CreateMediaDialog({
                 handleRemoveCompleted();
                 setOpen(false);
               }}
-              variant="destructive"
+              variant="outline"
               size={"sm"}
               className="min-h-11 w-full max-w-32 tablet:min-h-9"
             >

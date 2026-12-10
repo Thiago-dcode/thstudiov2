@@ -32,6 +32,13 @@ export const CACHE_KEY_SERVICE_SEO = (userId: number, slug: string) => `seo_v3_s
 // Media `v3`: `noindex` can be `'follow'` (public but no text to show), 2026-11-24.
 // Media `v4`: root `canonical_path` (`/{u}/media/{id}`), artist-root-urls.
 export const CACHE_KEY_MEDIA_SEO = (publicId: string) => `seo_v4_media_${publicId}` as const;
+/**
+ * Whether an owner already holds a live media with a content fingerprint. Dropped whenever such a
+ * media is created or tombstoned, so the TTL only bounds how long an unchanged answer is reused.
+ */
+export const CACHE_KEY_MEDIA_DUPLICATE = (userId: number, contentHash: string) =>
+  `media_duplicate_v1_${userId}_${contentHash}` as const;
+export const MEDIA_DUPLICATE_CACHE_TTL = 1000 * 60 * 60 * 24 * 30;
 /** SEO metadata is served to crawlers and changes rarely — cache a full day. */
 export const SEO_METADATA_CACHE_TTL = 1000 * 60 * 60 * 24;
 /**

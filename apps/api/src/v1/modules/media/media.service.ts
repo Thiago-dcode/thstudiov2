@@ -3,11 +3,12 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { MediaRepository } from './media.repository';
 import { CreateMediaAsyncRequest } from './requests/create-media-async.request';
 import { CreateMediaUploadUrlRequest } from './requests/create-media-upload-url.request';
+import { CheckMediaDuplicatesRequest } from './requests/check-media-duplicates.request';
 import { StorageService } from '@repo/backend-lib/services/storage-service';
 import { UserService } from '../users/users.service';
 import { generateUUID } from '@repo/common-lib/utils/uuid';
 import { QueueHelper } from '@repo/backend-lib/utils';
-import { CreateMediaInput, CreateMediaUploadUrl, DeleteManyMediaError, DeleteManyMediaResult, Media, MediaIndexRequest, MediaWithUser, UpdateManyMediaFields, UpdateMediaInternalInput } from '@repo/common-lib/types/media';
+import { CreateMediaInput, CreateMediaUploadUrl, DeleteManyMediaError, DeleteManyMediaResult, Media, MediaDuplicateCheck, MediaIndexRequest, MediaWithUser, UpdateManyMediaFields, UpdateMediaInternalInput } from '@repo/common-lib/types/media';
 import { MAX_MEDIA_FOLDER_UPDATE } from '@repo/common-lib/constants/limits';
 import { EntitySeoMetadata, MediaSeoTranslation } from '@repo/common-lib/types/ai';
 import { cleanObj } from '@repo/common-lib/utils/object';
@@ -16,7 +17,9 @@ import {
   UPDATE_PROFILE_STATUS_EVENT,
 } from '@repo/common-lib/constants/events';
 import {
+  CACHE_KEY_MEDIA_DUPLICATE,
   CACHE_KEY_MEDIA_SEO,
+  MEDIA_DUPLICATE_CACHE_TTL,
   SEO_METADATA_CACHE_TTL,
 } from '@repo/common-lib/constants/cache';
 import { IndexMediaRequest } from '../user-media/requests/index-media.request';
@@ -40,6 +43,20 @@ import { withMediaNotificationSerialization } from 'src/common/utils/media-notif
 
 /** The 409 for an edit on a media a job is still working on (`MediaHelper.isLoading`). */
 const MEDIA_BUSY_MESSAGE = 'The media is being processed. Try again in a moment.';
+
+/** A replacement keeps the artist's placement flags; only a new row starts with them cleared. */
+const replacementFields = (media: CreateMediaInput): UpdateMediaInternalInput => {
+  const { is_featured: _featured, is_value_pillars: _pillars, is_highlight: _highlight, ...fields } = media;
+  return fields;
+};
+
+/** The partial unique index `uq_media_owner_content_hash_live` refused a second live copy. */
+const isLiveContentHashViolation = (error: unknown): boolean => {
+  if (typeof error !== 'object' || error === null) return false;
+  const { constraint, message } = error as { constraint?: unknown; message?: unknown };
+  const name = 'uq_media_owner_content_hash_live';
+  return constraint === name || String(message).includes(name);
+};
 
 /** Whose media is being deleted; the public id names their storage folder. */
 type MediaOwner = { id: number; public_id: string };
@@ -477,6 +494,7 @@ export class MediaService {
     category_ids,
     thumbnail_time_seconds,
     folder_public_id,
+    replace_if_duplicated,
     ...data
   }: CreateMediaAsyncRequest) {
     const log = this.requestService.log('media', { operation: 'create' });
@@ -500,11 +518,38 @@ export class MediaService {
       });
     }
 
+    // Checked before any row exists. The browser may already have PUT the file, so a refused upload's
+    // temp object is removed here: nothing else ever claims it. Best-effort, so the 409 still returns.
+    const duplicated = await this.isDuplicated(data.user_id, data.content_hash);
+    if (duplicated && !replace_if_duplicated) {
+      try {
+        await this.tempUploads.delete(user.public_id, upload_id);
+      } catch (error) {
+        log.error(
+          `Could not remove refused upload [${upload_id}]: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          error,
+        );
+      }
+      throw new ConflictException('This file is already in your library');
+    }
+
     const mediaType = MediaHelper.getMediaTypeFromMimeType(content_type) ?? 'IMAGE';
+    // Replacing: the owner's live copy is updated in place, so it keeps its id, public id and URL,
+    // its collections and portfolios. The processing job then rewrites its files.
+    // A copy marked for deletion is never replaced: the lookup skips it, and a mark that lands after
+    // the lookup is caught here, so the upload becomes a plain new media instead of an error.
+    const found =
+      duplicated && replace_if_duplicated
+        ? await this.mediaRepository.findLiveOwnerMediaByContentHash(data.user_id, data.content_hash)
+        : null;
+    // Live means: the row exists and has no deletion mark. A missing row is not live.
+    const current = found ? await this.mediaRepository.findDeletionRecordById(found.id) : null;
+    const replacing = current && !current.requested_to_delete_at ? found : null;
+    const publicId = replacing?.public_id ?? mediaPublicId;
     // Same slug the storage key will use, so `seo_filename` and the stored object stay aligned.
     const filename = MediaHelper.storageFilename(
       this.stripExtension(original_name),
-      mediaPublicId,
+      publicId,
     );
     const compressionLevel = data.compression_level || DEFAULT_COMPRESSION_LVL;
 
@@ -512,7 +557,7 @@ export class MediaService {
     // shape / bytes / aspect_ratio are filled in when processing completes.
     const baseMedia: CreateMediaInput = {
       ...data,
-      public_id: mediaPublicId,
+      public_id: publicId,
       bytes: 0,
       thumbnail_bytes: 0,
       extension: null,
@@ -533,6 +578,7 @@ export class MediaService {
       seo_alt: data.seo_alt || data.title,
       compression_level: compressionLevel,
       seo_description: data.seo_description || data.description,
+      content_hash: data?.content_hash,
       status: 'UPLOADING',
       completed_at: null,
       failed_reason: null,
@@ -543,12 +589,33 @@ export class MediaService {
     };
     cleanObj(baseMedia);
 
-    const mediaModel = await this.mediaRepository.create(baseMedia);
-    log.info('Created placeholder media row', {
+    let mediaModel: Media;
+    try {
+      mediaModel = replacing
+        ? await this.mediaRepository.updateById(replacing.id, replacementFields(baseMedia))
+        : await this.mediaRepository.create(baseMedia);
+    } catch (error) {
+      // Two uploads of one file can both pass the check above; the partial unique index lets one win.
+      if (isLiveContentHashViolation(error)) {
+        try {
+          await this.tempUploads.delete(user.public_id, upload_id);
+        } catch (cleanupError) {
+          log.error(
+            `Could not remove refused upload [${upload_id}]: ${cleanupError instanceof Error ? cleanupError.message : 'Unknown error'}`,
+            cleanupError,
+          );
+        }
+        throw new ConflictException('This file is already in your library');
+      }
+      throw error;
+    }
+    log.info(replacing ? 'Replaced media row in place' : 'Created placeholder media row', {
       media_id: mediaModel.id,
       public_id: mediaModel.public_id,
       status: mediaModel.status,
     });
+    // A live row with this fingerprint: any cached "not duplicated" answer is now wrong.
+    await this.invalidateDuplicateCache(data.user_id, data.content_hash);
 
     // Stored now, before any AI job exists: the metadata job reads the pivot, and a media that
     // already has the artist's categories is classified by them rather than by the model.
@@ -607,7 +674,47 @@ export class MediaService {
       throw new UnauthorizedException();
     }
 
+    // Refused before a URL is signed, so the browser never uploads a file the owner already has.
+    // A replacing upload is let through: `createAsync` updates the existing copy.
+    if (!data.replace_if_duplicated && (await this.isDuplicated(data.user_id, data.content_hash))) {
+      throw new ConflictException('This file is already in your library');
+    }
+
     return await this.tempUploads.createUploadUrl(publicIdRow.public_id, data.size);
+  }
+
+
+  /**
+   * Whether the owner already holds a live media with this content fingerprint. Cached for
+   * {@link MEDIA_DUPLICATE_CACHE_TTL}; the entry is dropped whenever such a media is created or
+   * tombstoned (see {@link invalidateDuplicateCache}), so a deleted original stops counting at once.
+   */
+  public async isDuplicated(user_id: number, content_hash: string | null | undefined): Promise<boolean> {
+    if (!content_hash) return false;
+    return this.helpers.cacheRemember(
+      CACHE_KEY_MEDIA_DUPLICATE(user_id, content_hash),
+      () => this.mediaRepository.isMediaOwnerDuplicated(user_id, content_hash),
+      { ttl: MEDIA_DUPLICATE_CACHE_TTL },
+    );
+  }
+
+  /** Drops the duplicate-check entry for a fingerprint whose live rows just changed. */
+  public async invalidateDuplicateCache(user_id: number, content_hash: string | null | undefined): Promise<void> {
+    if (!content_hash) return;
+    await this.helpers.deleteCached(CACHE_KEY_MEDIA_DUPLICATE(user_id, content_hash));
+  }
+
+  /**
+   * For each fingerprint, whether the caller already holds a live media with it. One query for the
+   * whole batch; answers keep the request's order and repeats. Not cached: a batch answer goes stale
+   * as soon as any of its media is created or deleted, and the single-hash cache is per fingerprint.
+   */
+  public async checkDuplicates(body: CheckMediaDuplicatesRequest): Promise<MediaDuplicateCheck[]> {
+    const userId = this.requestService.user.id;
+    const held = new Set(
+      await this.mediaRepository.findOwnerContentHashes(userId, body.content_hashes),
+    );
+    return body.content_hashes.map((content_hash): MediaDuplicateCheck => [content_hash, held.has(content_hash)]);
   }
 
   public async delete(id: number): Promise<void> {
@@ -655,9 +762,13 @@ export class MediaService {
     if (media.user_id !== owner.id) {
       throw new UnauthorizedException();
     }
-    return withMediaNotificationSerialization(() =>
+    const marked = await withMediaNotificationSerialization(() =>
       this.mediaRepository.markForDeletion(id),
     );
+    if (marked) {
+      await this.invalidateDuplicateCache(marked.media.user_id, marked.media.content_hash);
+    }
+    return marked;
   }
 
   /**
@@ -675,8 +786,9 @@ export class MediaService {
     // so the row stays rather than leaving its files orphaned.
     if (!owner) return false;
 
-    const deleted = await this.mediaRepository.deleteIfStaleProcessing(media.id, olderThanHours);
-    if (!deleted) return false;
+    const removed = await this.mediaRepository.deleteIfStaleProcessing(media.id, olderThanHours);
+    if (!removed) return false;
+    await this.invalidateDuplicateCache(removed.user_id, removed.content_hash);
 
     // Best-effort: the row is already gone, so a storage hiccup must not keep the owner's open
     // pages from hearing about it. Leftover files are logged with their path for a manual sweep.

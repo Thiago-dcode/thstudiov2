@@ -1,9 +1,11 @@
 "use client";
 
 import type {
+  CheckMediaDuplicatesInput,
   CreateMediaUploadUrl,
   CreateMediaUploadUrlInput,
   Media,
+  MediaDuplicateCheck,
   UpdateMediaInput,
   UpdateMediaThumbnailTimeInput,
 } from "@repo/common-lib/types/media";
@@ -47,6 +49,15 @@ class MediaClientService extends ClientBaseService {
   async createAsync(body: CreateMediaBody): Promise<ApiResponse<Media>> {
     return await this.send(() =>
       this.fetchApi.post({ resource: "/async", body }),
+    );
+  }
+
+  /** `POST /media/duplicates` — which of these fingerprints the caller already holds. */
+  async checkDuplicates(
+    body: CheckMediaDuplicatesInput,
+  ): Promise<ApiResponse<MediaDuplicateCheck[]>> {
+    return await this.send(() =>
+      this.fetchApi.post({ resource: "/duplicates", body }),
     );
   }
 

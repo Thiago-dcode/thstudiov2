@@ -2888,6 +2888,10 @@ const messages = {
       upload: {
         maxFilesError:
           "Maximum {max} files allowed. You can add {remaining} more {remaining, plural, one {file} other {files}}.",
+        alreadyStagedError:
+          "{names} {count, plural, one {is} other {are}} already in this upload.",
+        totalTooLargeError:
+          "{name} was left out: one upload can hold up to {gb} GB in total.",
         globalCompression: "Compression",
         compressionTooltipTitle: "Compression Level",
         compressionTooltipBody:
@@ -2917,6 +2921,10 @@ const messages = {
         dropzoneTitle: "Click to upload",
         dropzoneHint: "or drag and drop",
         dropzoneAddMore: "Add more files",
+        preparingFiles: "Preparing files…",
+        clearAll: "Clear all",
+        clearAllConfirm: "Remove all ({count})",
+        clearAllKeep: "Keep",
         dropzoneRemaining:
           "{remaining} {remaining, plural, one {slot} other {slots}} left",
         dropzoneFormats:
@@ -2995,8 +3003,7 @@ const messages = {
           "Tip: give each file a title, description and location first. AI reads them, so what it writes is more accurate. Click a file to add them.",
         duplicateSummary:
           "{count, plural, one {# file has} other {# files have}} the same name and size as another file in this upload — check for duplicates.",
-        duplicateCardHint:
-          "Possible duplicate: another file in this upload has the same name and size.",
+        replaceDuplicateLabel: "Duplicate, skipped. Check to replace",
         duplicateDialogHint:
           "Another file in this upload has the same name and size. If it's the same picture, remove one of them.",
         createNewMedia: "Create New Media",

@@ -58,7 +58,7 @@ export async function ArtistRelatedWork({
         <GalleryProvider
           labels={await getGalleryLabels()}
           items={mediaItems.map((m) => ({
-            url: m.url ?? m.thumbnail,
+            url: m.url ?? m.thumbnail ?? undefined,
             alt: m.seo_alt ?? m.title ?? undefined,
             mediaType: m.media_type,
             poster: m.thumbnail,

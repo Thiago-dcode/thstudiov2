@@ -6,6 +6,9 @@ import type { AiCreditsInfo } from "@/modules/users/providers/user-data.provider
 /** Hard cap on how many files one selection may stage at a time. */
 export const MAX_FILES = 20;
 
+/** Cap on the combined size of every file staged at once: 4 GB. */
+export const MAX_TOTAL_FILES_SIZE_BYTES = 4 * 1024 ** 3;
+
 /**
  * AI credit cost of generating metadata for a staged file. A video costs more than an image,
  * so nothing that budgets credits may count items — it has to weigh them.

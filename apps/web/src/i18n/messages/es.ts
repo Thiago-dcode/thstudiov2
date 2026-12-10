@@ -2898,6 +2898,10 @@ const messages = {
       upload: {
         maxFilesError:
           "Se permite un máximo de {max} archivos. Puedes añadir {remaining} más.",
+        alreadyStagedError:
+          "{names} ya {count, plural, one {está} other {están}} en esta subida.",
+        totalTooLargeError:
+          "{name} se omitió: una subida admite hasta {gb} GB en total.",
         globalCompression: "Compresión",
         compressionTooltipTitle: "Nivel de compresión",
         compressionTooltipBody:
@@ -2927,6 +2931,10 @@ const messages = {
         dropzoneTitle: "Haz clic para subir",
         dropzoneHint: "o arrastra y suelta",
         dropzoneAddMore: "Añadir más archivos",
+        preparingFiles: "Preparando archivos…",
+        clearAll: "Vaciar todo",
+        clearAllConfirm: "Quitar todos ({count})",
+        clearAllKeep: "Conservar",
         dropzoneRemaining:
           "{remaining} {remaining, plural, one {espacio} other {espacios}} disponibles",
         dropzoneFormats:
@@ -3006,8 +3014,7 @@ const messages = {
           "Consejo: pon primero un título, una descripción y una ubicación a cada archivo. La IA los lee, así lo que escribe es más preciso. Haz clic en un archivo para añadirlos.",
         duplicateSummary:
           "{count, plural, one {# archivo tiene} other {# archivos tienen}} el mismo nombre y tamaño que otro archivo de esta subida: revisa si hay duplicados.",
-        duplicateCardHint:
-          "Posible duplicado: otro archivo de esta subida tiene el mismo nombre y tamaño.",
+        replaceDuplicateLabel: "Duplicado, omitido. Marca para reemplazar",
         duplicateDialogHint:
           "Otro archivo de esta subida tiene el mismo nombre y tamaño. Si es la misma imagen, quita uno de los dos.",
         createNewMedia: "Crear nuevo contenido",

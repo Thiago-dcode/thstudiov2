@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@repo/ui/components/shadcn/checkbox";
 import { cn } from "@repo/ui/lib/utils";
 import { Pencil, Sparkles, TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -18,18 +19,21 @@ import { StagedMediaPreview } from "./staged-media-preview";
 export function StagedMediaCard({
   media,
   index,
-  isPossibleDuplicate = false,
   onOpenDetails,
   onRemove,
+  onReplaceChange,
 }: {
   media: UploadMedia;
   index: number;
-  /** Another pending upload has the same file name and size. A hint, never a block. */
-  isPossibleDuplicate?: boolean;
   onOpenDetails: (uniqueId: number) => void;
   onRemove: (uniqueId: number) => void;
+  /** The replace checkbox of a duplicate card. */
+  onReplaceChange: (uniqueId: number, replace: boolean) => void;
 }) {
   const t = useTranslations("atelier.media.upload");
+  // A duplicate is skipped on upload unless its replace box is ticked: that one is faded.
+  const isDuplicate = !!media.is_duplicated && !media.id;
+  const skipped = isDuplicate && !media.input.replace_if_duplicated;
   // The title the artist gave it, once they have — until then, the file it came from.
   const displayName =
     media.input.title?.trim() ||
@@ -44,7 +48,10 @@ export function StagedMediaCard({
         type="button"
         onClick={() => onOpenDetails(media.unique_id)}
         aria-label={t("openDetailsAria", { name: displayName })}
-        className="flex w-full flex-col border border-border bg-fg text-left transition-colors hover:border-border-em focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text/40"
+        className={cn(
+          "flex w-full flex-col border border-border bg-fg text-left transition-[opacity,border-color] hover:border-border-em focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text/40",
+          skipped && "opacity-40",
+        )}
       >
         <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-fg-2">
           <StagedMediaPreview media={media} index={index} />
@@ -69,12 +76,6 @@ export function StagedMediaCard({
         </span>
 
         <span className="flex min-w-0 items-center gap-1.5 px-2.5 py-2">
-          {isPossibleDuplicate && (
-            <span title={t("duplicateCardHint")} className="shrink-0">
-              <TriangleAlert className="size-3.5 text-warning" aria-hidden />
-              <span className="sr-only">{t("duplicateCardHint")}</span>
-            </span>
-          )}
           <span
             title={displayName}
             className="truncate text-xs font-medium text-text"
@@ -83,6 +84,27 @@ export function StagedMediaCard({
           </span>
         </span>
       </button>
+
+      {/* Outside the card button: a checkbox cannot nest inside it. */}
+      {isDuplicate && (
+        <label
+          htmlFor={`replace-duplicate-${media.unique_id}`}
+          className="flex cursor-pointer items-center gap-2 border border-t-0 border-border bg-fg px-2.5 py-1.5 text-xs text-text"
+        >
+          <Checkbox
+            id={`replace-duplicate-${media.unique_id}`}
+            checked={!!media.input.replace_if_duplicated}
+            onCheckedChange={(checked) =>
+              onReplaceChange(media.unique_id, checked === true)
+            }
+          />
+          <TriangleAlert
+            className="size-3.5 shrink-0 text-warning"
+            aria-hidden
+          />
+          <span>{t("replaceDuplicateLabel")}</span>
+        </label>
+      )}
 
       <button
         type="button"

@@ -539,6 +539,10 @@ export class UserFoldersService {
         media_count: deleted.length,
         snapshot_count: media_ids.length,
       });
+      // Always, not only when announcing: the duplicate-check cache must drop these fingerprints.
+      for (const row of marked) {
+        await this.mediaService.invalidateDuplicateCache(row.user_id, row.content_hash);
+      }
       if (announceMarks && marked.length) {
         // The batch's own BATCH_MEDIA_UPDATE notification is the one the web gets for this delete.
         await this.mediaService.announceDeletionMarks(

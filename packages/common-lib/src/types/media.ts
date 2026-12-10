@@ -14,8 +14,16 @@ import type { CategoryBase } from "./category";
 /** The place a media was made, as media responses carry it (a slice of the `locations` row). */
 export type MediaLocation = Pick<LocationSummary, 'id' | 'formatted' | 'name'>;
 
+/**
+ * Columns that never leave the server: deletion bookkeeping, the soft-delete stamp and the upload
+ * dedup fingerprint. Not part of any response or client input.
+ */
+type ServerOnlyMediaFields = 'requested_to_delete_at' | 'delete_tries' | 'delete_last_attempt_at' | 'deleted_at' | 'content_hash';
+
 // Media with timestamps
-export type Media = Omit<MediaSchema, 'requested_to_delete_at' | 'delete_tries' | 'delete_last_attempt_at'> & {
+export type Media = Omit<MediaSchema, ServerOnlyMediaFields | 'user_id'> & {
+  /** Nullable in storage, but media is only ever read and edited through its owner. */
+  user_id: number;
   /** Present when the row was read with its location joined; null when none is set. */
   location?: MediaLocation | null;
   /**
@@ -103,7 +111,7 @@ export type MediaOrderBy = (typeof MEDIA_ORDER_BY_COLUMNS)[number];
 export type GetAllUserMediaQueryParams = Omit<MediaIndexRequest, 'user_id' | 'folder_id'>;
 
 // Fields generated internally by the system (user cannot set these)
-type InternalMediaFields = 'id' | 'public_id' | 'bytes' | 'url' | 'thumbnail' | 'thumbnail_bytes' | 'previews' | 'previews_bytes' | 'video_preview' | 'video_preview_bytes' | 'duration_seconds' | 'shape' | 'aspect_ratio' | 'extension' | 'media_type' | 'blocked_at' | 'is_active' | 'is_featured' | 'is_value_pillars' | 'is_highlight' | 'status' | 'completed_at' | 'failed_reason' | 'seo_filename' | 'seo_generated_at' | 'location_id' | 'requested_to_delete_at' | 'delete_tries' | 'delete_last_attempt_at' | 'created_at' | 'updated_at';
+type InternalMediaFields = 'id' | 'public_id' | 'bytes' | 'url' | 'thumbnail' | 'thumbnail_bytes' | 'previews' | 'previews_bytes' | 'video_preview' | 'video_preview_bytes' | 'duration_seconds' | 'shape' | 'aspect_ratio' | 'extension' | 'media_type' | 'blocked_at' | 'is_active' | 'is_featured' | 'is_value_pillars' | 'is_highlight' | 'status' | 'completed_at' | 'failed_reason' | 'seo_filename' | 'seo_generated_at' | 'location_id' | ServerOnlyMediaFields | 'created_at' | 'updated_at';
 
 /**
  * Users never send `location_id`: they send the place they picked, which the API resolves into
@@ -118,11 +126,20 @@ type MediaLocationPayload = { location?: LocationInput | null };
 type MediaCategoriesPayload = { category_ids?: number[] };
 
 // What users can provide when creating media (public API input)
-export type PublicCreateMediaInput = Omit<MediaSchema, InternalMediaFields> & MediaLocationPayload;
+export type PublicCreateMediaInput = Partial<Omit<MediaSchema, InternalMediaFields | 'user_id'>> &
+  Pick<Media, 'user_id'> &
+  MediaLocationPayload;
 export type CreateMediaInputWithFile = PublicCreateMediaInput & {
   generate_metadata?: boolean;
   /** The user's folder to file the upload in, by public UUID; the root when absent. */
   folder_public_id?: string;
+  /**
+   * SHA-256 hex of the file's bytes, computed in the browser before upload. The API refuses the
+   * upload when the owner already holds a live media with the same fingerprint.
+   */
+  content_hash?: string;
+  /** Replace the owner's existing copy when this file is a duplicate, instead of refusing it. */
+  replace_if_duplicated?: boolean;
   /**
    * Client-only: the picked categories as objects, so chips can render their names. `createMediaApi`
    * (and `updateMediaApi`'s caller) turn them into the wire's `category_ids`; this key never leaves
@@ -147,7 +164,19 @@ export type CreateMediaUploadUrlInput = {
   filename: string;
   content_type: string;
   size: number;
+  /** SHA-256 hex of the file; checked before a presigned URL is issued. */
+  content_hash?: string;
+  /** Issue the URL even when the owner already holds this file: the create call replaces it. */
+  replace_if_duplicated?: boolean;
 };
+
+/** Body of `POST /media/duplicates`: the SHA-256 fingerprints to check, in the order to answer them. */
+export type CheckMediaDuplicatesInput = {
+  content_hashes: string[];
+};
+
+/** One answer of `POST /media/duplicates`: the fingerprint and whether the caller already holds it live. */
+export type MediaDuplicateCheck = [content_hash: string, duplicated: boolean];
 
 /** Response from `POST /media/upload-url`. Only `upload_id` — never a path — travels back. */
 export type CreateMediaUploadUrl = {
@@ -156,12 +185,24 @@ export type CreateMediaUploadUrl = {
   expires_in: number;
 };
 
-// What the internal service uses to create media (includes system-generated fields)
-export type CreateMediaInput = Omit<
-  MediaSchema,
-  'id' | 'created_at' | 'updated_at' | 'status' | 'completed_at' | 'failed_reason' | 'requested_to_delete_at' | 'delete_tries' | 'delete_last_attempt_at'
-> &
-  Partial<Pick<MediaSchema, 'status' | 'completed_at' | 'failed_reason' | 'requested_to_delete_at' | 'delete_tries' | 'delete_last_attempt_at'>>;
+// What the internal service uses to create media (includes system-generated fields).
+// The generated schema types every column as required (T | null); a new row only has to say
+// these, the rest default (to NULL or a column default) and stay optional.
+type CreateMediaRequiredFields =
+  | 'public_id'
+  | 'bytes'
+  | 'thumbnail_bytes'
+  | 'seo_filename'
+  | 'aspect_ratio'
+  | 'is_featured'
+  | 'is_value_pillars'
+  | 'is_highlight'
+  | 'is_active';
+
+export type CreateMediaInput = Pick<MediaSchema, CreateMediaRequiredFields> &
+  Partial<Omit<MediaSchema, CreateMediaRequiredFields | 'id' | 'user_id' | 'created_at' | 'updated_at'>> & {
+    user_id: number;
+  };
 
 // What users can update
 /**
@@ -169,8 +210,9 @@ export type CreateMediaInput = Omit<
  * `thumbnail_time_seconds` is not here: a new cover means a new frame extracted and moderated, so
  * it has its own route (`PATCH /media/:id/thumbnail-time`) and job.
  */
-export type UpdateMediaInput = Partial<Omit<MediaSchema, InternalMediaFields | 'thumbnail_time_seconds'>> &
+export type UpdateMediaInput = Partial<Omit<MediaSchema, InternalMediaFields | 'thumbnail_time_seconds' | 'user_id'>> &
   Partial<Pick<MediaSchema, 'is_active'>> &
+  { user_id?: number } &
   MediaLocationPayload &
   MediaCategoriesPayload;
 
@@ -211,7 +253,8 @@ export type DeleteManyMediaResult = {
 
 // What the internal service can update (public fields + system-only SEO filename/timestamp + storage keys).
 // Column-shaped: the picked place has already been resolved to `location_id`.
-export type UpdateMediaInternalInput = Partial<Omit<MediaSchema, InternalMediaFields>> &
+export type UpdateMediaInternalInput = Partial<Omit<MediaSchema, InternalMediaFields | 'user_id'>> &
+  { user_id?: number } &
   Partial<Pick<
     MediaSchema,
     | 'location_id'
@@ -289,3 +332,4 @@ export type DeleteReplacedMediaObjectJobInput = {
 export type InvalidateMediaSeoCacheJobInput = {
   public_id: string;
 };
+

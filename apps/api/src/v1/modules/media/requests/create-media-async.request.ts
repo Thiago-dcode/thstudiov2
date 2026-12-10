@@ -10,6 +10,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   Min,
   ValidateNested,
@@ -89,6 +90,16 @@ export class CreateMediaAsyncRequest {
   @IsString()
   @IsOptional()
   seo_description?: string;
+
+  /** SHA-256 hex of the original file, computed by the client (`createFingerPrint`). */
+  @IsString()
+  @Matches(/^[a-f0-9]{64}$/)
+  @IsOptional()
+  content_hash?: string;
+
+  @IsOptional()
+  @ToBoolean()
+  replace_if_duplicated?: boolean;
 
   @IsOptional()
   @ToBoolean()

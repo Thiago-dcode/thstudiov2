@@ -85,7 +85,7 @@ describe('folder deletion probe regressions', () => {
         return true;
       }),
     };
-    const mediaService = { announceDeletionMarks: vi.fn().mockResolvedValue(undefined) };
+    const mediaService = { announceDeletionMarks: vi.fn().mockResolvedValue(undefined), invalidateDuplicateCache: vi.fn() };
     const mediaRepository = { moveFromFolders: vi.fn() };
     const requestService = {
       get user() { return OWNER; },

@@ -1,8 +1,10 @@
 "use client";
 
 import type {
+  CheckMediaDuplicatesInput,
   CreateMediaInputWithFile,
   Media,
+  MediaDuplicateCheck,
   UpdateMediaInput,
   UpdateMediaThumbnailTimeInput,
 } from "@repo/common-lib/types/media";
@@ -161,11 +163,15 @@ export async function createMediaApi(
   // straight to S3 (bypassing Cloudflare's per-plan upload cap), and only the resulting
   // `upload_id` — never a path — travels in the `createAsync` call below. See
   // `mediaClientService.createUploadUrl` / `uploadFileToStorage`.
+  // The fingerprint goes first: the API refuses a duplicate before any URL is signed, unless the
+  // upload replaces it.
   const presigned = await mediaClientService.createUploadUrl({
     user_id: rest.user_id,
     filename: file.name,
     content_type: file.type,
     size: file.size,
+    content_hash: rest.content_hash,
+    replace_if_duplicated: rest.replace_if_duplicated,
   });
   if (presigned.error) {
     return toActionReturn<Media, CreateMediaInputWithFile>(presigned, input);
@@ -201,6 +207,20 @@ export async function createMediaApi(
   );
   if (result.data) scheduleUserMediaRevalidation(rest.user_id);
   return result;
+}
+
+/**
+ * Which of these fingerprints the caller already holds: one `[content_hash, duplicated]` per input,
+ * in the same order. Read-only; the API answers the whole batch in one query.
+ */
+export async function checkMediaDuplicatesApi(
+  content_hashes: string[],
+): Promise<ActionReturn<MediaDuplicateCheck[], CheckMediaDuplicatesInput>> {
+  const input: CheckMediaDuplicatesInput = { content_hashes };
+  return toActionReturn<MediaDuplicateCheck[], CheckMediaDuplicatesInput>(
+    await mediaClientService.checkDuplicates(input),
+    input,
+  );
 }
 
 export async function updateMediaApi(
