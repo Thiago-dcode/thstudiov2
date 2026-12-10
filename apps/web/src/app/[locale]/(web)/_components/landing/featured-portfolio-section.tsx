@@ -109,7 +109,7 @@ export async function FeaturedPortfolioSection({
             <GalleryProvider
               labels={await getGalleryLabels()}
               items={mediaItems.map((m) => ({
-                url: m.url ?? m.thumbnail,
+                url: m.url ?? m.thumbnail ?? undefined,
                 alt: m.seo_alt ?? m.title ?? undefined,
                 // The lightbox needs both to play a video: the type to pick <video> over
                 // <img>, and the poster for the frame shown before playback starts.

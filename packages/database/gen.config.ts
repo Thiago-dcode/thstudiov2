@@ -30,6 +30,7 @@ export default defineGen({
   entities: {
     'user-review': { tables: ['user_reviews', 'user_review_translations'], module: 'user-reviews' },
     'user-review-prompt': { tables: ['user_review_prompts'], module: 'user-review-prompts' },
+    media: { tables: ['media', 'media_translations'], module: false },
     'batch-media-update': { tables: ['batch_media_updates'], module: 'batch-media-updates' },
   },
 });

@@ -7,6 +7,10 @@ import { ImageOff } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSelectMedia } from "@/modules/media/providers/select-media.provider";
 import { CreateMediaDialog } from "../create-media/create-media-dialog";
+import {
+  MAX_FILES,
+  MAX_TOTAL_FILES_SIZE_BYTES,
+} from "../create-media/staged-media.utils";
 import { UploadFolderProvider } from "../create-media/upload-folder";
 import { EditMediaCard } from "../media-card/edit-media-card";
 import { useLibrary } from "./library";
@@ -50,6 +54,8 @@ export function LibraryMediaGrid() {
         </h2>
         <FileInputProvider
           allowedMimeTypes={ALLOWED_FILE_TYPES}
+          maxFiles={MAX_FILES}
+          maxTotalFilesSizeBytes={MAX_TOTAL_FILES_SIZE_BYTES}
           maxFileSizeBytesFor={(file) => MediaHelper.maxUploadBytes(file.type)}
         >
           {/* Uploads default to the open folder; the dialog shows it and lets the user change it. */}

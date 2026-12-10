@@ -441,17 +441,23 @@ export class MediaRepository extends BaseMediaRepository {
 
   /**
    * Deletes the row only if it is still stale, in one statement: a job that finished, failed or
-   * was retried since {@link findStaleProcessing} read it keeps its media. True when it was deleted.
+   * was retried since {@link findStaleProcessing} read it keeps its media. The removed row's owner
+   * and fingerprint when it was deleted, so the caller can drop the duplicate-check cache.
    */
-  async deleteIfStaleProcessing(id: number, olderThanHours: number): Promise<boolean> {
+  async deleteIfStaleProcessing(
+    id: number,
+    olderThanHours: number,
+  ): Promise<{ user_id: number; content_hash: string | null } | null> {
     const result = await Query.raw(
       `DELETE FROM ${TABLES_ENUM.MEDIA}
        WHERE id = $2 AND ${MediaRepository.STALE_PROCESSING_SQL}
-       RETURNING id`,
+       RETURNING user_id, content_hash`,
       [olderThanHours, id],
     );
     const rows = Array.isArray(result) ? result[0] : result?.rows ?? [];
-    return Array.isArray(rows) && rows.length > 0;
+    const row = Array.isArray(rows) ? rows[0] : undefined;
+    if (!row) return null;
+    return { user_id: Number(row.user_id), content_hash: row.content_hash ?? null };
   }
 
   /** Ids of every category on the media — disciplines, styles and tags. */

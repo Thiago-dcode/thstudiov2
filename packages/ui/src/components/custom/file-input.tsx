@@ -3,10 +3,9 @@ import { useId, forwardRef, useEffect, useImperativeHandle, useRef, useState, ty
 import { cn } from "../../lib/utils"
 import { useInputFile } from "../../contexts/file.provider"
 
-type FileInputProps = Omit<React.ComponentProps<"input">, "type"> & {
+/** Must be rendered inside a `FileInputProvider`, which owns `accept` and `maxFiles`. */
+type FileInputProps = Omit<React.ComponentProps<"input">, "type" | "accept"> & {
     error?: string;
-    currentFiles?: number;
-    maxFiles?: number;
     /**
      * Replaces the copy inside the dropzone. The default only knows about picking a single file,
      * which reads wrong wherever the input appends to an existing selection — those consumers pass
@@ -90,8 +89,9 @@ export const useDragEndReset = (reset: () => void) => {
 }
 
 const FileInput = forwardRef<HTMLInputElement, FileInputProps>(
-    ({ className, onChange, error, currentFiles, maxFiles, disabled, labelContent, dragLabelContent, ...props }, ref) => {
+    ({ className, onChange, error, disabled,labelContent, dragLabelContent, ...props }, ref) => {
         const context = useInputFile();
+        const { maxFiles } = context
         const fileInputId = useId()
         const inputId = props.id || fileInputId
         const inputRef = useRef<HTMLInputElement>(null)
@@ -101,42 +101,24 @@ const FileInput = forwardRef<HTMLInputElement, FileInputProps>(
         const dragDepth = useRef(0)
         const [isDragging, setIsDragging] = useState(false)
         const hasMaxFiles = typeof maxFiles === "number" && maxFiles >= 0
-        const existingFilesCount = typeof currentFiles === "number" ? currentFiles : 0
+        const existingFilesCount = context.files?.length ?? 0
         const isLimitReached = hasMaxFiles && existingFilesCount >= maxFiles
-        const isDisabled = Boolean(disabled || isLimitReached)
+        // Also while the provider is still validating and fingerprinting the last pick.
+        const isDisabled = Boolean(disabled || isLimitReached || context.isLoading)
 
         const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
             const selected = e.target.files
             // Undefined in JSDOM and other non-browser hosts; without it the selection cannot be
-            // copied, so it must neither be truncated nor survive the reset below.
+            // copied, so it must not survive the reset below.
             const canDetach = typeof DataTransfer !== "undefined"
-            let limit: number | undefined
 
-            if (hasMaxFiles && selected) {
-                const remainingSlots = maxFiles - existingFilesCount
-                if (remainingSlots <= 0) {
-                    e.target.value = ""
-                    return
-                }
-
-                if (selected.length > remainingSlots) {
-                    if (!canDetach) {
-                        e.target.value = ""
-                        return
-                    }
-
-                    limit = remainingSlots
-                }
+            // The whole selection, as a list of its own (see `detachFiles`): the provider decides
+            // what fits and reports the rest in its `errors`.
+            if (selected) {
+                context.setFiles(canDetach ? detachFiles(selected) : selected)
             }
 
-            // Only what fits reaches the context, and as a list of its own — see `detachFiles`.
-            if (context && selected) {
-                context.setFiles(canDetach ? detachFiles(selected, limit) : selected)
-            }
-
-            // Called while `e.target.files` still holds the *full* selection, so a consumer can compare it
-            // against its own remaining-slot count and say what was left out. This used to overwrite
-            // `e.target.files` with the truncated list first, which made every such check unreachable.
+            // Called while `e.target.files` still holds the selection, before the reset below.
             if (onChange) {
                 onChange(e)
             }
@@ -188,15 +170,15 @@ const FileInput = forwardRef<HTMLInputElement, FileInputProps>(
             dropFilesIntoInput(inputRef.current, e.dataTransfer.files)
         }
 
-        const fileCount = context?.files?.length || 0
-        const fileName = fileCount === 1 ? context?.files?.[0]?.name || "" : ""
+        const fileCount = context.files?.length || 0
+        const fileName = fileCount === 1 ? context.files?.[0]?.name || "" : ""
 
         return (
             <div className="relative w-full flex flex-col gap-1">
                 {/* Visually hidden, not `display:none`: it stays in the tab order, so keyboard users
                     can reach it (Enter/Space opens the picker) and the label shows the focus ring. */}
                 <input
-                    accept={context && context.allowedMimeTypes ? context.allowedMimeTypes.join(',') : undefined}
+                    accept={context.allowedMimeTypes?.join(',')}
                     type="file"
                     id={inputId}
                     className="peer sr-only"

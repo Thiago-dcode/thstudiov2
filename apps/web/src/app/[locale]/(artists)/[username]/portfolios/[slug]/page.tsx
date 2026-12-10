@@ -160,7 +160,7 @@ export default async function Page({ params, searchParams }: Props) {
                   })
                 : (m.title ?? ""),
               description: m.seo_description ?? undefined,
-              url: m.url ?? m.thumbnail,
+              url: m.url ?? m.thumbnail ?? undefined,
               alt: m.seo_alt ?? m.title ?? undefined,
               // The lightbox needs both to play a video: the type to pick <video> over
               // <img>, and the poster for the frame shown before playback starts.

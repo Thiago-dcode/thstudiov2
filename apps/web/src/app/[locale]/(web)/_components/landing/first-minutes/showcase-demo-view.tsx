@@ -88,7 +88,7 @@ export function ShowcaseDemoView({
     // Masonry tiles run up to ~500px wide, so 1080 stays sharp on 2x screens.
     thumbnail: resized(photo.url, 1080),
     video_preview: null,
-    title: undefined,
+    title: null,
     seo_alt: altFor(n),
     aspect_ratio: photo.aspectRatio,
     media_type: "IMAGE",

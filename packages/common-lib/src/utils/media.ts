@@ -242,7 +242,7 @@ export class MediaHelper {
     >,
   ): number {
     return (
-      media.bytes +
+      (media.bytes ?? 0) +
       (media.previews_bytes ?? media.thumbnail_bytes) +
       (media.video_preview_bytes ?? 0)
     );

@@ -274,6 +274,7 @@ export class UserFoldersRepository extends BaseRepository {
     user_id: number;
     public_id: string;
     requested_to_delete_at: Date;
+    content_hash: string | null;
     newly_marked: boolean;
   }[]> {
     if (!mediaIds.length) return [];
@@ -284,7 +285,7 @@ export class UserFoldersRepository extends BaseRepository {
          SELECT f.id FROM ${TABLES_ENUM.USER_FOLDERS} f JOIN subtree s ON f.folder_id = s.id
          WHERE f.user_id = $2
        ), candidates AS MATERIALIZED (
-         SELECT m.id, m.user_id, m.public_id, m.requested_to_delete_at
+         SELECT m.id, m.user_id, m.public_id, m.content_hash, m.requested_to_delete_at
          FROM ${TABLES_ENUM.MEDIA} m
          WHERE m.user_id = $2 AND m.id = ANY($3::int[])
            AND m.folder_id IN (SELECT id FROM subtree)
@@ -297,7 +298,7 @@ export class UserFoldersRepository extends BaseRepository {
            AND m.folder_id IN (SELECT id FROM subtree)
          RETURNING m.id
        )
-       SELECT c.id, c.user_id, c.public_id,
+       SELECT c.id, c.user_id, c.public_id, c.content_hash,
               COALESCE(c.requested_to_delete_at, NOW()) AS requested_to_delete_at,
               (marked.id IS NOT NULL) AS newly_marked
        FROM candidates c
@@ -310,12 +311,14 @@ export class UserFoldersRepository extends BaseRepository {
       id: number | string;
       user_id: number | string;
       public_id: string;
+      content_hash: string | null;
       requested_to_delete_at: Date;
       newly_marked: boolean;
     }>(result).map((row) => ({
       id: Number(row.id),
       user_id: Number(row.user_id),
       public_id: row.public_id,
+      content_hash: row.content_hash ?? null,
       requested_to_delete_at: row.requested_to_delete_at,
       newly_marked: row.newly_marked,
     }));

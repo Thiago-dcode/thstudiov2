@@ -3,6 +3,7 @@ import {
   MAX_CATEGORIES_MEDIA,
   MAX_MEDIA_DELETE_BATCH,
   MAX_MEDIA_UPDATE_BATCH,
+  MAX_MEDIA_UPLOAD_FILES,
   MAX_VIDEO_DURATION_SECONDS,
 } from "@repo/common-lib/constants/limits";
 import * as z from "zod";
@@ -70,6 +71,13 @@ export const createMediaSchema = (t: Translator) =>
     // Must be declared, not just forwarded: zod strips unknown keys, so an undeclared field is
     // silently dropped before the request is ever built.
     generate_metadata: formDataBoolean(),
+    // Lowercase SHA-256 hex, as `fingerprintFile` (@repo/ui) produces and the API validates.
+    content_hash: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    // Declared for the same reason: a duplicate's replace checkbox must reach the API.
+    replace_if_duplicated: z.boolean().optional(),
     folder_public_id: z.uuid().nullable().optional(),
     thumbnail_time_seconds: thumbnailTimeSecondsSchema.nullable().optional(),
     user_id: z.number().int().positive(),
@@ -133,6 +141,14 @@ export const updateManyMediaSchema = (t: Translator) =>
 /** Body of `POST /media/delete-many`. */
 export const deleteManyMediaSchema = z.object({
   media: mediaIdsSchema(MAX_MEDIA_DELETE_BATCH),
+});
+
+/** Body of `POST /media/duplicates`: lowercase SHA-256 hex, one pick's worth at most. */
+export const checkMediaDuplicatesSchema = z.object({
+  content_hashes: z
+    .array(z.string().regex(/^[a-f0-9]{64}$/))
+    .min(1)
+    .max(MAX_MEDIA_UPLOAD_FILES),
 });
 
 export type CreateMediaSchemaType = z.infer<

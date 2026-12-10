@@ -119,6 +119,7 @@ const mediaService = {
   delete: vi.fn(),
   deleteMany: vi.fn(),
   announceDeletionMarks: vi.fn(),
+  invalidateDuplicateCache: vi.fn(),
 };
 /** Ids whose delete fails and whose row stays. */
 const failing = new Set<number>();
