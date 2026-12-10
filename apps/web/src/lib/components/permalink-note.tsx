@@ -19,11 +19,14 @@ export function PermalinkInfo({
   label,
   href,
   note,
+  hiddenNote,
 }: {
   info: ReactNode;
   label: string;
   href: string;
   note: string;
+  /** Set when the public page is a 404 (no visible media): the address stays plain text. */
+  hiddenNote?: string;
 }) {
   return (
     <div className="space-y-2 text-sm">
@@ -31,16 +34,24 @@ export function PermalinkInfo({
       <p>{note}</p>
       <p className="text-xs">
         {label}{" "}
-        <Link
-          href={href}
-          target="_blank"
-          rel="noopener"
-          className="break-all font-mono underline underline-offset-2"
-        >
-          {HOST}
-          {href}
-        </Link>
+        {hiddenNote ? (
+          <span className="break-all font-mono">
+            {HOST}
+            {href}
+          </span>
+        ) : (
+          <Link
+            href={href}
+            target="_blank"
+            rel="noopener"
+            className="break-all font-mono underline underline-offset-2"
+          >
+            {HOST}
+            {href}
+          </Link>
+        )}
       </p>
+      {hiddenNote ? <p className="text-xs">{hiddenNote}</p> : null}
     </div>
   );
 }

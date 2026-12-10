@@ -15,6 +15,7 @@ import {
   CreatePortfolioInput,
   UpdatePortfolioInput,
   FullPortfolio,
+  OwnerPortfolio,
   Portfolio,
   PortfolioIndexRequest,
   PortfolioNeighbour,
@@ -27,7 +28,11 @@ import type { ModuleStatus, ModuleStatusInput } from '@repo/common-lib/types/mod
 import { PublicCompactUser } from '@repo/common-lib/types/user';
 import { DbException } from '@repo/database/exceptions';
 import { RequestService } from 'src/common/services/request.service';
-import { listedEntitySql } from 'src/common/utils/public-entity';
+import {
+  listedEntitySql,
+  portfolioHasVisibleMediaSql,
+  publicPortfolioSql,
+} from 'src/common/utils/public-entity';
 import { MediaPortfolio } from '@repo/common-lib/types/media';
 import { CategoryBase } from '@repo/common-lib/types/category';
 import { PortfolioLayout } from '@repo/common-lib/types/layout';
@@ -82,19 +87,24 @@ export function formatPortfolioLayout(
 export class PortfolioRepository extends BaseRepository {
   /**
    * The one definition of "this portfolio is public" (alias `p`): active, indexable, not blocked,
-   * and owned by a share-ready artist. Shared by the sitemap enumeration, its count and the SEO
-   * metadata `noindex`, so an incomplete artist's work can no longer be advertised while their
-   * profile is noindexed, and a deactivated portfolio can no longer stay indexable.
+   * with visible media (`portfolioHasVisibleMediaSql`), and owned by a share-ready artist. Shared by
+   * the sitemap enumeration, its count, IndexNow and the SEO metadata state, so an incomplete
+   * artist's work can no longer be advertised while their profile is noindexed, and a deactivated
+   * or empty portfolio can no longer stay indexable.
    */
-  static readonly PUBLIC_PORTFOLIO_PREDICATE = `p.blocked_at IS NULL AND p.is_active = true AND p.is_indexable = true
+  static readonly PUBLIC_PORTFOLIO_PREDICATE = `${publicPortfolioSql('p')}
     AND ${artistShareReadySql('p.user_id')}`;
 
   /**
-   * What `/{u}/portfolios` lists (alias `p`): active and not blocked, the visitor list filters.
-   * Counts the artist nav's section; not the SEO `PUBLIC_PORTFOLIO_PREDICATE` (no indexable or
-   * share-ready requirement).
+   * What `/{u}/portfolios` lists (alias `p`): active, not blocked and not empty (the visitor list
+   * filters plus `portfolioHasVisibleMediaSql`, which `applyFilters` and the neighbours apply too).
+   * Counts the artist nav's section and the milestones; not the SEO `PUBLIC_PORTFOLIO_PREDICATE`
+   * (no indexable or share-ready requirement).
    */
-  static readonly LISTED_PORTFOLIO_PREDICATE = listedEntitySql('p');
+  static readonly LISTED_PORTFOLIO_PREDICATE = `${listedEntitySql('p')} AND ${portfolioHasVisibleMediaSql('p')}`;
+
+  /** The emptiness rule on the query builder's own table name (no `p` alias there). */
+  private static readonly HAS_VISIBLE_MEDIA = portfolioHasVisibleMediaSql('portfolios');
 
   private readonly BASE_COLUMNS: PortfolioSchemaColumns[] = [
     'portfolios.id',
@@ -166,6 +176,7 @@ export class PortfolioRepository extends BaseRepository {
     super('portfolios');
   }
 
+  /** Public lists: never returns an empty portfolio (see `applyFilters`). */
   async getAll(
     filters: PortfolioIndexRequest,
     options: PortfolioReadOptions = {},
@@ -175,19 +186,76 @@ export class PortfolioRepository extends BaseRepository {
     return results.map((result) => this.formatPortfolio(result));
   }
 
-  async getBySlug(
-    slug: string,
+  /**
+   * The atelier list: every portfolio of `userId`, empty, inactive and blocked included, each with
+   * `has_visible_media` (the public emptiness rule) so the card can say why it isn't public.
+   * `userId` is the caller; it overrides any `user_id` in `filters`.
+   */
+  async getAllForOwner(
     userId: number,
-    visibility: MediaVisibility = {},
-  ): Promise<FullPortfolio | null> {
+    filters: Omit<PortfolioIndexRequest, 'user_id'>,
+  ): Promise<OwnerPortfolio[]> {
+    const query = this.query().select([
+      ...this.COLUMNS,
+      `(${PortfolioRepository.HAS_VISIBLE_MEDIA}) AS has_visible_media`,
+    ]);
+    await this.applyListFilters({ ...filters, user_id: userId }, query);
+    const results = await query.get<(PortfolioWithArtistSchema & { has_visible_media: boolean })[]>();
+    return results.map((result) => ({
+      ...this.formatPortfolio(result),
+      has_visible_media: Boolean(result.has_visible_media),
+    }));
+  }
+
+  /**
+   * The public portfolio page: `null` when it has no visible media, for everyone (the owner edits
+   * it through `getBySlugForOwner`). Inactive/blocked are left to the caller (`canSeeHidden`).
+   */
+  async getPublicBySlug(slug: string, userId: number): Promise<FullPortfolio | null> {
+    const result = await this.applyFullPortfolioQuery(this.query())
+      .where('portfolios.slug', '=', slug)
+      .where('portfolios.user_id', '=', userId)
+      .where(`(${PortfolioRepository.HAS_VISIBLE_MEDIA})`, '=', true)
+      .orderBy('portfolio_media.position', 'ASC')
+      .get<PortfolioFullSchema[]>();
+
+    if (!result?.length) return null;
+    return this.formatFullPortfolio(result);
+  }
+
+  /**
+   * The owner's editor: the portfolio whatever its media count, with the media the owner switched
+   * off (a save replaces the whole list, so the editor must load all of it).
+   */
+  async getBySlugForOwner(slug: string, userId: number): Promise<FullPortfolio | null> {
+    const visibility: MediaVisibility = { includeInactive: true };
     const result = await this.applyFullPortfolioQuery(this.query(), visibility)
       .where('portfolios.slug', '=', slug)
       .where('portfolios.user_id', '=', userId)
       .orderBy('portfolio_media.position', 'ASC')
       .get<PortfolioFullSchema[]>();
 
-    if (!result || (Array.isArray(result) && result.length === 0)) return null;
-    return this.formatFullPortfolio(Array.isArray(result) ? result : [result], visibility);
+    if (!result?.length) return null;
+    return this.formatFullPortfolio(result, visibility);
+  }
+
+  /**
+   * Whether the portfolio exists publicly right now, read on every metadata request (never cached:
+   * media changes don't invalidate the SEO cache). `null` when it is missing, blocked or empty;
+   * otherwise `is_public` is `PUBLIC_PORTFOLIO_PREDICATE` (drives `noindex`).
+   */
+  async getPublicStateBySlug(slug: string, userId: number): Promise<{ is_public: boolean } | null> {
+    const result = await Query.raw(
+      `SELECT (${PortfolioRepository.PUBLIC_PORTFOLIO_PREDICATE}) AS is_public
+       FROM ${TABLES_ENUM.PORTFOLIOS} p
+       WHERE p.slug = $1 AND p.user_id = $2 AND p.blocked_at IS NULL
+         AND ${portfolioHasVisibleMediaSql('p')}
+       LIMIT 1`,
+      [slug, userId],
+    );
+    const rows = Array.isArray(result) ? result[0] : result?.rows ?? [];
+    const row = (Array.isArray(rows) ? rows : [])[0] as { is_public: boolean } | undefined;
+    return row ? { is_public: Boolean(row.is_public) } : null;
   }
 
   async getFullById(id: number): Promise<FullPortfolio | null> {
@@ -331,13 +399,17 @@ export class PortfolioRepository extends BaseRepository {
       .first<PortfolioNeighbour | undefined>();
   }
 
-  /** The `PUBLIC_ENTITY_FILTERS` pair (see `listedEntitySql`) for one artist's portfolios. */
+  /**
+   * `LISTED_PORTFOLIO_PREDICATE` for one artist's portfolios: the `PUBLIC_ENTITY_FILTERS` pair (see
+   * `listedEntitySql`) and the emptiness rule, so a neighbour link never points at a 404.
+   */
   private listedNeighbourQuery(userId: number) {
     return this.query()
       .select(this.NEIGHBOUR_COLUMNS)
       .where('user_id', userId)
       .where('is_active', true)
-      .where('blocked_at', null);
+      .where('blocked_at', null)
+      .where(`(${PortfolioRepository.HAS_VISIBLE_MEDIA})`, '=', true);
   }
 
   /** Count for `getSitemapPortfolios` (same predicate). */
@@ -385,8 +457,9 @@ export class PortfolioRepository extends BaseRepository {
 
   /**
    * Lean SEO-only read for `generateMetadata`: returns the portfolio's SEO localized to the request
-   * language (COALESCE translation → main-row EN fallback) plus the cover thumbnail and index flag.
-   * Does NOT fetch media/layout/collections (that is the render fetch's job).
+   * language (COALESCE translation → main-row EN fallback) plus the cover thumbnail.
+   * Does NOT fetch media/layout/collections (that is the render fetch's job). This is the cached
+   * copy; whether the portfolio exists publicly and its `noindex` come from `getPublicStateBySlug`.
    */
   async getSeoMetadataBySlug(
     slug: string,
@@ -397,12 +470,10 @@ export class PortfolioRepository extends BaseRepository {
     seo_title: string | null;
     seo_description: string | null;
     thumbnail: string | null;
-    is_public: boolean;
   } | null> {
     const lang = this.requestService.language ?? DEFAULT_LANGUAGE;
     const result = await Query.raw(
       `SELECT p.thumbnail, p.title, p.description,
-              (${PortfolioRepository.PUBLIC_PORTFOLIO_PREDICATE}) AS is_public,
               COALESCE(pt.seo_title, p.seo_title) AS seo_title,
               COALESCE(pt.seo_description, p.seo_description) AS seo_description
        FROM ${TABLES_ENUM.PORTFOLIOS} p
@@ -420,7 +491,6 @@ export class PortfolioRepository extends BaseRepository {
         seo_title: string | null;
         seo_description: string | null;
         thumbnail: string | null;
-        is_public: boolean;
       }
       | undefined;
     if (!row) return null;
@@ -430,7 +500,6 @@ export class PortfolioRepository extends BaseRepository {
       seo_title: row.seo_title ?? null,
       seo_description: row.seo_description ?? null,
       thumbnail: row.thumbnail ?? null,
-      is_public: Boolean(row.is_public),
     };
   }
 
@@ -460,9 +529,11 @@ export class PortfolioRepository extends BaseRepository {
       .orderBy('portfolio_media.position', 'ASC')
       .get<PortfolioFullSchema[]>();
 
-    if (!result?.length) return null;
+    // The media filters live in the LEFT JOIN, so a featured portfolio with no visible media still
+    // returns a row (m_id NULL). Skip those: the featured slot must never show an empty gallery.
+    const featuredId = result?.find((row) => row.m_id)?.id;
+    if (!featuredId) return null;
 
-    const featuredId = result[0].id;
     const rows = result.filter((row) => row.id === featuredId);
     return this.formatFullPortfolio(rows);
   }
@@ -470,13 +541,22 @@ export class PortfolioRepository extends BaseRepository {
   /**
    * `includeInactive` is only for the owner's editor: a save replaces the whole media list, so an
    * editor loaded without the owner's switched-off media would drop them on the next save.
+   *
+   * The media filters go in the LEFT JOIN's ON clause, not WHERE: a WHERE on `media.*` drops the
+   * portfolio row itself when it has no visible media (e.g. all of them marked for deletion), which
+   * turned the whole portfolio into a 404 instead of an empty gallery.
    */
   private applyFullPortfolioQuery(
     query: QueryBuilder,
     { includeInactive = false }: MediaVisibility = {},
   ): QueryBuilder {
     const lang = this.requestService.language ?? DEFAULT_LANGUAGE;
-    if (!includeInactive) query.where('media.is_active', '=', true);
+    const mediaOn = [
+      'AND media.thumbnail IS NOT NULL',
+      'AND media.requested_to_delete_at IS NULL',
+      'AND media.blocked_at IS NULL',
+      ...(includeInactive ? [] : ['AND media.is_active = true']),
+    ].join(' ');
     return query
       .rawSelect(
         [
@@ -487,7 +567,7 @@ export class PortfolioRepository extends BaseRepository {
       )
       .join('portfolios.user_id', 'users', 'id', 'INNER')
       .join('portfolios.id', 'portfolio_media', 'portfolio_id', 'LEFT')
-      .join('portfolio_media.media_id', 'media', 'id', 'LEFT')
+      .join('portfolio_media.media_id', 'media', 'id', 'LEFT', mediaOn)
       .join('portfolios.id', 'portfolio_categories', 'portfolio_id', 'LEFT')
       .join('portfolio_categories.category_id', 'categories', 'id', 'LEFT')
       .join(
@@ -498,10 +578,7 @@ export class PortfolioRepository extends BaseRepository {
         `AND category_translations.language_code = '${lang}'`,
       )
       .join('portfolios.id', TABLES_ENUM.LAYOUT_CONFIG, 'portfolio_id', 'LEFT')
-      .join('layout_config.layout_id', TABLES_ENUM.LAYOUTS, 'id', 'LEFT')
-      .where('media.thumbnail', 'IS NOT', null)
-      .where('media.requested_to_delete_at', 'IS', null)
-      .where('media.blocked_at', null);
+      .join('layout_config.layout_id', TABLES_ENUM.LAYOUTS, 'id', 'LEFT');
   }
 
   async getOneCompact(id: number): Promise<Portfolio | null> {
@@ -720,6 +797,7 @@ export class PortfolioRepository extends BaseRepository {
 
   }
 
+  /** Every public list (artist page, directory, `user_id` lists): never an empty portfolio. */
   protected async applyFilters(
     filters: PortfolioIndexRequest,
     query: QueryBuilder,
@@ -727,6 +805,17 @@ export class PortfolioRepository extends BaseRepository {
   ): Promise<QueryBuilder> {
     query
       .select(this.COLUMNS)
+      .where(`(${PortfolioRepository.HAS_VISIBLE_MEDIA})`, '=', true);
+    return this.applyListFilters(filters, query, options);
+  }
+
+  /** The client filters, order and pagination shared by the public lists and `getAllForOwner`. */
+  private async applyListFilters(
+    filters: PortfolioIndexRequest,
+    query: QueryBuilder,
+    options: PortfolioReadOptions = {},
+  ): Promise<QueryBuilder> {
+    query
       .join('portfolios.user_id', 'users', 'id', 'INNER')
       .join('users.id', 'addresses', 'user_id', 'LEFT');
 

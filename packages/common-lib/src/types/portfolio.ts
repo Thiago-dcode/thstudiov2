@@ -14,6 +14,10 @@ export type Portfolio = PortfolioSchema & {
   artist: PublicCompactUser;
 };
 
+// The atelier list item (`GET /portfolios/mine`): `has_visible_media` false means the portfolio is
+// empty, so it is not public anywhere (lists, its URL, sitemap) until it gets a visible media item.
+export type OwnerPortfolio = Portfolio & { has_visible_media: boolean };
+
 // Portfolio with nested media and collections (formatted output from joins)
 
 export type FullPortfolio = Portfolio & {

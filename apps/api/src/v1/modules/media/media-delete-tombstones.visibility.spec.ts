@@ -155,16 +155,20 @@ describe('tombstone visibility contracts', () => {
     const collection = new CollectionRepository({ pagination: null, language: 'EN' } as unknown as RequestService);
     vi.spyOn(collection as never, 'query').mockReturnValue(collectionDouble.query as never);
 
-    await expect(collection.getBySlug('collection', 7)).resolves.toBeNull();
-    expect(collectionDouble.wheres).toContainEqual(['media.requested_to_delete_at', 'IS', null]);
-    expect(CollectionRepository.LISTED_COLLECTION_PREDICATE).toContain('lc_m.requested_to_delete_at IS NULL');
+    await expect(collection.getPublicBySlug('collection', 7)).resolves.toBeNull();
+    // In the media LEFT JOIN's ON clause (owner and public reads), so the row itself survives.
+    const collectionMediaJoin = collectionDouble.query.join.mock.calls.find(([, table]) => table === 'media');
+    expect(String(collectionMediaJoin?.[4])).toContain('media.requested_to_delete_at IS NULL');
+    expect(CollectionRepository.LISTED_COLLECTION_PREDICATE).toContain('hv_cm_m.requested_to_delete_at IS NULL');
 
     const portfolioDouble = queryDouble();
     const portfolio = new PortfolioRepository({ pagination: null, language: 'EN' } as unknown as RequestService);
     vi.spyOn(portfolio as never, 'query').mockReturnValue(portfolioDouble.query as never);
 
-    await expect(portfolio.getBySlug('portfolio', 7)).resolves.toBeNull();
-    expect(portfolioDouble.wheres).toContainEqual(['media.requested_to_delete_at', 'IS', null]);
+    await expect(portfolio.getPublicBySlug('portfolio', 7)).resolves.toBeNull();
+    // In the media LEFT JOIN's ON clause, so a portfolio with only tombstoned media still loads.
+    const mediaJoin = portfolioDouble.query.join.mock.calls.find(([, table]) => table === 'media');
+    expect(String(mediaJoin?.[4])).toContain('media.requested_to_delete_at IS NULL');
   });
 
   it('AC-9: collection share images and collection/portfolio sitemap image paths exclude tombstones', async () => {

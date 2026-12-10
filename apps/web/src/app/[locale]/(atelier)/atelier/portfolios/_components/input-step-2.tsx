@@ -78,7 +78,6 @@ export default function InputStep2() {
         <PortfolioLayoutControls layouts={layouts} />
         <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:justify-end">
           <SelectCollectionDrawer
-            userId={user.id}
             collectionsSelected={selectedItems.collections}
             onSelect={(collection) => {
               handleShiftPortfolioItem({

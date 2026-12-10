@@ -17,13 +17,11 @@ import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
 import { getAllUserCollectionsAction } from "@/modules/collections/server-actions/get-all-user-collections.action";
 
 export const SelectCollectionDrawer = ({
-  userId,
   collectionsSelected,
   onSelect,
   onDeselect,
   addButtonDisabled = false,
 }: {
-  userId: number;
   /** In the order the caller shows them, so the drawer's "Selected" row mirrors the page. */
   collectionsSelected: Collection[];
   onSelect: (collection: Collection) => void;
@@ -49,7 +47,7 @@ export const SelectCollectionDrawer = ({
   const { handleAction, isPending } = useHandleAction({
     action: async () => {
       if (!firstFetchDone.current) firstFetchDone.current = true;
-      return getAllUserCollectionsAction(userId, {
+      return getAllUserCollectionsAction({
         per_page: 25,
         page: currentPage.current,
         paginated: true,

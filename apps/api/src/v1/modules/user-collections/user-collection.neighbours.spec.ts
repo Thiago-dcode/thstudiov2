@@ -25,7 +25,7 @@ const build = (opts: {
   neighbours?: { next: unknown; prev: unknown };
 }) => {
   const collectionRepository = {
-    getBySlug: vi.fn().mockResolvedValue(opts.collection ?? null),
+    getPublicBySlug: vi.fn().mockResolvedValue(opts.collection ?? null),
     getTagsByCollectionId: vi.fn().mockResolvedValue([]),
     getNeighbours: vi.fn().mockResolvedValue(opts.neighbours ?? { next, prev }),
   };

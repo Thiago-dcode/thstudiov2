@@ -49,20 +49,23 @@ const PRIVATE = row({ m_id: 12, m_is_active: false, cm_position: 2, m_title: 'B'
 
 /**
  * Real `UserCollectionService` over a real `CollectionRepository`. Only the DB query builder is faked,
- * and it honours the `media.is_active = true` WHERE so a missing filter would leak the private row.
+ * and it honours `media.is_active = true` in the media JOIN's ON clause (where the slug reads put the
+ * media filters) so a missing filter would leak the private row.
  */
 const setup = ({ canSeeHidden }: { canSeeHidden: boolean }) => {
-  const wheres: unknown[][] = [];
+  const mediaActiveFilters = () =>
+    joins.filter(([, table, , , on]) => table === 'media' && String(on).includes('media.is_active = true'));
+  const joins: unknown[][] = [];
   const query: Record<string, Mock> = {};
-  query.where = vi.fn((...args: unknown[]) => {
-    wheres.push(args);
+  query.join = vi.fn((...args: unknown[]) => {
+    joins.push(args);
     return query;
   });
-  for (const method of ['select', 'join', 'orderBy', 'whereIn']) {
+  for (const method of ['select', 'where', 'orderBy', 'whereIn']) {
     query[method] = vi.fn(() => query);
   }
   query.get = vi.fn(async () => {
-    const filtered = wheres.some(([c, op, v]) => c === 'media.is_active' && op === '=' && v === true);
+    const filtered = mediaActiveFilters().length > 0;
     return [ACTIVE, PRIVATE].filter((r) => !filtered || r.m_is_active);
   });
 
@@ -76,7 +79,6 @@ const setup = ({ canSeeHidden }: { canSeeHidden: boolean }) => {
     { getAsset: vi.fn(async (path: string) => `https://cdn/${path}`) } as unknown as Helpers,
     { canSeeHidden: vi.fn().mockResolvedValue(canSeeHidden) } as unknown as PublicViewerService,
   );
-  const mediaActiveFilters = () => wheres.filter(([column]) => column === 'media.is_active');
   return { svc, mediaActiveFilters };
 };
 
@@ -108,7 +110,7 @@ describe('UserCollectionService: media is_active on the owner read only', () => 
 
     const collection = await svc.getByUsername('ana', 'dusk');
 
-    expect(mediaActiveFilters()).toEqual([['media.is_active', '=', true]]);
+    expect(mediaActiveFilters()).toHaveLength(1);
     expect(collection?.media.map((m) => m.id)).toEqual([11]);
     expect(Object.keys(collection!.media[0]).sort()).toEqual(PUBLIC_MEDIA_KEYS);
   });
@@ -118,7 +120,7 @@ describe('UserCollectionService: media is_active on the owner read only', () => 
 
     const collection = await svc.getByUsername('ana', 'dusk');
 
-    expect(mediaActiveFilters()).toEqual([['media.is_active', '=', true]]);
+    expect(mediaActiveFilters()).toHaveLength(1);
     expect(collection?.media.map((m) => m.id)).toEqual([11]);
     expect(collection!.media[0]).not.toHaveProperty('is_active');
   });
@@ -128,7 +130,7 @@ describe('UserCollectionService: media is_active on the owner read only', () => 
 
     const collection = await svc.getById(7, 'dusk');
 
-    expect(mediaActiveFilters()).toEqual([['media.is_active', '=', true]]);
+    expect(mediaActiveFilters()).toHaveLength(1);
     expect(collection.media).toHaveLength(1);
     expect(Object.keys(collection.media[0]).sort()).toEqual(PUBLIC_MEDIA_KEYS);
   });

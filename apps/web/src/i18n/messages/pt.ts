@@ -2445,6 +2445,8 @@ const messages = {
         badgeOnProfile: "No perfil",
         badgeNotPublic: "Não público",
         hiddenInactive: "Ative Público para mostrar aos visitantes",
+        hiddenEmpty:
+          "Ainda não é público: adicione pelo menos uma mídia visível.",
         hiddenBlocked:
           "Bloqueado pela moderação. Não pode ser exibido nem alterado.",
         invalidStatus:

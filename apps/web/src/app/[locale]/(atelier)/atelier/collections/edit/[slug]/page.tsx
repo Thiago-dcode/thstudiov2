@@ -5,6 +5,7 @@ import {
   AdminPageContainer,
   AdminPageTitle,
 } from "@/app/[locale]/(atelier)/__components/admin-page.component";
+import { hasVisibleMedia } from "@/lib/utils/visible-media";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import userCollectionService from "@/modules/user-collections/user-collection.service";
 import { CreateOrUpdateCollection } from "../../_components/create-update-collection";
@@ -16,6 +17,7 @@ type Props = {
 
 export default async function CollectionEdit({ params }: Props) {
   const t = await getTranslations("atelier.collections");
+  const tCard = await getTranslations("atelier.common.moduleCard");
   const userAuth = await userSession();
   if (!userAuth) {
     redirect("/");
@@ -45,6 +47,9 @@ export default async function CollectionEdit({ params }: Props) {
       <AdminPageTitle
         title={t("editTitlePrefix", { title: collection.title })}
         publicHref={publicHref}
+        publicHiddenReason={
+          hasVisibleMedia(collection) ? undefined : tCard("hiddenEmpty")
+        }
         info={t("pageInfo")}
       >
         <DeleteCollectionDialog

@@ -11,7 +11,6 @@ import {
 import { EntitySeoMetadata } from "@repo/common-lib/types/ai";
 import { htmlToText } from "@repo/common-lib/utils/rich-text";
 import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
-import type { MediaVisibility } from "@repo/common-lib/types/media";
 import {
   CACHE_KEY_PORTFOLIO_SEO,
   SEO_METADATA_CACHE_TTL,
@@ -42,7 +41,7 @@ export class UserPortfolioService {
   }
 
   async getById(userId: number, slug: string): Promise<FullPortfolio> {
-    const portfolio = await this.portfolioRepository.getBySlug(slug, userId);
+    const portfolio = await this.portfolioRepository.getPublicBySlug(slug, userId);
     if (!(await this.visibleToCaller(portfolio))) return null;
 
     if (portfolio.thumbnail) {
@@ -68,7 +67,7 @@ export class UserPortfolioService {
   ): Promise<FullPortfolio | PublicFullPortfolio> {
     const user = await this.userRepository.findByUsernameCompact(username);
     if (!user) return null;
-    const portfolio = await this.getFull(user.id, slug);
+    const portfolio = await this.getPublic(user.id, slug);
     if (!portfolio || !withNeighbours) return portfolio;
 
     const { next, prev } = await this.portfolioRepository.getNeighbours(portfolio);
@@ -81,25 +80,39 @@ export class UserPortfolioService {
     return { ...neighbour, thumbnail: await this.helpers.getAsset(neighbour.thumbnail) };
   }
 
-  /** The owner's editor: includes media they switched off, so a save keeps them in the portfolio. */
+  /**
+   * The owner's editor (route scoped by `IsUserAuthPipe`): the portfolio even when it is empty,
+   * with the media they switched off and every attached collection, so a save keeps all of them.
+   */
   async getForOwner(userId: number, slug: string): Promise<FullPortfolio> {
-    return this.getFull(userId, slug, { includeInactive: true });
+    const portfolio = await this.portfolioRepository.getBySlugForOwner(slug, userId);
+    if (!portfolio) return null;
+    return this.signFull(
+      portfolio,
+      await this.collectionService.findPortfolioCollectionsForOwner(portfolio.id),
+    );
   }
 
-  private async getFull(
-    userId: number,
-    slug: string,
-    visibility: MediaVisibility = {},
-  ): Promise<FullPortfolio> {
-    const portfolio = await this.portfolioRepository.getBySlug(slug, userId, visibility);
+  /** The public read: `null` when empty for everyone; inactive/blocked only for owner and admins. */
+  private async getPublic(userId: number, slug: string): Promise<FullPortfolio> {
+    const portfolio = await this.portfolioRepository.getPublicBySlug(slug, userId);
     if (!(await this.visibleToCaller(portfolio))) return null;
+    return this.signFull(
+      portfolio,
+      await this.collectionService.findPortfolioCollections(portfolio.id),
+    );
+  }
 
+  private async signFull(
+    portfolio: FullPortfolio,
+    collections: FullPortfolio['collections'],
+  ): Promise<FullPortfolio> {
     if (portfolio.thumbnail) {
       portfolio.thumbnail = await this.helpers.getAsset(portfolio.thumbnail);
     }
     return {
       ...portfolio,
-      collections: await this.collectionService.findPortfolioCollections(portfolio.id),
+      collections,
       media: portfolio.media.length
         ? await Promise.all(portfolio.media.map(async (media) => ({
           ...media,
@@ -113,11 +126,15 @@ export class UserPortfolioService {
 
   /**
    * Lean, locale-resolved SEO for `generateMetadata` — does not load the full portfolio graph.
-   * Cached per (user, slug, language); invalidated on portfolio update.
+   * The copy is cached per (user, slug, language) and invalidated on portfolio update. Whether the
+   * portfolio exists publicly (not empty) and its `noindex` are read fresh on every call: media
+   * changes never invalidate that cache, and it also caches a `null`.
    */
   async getSeoMetadata(username: string, slug: string): Promise<EntitySeoMetadata | null> {
     const user = await this.userRepository.findByUsernameCompact(username);
     if (!user) return null;
+    const state = await this.portfolioRepository.getPublicStateBySlug(slug, user.id);
+    if (!state) return null;
     // Cache the thumbnail PATH (stable), not the signed URL — the presigned URL expires (~1h) well
     // before this 24h cache would, so `og_image` is signed fresh per request outside the cache.
     const cached = await this.helpers.cacheRemember(
@@ -133,7 +150,6 @@ export class UserPortfolioService {
           thumbnail_path: meta.thumbnail,
           // The stored username, not the requested one: a case variant must not mint its own canonical.
           canonical_path: artistPortfolioPath(user.username, slug),
-          noindex: !meta.is_public,
         };
       },
       { ttl: SEO_METADATA_CACHE_TTL, append_language: true },
@@ -142,6 +158,8 @@ export class UserPortfolioService {
     const { thumbnail_path, ...rest } = cached;
     return {
       ...rest,
+      // After `rest`: entries cached before this rule still carry a stale `noindex` of their own.
+      noindex: !state.is_public,
       // Stored as rich-text HTML (or legacy plain text); metadata needs plain text. Flattened after the
       // cache so entries cached before rich text existed come out the same way.
       description: rest.description ? htmlToText(rest.description, PORTFOLIO_DESCRIPTION_ALLOWED_TAGS) || null : null,

@@ -43,6 +43,7 @@ import {
 import { requestMilestoneClaim } from "@/lib/analytics/milestones";
 import { trackEvent } from "@/lib/analytics/track";
 import { toastErrorThrottled } from "@/lib/utils/throttled-toast";
+import { hasVisibleMedia } from "@/lib/utils/visible-media";
 import type { UserAuth } from "@/modules/auth/auth.types";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
 import { BoardMediaLandingSync } from "@/modules/media/components/items-board/board-media-landing-sync";
@@ -158,6 +159,8 @@ type PortfolioContextType = {
   clear: () => void;
   currentPortfolio: FullPortfolio | undefined;
   setPortfolio: (portfolio: FullPortfolio) => void;
+  /** Replaces `currentPortfolio` with the server's copy; the draft input is left as is. */
+  syncSavedPortfolio: (portfolio: FullPortfolio) => void;
   portfolioItemCount: number;
   portfolioItemLimit: number;
   isPortfolioItemsLimitReached: boolean;
@@ -241,6 +244,14 @@ export const PortfolioProvider = ({
     },
     [user],
   );
+
+  /**
+   * Takes the server's copy after a save (`router.refresh`) without touching the draft, so
+   * what depends on the stored row (is it public?) doesn't go stale.
+   */
+  const syncSavedPortfolio = useCallback((portfolio: FullPortfolio) => {
+    setCurrentPorfolio(portfolio);
+  }, []);
 
   const setCategorySelected = useCallback(
     (category: CategoryBase) => {
@@ -334,7 +345,18 @@ export const PortfolioProvider = ({
       } else if (result.data) {
         // From the saved row, not the draft: the API decides what is live.
         const artworkCount = portfolioInput.portfolioItems.length;
-        const isPublished = result.data.is_active && !result.data.blocked_at;
+        // An empty portfolio is a 404, so switching it on publishes nothing (the server milestone
+        // skips it too). Judged from the saved draft: it is what the API just stored.
+        const hasPublicMedia = hasVisibleMedia({
+          media: portfolioInput.portfolioItems.filter(
+            (row) => row.item === "media",
+          ),
+          collections: portfolioInput.portfolioItems.filter(
+            (row) => row.item === "collection",
+          ),
+        });
+        const isPublished =
+          result.data.is_active && !result.data.blocked_at && hasPublicMedia;
         if (currentPortfolio) {
           if (isPublished && !currentPortfolio.is_active) {
             trackEvent("portfolio_published", {
@@ -593,6 +615,7 @@ export const PortfolioProvider = ({
     clear,
     currentPortfolio,
     setPortfolio,
+    syncSavedPortfolio,
     portfolioItemCount,
     portfolioItemLimit: MAX_PORTFOLIO_ITEMS,
     isPortfolioItemsLimitReached,

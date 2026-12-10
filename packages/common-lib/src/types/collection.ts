@@ -16,6 +16,10 @@ export type Collection = CollectionSchema & {
   media: CollectionMedia[];
 };
 
+// The atelier list item (`GET /collections/mine`): `media` holds only the visible media (covers),
+// and `has_visible_media` false means the collection is empty, so it is not public anywhere.
+export type OwnerCollection = Collection & { has_visible_media: boolean };
+
 export type FullCollection = CollectionSchema & {
   media: FullCollectionMedia[];
   /** Distinct content tags aggregated across the collection's media, localized (detail fetch only). */

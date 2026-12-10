@@ -33,6 +33,12 @@ export class CollectionController {
     return await this.collectionService.countHighlights();
   }
 
+  /** The atelier list: the caller's collections, empty ones included. Not public. */
+  @Get('mine')
+  async findAllForOwner(@Query() indexCollectionRequest: IndexCollectionRequest) {
+    return await this.collectionService.findAllForOwner(indexCollectionRequest);
+  }
+
   @Post()
   async create(@Body() createCollectionRequest: CreateCollectionRequest) {
     return await this.collectionService.create(createCollectionRequest);

@@ -57,4 +57,25 @@ describe('CollectionController routes', () => {
     const pub = routes.filter((r) => Reflect.getMetadata('isPublic', proto[r.name]));
     expect(pub.map((r) => r.name)).toEqual(['findAll']);
   });
+
+  it('AC-11/AC-12: GET mine exists, maps to findAllForOwner and is not @Public (anonymous -> 401 from the global AuthGuard)', () => {
+    const mine = routes.find((r) => r.method === RequestMethod.GET && r.path === 'mine');
+    expect(mine?.name).toBe('findAllForOwner');
+    expect(Reflect.getMetadata('isPublic', proto.findAllForOwner)).toBeFalsy();
+  });
+
+  it('AC-11/AC-12: GET mine is declared before any parameterised GET route', () => {
+    const gets = routes.filter((r) => r.method === RequestMethod.GET);
+    const mine = gets.findIndex((r) => r.path === 'mine');
+    const firstParam = gets.findIndex((r) => r.path.startsWith(':'));
+    expect(mine).toBeGreaterThanOrEqual(0);
+    if (firstParam >= 0) expect(mine).toBeLessThan(firstParam);
+  });
+
+  it('AC-11/AC-12: GET mine binds no route param, only the query (scoped by the session)', () => {
+    const args = Reflect.getMetadata(ROUTE_ARGS_METADATA, CollectionController, 'findAllForOwner') as Record<string, unknown>;
+    // Keys are `${RouteParamtypes}:${index}`; 5 = PARAM, 4 = QUERY.
+    expect(Object.keys(args).filter((k) => k.startsWith('5:'))).toEqual([]);
+    expect(Object.keys(args).filter((k) => k.startsWith('4:'))).toHaveLength(1);
+  });
 });

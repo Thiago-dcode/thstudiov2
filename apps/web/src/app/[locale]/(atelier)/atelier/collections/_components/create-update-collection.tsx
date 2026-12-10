@@ -23,6 +23,7 @@ import { PermalinkInfo } from "@/lib/components/permalink-note";
 import { MenuBar } from "@/lib/components/rich-text-editor/menu-bar/menu-bar";
 import { SlugPreview } from "@/lib/components/slug-preview";
 import { useMainNav } from "@/lib/providers/main-nav.provider";
+import { hasVisibleMedia } from "@/lib/utils/visible-media";
 import { COLLECTION_GALLERY_LAYOUT } from "@/modules/collections/collection-layout";
 import { useCollection } from "@/modules/collections/providers/create-update-collection.provider";
 import { EditableMediaItemsBoard } from "@/modules/media/components/items-board/editable-media-items-board";
@@ -35,6 +36,7 @@ export const CreateOrUpdateCollection = ({
   defaultCollection?: FullCollection;
 }) => {
   const t = useTranslations("atelier.collections");
+  const tCard = useTranslations("atelier.common.moduleCard");
   const router = useRouter();
   const {
     handleSubmit,
@@ -168,6 +170,11 @@ export const CreateOrUpdateCollection = ({
                       defaultCollection.slug,
                     )}
                     note={t("form.permalinkFrozenNote")}
+                    hiddenNote={
+                      hasVisibleMedia(defaultCollection)
+                        ? undefined
+                        : tCard("hiddenEmpty")
+                    }
                   />
                 ) : (
                   t("form.titleInfo")

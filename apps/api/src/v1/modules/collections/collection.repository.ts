@@ -20,6 +20,7 @@ import {
   CollectionMedia,
   FullCollectionMedia,
   FullPortfolioCollection,
+  OwnerCollection,
   CollectionNeighbour,
   CollectionNeighbours,
 } from '@repo/common-lib/types/collection';
@@ -34,7 +35,12 @@ import { artistShareReadySql } from '@repo/common-lib/utils/artist-share-ready';
 import { sitemapImagePathSql } from '@repo/common-lib/utils/sitemap-image-sql';
 import { DbException } from '@repo/database/exceptions';
 import { RequestService } from 'src/common/services/request.service';
-import { listedEntitySql } from 'src/common/utils/public-entity';
+import {
+  collectionHasVisibleMediaSql,
+  listedEntitySql,
+  publicCollectionSql,
+  visibleMediaSql,
+} from 'src/common/utils/public-entity';
 import { listNeighbourSql } from 'src/common/utils/list-neighbours';
 
 export type CollectionReadOptions = {
@@ -46,24 +52,29 @@ export type CollectionReadOptions = {
 export class CollectionRepository extends BaseRepository {
   /**
    * The one definition of "this collection is public" (alias `c`): active, indexable, not blocked,
-   * owned by a share-ready artist. Shared by the sitemap, its count and the SEO metadata `noindex`.
+   * with visible media (`collectionHasVisibleMediaSql`), owned by a share-ready artist. Shared by
+   * the sitemap, its count, IndexNow and the SEO metadata state.
    */
-  static readonly PUBLIC_COLLECTION_PREDICATE = `c.blocked_at IS NULL AND c.is_active = true AND c.is_indexable = true
+  static readonly PUBLIC_COLLECTION_PREDICATE = `${publicCollectionSql('c')}
     AND ${artistShareReadySql('c.user_id')}`;
 
   /**
    * What `/{u}/collections` lists (alias `c`): active, not blocked, and with at least one visible
-   * media, because `applyFilters` puts `whereMediaVisible` in `WHERE` over a LEFT JOIN, which drops
-   * a collection without one. Counts the artist nav's section; not the SEO
-   * `PUBLIC_COLLECTION_PREDICATE`. Must change together with `whereMediaVisible`.
+   * media (`collectionHasVisibleMediaSql`, which the public lists, slug read and neighbours apply
+   * too). Counts the artist nav's section and the milestones; not the SEO
+   * `PUBLIC_COLLECTION_PREDICATE`.
    */
-  static readonly LISTED_COLLECTION_PREDICATE = `${listedEntitySql('c')} AND EXISTS (
-    SELECT 1 FROM ${TABLES_ENUM.COLLECTION_MEDIA} lc_cm
-    INNER JOIN ${TABLES_ENUM.MEDIA} lc_m ON lc_m.id = lc_cm.media_id
-    WHERE lc_cm.collection_id = c.id AND lc_m.thumbnail IS NOT NULL
-      AND lc_m.requested_to_delete_at IS NULL
-      AND lc_m.blocked_at IS NULL AND lc_m.is_active = true
-  )`;
+  static readonly LISTED_COLLECTION_PREDICATE = `${listedEntitySql('c')} AND ${collectionHasVisibleMediaSql('c')}`;
+
+  /** The emptiness rule on the query builder's own table name (no `c` alias there). */
+  private static readonly HAS_VISIBLE_MEDIA = collectionHasVisibleMediaSql('collections');
+
+  /** `visibleMediaSql` for the `media` LEFT JOIN's ON clause, so an empty collection keeps its row. */
+  private static readonly VISIBLE_MEDIA_ON = `AND ${visibleMediaSql('media')}`;
+
+  /** The owner's variant of `VISIBLE_MEDIA_ON`: also their switched-off media (never deleted or blocked). */
+  private static readonly OWNER_MEDIA_ON =
+    'AND media.thumbnail IS NOT NULL AND media.requested_to_delete_at IS NULL AND media.blocked_at IS NULL';
 
   private readonly BASE_COLUMNS: CollectionSchemaColumns[] = [
     'collections.id',
@@ -116,6 +127,7 @@ export class CollectionRepository extends BaseRepository {
     super('collections');
   }
 
+  /** Public lists: never returns an empty collection. */
   async getAll(
     filters: CollectionIndexRequest,
     options: CollectionReadOptions = {},
@@ -129,6 +141,64 @@ export class CollectionRepository extends BaseRepository {
   }
 
   /**
+   * The atelier list: every collection of `userId` (empty, inactive and blocked included), each
+   * with `has_visible_media` and only its visible media (card covers), so an empty one has
+   * `media: []`. Same two phases and ORDER BY as `getAllPaginated` when paginated. `userId` is the
+   * caller; it overrides any `user_id` in `filters`.
+   */
+  async getAllForOwner(
+    userId: number,
+    filters: Omit<CollectionIndexRequest, 'user_id'>,
+  ): Promise<OwnerCollection[]> {
+    const ownerFilters: CollectionIndexRequest = { ...filters, user_id: userId };
+    const hasVisibleMedia = `(${CollectionRepository.HAS_VISIBLE_MEDIA}) AS has_visible_media`;
+    let rows: OwnerCollectionRow[];
+
+    if (ownerFilters.paginated) {
+      const baseQuery = this.query().select(this.BASE_COLUMNS);
+      this.applyWhereFilters(baseQuery, ownerFilters);
+      baseQuery.orderBy('collections.position', 'ASC');
+      this.requestService.pagination =
+        await this.handleOffsetPagination(baseQuery, ownerFilters);
+      baseQuery.orderBy('created_at', 'DESC');
+      const baseResults = await baseQuery.get<CollectionSchema[]>();
+      if (!baseResults.length) return [];
+
+      rows = await this.ownerListQuery(hasVisibleMedia)
+        .whereIn('collections.id', baseResults.map((r) => r.id))
+        // Mirrors phase 1 (see `getAllPaginated`).
+        .orderBy('collections.position', 'ASC')
+        .orderBy('collections.id', 'DESC')
+        .orderBy('created_at', 'DESC')
+        .orderBy('collection_media.position', 'ASC')
+        .get<OwnerCollectionRow[]>();
+    } else {
+      const query = this.ownerListQuery(hasVisibleMedia);
+      this.applyWhereFilters(query, ownerFilters);
+      // Same order as the unpaginated single-artist branch of `applyFilters`.
+      query
+        .orderBy('collections.position', 'ASC')
+        .orderBy('created_at', 'DESC')
+        .orderBy('collections.id', 'DESC')
+        .orderBy('collection_media.position', 'ASC');
+      rows = await query.get<OwnerCollectionRow[]>();
+    }
+
+    const visible = new Map(rows.map((row) => [row.id, Boolean(row.has_visible_media)]));
+    return this.formatCollections(rows).map((collection) => ({
+      ...collection,
+      has_visible_media: visible.get(collection.id) ?? false,
+    }));
+  }
+
+  private ownerListQuery(hasVisibleMedia: string): QueryBuilder {
+    return this.query()
+      .select([...this.COLUMNS, hasVisibleMedia])
+      .join('id', 'collection_media', 'collection_id', 'LEFT')
+      .join('collection_media.media_id', 'media', 'id', 'LEFT', CollectionRepository.VISIBLE_MEDIA_ON);
+  }
+
+  /**
    * Two-phase query: paginate on the base table first (1 row per collection),
    * then fetch media for the paginated IDs. This avoids the JOIN row-multiplication
    * bug where LIMIT operates on rows instead of distinct collections.
@@ -137,7 +207,11 @@ export class CollectionRepository extends BaseRepository {
     filters: CollectionIndexRequest,
     options: CollectionReadOptions,
   ): Promise<Collection[]> {
-    const baseQuery = this.query().select(this.BASE_COLUMNS);
+    // Phase 1 has no media join, so it applies the emptiness rule itself; otherwise phase 2 would
+    // drop empty collections and a page would come back short of `per_page`.
+    const baseQuery = this.query()
+      .select(this.BASE_COLUMNS)
+      .where(`(${CollectionRepository.HAS_VISIBLE_MEDIA})`, '=', true);
     this.applyWhereFilters(baseQuery, filters, options);
     // The artist's own order leads on single-artist lists. It must come before pagination, which
     // pushes `id DESC` itself.
@@ -176,23 +250,61 @@ export class CollectionRepository extends BaseRepository {
     return this.formatCollections(result);
   }
 
-  async getBySlug(
-    slug: string,
-    userId: number,
-    visibility: MediaVisibility = {},
-  ): Promise<FullCollection> {
-    const query = this.query()
+  /**
+   * The public collection page: `null` when it has no visible media, for everyone (the owner edits
+   * it through `getBySlugForOwner`). Inactive/blocked are left to the caller (`canSeeHidden`).
+   * The media filters sit in the LEFT JOIN's ON clause; emptiness is the explicit WHERE.
+   */
+  async getPublicBySlug(slug: string, userId: number): Promise<FullCollection | null> {
+    const result = await this.slugQuery(slug, userId, CollectionRepository.VISIBLE_MEDIA_ON)
+      .where(`(${CollectionRepository.HAS_VISIBLE_MEDIA})`, '=', true)
+      .orderBy('collection_media.position', 'ASC')
+      .get<CollectionFullSchema[]>();
+
+    if (!result?.length) return null;
+    return this.formatFullCollection(result);
+  }
+
+  /**
+   * The owner's editor: the collection whatever its media count, with the media the owner switched
+   * off (a save replaces the whole list). Deleted and blocked media are never loaded. The media
+   * filters sit in the LEFT JOIN's ON clause, so a collection with none still returns its row.
+   */
+  async getBySlugForOwner(slug: string, userId: number): Promise<FullCollection | null> {
+    const result = await this.slugQuery(slug, userId, CollectionRepository.OWNER_MEDIA_ON)
+      .orderBy('collection_media.position', 'ASC')
+      .get<CollectionFullSchema[]>();
+
+    if (!result?.length) return null;
+    return this.formatFullCollection(result, { includeInactive: true });
+  }
+
+  private slugQuery(slug: string, userId: number, mediaOn: string): QueryBuilder {
+    return this.query()
       .select(this.FULL_COLUMNS)
       .where('slug', '=', slug)
       .where('user_id', '=', userId)
       .join('id', 'collection_media', 'collection_id', 'LEFT')
-      .join('collection_media.media_id', 'media', 'id', 'LEFT');
-    const result = await this.whereMediaVisible(query, visibility)
-      .orderBy('collection_media.position', 'ASC')
-      .get<CollectionFullSchema[]>();
+      .join('collection_media.media_id', 'media', 'id', 'LEFT', mediaOn);
+  }
 
-    if (!result || (Array.isArray(result) && result.length === 0)) return null;
-    return this.formatFullCollection(Array.isArray(result) ? result : [result], visibility);
+  /**
+   * Whether the collection exists publicly right now, read on every metadata request (never cached:
+   * media changes don't invalidate the SEO cache). `null` when it is missing, blocked or empty;
+   * otherwise `is_public` is `PUBLIC_COLLECTION_PREDICATE` (drives `noindex`).
+   */
+  async getPublicStateBySlug(slug: string, userId: number): Promise<{ is_public: boolean } | null> {
+    const result = await Query.raw(
+      `SELECT (${CollectionRepository.PUBLIC_COLLECTION_PREDICATE}) AS is_public
+       FROM ${TABLES_ENUM.COLLECTIONS} c
+       WHERE c.slug = $1 AND c.user_id = $2 AND c.blocked_at IS NULL
+         AND ${collectionHasVisibleMediaSql('c')}
+       LIMIT 1`,
+      [slug, userId],
+    );
+    const rows = Array.isArray(result) ? result[0] : result?.rows ?? [];
+    const row = (Array.isArray(rows) ? rows : [])[0] as { is_public: boolean } | undefined;
+    return row ? { is_public: Boolean(row.is_public) } : null;
   }
 
   async getFullById(id: number): Promise<FullCollection | null> {
@@ -350,7 +462,11 @@ export class CollectionRepository extends BaseRepository {
     );
   }
 
-  /** Lean SEO-only read for `generateMetadata`, localized to the request language. */
+  /**
+   * Lean SEO-only read for `generateMetadata`, localized to the request language. This is the
+   * cached copy; whether the collection exists publicly and its `noindex` come from
+   * `getPublicStateBySlug`.
+   */
   async getSeoMetadataBySlug(
     slug: string,
     userId: number,
@@ -360,7 +476,6 @@ export class CollectionRepository extends BaseRepository {
       // `cover`: collections have no stored cover, so the first active media (pivot order) stands in
       // as the share image — it used to be hard-coded null, so every collection shared the brand logo.
       `SELECT c.title, c.description,
-              (${CollectionRepository.PUBLIC_COLLECTION_PREDICATE}) AS is_public,
               (SELECT ${sitemapImagePathSql('m')}
                  FROM ${TABLES_ENUM.COLLECTION_MEDIA} cm
                  JOIN ${TABLES_ENUM.MEDIA} m ON m.id = cm.media_id
@@ -387,7 +502,6 @@ export class CollectionRepository extends BaseRepository {
       seo_title: row.seo_title ?? null,
       seo_description: row.seo_description ?? null,
       cover: row.cover ?? null,
-      is_public: Boolean(row.is_public),
     };
   }
 
@@ -533,7 +647,8 @@ export class CollectionRepository extends BaseRepository {
    * (`attachMedia` removes what it isn't given), so an editor loaded without inactive media would
    * silently drop them from the collection on the next save.
    *
-   * Must change together with `LISTED_COLLECTION_PREDICATE` (the nav's collection count).
+   * The public half is `visibleMediaSql` (`VISIBLE_MEDIA_ON` / `collectionHasVisibleMediaSql`);
+   * keep the two in step.
    */
   private whereMediaVisible(
     query: QueryBuilder,
@@ -619,6 +734,29 @@ export class CollectionRepository extends BaseRepository {
     return this.formatPortfolioCollections(rows);
   }
 
+  /**
+   * The owner's editor variant of `getPortfolioCollections`: the media filters sit in the LEFT
+   * JOIN's ON clause, so an attached collection with no visible media is still returned (with
+   * `media: []`). Without it, a save (which replaces the attached list) would detach it.
+   */
+  public async getPortfolioCollectionsForOwner(portfolioId: number): Promise<FullPortfolioCollection[]> {
+    const PORTFOLIO_COLS: FullPortfolioCollectionSchemaColumns[] = [
+      'portfolio_collection.position as pc_position',
+    ];
+
+    const rows = await this.query()
+      .select([...this.FULL_COLUMNS, ...PORTFOLIO_COLS])
+      .join('id', 'portfolio_collection', 'collection_id', 'INNER')
+      .join('id', 'collection_media', 'collection_id', 'LEFT')
+      .join('collection_media.media_id', 'media', 'id', 'LEFT', CollectionRepository.VISIBLE_MEDIA_ON)
+      .where('portfolio_collection.portfolio_id', portfolioId)
+      .orderBy('portfolio_collection.position', 'ASC')
+      .orderBy('collection_media.position', 'ASC')
+      .get<FullPortfolioCollectionSchema[]>();
+
+    return this.formatPortfolioCollections(rows);
+  }
+
   private formatPortfolioCollections(rows: FullPortfolioCollectionSchema[]): FullPortfolioCollection[] {
     const map = new Map<number, FullPortfolioCollection>();
 
@@ -678,7 +816,8 @@ export class CollectionRepository extends BaseRepository {
   ): Promise<QueryBuilder> {
     query.select(this.COLUMNS)
       .join('id', 'collection_media', 'collection_id', 'LEFT')
-      .join('collection_media.media_id', 'media', 'id', 'LEFT');
+      .join('collection_media.media_id', 'media', 'id', 'LEFT')
+      .where(`(${CollectionRepository.HAS_VISIBLE_MEDIA})`, '=', true);
     this.whereMediaVisible(query);
 
     this.applyWhereFilters(query, filters, options);
@@ -818,6 +957,9 @@ export class CollectionRepository extends BaseRepository {
   }
 }
 
+/** A `getAllForOwner` row: the list columns plus the emptiness flag. */
+type OwnerCollectionRow = CollectionCompactSchema & { has_visible_media: boolean };
+
 type CollectionSeoRow = {
   title: string;
   description: string | null;
@@ -825,5 +967,4 @@ type CollectionSeoRow = {
   seo_description: string | null;
   /** Storage path of the share image (first active media), or null for an empty collection. */
   cover: string | null;
-  is_public: boolean;
 };

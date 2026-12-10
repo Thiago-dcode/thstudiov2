@@ -36,8 +36,8 @@ describe('CollectionRepository.getNeighbours', () => {
       expect(s).toContain('c.is_active = true');
       expect(s).toContain('c.blocked_at IS NULL');
       expect(s).toContain('EXISTS');
-      expect(s).toContain('lc_m.thumbnail IS NOT NULL');
-      expect(s).toContain('lc_m.blocked_at IS NULL AND lc_m.is_active = true');
+      expect(s).toContain('hv_cm_m.thumbnail IS NOT NULL');
+      expect(s).toContain('hv_cm_m.blocked_at IS NULL AND hv_cm_m.is_active = true');
     }
   });
 

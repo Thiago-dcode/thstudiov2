@@ -2447,6 +2447,7 @@ const messages = {
         badgeOnProfile: "En el perfil",
         badgeNotPublic: "No público",
         hiddenInactive: "Activa Público para mostrarlo a los visitantes",
+        hiddenEmpty: "Aún no es público: añade al menos un archivo visible.",
         hiddenBlocked:
           "Bloqueado por moderación. No se puede mostrar ni modificar.",
         invalidStatus:

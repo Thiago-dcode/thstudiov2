@@ -44,6 +44,7 @@ import {
   visibleAccountSql,
   PUBLIC_PROFILE_ROLE_NAMES,
 } from '@repo/common-lib/utils/artist-share-ready';
+import { publicCollectionSql, publicPortfolioSql } from 'src/common/utils/public-entity';
 import { PortfolioRepository } from '../portfolios/portfolio.repository';
 import { CollectionRepository } from '../collections/collection.repository';
 import { ServiceRepository } from '../services/service.repository';
@@ -341,9 +342,9 @@ export class UserRepository extends BaseRepository {
 
   /**
    * Resolve what a formatted profile needs beyond its own row, in one statement: `is_share_ready`
-   * (the identity fields come from the row we already have, the portfolio half is an EXISTS against
-   * the same predicate the sitemap uses, so a profile can never be share-ready while excluded from
-   * discovery) and the section counts the artist nav shows (`LISTED_*_PREDICATE`: what each public
+   * (the identity fields come from the row we already have, the published-work half is an EXISTS
+   * for a public portfolio or a public collection on the same rules `artistShareReadySql` uses, so a
+   * profile can never be share-ready while excluded from discovery) and the section counts the artist nav shows (`LISTED_*_PREDICATE`: what each public
    * section page lists, not the SEO predicates).
    */
   private async withPublicSurface(
@@ -353,9 +354,12 @@ export class UserRepository extends BaseRepository {
       `SELECT
          EXISTS(
            SELECT 1 FROM ${TABLES_ENUM.PORTFOLIOS} pf
-           WHERE pf.user_id = $1 AND pf.blocked_at IS NULL
-             AND pf.is_active = true AND pf.is_indexable = true
+           WHERE pf.user_id = $1 AND ${publicPortfolioSql('pf')}
          ) AS has_public_portfolio,
+         EXISTS(
+           SELECT 1 FROM ${TABLES_ENUM.COLLECTIONS} cf
+           WHERE cf.user_id = $1 AND ${publicCollectionSql('cf')}
+         ) AS has_public_collection,
          (SELECT COUNT(*)::int FROM ${TABLES_ENUM.PORTFOLIOS} p
            WHERE p.user_id = $1 AND ${PortfolioRepository.LISTED_PORTFOLIO_PREDICATE}) AS portfolios_active_count,
          (SELECT COUNT(*)::int FROM ${TABLES_ENUM.COLLECTIONS} c
@@ -376,6 +380,7 @@ export class UserRepository extends BaseRepository {
         city: profile.address?.city,
         state: profile.address?.state,
         has_public_portfolio: Boolean(row.has_public_portfolio),
+        has_public_collection: Boolean(row.has_public_collection),
       }),
       portfoliosActiveCount: toCount(row.portfolios_active_count),
       collectionsActiveCount: toCount(row.collections_active_count),
@@ -412,9 +417,9 @@ export class UserRepository extends BaseRepository {
   }
 
   /**
-   * Roles whose profiles are published under `/{username}`. `findAllArtists` (the public directory)
-   * filters on nothing but `banned`/`is_active`, so an ADMIN profile is already browsable and
-   * linkable — restricting the sitemap to ARTIST alone would omit a page the site links to.
+   * Roles whose profiles are published under `/{username}`. An ADMIN profile is browsable and
+   * linkable like an artist's (`findAllArtists` lists both roles), so restricting the sitemap to
+   * ARTIST alone would omit a page the site links to.
    */
   private static readonly PUBLIC_PROFILE_ROLES = `r.name IN (${PUBLIC_PROFILE_ROLE_NAMES.map((n) => `'${n}'`).join(', ')})`;
 
@@ -1124,6 +1129,10 @@ export class UserRepository extends BaseRepository {
     // Only artist-facing roles belong in the public directory — the support account was listed as
     // an "artist" on /artists, an indexable hub, while its profile page is noindex.
     this.joinUserRole(query).whereIn(`${TABLES_ENUM.ROLES}.name`, [...PUBLIC_PROFILE_ROLE_NAMES]);
+    // Only share-ready artists (a public, non-empty portfolio or collection plus name, profession
+    // and locality): the same rule as the profile's `noindex`, the sitemap and the directory-open
+    // count, so the directory never lists a profile it doesn't index. Also bounds the page count.
+    query.where(`(${artistShareReadySql('users.id')})`, '=', true);
 
     await this.applyArtistFilters(filters, query);
 

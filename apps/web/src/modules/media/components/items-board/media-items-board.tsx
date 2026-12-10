@@ -37,6 +37,7 @@ import { GalleryProvider } from "@repo/ui/providers/gallery.provider";
 import { GripVertical, Pencil, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type CSSProperties, useId } from "react";
+import { hasVisibleMedia } from "@/lib/utils/visible-media";
 import {
   isPrivateMedia,
   PrivateMediaMarker,
@@ -226,6 +227,9 @@ function SortableTile({
   // Mouse and touch start a drag anywhere on the tile; the keyboard uses the grip button.
   const { onKeyDown, ...pointerListeners } = listeners ?? {};
   const isMedia = item.item === "media";
+  // An attached collection with nothing visible has no cover: say so instead of a blank square.
+  const isEmptyCollection =
+    !isMedia && !hasVisibleMedia({ media: item.media ?? [] });
   // Collections are square tiles in every layout, as on the published page.
   const ratio = isMedia ? aspectRatioToCss(item.aspect_ratio) : "1 / 1";
   // Collections too (as a square): uncapped, a collection filled a single column's whole width.
@@ -300,6 +304,15 @@ function SortableTile({
           priority={false}
           mediaClassName={MEDIA_CLASS[layout.name]}
         />
+      ) : isEmptyCollection ? (
+        <div className="aspect-square w-full border-2 border-dashed border-border/60 bg-fg-2/5 flex flex-col items-center justify-center gap-2 p-4 text-center">
+          <span className="line-clamp-2 text-sm font-medium text-text">
+            {item.title || t("untitled")}
+          </span>
+          <span className="text-xs! text-text-muted">
+            {tCommon("moduleCard.hiddenEmpty")}
+          </span>
+        </div>
       ) : (
         // The published page's collection tile (CollectionGalleryCard), so the board matches it.
         // pointer-events-none: the card's own link cursor and hover zoom read as clickable, but on the
