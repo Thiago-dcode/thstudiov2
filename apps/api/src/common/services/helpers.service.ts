@@ -1,4 +1,5 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
+import { stat } from 'node:fs/promises';
 import { RequestService } from './request.service';
 import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager';
 import { ENUMS, EnumType } from '@repo/common-lib/constants/enums';
@@ -155,7 +156,7 @@ export class Helpers {
     targetSizeMb,
     targetQuality,
   }: {
-    /** A multer upload, or raw bytes read from a presigned upload (`TempUploadService.read`). */
+    /** A multer upload, or raw bytes. */
     asset: Express.Multer.File | Buffer;
     targetSizeMb: number;
     targetQuality?: number;
@@ -176,7 +177,7 @@ export class Helpers {
     path,
     targetQuality,
   }: {
-    /** A multer upload, or raw bytes read from a presigned upload (`TempUploadService.read`). */
+    /** A multer upload, or raw bytes. */
     asset: Express.Multer.File | Buffer;
     path: string;
     targetSizeMb: number;
@@ -184,6 +185,38 @@ export class Helpers {
   }) {
     const optimized = await this.optimizeImage({ asset, targetSizeMb, targetQuality });
     return await this.writeAsset(optimized, path);
+  }
+
+  /**
+   * File version of {@link optimizeImage}: the image is never held whole in memory. Throws when
+   * the file is not an image.
+   */
+  public async optimizeImageFile({
+    inputPath,
+    outputPath,
+    targetSizeMb,
+  }: {
+    inputPath: string;
+    outputPath: string;
+    targetSizeMb: number;
+  }): Promise<void> {
+    const targetSize = (targetSizeMb > 0 ? targetSizeMb : 1) * 1024 * 1024;
+    const { size } = await stat(inputPath);
+    await this.compressService.optimizeImageToWebpFile(
+      inputPath,
+      outputPath,
+      Math.min(size, targetSize),
+      90,
+    );
+  }
+
+  /** Streams an already-optimized file to `path`. */
+  public async writeAssetFile(filePath: string, path: string) {
+    await Promise.all([
+      this.storageService.uploadFile(filePath, path),
+      this.cacheManager.del(path),
+    ]);
+    return path;
   }
 
   /** Stores already-optimized bytes at `path`. */

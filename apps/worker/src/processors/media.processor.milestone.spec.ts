@@ -5,6 +5,7 @@ import { logBuffer, type LogEntry } from '@repo/backend-lib/config/logging';
 import { FactoryCompressService } from '@repo/backend-lib/services/compress-service';
 import { UserLimits } from '@repo/common-lib/utils/user-limits';
 import { MediaProcessor } from './media.processor';
+import { fakeMediaCompute } from './__tests__/fake-media-compute';
 
 /** AC-7, AC-11, AC-32: `first_artwork_uploaded` recorded by the worker when a media becomes COMPLETED. */
 describe('MediaProcessor first_artwork_uploaded milestone', () => {
@@ -48,15 +49,9 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
     const compressService = {
       config: { driver: 'sharp' },
       getSizeCompressed: real.getSizeCompressed.bind(real),
-      optimizeGif: vi.fn().mockResolvedValue({ filename: 'a.gif', size: 1_549_897, buffer: Buffer.alloc(8), reencoded: true }),
-      optimizeImage: vi.fn().mockResolvedValue({ filename: 'a.webp', size: 1_549_897, buffer: Buffer.alloc(8), reencoded: true }),
-      sampleAnimationFrames: vi.fn().mockResolvedValue([Buffer.from('frame-a')]),
-      optimizeImageToWebp: vi.fn().mockResolvedValue({ filename: 't.webp', size: 5_584, buffer: Buffer.alloc(4), reencoded: true }),
-      getImageShape: vi.fn().mockResolvedValue('LANDSCAPE'),
-      getImageAspectRatio: vi.fn().mockResolvedValue('16:9'),
     };
+    const { compute: mediaCompute } = fakeMediaCompute({ sourceSize: 18_488_331 });
     const storageService = {
-      getBuffer: vi.fn().mockResolvedValue(Buffer.alloc(18_488_331)),
       write: vi.fn().mockResolvedValue(true),
       delete: vi.fn().mockResolvedValue(true),
       getUrl: vi.fn().mockResolvedValue('https://cdn.test/x'),
@@ -66,6 +61,9 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
     };
     const mediaRepository = {
       findOneByColumn: vi.fn().mockResolvedValue({ ...row, completed_at: null, blocked_at: null }),
+      // The storage lock and usage sum, run straight through: the real ones need a database.
+      withStorageLock: vi.fn(async (_userId: number, fn: () => Promise<unknown>) => fn()),
+      sumStorageBytes: vi.fn().mockResolvedValue(0),
       updateById: vi.fn().mockResolvedValue({
         ...row,
         status: 'COMPLETED',
@@ -80,7 +78,14 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
       id: 'j1',
       name: 'process-media',
       queueName: 'media',
-      data: { media: row, generate_metadata: false },
+      data: {
+        media: row,
+        generate_metadata: false,
+        source: {
+          original_key: 'originals/u/m/upload-1',
+          media_path: `users/u/media/m/jigglypuff-ball.${({ IMAGE: 'webp', VIDEO: 'mp4', GIF: 'gif' } as const)[row.media_type]}`,
+        },
+      },
       opts: { attempts: 3 },
       attemptsMade: 0,
     } as unknown as Job;
@@ -95,6 +100,8 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
       { findUserActivePlan: vi.fn().mockResolvedValue(null), findFreePlan: vi.fn().mockResolvedValue({ name: 'Free' }) } as any,
       logger,
       { record } as any,
+      mediaCompute as any,
+      () => ({ delete: vi.fn().mockResolvedValue(true) }) as any,
     );
     return { processor, mediaRepository, record };
   };

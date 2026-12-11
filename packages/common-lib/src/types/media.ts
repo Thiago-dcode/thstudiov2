@@ -296,9 +296,18 @@ export type UpdateMediaJobInput = {
 export type MediaSeoFields = Pick<Media, 'seo_title' | 'seo_description' | 'seo_alt' | 'seo_filename'>
 
 
+/** Where `process-media` reads the original and writes the media. */
+export type MediaJobSource = {
+  /** Private-bucket key: `originals/{userPublicId}/{mediaPublicId}/{uploadId}`. */
+  original_key: string;
+  /** Public-bucket key of the processed media: `users/{u}/media/{m}/{filename}.{ext}`. */
+  media_path: string;
+};
+
 export type MediaJobDto = {
   media: Media,
-  generate_metadata?: boolean
+  generate_metadata?: boolean,
+  source: MediaJobSource,
 }
 
 

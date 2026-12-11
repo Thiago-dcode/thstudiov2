@@ -153,8 +153,8 @@ const messages = {
         exampleCategory: "Paisaje",
         hotspots: {
           header: {
-            title: "Veinte por tanda, todas las que quieras",
-            body: "Añade hasta 20 obras a la vez, imágenes o videos. ¿Tienes más? Empieza otra tanda justo después.",
+            title: "Cincuenta por tanda, todas las que quieras",
+            body: "Añade hasta 50 obras a la vez, imágenes o videos. ¿Tienes más? Empieza otra tanda justo después.",
           },
           files: {
             title: "Edita cada archivo antes de subirlo",
@@ -676,7 +676,7 @@ const messages = {
         id: "upload-videos",
         question: "¿Puedo subir videos?",
         answer:
-          "Sí. Además de imágenes JPEG, PNG, WebP y GIF (hasta 25 MB cada una), puedes subir videos MP4, MOV y MPEG de hasta 500 MB y 10 minutos. A11STUDIO crea un clip de vista previa y te deja elegir el fotograma de portada.",
+          "Sí. Además de imágenes JPEG, PNG, WebP y GIF (hasta 25 MB cada una), puedes subir videos MP4, MOV y MPEG de hasta 1000 MB y 10 minutos. A11STUDIO crea un clip de vista previa y te deja elegir el fotograma de portada.",
       },
       {
         id: "is-free",
@@ -987,6 +987,9 @@ const messages = {
       "Tuvimos un error inesperado. Inténtalo de nuevo o vuelve al inicio.",
     tryAgain: "Intentar de nuevo",
     backToHome: "Volver al inicio",
+    rateLimitedTitle: "Un poco más despacio",
+    rateLimitedDescription:
+      "Demasiadas solicitudes en poco tiempo. Espera un minuto e inténtalo de nuevo.",
   },
   notFoundPage: {
     metaTitle: "Página no encontrada",
@@ -2942,6 +2945,10 @@ const messages = {
           "JPEG, PNG, WebP, GIF hasta {imageMb} MB · MP4, MOV, MPEG hasta {videoMb} MB",
         dropOverlayTitle: "Suelta para añadir tus archivos",
         dropOverlayFull: "Has llegado a {max} archivos. Súbelos primero.",
+        uploadsInProgress:
+          "{uploading} {uploading, plural, one {archivo todavía se está subiendo} other {archivos todavía se están subiendo}}. Puedes añadir {remaining} más.",
+        uploadsFull:
+          "{uploading} {uploading, plural, one {archivo todavía se está subiendo} other {archivos todavía se están subiendo}}. Espera a que terminen algunos antes de añadir más.",
         compressionLabel: "Compresión",
         upgradeToAdjust: "Mejora tu plan para ajustar",
         previewAlt: "Vista previa {index}",

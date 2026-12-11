@@ -79,3 +79,10 @@ export function aspectRatioToPixels(
     ? { width: longEdge, height: Math.round(longEdge / ratio) }
     : { width: Math.round(longEdge * ratio), height: longEdge };
 }
+
+/** LANDSCAPE, PORTRAIT or SQUARE from a width and height. */
+export function resolveShape(width: number, height: number): EnumType<'MEDIA_SHAPE'> {
+  if (width > height) return 'LANDSCAPE';
+  if (width < height) return 'PORTRAIT';
+  return 'SQUARE';
+}

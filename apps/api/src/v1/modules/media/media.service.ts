@@ -270,10 +270,8 @@ export class MediaService {
    * videos are transcoded to `.mp4`.
    * The thumbnail is always WebP whatever the media is — see {@link MediaHelper.thumbnailPath}.
    *
-   * `sourcePath` is where the untouched upload goes. It equals `mediaPath` for images and GIFs
-   * (the worker overwrites it in place seconds later), but a video needs its own key: the
-   * upload is a `.mov`/`.mpeg` while the output is `.mp4`, and S3 derives ContentType from the
-   * key — so storing one under the other's extension would serve a lie.
+   * These are the PUBLIC keys of the processed outputs. The untouched upload never gets one: it
+   * waits in the private bucket (`TempUploadService.claimOriginal`) until the worker approves it.
    */
   private buildMediaStoragePaths(
     userPublicId: string,
@@ -287,22 +285,12 @@ export class MediaService {
     );
     const extension = MediaHelper.outputExtension(mediaType);
     const mediaPath = `users/${userPublicId}/media/${mediaPublicId}/${filename}.${extension}`;
-    const sourceExtension = this.extractExtension(originalName);
     return {
       filename,
       extension,
       mediaPath,
-      sourcePath:
-        mediaType === 'VIDEO' && sourceExtension
-          ? MediaHelper.sourcePath(mediaPath, sourceExtension)
-          : mediaPath,
       thumbnailPath: MediaHelper.thumbnailPath(mediaPath),
     };
-  }
-
-  /** Counterpart to {@link stripExtension}: the extension alone, lowercased, without the dot. */
-  private extractExtension(name: string): string {
-    return name.match(/\.([^./\\]+)$/)?.[1]?.toLowerCase() ?? '';
   }
 
   private async notifyMediaUpdate(media: Pick<Media, 'id' | 'user_id'>): Promise<void> {
@@ -320,11 +308,16 @@ export class MediaService {
    * @param options.deleteUpload - The presigned upload a rejected claim never got to promote out of
    * the private bucket. Best-effort: that bucket's lifecycle rule is the backstop, so a delete
    * failure here is not retried.
+   * @param options.deleteOriginal - The claimed original no job will ever read. Best-effort too:
+   * the stale cleanup and the `originals/` backstop rule remove it otherwise.
    */
   private async markCreateFailed(
     media: Pick<Media, 'id' | 'user_id' | 'public_id'>,
     reason: string,
-    options?: { deleteUpload?: { userPublicId: string; uploadId: string } },
+    options?: {
+      deleteUpload?: { userPublicId: string; uploadId: string };
+      deleteOriginal?: string;
+    },
   ): Promise<void> {
     const log = this.requestService.log('media', { operation: 'create' });
     try {
@@ -334,12 +327,18 @@ export class MediaService {
         // FAILED and `completed_at` must never coexist - see the CHECK constraint on `media`.
         completed_at: null,
       });
+      // Each delete on its own: one failing must not keep the other from running.
+      const deletes: Promise<unknown>[] = [];
       if (options?.deleteUpload) {
-        await this.tempUploads.delete(
+        deletes.push(this.tempUploads.delete(
           options.deleteUpload.userPublicId,
           options.deleteUpload.uploadId,
-        );
+        ));
       }
+      if (options?.deleteOriginal) {
+        deletes.push(this.tempUploads.deleteOriginal(options.deleteOriginal));
+      }
+      await Promise.allSettled(deletes);
       await this.notifyMediaUpdate(media);
       log.error('Marked media as FAILED after storage write', {
         media_id: media.id,
@@ -357,11 +356,11 @@ export class MediaService {
   /**
    * Claims the presigned upload + process-media enqueue. Do not await from createAsync.
    *
-   * "Claim" means `head()` the object the browser PUT to the private bucket, then promote it onto
-   * the row's real `sourcePath` in the media bucket — a cross-bucket copy + delete, not a fresh
-   * write, so the bytes never pass through this process. Everything from `sourcePath` onward —
-   * the `updateById`, the notification, `createProcessMediaJob` — is unchanged, so the worker sees
-   * an identical job against an identical key.
+   * "Claim" means `head()` the object the browser PUT to the private bucket, then move it to the
+   * media's `originals/` prefix in that same bucket — a server-side copy + delete, so the bytes
+   * never pass through this process. The original stays private: the job names both its key and
+   * the public `media_path`, and only the worker writes there, after moderation approves. `url`
+   * stays NULL until then, so no asset URL exists for an unprocessed upload.
    */
   private async writeOriginalAndEnqueue({
     media,
@@ -382,12 +381,14 @@ export class MediaService {
     // The DTO only carries the bare uuid; `TempUploadService` rebuilds the key under THIS user's
     // own prefix, so a uuid stolen from another session has nothing to claim.
     const upload = { userPublicId, uploadId };
+    // Set once the claim succeeds; from then on a failure has an original to remove.
+    let originalKey: string | null = null;
     try {
       const mediaType =
         media.media_type ??
         MediaHelper.getMediaTypeFromMimeType(contentType) ??
         'IMAGE';
-      const { extension, sourcePath } = this.buildMediaStoragePaths(
+      const { extension, mediaPath } = this.buildMediaStoragePaths(
         userPublicId,
         media.public_id,
         originalName,
@@ -432,55 +433,47 @@ export class MediaService {
         return;
       }
 
-      log.info('Claiming presigned upload into storage', {
-        media_id: media.id,
-        path: sourcePath,
-        size: head.size,
-      });
-      const writeOk = await this.tempUploads.promote(
-        userPublicId,
-        uploadId,
-        this.storageService,
-        sourcePath,
-      );
-      if (!writeOk) {
-        log.error('Storage promote returned false', {
-          media_id: media.id,
-          path: sourcePath,
-        });
+      const claimLog = { media_id: media.id, upload_id: uploadId, step: 'claim-original' };
+      log.info('Claiming presigned upload into storage', { ...claimLog, size: head.size });
+      const claimed = await this.tempUploads.claimOriginal(userPublicId, uploadId, media.public_id);
+      if (!claimed) {
+        log.error('Storage promote returned false', claimLog);
         // No `deleteUpload` here: when it is unclear which side holds the bytes, deleting the
-        // upload risks removing the only remaining copy.
-        await this.markCreateFailed(media, 'Storage write could not complete');
+        // upload risks removing the only remaining copy. The original's key is deleted, since a
+        // half-finished copy there is never read.
+        await this.markCreateFailed(media, 'Storage write could not complete', {
+          deleteOriginal: this.tempUploads.originalKey(userPublicId, media.public_id, uploadId),
+        });
         return;
       }
+      originalKey = claimed;
+      log.info('Original claimed into private storage', claimLog);
 
-      // Persist the storage key only after the object exists. Do not spread the
-      // placeholder row: `extension` is varchar(5), and the job must see `url`.
-      //
-      // `url` is the SOURCE key at this point, not the final one — for video the two differ,
-      // and the worker rewrites the row with the processed key once the transcode lands. The
-      // media is still `UPLOADING`, so nothing renders it in the meantime.
-      const stored = await this.mediaRepository.updateById(media.id, {
-        url: sourcePath,
-        extension,
-      });
+      // `url` is left NULL: it only ever names a processed asset in the public bucket, and the
+      // worker sets it when it commits COMPLETED. Do not spread the placeholder row: `extension`
+      // is varchar(5).
+      const stored = await this.mediaRepository.updateById(media.id, { extension });
       await this.notifyMediaUpdate(stored);
       await QueueHelper.createProcessMediaJob({
         media: stored,
         generate_metadata,
+        source: { original_key: claimed, media_path: mediaPath },
       }, this.requestService.traceCarrier());
       log.info('Enqueued process-media job', {
         media_id: media.id,
         public_id: media.public_id,
-        path: sourcePath,
+        source_store: 'private',
       });
     } catch (error) {
       log.error(
         `Storage write threw: ${error instanceof Error ? error.message : 'Unknown error'}`,
         error,
       );
+      // Both, whichever side the bytes are on: past a claim the upload is already gone and the
+      // original is never read, since no job was queued for it.
       await this.markCreateFailed(media, 'Something went wrong during creation', {
         deleteUpload: upload,
+        ...(originalKey ? { deleteOriginal: originalKey } : {}),
       });
     }
   }
@@ -803,6 +796,25 @@ export class MediaService {
           error,
         );
     }
+    // The original a dead job never got to delete. Best-effort too: the `originals/` backstop
+    // expiry removes it otherwise.
+    let originalsError: string | null = null;
+    try {
+      if (!(await this.tempUploads.deleteMediaOriginals(owner.public_id, media.public_id))) {
+        originalsError = 'StorageDeleteReturnedFalse';
+      }
+    } catch (error) {
+      originalsError = error instanceof Error ? error.name : 'Unknown error';
+    }
+    if (originalsError) {
+      this.requestService
+        .log('media', { operation: 'delete' })
+        .error('Could not remove private originals for stale media', {
+          media_id: media.id,
+          user_id: media.user_id,
+          error_name: originalsError,
+        });
+    }
     await this.announceDeleted(media);
     return true;
   }
@@ -894,7 +906,7 @@ export class MediaService {
     media: MediaDeleteCandidate,
   ): Promise<'deleted' | 'failed' | 'gone'> {
     const log = this.cleanupLog;
-    let step: 'storage-delete' | 'delete-row' = 'storage-delete';
+    let step: 'storage-delete' | 'originals-delete' | 'delete-row' = 'storage-delete';
     try {
       const storageDeleted = await this.storageService.deleteDirectory(
         `users/${media.user_public_id}/media/${media.public_id}`,
@@ -904,6 +916,23 @@ export class MediaService {
         return 'failed';
       }
       log.info('Media storage removed', {
+        step,
+        user_id: media.user_id,
+        media_id: media.id,
+      });
+
+      // Any original still waiting in the private bucket: a job that never ran, or a delete
+      // that failed. Required like the public folder, so the row outlives neither.
+      step = 'originals-delete';
+      const originalsDeleted = await this.tempUploads.deleteMediaOriginals(
+        media.user_public_id,
+        media.public_id,
+      );
+      if (!originalsDeleted) {
+        await this.recordDeleteAttemptFailure(media, step, 'StorageDeleteReturnedFalse');
+        return 'failed';
+      }
+      log.info('Media originals removed', {
         step,
         user_id: media.user_id,
         media_id: media.id,

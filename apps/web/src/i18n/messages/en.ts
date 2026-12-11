@@ -157,8 +157,8 @@ const messages = {
         exampleCategory: "Landscape",
         hotspots: {
           header: {
-            title: "Twenty per batch, as many batches as you like",
-            body: "Add up to 20 pieces at a time, images or videos. Got more? Start another batch right after.",
+            title: "Fifty per batch, as many batches as you like",
+            body: "Add up to 50 pieces at a time, images or videos. Got more? Start another batch right after.",
           },
           files: {
             title: "Edit any file before it goes up",
@@ -681,7 +681,7 @@ const messages = {
         id: "upload-videos",
         question: "Can I upload videos?",
         answer:
-          "Yes. Alongside JPEG, PNG, WebP and GIF images (up to 25 MB each), you can upload MP4, MOV and MPEG videos up to 500 MB and 10 minutes long. A11STUDIO makes a short preview clip and lets you pick the cover frame.",
+          "Yes. Alongside JPEG, PNG, WebP and GIF images (up to 25 MB each), you can upload MP4, MOV and MPEG videos up to 1000 MB and 10 minutes long. A11STUDIO makes a short preview clip and lets you pick the cover frame.",
       },
       {
         id: "is-free",
@@ -993,6 +993,9 @@ const messages = {
       "We hit an unexpected error. Please try again, or head back home.",
     tryAgain: "Try again",
     backToHome: "Back to home",
+    rateLimitedTitle: "Slow down a little",
+    rateLimitedDescription:
+      "Too many requests in a short time. Wait a minute and try again.",
   },
   notFoundPage: {
     metaTitle: "Page not found",
@@ -2932,6 +2935,10 @@ const messages = {
           "JPEG, PNG, WebP, GIF up to {imageMb} MB · MP4, MOV, MPEG up to {videoMb} MB",
         dropOverlayTitle: "Drop to add your files",
         dropOverlayFull: "You've reached {max} files. Upload these first.",
+        uploadsInProgress:
+          "{uploading} {uploading, plural, one {file is} other {files are}} still uploading. You can add {remaining} more.",
+        uploadsFull:
+          "{uploading} {uploading, plural, one {file is} other {files are}} still uploading. Wait for some to finish before adding more.",
         compressionLabel: "Compression",
         upgradeToAdjust: "Upgrade required",
         previewAlt: "Preview {index}",

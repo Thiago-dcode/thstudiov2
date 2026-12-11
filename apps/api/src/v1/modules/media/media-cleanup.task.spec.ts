@@ -276,7 +276,7 @@ describe('MediaCleanupTask', () => {
       { deleteCached: vi.fn().mockResolvedValue(undefined) } as never,
       { emit: vi.fn() } as never,
       {} as never,
-      {} as never,
+      { deleteMediaOriginals: vi.fn().mockResolvedValue(true) } as never,
     );
     const task = new MediaCleanupTask(
       new DatabaseMediaRepository() as never,
@@ -354,7 +354,7 @@ describe('MediaCleanupTask', () => {
       { deleteCached: vi.fn() } as never,
       { emit: vi.fn() } as never,
       {} as never,
-      {} as never,
+      { deleteMediaOriginals: vi.fn().mockResolvedValue(true) } as never,
     );
     const candidate = {
       id: 77,

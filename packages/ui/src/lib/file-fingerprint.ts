@@ -1,13 +1,25 @@
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
+
 /**
  * SHA-256 hex of a file's bytes, lowercase: the value the API's `content_hash` expects.
  *
- * Web Crypto rather than `node:crypto`, so it runs in the browser. `crypto.subtle` exists only in
- * secure contexts (https and localhost); elsewhere this throws, and the caller holds the file
- * without a fingerprint.
+ * Streamed, so only one chunk of the file is in memory at a time, whatever its size. That is why
+ * this uses `@noble/hashes`: Web Crypto's `digest` only takes the whole file at once. Throws if
+ * the file cannot be read, and the caller holds it without a fingerprint.
  */
 export const fingerprintFile = async (file: File): Promise<string> => {
-  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
+  const hash = sha256.create();
+  // A reader rather than `for await`: Safari cannot iterate a ReadableStream.
+  const reader = file.stream().getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      hash.update(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return bytesToHex(hash.digest());
 };

@@ -11,7 +11,8 @@ export type DatabaseSettings = {
   seedDirectory: string;
 };
 export type DatabaseConfig = {
-  client: DatabaseClient;
+  /** Ignored: the database package only talks to Postgres. Still accepted so callers need no change. */
+  client?: DatabaseClient;
   host: string;
   port: number;
   username: string;

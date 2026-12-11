@@ -30,6 +30,9 @@ export type MediaDeleteCandidate = Pick<MediaSchema, 'id' | 'user_id' | 'public_
   user_public_id: string;
 };
 
+/** First key of the two-int advisory lock taken per user's storage; the user id is the second. */
+const STORAGE_LOCK_NAMESPACE = 7001;
+
 function rawRows<T>(result: any): T[] {
   const rows = Array.isArray(result) ? result[0] : result?.rows ?? [];
   return Array.isArray(rows) ? rows as T[] : [];
@@ -240,6 +243,45 @@ export class MediaRepository extends BaseRepository {
 
   async deleteById(id: number): Promise<void> {
     await this.query().where('id', '=', id).delete();
+  }
+
+  /**
+   * Bytes the user's live media occupy in storage, summed from the rows themselves with the same
+   * arithmetic as {@link MediaHelper.storageBytes}. Unlike `user_extra_data.storage_used_mb`, which a
+   * queued job refreshes after the fact, this is current as of the last commit — which is what a
+   * quota check made under {@link MediaRepository.withStorageLock} needs.
+   *
+   * `exceptId` leaves one row out: the media being completed, whose own bytes are the "incoming" size.
+   */
+  async sumStorageBytes(userId: number, exceptId?: number): Promise<number> {
+    const result = await Query.raw(
+      `SELECT COALESCE(SUM(
+          COALESCE(bytes, 0)
+          + COALESCE(previews_bytes, thumbnail_bytes, 0)
+          + COALESCE(video_preview_bytes, 0)
+        ), 0) AS total
+       FROM ${TABLES_ENUM.MEDIA}
+       WHERE user_id = $1 AND deleted_at IS NULL AND ($2::int IS NULL OR id <> $2::int)`,
+      [userId, exceptId ?? null],
+    );
+    return Number(rawRows<{ total: string | number }>(result)[0]?.total ?? 0);
+  }
+
+  /**
+   * Runs `fn` in a transaction that holds the user's storage lock: another `withStorageLock` for the
+   * same user waits until this one commits or rolls back, then sees what it saved. Different users
+   * never wait for each other.
+   *
+   * Use it for the short "read usage → compare with the plan → write" step only; do the slow work
+   * (downloads, encoding, uploads) before taking it. See {@link Client.transaction} for the rules
+   * about what runs inside.
+   */
+  async withStorageLock<T>(userId: number, fn: () => Promise<T>): Promise<T> {
+    return await Query.transaction(async (query) => {
+      // The two-int form keeps this lock in its own namespace, apart from any other advisory lock.
+      await query.raw('SELECT pg_advisory_xact_lock($1::int, $2::int)', [STORAGE_LOCK_NAMESPACE, userId]);
+      return await fn();
+    });
   }
 
   /** The deletion workflow's private projection; public formatters never serialize these fields. */

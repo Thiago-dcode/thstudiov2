@@ -12,6 +12,10 @@ import {
 } from '@aws-sdk/client-s3';
 import { S3StorageConfig, StorageWriteInput } from "./types";
 import { logService } from '../../config/logging';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import type { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 /** Failures and destructive/bulk ops only: puts and gets are summarised by the business lines. */
 const storageLog = logService.lib({ defaultOptions: { channel: "storage" } });
@@ -62,6 +66,22 @@ const resolveContentType = (path: string): string => {
     return CONTENT_TYPE_BY_EXTENSION[extension] ?? 'application/octet-stream';
 };
 
+/** Headers shared by every final object, whether it is written from memory or from a file. */
+const objectHeaders = (path: string) => ({
+    // Derived from the stored key, never from the client-supplied `file.mimetype`.
+    // Objects are served from the CDN domain, so echoing back an attacker's
+    // Content-Type (e.g. `text/html`) would turn an upload into stored XSS.
+    ContentType: resolveContentType(path),
+    // Belt and braces: instructs browsers not to re-sniff a type we didn't set.
+    Metadata: { 'x-content-type-options': 'nosniff' },
+    // Everything written here is final under a key that is never written again with
+    // different bytes: uploads get versioned or per-media UUID keys, and the worker's
+    // compressed output is written once. So browsers and CloudFront may keep it for a
+    // year. `move()` deliberately sets no Cache-Control: it places the RAW upload at the
+    // key the worker later overwrites, and that raw copy must not be pinned anywhere.
+    CacheControl: 'public, max-age=31536000, immutable',
+});
+
 const resolveWriteBody = (body: StorageWriteInput): Buffer => {
     if (Buffer.isBuffer(body)) return body;
     if (!body.buffer) {
@@ -93,18 +113,7 @@ export class S3StorageService extends StorageService {
             Bucket: this.config.bucket,
             Key: path,
             Body: resolveWriteBody(body),
-            // Derived from the stored key, never from the client-supplied `file.mimetype`.
-            // Objects are served from the CDN domain, so echoing back an attacker's
-            // Content-Type (e.g. `text/html`) would turn an upload into stored XSS.
-            ContentType: resolveContentType(path),
-            // Belt and braces: instructs browsers not to re-sniff a type we didn't set.
-            Metadata: { 'x-content-type-options': 'nosniff' },
-            // Everything written here is final under a key that is never written again with
-            // different bytes: uploads get versioned or per-media UUID keys, and the worker's
-            // compressed output is written once. So browsers and CloudFront may keep it for a
-            // year. `move()` deliberately sets no Cache-Control: it places the RAW upload at the
-            // key the worker later overwrites, and that raw copy must not be pinned anywhere.
-            CacheControl: 'public, max-age=31536000, immutable',
+            ...objectHeaders(path),
         });
         try {
             const result = await this.s3Client.send(command);
@@ -191,6 +200,42 @@ export class S3StorageService extends StorageService {
             throw new Error(`Could not read object at ${path}`);
         }
         return Buffer.from(bytes);
+    }
+    public async downloadToFile(path: string, filePath: string): Promise<void> {
+        const startedAt = Date.now();
+        try {
+            const result = await this.s3Client.send(new GetObjectCommand({
+                Bucket: this.config.bucket,
+                Key: path,
+            }));
+            if (!result.Body) {
+                throw new Error(`Could not read object at ${path}`);
+            }
+            await pipeline(result.Body as Readable, createWriteStream(filePath));
+        } catch (error) {
+            this.logFailure('Storage read failed', 'download-to-file', { key: path }, error, startedAt);
+            throw error;
+        }
+    }
+    public async uploadFile(filePath: string, path: string): Promise<void> {
+        const startedAt = Date.now();
+        // S3 needs the length up front when the body is a stream.
+        const { size } = await stat(filePath);
+        const body = createReadStream(filePath);
+        try {
+            await this.s3Client.send(new PutObjectCommand({
+                Bucket: this.config.bucket,
+                Key: path,
+                Body: body,
+                ContentLength: size,
+                ...objectHeaders(path),
+            }));
+        } catch (error) {
+            this.logFailure('Storage write failed', 'upload-file', { key: path }, error, startedAt);
+            throw error;
+        } finally {
+            body.destroy();
+        }
     }
     public async read(path: string): Promise<File> {
 

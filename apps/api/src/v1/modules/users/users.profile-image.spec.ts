@@ -5,6 +5,7 @@ vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
 }));
 
 import { BadRequestException } from '@nestjs/common';
+import { writeFile } from 'node:fs/promises';
 import { MediaModerationException } from 'src/common/exceptions/media-moderation-exception';
 import { consoleRequestService } from 'src/common/testing/console-logger';
 import { UserService } from './users.service';
@@ -15,11 +16,11 @@ const UPLOAD = '33333333-3333-4333-8333-333333333333';
 const build = (moderation: { is_allowed: boolean; reason?: string }) => {
   const optimized = Buffer.from('webp-bytes');
   const helpers = {
-    optimizeImage: vi.fn().mockResolvedValue(optimized),
-    writeAsset: vi.fn(async (_buffer: Buffer, path: string) => path),
+    optimizeImageFile: vi.fn(({ outputPath }: { outputPath: string }) => writeFile(outputPath, optimized)),
+    writeAssetFile: vi.fn(async (_file: string, path: string) => path),
   };
   const aiService = { moderateContent: vi.fn().mockResolvedValue({ moderation }) };
-  const tempUploads = { read: vi.fn().mockResolvedValue(Buffer.from('raw')) };
+  const tempUploads = { downloadToFile: vi.fn().mockResolvedValue(undefined) };
   const service = new UserService(
     {} as never, // userRepository
     {} as never, // eventEmitter
@@ -50,7 +51,7 @@ describe('UserService.storeProfileImage', () => {
       { user_id: USER.id },
       expect.objectContaining({ service: 'api' }),
     );
-    expect(helpers.writeAsset).toHaveBeenCalledWith(optimized, path);
+    expect(helpers.writeAssetFile).toHaveBeenCalledWith(expect.stringMatching(/profile\.webp$/), path);
     expect(path).toMatch(new RegExp(`^users/${USER.public_id}/.+avatar.+\.webp$`));
   });
 
@@ -58,7 +59,7 @@ describe('UserService.storeProfileImage', () => {
     const { store, helpers } = build({ is_allowed: false, reason: 'nsfw' });
 
     await expect(store()).rejects.toBeInstanceOf(MediaModerationException);
-    expect(helpers.writeAsset).not.toHaveBeenCalled();
+    expect(helpers.writeAssetFile).not.toHaveBeenCalled();
   });
 
   it('stores nothing when moderation itself fails', async () => {
@@ -66,12 +67,12 @@ describe('UserService.storeProfileImage', () => {
     aiService.moderateContent.mockRejectedValue(new Error('400 Unable to download content'));
 
     await expect(store()).rejects.toThrow('Unable to download content');
-    expect(helpers.writeAsset).not.toHaveBeenCalled();
+    expect(helpers.writeAssetFile).not.toHaveBeenCalled();
   });
 
   it('rejects bytes that do not decode as an image', async () => {
     const { store, helpers, aiService } = build({ is_allowed: true });
-    helpers.optimizeImage.mockRejectedValue(new Error('Input buffer contains unsupported image format'));
+    helpers.optimizeImageFile.mockRejectedValue(new Error('Input buffer contains unsupported image format'));
 
     await expect(store()).rejects.toBeInstanceOf(BadRequestException);
     expect(aiService.moderateContent).not.toHaveBeenCalled();

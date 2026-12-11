@@ -12,6 +12,7 @@ import {
   MEDIA_QUEUE,
   MEDIA_THUMBNAIL_QUEUE,
   MEDIA_UPDATE_QUEUE,
+  MEDIA_VIDEO_QUEUE,
 } from '@repo/common-lib/constants/queues';
 import type { JobType, Queue } from 'bullmq';
 import { CRON_LOCK_TTL, runCronExclusive } from 'src/common/utils/cron-lock';
@@ -25,6 +26,7 @@ import { MediaService } from './media.service';
  */
 const MEDIA_JOB_IDS: { queue: string; jobId: (mediaId: number) => string }[] = [
   { queue: MEDIA_QUEUE, jobId: (id) => `process-media-${id}` },
+  { queue: MEDIA_VIDEO_QUEUE, jobId: (id) => `process-media-${id}` },
   { queue: MEDIA_UPDATE_QUEUE, jobId: (id) => `update-media-${id}` },
   { queue: AI_MEDIA_QUEUE, jobId: (id) => `generate-media-metadata-${id}` },
   { queue: AI_MEDIA_QUEUE, jobId: (id) => `generate-media-metadata-and-notify-${id}` },
@@ -43,7 +45,13 @@ const MEDIA_WRITE_JOB_NAMES: ReadonlySet<string> = new Set([
   JOB_SET_VIDEO_THUMBNAIL,
 ]);
 
-const MEDIA_JOB_QUEUES = [MEDIA_QUEUE, MEDIA_UPDATE_QUEUE, AI_MEDIA_QUEUE, MEDIA_THUMBNAIL_QUEUE];
+const MEDIA_JOB_QUEUES = [
+  MEDIA_QUEUE,
+  MEDIA_VIDEO_QUEUE,
+  MEDIA_UPDATE_QUEUE,
+  AI_MEDIA_QUEUE,
+  MEDIA_THUMBNAIL_QUEUE,
+];
 
 /**
  * Hourly removal of first uploads that will never finish.

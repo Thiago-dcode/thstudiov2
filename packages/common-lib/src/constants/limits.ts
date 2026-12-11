@@ -55,21 +55,20 @@ export const MAX_IMAGE_UPLOAD_BYTES = MAX_IMAGE_UPLOAD_MB * 1024 * 1024;
 export const MAX_COMPRESSED_IMAGE_MB = 10;
 export const MAX_COMPRESSED_IMAGE_BYTES = MAX_COMPRESSED_IMAGE_MB * 1024 * 1024;
 /**
- * The video cap is what sets nginx's `client_max_body_size` (520m, leaving headroom for the
- * multipart envelope) and Next's server-action `bodySizeLimit` — keep all three in sync, in
- * `infrastructure/nginx/{dev,pro}` and `apps/web/next.config.ts`. A raw phone clip is 10-20 Mbps, so
- * 500MB is a few minutes of 1080p; the worker transcodes it down to a delivery bitrate.
+ * Videos go from the browser straight to S3 through a presigned URL, so nginx and Next body
+ * limits do not apply to them. A raw phone clip is 10-20 Mbps, so 1000MB is several minutes of
+ * 1080p; the worker transcodes it down to a delivery bitrate, and needs temp disk for roughly
+ * twice the source while it does.
  */
-export const MAX_VIDEO_UPLOAD_MB = 500;
+export const MAX_VIDEO_UPLOAD_MB = 1000;
 export const MAX_VIDEO_UPLOAD_BYTES = MAX_VIDEO_UPLOAD_MB * 1024 * 1024;
 /**
  * Videos over this are rejected, never trimmed — silently cutting someone's footage is data
  * loss they did not ask for. Checked in the browser (`HTMLVideoElement.duration`) so the user
- * finds out in a second rather than after a 500MB upload, and again in the worker's ffprobe
+ * finds out in a second rather than after a huge upload, and again in the worker's ffprobe
  * pass, which is the only place that cannot be bypassed.
  *
- * Ten minutes is deliberately generous relative to the byte cap: 500MB over 10 minutes is only
- * ~6.7 Mbps, so anything reaching this limit is low-bitrate long-form rather than portfolio work.
+ * At the byte cap, ten minutes is ~13 Mbps, about what a phone records at 1080p.
  */
 export const MAX_VIDEO_DURATION_SECONDS = 600;
 /**
@@ -127,7 +126,7 @@ export const AI_CREDIT_COST_BY_LLM_USAGE_TYPE = {
 export const CREDIT_CONSUMING_LLM_USAGE_TYPES = Object.keys(
   AI_CREDIT_COST_BY_LLM_USAGE_TYPE,
 ) as EnumType<'LLM_USAGE_TYPE'>[];
-export const MAX_MEDIA_UPLOAD_FILES = 20;
+export const MAX_MEDIA_UPLOAD_FILES = 50;
 export const MAX_USERNAME_RESET = 2;
 /**
  * How long a username stays reserved for its previous owner after they change it. During the window

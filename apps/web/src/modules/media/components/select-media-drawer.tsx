@@ -26,6 +26,7 @@ import { Check, Image, RefreshCw, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CreateMediaDialog } from "@/app/[locale]/(atelier)/atelier/library/_components/create-media/create-media-dialog";
+import { MAX_TOTAL_FILES_SIZE_BYTES } from "@/app/[locale]/(atelier)/atelier/library/_components/create-media/staged-media.utils";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
 import { ExpandMediaDialog } from "@/modules/media/components/expand-media-dialog";
 import { FailedMediaOverlay } from "@/modules/media/components/failed-media-overlay";
@@ -37,6 +38,7 @@ import {
   UploadingMediaTile,
   uploadsNotInList,
 } from "@/modules/media/components/uploading-media-tile";
+import { useUploadSlots } from "@/modules/media/hooks/use-upload-slots";
 import { useMedia } from "@/modules/media/providers/media.provider";
 import { getAllUserMediaAction } from "@/modules/media/server-actions/get-all-user-media.action";
 import { useSubscribeToUserNotification } from "@/modules/user-notifications/hooks/useSubscribeToUserNotification";
@@ -96,6 +98,7 @@ export const SelectMediaDrawer = ({
     return media.filter((m) => !selectedIds.has(m.id));
   }, [media, mediaSelected]);
   const { mediaCreatesInProgress } = useMedia();
+  const { slots, onUploadDialogOpenChange } = useUploadSlots();
   const uploadingMedia = uploadsNotInList(mediaCreatesInProgress, media);
   const isSelectionLimitReached =
     maxSelection !== undefined && mediaSelectedLength >= maxSelection;
@@ -228,12 +231,14 @@ export const SelectMediaDrawer = ({
             </div>
             <FileInputProvider
               allowedMimeTypes={ALLOWED_FILE_TYPES}
+              maxFiles={slots}
+              maxTotalFilesSizeBytes={MAX_TOTAL_FILES_SIZE_BYTES}
               // Per-type: a video may be far larger than an image can be.
               maxFileSizeBytesFor={(file) =>
                 MediaHelper.maxUploadBytes(file.type)
               }
             >
-              <CreateMediaDialog />
+              <CreateMediaDialog onOpenChange={onUploadDialogOpenChange} />
             </FileInputProvider>
           </div>
         </DrawerHeader>

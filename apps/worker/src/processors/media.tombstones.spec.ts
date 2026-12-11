@@ -2,6 +2,7 @@ import type { Mock } from 'vitest';
 import { QueueHelper } from '@repo/backend-lib/utils';
 import { StorageService } from '@repo/backend-lib/services/storage-service';
 import { MediaProcessor } from './media.processor';
+import { fakeMediaCompute } from './__tests__/fake-media-compute';
 
 const ownerMedia = {
   id: 63,
@@ -29,38 +30,40 @@ const purge = vi.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob');
 
 const build = (repository: Record<string, Mock>, storageOverrides: Record<string, unknown> = {}) => {
   const storage = {
-    getBuffer: vi.fn().mockResolvedValue(Buffer.from('original')),
     exists: vi.fn().mockResolvedValue(true),
     write: vi.fn().mockResolvedValue(true),
     delete: vi.fn().mockResolvedValue(true),
     getUrl: vi.fn().mockResolvedValue('https://cdn.invalid/media'),
     ...storageOverrides,
   };
-  const compress = {
-    optimizeImageToWebp: vi.fn().mockResolvedValue({
-      filename: 'thumb.webp',
-      size: 2048,
-      buffer: Buffer.from('thumbnail'),
-      reencoded: true,
-    }),
-  };
+  const { compute: mediaCompute, image, video } = fakeMediaCompute();
+  const privateStorage = { delete: vi.fn().mockResolvedValue(true) };
   const processor = new MediaProcessor(
     {
-      data: { media: ownerMedia, generate_metadata: false },
+      data: {
+        media: ownerMedia,
+        generate_metadata: false,
+        source: {
+          original_key: 'originals/owner/media-public-63/upload-1',
+          media_path: 'users/owner/media/media-public-63/photo.webp',
+        },
+      },
       name: 'process-media',
       opts: { attempts: 1 },
       attemptsMade: 0,
     } as never,
     storage as unknown as StorageService,
-    compress as never,
+    {} as never,
     { moderateContent: vi.fn() } as never,
     repository as never,
     {} as never,
     {} as never,
     () => log,
     { record: vi.fn() } as never,
+    mediaCompute as never,
+    () => privateStorage as never,
   );
-  return { processor, storage, compress };
+  return { processor, storage, privateStorage, mediaCompute, image, video };
 };
 
 describe('worker media jobs and tombstones', () => {
@@ -78,12 +81,12 @@ describe('worker media jobs and tombstones', () => {
       findOneByColumn: vi.fn().mockResolvedValue(null), // The media read is live-row scoped.
       updateById: vi.fn(),
     };
-    const { processor, storage } = build(repository);
+    const { processor, storage, mediaCompute } = build(repository);
 
     await processor.processMedia();
 
     expect(repository.findOneByColumn).toHaveBeenCalledWith('id', ownerMedia.id);
-    expect(storage.getBuffer).not.toHaveBeenCalled();
+    expect(mediaCompute.withImage).not.toHaveBeenCalled();
     expect(storage.write).not.toHaveBeenCalled();
     expect(storage.delete).not.toHaveBeenCalled();
     expect(repository.updateById).not.toHaveBeenCalled();
@@ -110,12 +113,12 @@ describe('worker media jobs and tombstones', () => {
         .mockResolvedValueOnce(null), // Tombstone wins before the conditional row update.
       updateById: vi.fn(),
     };
-    const { processor, storage } = build(repository);
+    const { processor, storage, image } = build(repository);
 
     await processor.regenerateThumbnail();
 
     expect(repository.findOneByColumn).toHaveBeenCalledTimes(2);
-    expect(storage.write).toHaveBeenCalledTimes(1);
+    expect(image.makeThumbnail).toHaveBeenCalledTimes(1);
     expect(storage.delete).toHaveBeenCalledTimes(1);
     expect(storage.delete).toHaveBeenCalledWith(expect.stringMatching(/old-thumb-[0-9a-f]{8}\.webp$/));
     expect(repository.updateById).not.toHaveBeenCalled();
@@ -130,7 +133,7 @@ describe('worker media jobs and tombstones', () => {
       findOneByColumn: vi.fn().mockResolvedValue(null),
       updateById: vi.fn(),
     };
-    const { processor, storage } = build(repository);
+    const { processor, storage, mediaCompute } = build(repository);
     (processor as unknown as { job: { data: unknown; name: string } }).job.data = {
       media_id: ownerMedia.id,
       thumbnail_time_seconds: 4,
@@ -140,7 +143,7 @@ describe('worker media jobs and tombstones', () => {
     await processor.setVideoThumbnail();
 
     expect(repository.findOneByColumn).toHaveBeenCalledWith('id', ownerMedia.id);
-    expect(storage.getBuffer).not.toHaveBeenCalled();
+    expect(mediaCompute.withVideo).not.toHaveBeenCalled();
     expect(storage.write).not.toHaveBeenCalled();
     expect(repository.updateById).not.toHaveBeenCalled();
     expect(notification).not.toHaveBeenCalled();

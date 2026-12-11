@@ -40,6 +40,7 @@ import {
     MAIL_QUEUE,
     MEDIA_QUEUE,
     MEDIA_THUMBNAIL_QUEUE,
+    MEDIA_VIDEO_QUEUE,
     MEDIA_FOLDER_UPDATE_QUEUE,
     MEDIA_UPDATE_QUEUE,
     STORAGE_REQUESTS_QUEUE,
@@ -515,8 +516,10 @@ export class QueueHelper {
         );
     }
 
+    /** Videos go to their own queue, so images and GIFs never wait behind a transcode. */
     static async createProcessMediaJob(dto:MediaJobDto, log: LogTraceCarrier = {}) {
-        await enqueueJob(QueueHelper.createQueue(MEDIA_QUEUE),
+        const queueName = dto.media.media_type === 'VIDEO' ? MEDIA_VIDEO_QUEUE : MEDIA_QUEUE;
+        await enqueueJob(QueueHelper.createQueue(queueName),
             JOB_PROCESS_MEDIA,
             dto,
             {

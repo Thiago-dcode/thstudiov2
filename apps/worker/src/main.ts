@@ -1,6 +1,6 @@
 import { logBuffer, setLogProcessService } from '@repo/backend-lib/config/logging';
 import { config } from '@repo/common-lib/config';
-import { MEDIA_THUMBNAIL_QUEUE } from '@repo/common-lib/constants/queues';
+import { MEDIA_QUEUE, MEDIA_THUMBNAIL_QUEUE, MEDIA_VIDEO_QUEUE } from '@repo/common-lib/constants/queues';
 import { DatabaseConfig } from '@repo/common-lib/types/database';
 import { getClient, init, killClient } from '@repo/database';
 import { Worker } from 'bullmq';
@@ -23,6 +23,25 @@ setLogProcessService('worker');
  */
 const MEDIA_JOB_LOCK_MS = 10 * 60 * 1000;
 
+/**
+ * Jobs processed at once by this instance, per queue; any queue not listed runs one at a time
+ * (one backup or log flush at a time is what we want). Images are light and mostly wait on S3 and
+ * moderation. Each video runs its own ffmpeg (up to 4 threads) and temp files, so size these to the
+ * server's cores, RAM and disk.
+ */
+const QUEUE_CONCURRENCY: Record<string, { env: string; fallback: number }> = {
+    [MEDIA_QUEUE]: { env: 'MEDIA_IMAGE_CONCURRENCY', fallback: 4 },
+    [MEDIA_VIDEO_QUEUE]: { env: 'MEDIA_VIDEO_CONCURRENCY', fallback: 1 },
+};
+
+/** Anything but a positive whole number falls back to the default: BullMQ refuses to start on it. */
+const queueConcurrency = (queue: string): number => {
+    const setting = QUEUE_CONCURRENCY[queue];
+    if (!setting) return 1;
+    const value = Number(process.env[setting.env]);
+    return Number.isInteger(value) && value > 0 ? value : setting.fallback;
+};
+
 /** Upper bound for settling the log buffer on shutdown, so a stuck push can't hold the exit. */
 const SETTLE_LOGS_TIMEOUT_MS = 5000;
 
@@ -35,12 +54,15 @@ const limitThumbnailConcurrency = (connection: Connection) =>
 
 const createWorkers = (connection: Connection) =>
     Object.keys(jobResolver).map((queue) => {
+        const concurrency = queueConcurrency(queue);
+        console.log(`[worker] queue ${queue}: concurrency ${concurrency}`);
         const worker = new Worker(
             queue,
             // Inside the job's trace context, with start/completed/retry lines (see job-runner).
             (job) => runWorkerJob(queue, job),
             {
                 connection,
+                concurrency,
                 // BullMQ's default lock is 30s, renewed on a timer. Media jobs run far longer than
                 // that - a 27MB upload took ~80s - and the renewal timer competes with sharp and
                 // ffmpeg for the event loop, so the lock lapsed, the job was treated as stalled and

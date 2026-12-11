@@ -4,7 +4,6 @@ import ffmpegStatic from 'ffmpeg-static';
 import ffprobeStatic from 'ffprobe-static';
 import fs from 'fs/promises';
 import os from 'os';
-import path from 'path';
 import { promisify } from 'util';
 import { MediaInputError } from './compress.service';
 import { VideoProbe } from './types';
@@ -107,6 +106,48 @@ export function hasFastStart(buffer: Buffer): boolean {
         offset += size;
     }
     return false;
+}
+
+/**
+ * {@link isMp4Brand} and {@link hasFastStart} for a file on disk: reads 16 bytes per top-level
+ * box, so a 500MB video is checked without being loaded.
+ */
+export async function isFastStartMp4File(filePath: string): Promise<boolean> {
+    const handle = await fs.open(filePath, 'r');
+    try {
+        const { size: fileSize } = await handle.stat();
+        const header = Buffer.alloc(16);
+        const readHeader = async (offset: number) => {
+            const { bytesRead } = await handle.read(header, 0, header.length, offset);
+            return header.subarray(0, bytesRead);
+        };
+
+        if (!isMp4Brand(await readHeader(0))) return false;
+
+        let offset = 0;
+        while (offset + 8 <= fileSize) {
+            const box = await readHeader(offset);
+            let size = box.readUInt32BE(0);
+            const type = box.toString('latin1', 4, 8);
+            let minSize = 8;
+
+            if (size === 1) {
+                if (box.length < 16) return false;
+                size = Number(box.readBigUInt64BE(8));
+                minSize = 16;
+            } else if (size === 0) {
+                size = fileSize - offset;
+            }
+
+            if (type === 'moov') return true;
+            if (type === 'mdat') return false;
+            if (size < minSize) return false;
+            offset += size;
+        }
+        return false;
+    } finally {
+        await handle.close();
+    }
 }
 
 /**
@@ -270,42 +311,10 @@ export async function probeVideo(filePath: string): Promise<VideoProbe> {
 }
 
 /**
- * One temp directory per call.
- *
- * `mkdtemp` rather than a predictable `/tmp/video-<media_id>.mp4`: collision-free if the worker
- * concurrency is ever raised above one, and unguessable, which closes a symlink-swap window.
- * Cleanup is a single recursive remove, so it cannot miss a file the refine pass created.
- *
- * Peak disk is the source plus one output — roughly 600MB at the upload cap — and `/tmp` is
- * often a small tmpfs (i.e. RAM) inside a container. `VIDEO_TMP_DIR` is the escape hatch.
- */
-export async function withTempDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
-    const base = process.env.VIDEO_TMP_DIR || os.tmpdir();
-    const dir = await fs.mkdtemp(path.join(base, 'thstudio-vid-'));
-    try {
-        return await fn(dir);
-    } finally {
-        // Swallowed on purpose: a cleanup failure must never replace the real error on the way
-        // out, which is what the user sees as `failed_reason`.
-        await fs.rm(dir, { recursive: true, force: true }).catch(() => { });
-    }
-}
-
-export async function writeTempFile(
-    dir: string,
-    name: string,
-    buffer: Buffer,
-): Promise<string> {
-    const filePath = path.join(dir, name);
-    await fs.writeFile(filePath, buffer);
-    return filePath;
-}
-
-/**
  * An 8x-realtime budget. `veryfast` runs 2-6x faster than realtime on a modern core and roughly
  * 1-2x on a shared vCPU, so this only fires on something genuinely stuck. The 15-minute ceiling
- * exists because the media worker runs at BullMQ's default concurrency of one — a hung encode
- * stalls every other media job behind it.
+ * exists because the media worker runs only a few jobs at once — a hung encode holds one of
+ * those slots, stalling the media jobs queued behind it.
  */
 export const encodeTimeoutMs = (durationSeconds: number): number =>
     Math.min(900_000, Math.max(60_000, Math.round(durationSeconds * 8_000)));

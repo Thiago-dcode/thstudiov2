@@ -13,7 +13,10 @@ export const WAIT_LIST_QUEUE = 'wait-list' as const;
 export const EMAIL_PREFERENCES_QUEUE = 'email-preferences' as const;
 export const USER_NOTIFICATIONS_QUEUE = 'user-notifications' as const;
 export const PROFILE_STATUS_QUEUE = 'profile-status' as const;
+// Upload processing is split by cost, so a photo never waits behind a video transcode:
+// images and GIFs here, videos on `media-video`.
 export const MEDIA_QUEUE = 'media' as const;
+export const MEDIA_VIDEO_QUEUE = 'media-video' as const;
 export const MEDIA_UPDATE_QUEUE = 'media-update' as const;
 // Large folder deletes, apart from `media-update` so a long one doesn't hold edits back.
 export const USER_FOLDERS_QUEUE = 'user-folders' as const;

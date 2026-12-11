@@ -76,7 +76,7 @@ export class UserNotificationsService {
     private readonly mediaRepository: MediaRepository,
     private readonly helpers: Helpers,
     private readonly batchMediaUpdatesService: BatchMediaUpdatesService,
-  ) {}
+  ) { }
 
   async create(data: CreateUserNotificationInput): Promise<UserNotificationRow> {
     return this.userNotificationsRepository.create(data);
@@ -286,12 +286,12 @@ export class UserNotificationsService {
           type: row.type,
           payload: batch
             ? {
-                action: batch.action,
-                folderName: batch.folder_name,
-                quantity: batch.count,
-                status: batch.status,
-                error_message: batch.status === 'error' ? batch.error_message : null,
-              }
+              action: batch.action,
+              folderName: batch.folder_name,
+              quantity: batch.count,
+              status: batch.status,
+              error_message: batch.status === 'error' ? batch.error_message : null,
+            }
             : null,
         };
       }

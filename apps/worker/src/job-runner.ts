@@ -9,6 +9,7 @@ import {
     LOG_QUEUE,
     MEDIA_QUEUE,
     MEDIA_THUMBNAIL_QUEUE,
+    MEDIA_VIDEO_QUEUE,
 } from '@repo/common-lib/constants/queues';
 import { logBuffer } from '@repo/backend-lib/config/logging';
 import { runJobWithLogs } from '@repo/backend-lib/utils';
@@ -21,6 +22,9 @@ export type JobResolver = Record<string, Record<string, (job: Job) => Promise<un
 
 export const jobResolver: JobResolver = {
     [MEDIA_QUEUE]: {
+        [JOB_PROCESS_MEDIA]: (job) => MediaProcessor.handle(job),
+    },
+    [MEDIA_VIDEO_QUEUE]: {
         [JOB_PROCESS_MEDIA]: (job) => MediaProcessor.handle(job),
     },
     [MEDIA_THUMBNAIL_QUEUE]: {

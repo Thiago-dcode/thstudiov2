@@ -1,12 +1,17 @@
 import { EnumType } from "@repo/common-lib/constants/enums";
-import { resolveAspectRatio } from "@repo/common-lib/utils/aspect-ratio";
+import { resolveAspectRatio, resolveShape } from "@repo/common-lib/utils/aspect-ratio";
 import {
   CompressConfig,
   CompressionOutput,
   ExtractVideoFrameAtInput,
+  ExtractVideoFrameAtOptions,
   ExtractVideoFramesInput,
+  ExtractVideoFramesOptions,
+  FileOutput,
   GetSizeCompressedInput,
+  ImageFileOutput,
   VideoCompressionOutput,
+  VideoFileOutput,
   VideoFrameOutput,
 } from "./types";
 import { imageSize } from 'image-size'
@@ -52,6 +57,14 @@ export const THUMBNAIL_QUALITY = 90;
 export const VIDEO_SAMPLE_FRAME_MAX_EDGE_PX = 640;
 export const VIDEO_SAMPLE_FRAME_TARGET_BYTES = 60 * 1024;
 export const VIDEO_SAMPLE_FRAME_QUALITY = 45;
+
+/**
+ * Longest edge of the JPEG a still (an image, or a single-frame GIF) is moderated on. The original
+ * sits in the private bucket and has no URL to hand the model, so a local sample is sent inline
+ * instead. 2048 is the box the vision model fits an image into for high detail anyway, so it sees
+ * no less than it would from the original.
+ */
+export const MODERATION_SAMPLE_MAX_EDGE_PX = 2048;
 
 /**
  * The preview clip is a hover-sized teaser, not a viewing copy: it plays inline at grid scale
@@ -190,11 +203,7 @@ export abstract class CompressService {
   public async getImageShape(buffer: Buffer): Promise<EnumType<'MEDIA_SHAPE'>> {
 
     const { width, height } = await this.getImageSize(buffer);
-
-    if (width > height) return 'LANDSCAPE'
-    else if (width < height) return 'PORTRAIT'
-
-    return 'SQUARE'
+    return resolveShape(width, height);
 
   }
 
@@ -220,11 +229,32 @@ export abstract class CompressService {
   ): Promise<CompressionOutput>
 
   /**
+   * {@link optimizeImageToWebp} from a file to a file. Always re-encodes.
+   *
+   * @param outputPath where the WebP is written. The caller owns it and removes it.
+   */
+  abstract optimizeImageToWebpFile(
+    inputPath: string,
+    outputPath: string,
+    targetSize: number,
+    quality?: number,
+    maxEdgePx?: number,
+  ): Promise<ImageFileOutput>
+
+  /**
    * Up to `count` frames spread evenly across an animated image (first and last included), as
    * small JPEGs for a vision model. Vision models only read the first frame of an animated GIF,
    * so moderating the file itself vouches for frame one alone. Empty for a still image.
    */
-  abstract sampleAnimationFrames(file: Buffer, count: number, maxEdgePx: number): Promise<Buffer[]>
+  abstract sampleAnimationFrames(file: Buffer | string, count: number, maxEdgePx: number): Promise<Buffer[]>
+
+  /**
+   * A JPEG of the first frame of the image on disk, for a vision model: EXIF-rotated, flattened on
+   * white, fitted inside `maxEdgePx` and never enlarged. Decoded under the same input pixel limit
+   * as {@link optimizeImageToWebpFile}, so an oversized input fails with the same permanent error.
+   * Pass {@link MODERATION_SAMPLE_MAX_EDGE_PX}.
+   */
+  abstract sampleStillFile(inputPath: string, maxEdgePx: number): Promise<Buffer>
 
   /**
    * Re-encodes as GIF, preserving every frame.
@@ -239,6 +269,20 @@ export abstract class CompressService {
     quality: number,
     maxEdgePx?: number,
   ): Promise<CompressionOutput>
+
+  /**
+   * {@link optimizeGif} from a file to a file. When the source needs no changes, `path` is
+   * `inputPath` and nothing is written.
+   *
+   * @param outputPath where the GIF is written. The caller owns it and removes it.
+   */
+  abstract optimizeGifFile(
+    inputPath: string,
+    outputPath: string,
+    targetSize: number,
+    quality?: number,
+    maxEdgePx?: number,
+  ): Promise<FileOutput>
 
   /**
    * Extracts one representative frame from a video and runs it through
@@ -287,11 +331,33 @@ export abstract class CompressService {
   ): Promise<VideoFrameOutput[]>
 
   /**
+   * {@link extractVideoFrames} for a video on disk. Only the small WebP frames are held in memory.
+   *
+   * @param workDir where temporary files are written. The caller owns it and removes it.
+   */
+  abstract extractVideoFramesFromFile(
+    inputPath: string,
+    workDir: string,
+    options: ExtractVideoFramesOptions,
+  ): Promise<VideoFrameOutput[]>
+
+  /**
    * One WebP at an exact second of the video, encoded like {@link extractVideoFrames}'s frames.
    * For changing a finished video's cover, where only that one frame is needed.
    */
   abstract extractVideoFrameAt(
     input: ExtractVideoFrameAtInput,
+  ): Promise<VideoFrameOutput>
+
+  /**
+   * {@link extractVideoFrameAt} for a video on disk. Only the small WebP is held in memory.
+   *
+   * @param workDir where temporary files are written. The caller owns it and removes it.
+   */
+  abstract extractVideoFrameAtFromFile(
+    inputPath: string,
+    workDir: string,
+    options: ExtractVideoFrameAtOptions,
   ): Promise<VideoFrameOutput>
 
   /**
@@ -312,6 +378,20 @@ export abstract class CompressService {
     quality?: number,
     maxEdgePx?: number,
   ): Promise<VideoCompressionOutput>
+
+  /**
+   * {@link optimizeVideo} from a file to a file, never holding the video in memory.
+   *
+   * @param inputPath local source video.
+   * @param workDir where outputs are written. The caller owns it and removes it.
+   */
+  abstract optimizeVideoFile(
+    inputPath: string,
+    workDir: string,
+    targetSize: number,
+    quality?: number,
+    maxEdgePx?: number,
+  ): Promise<VideoFileOutput>
 
   /**
    * Encodes the opening seconds of a video as a small, silent, inline-playable MP4.
@@ -338,5 +418,19 @@ export abstract class CompressService {
     maxEdgePx?: number,
     maxDurationSeconds?: number,
   ): Promise<VideoCompressionOutput>
+
+  /**
+   * {@link optimizeVideoPreview} from a file to a file, never holding the video in memory.
+   *
+   * @param workDir where the clip is written. The caller owns it and removes it.
+   */
+  abstract optimizeVideoPreviewFile(
+    inputPath: string,
+    workDir: string,
+    targetSize: number,
+    quality?: number,
+    maxEdgePx?: number,
+    maxDurationSeconds?: number,
+  ): Promise<VideoFileOutput>
 
 }

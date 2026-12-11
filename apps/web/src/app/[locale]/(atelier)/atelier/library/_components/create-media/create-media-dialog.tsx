@@ -37,9 +37,12 @@ import { useFolderPath, useUploadFolder } from "./upload-folder";
 import { UploadSettingsPanel } from "./upload-settings-panel";
 export function CreateMediaDialog({
   openFromQuery = false,
+  onOpenChange,
 }: {
   /** When true, `?open=1` opens this dialog (and clears the query). */
   openFromQuery?: boolean;
+  /** Called when the dialog opens or closes, however it happened. */
+  onOpenChange?: (open: boolean) => void;
 }) {
   const t = useTranslations("atelier.media.upload");
   const router = useRouter();
@@ -57,7 +60,12 @@ export function CreateMediaDialog({
   } = useMedia();
   // Clearing the staged list asks first: two steps in the footer, not a nested dialog.
   const [confirmingClear, setConfirmingClear] = useState(false);
-  const { replaceFiles, rejectFiles, isLoading: isHashing } = useInputFile();
+  const {
+    replaceFiles,
+    rejectFiles,
+    isLoading: isHashing,
+    maxFiles = MAX_MEDIA_UPLOAD_FILES,
+  } = useInputFile();
   const { session } = useSession();
   const { metrics, aiCreditsInfo } = useUserData();
   const uploadFolder = useUploadFolder();
@@ -82,7 +90,13 @@ export function CreateMediaDialog({
   const uploadableCount = mediaStagedToCreate.filter(
     (m) => !isSkippedDuplicate(m),
   ).length;
+  // Slots can shrink under what is already staged: another tab or device started uploading.
+  const isOverLimit = uploadableCount > maxFiles;
   const showClearConfirm = confirmingClear && hasStagedMedia;
+
+  useEffect(() => {
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
 
   // Every way of closing (the close button, Escape, the backdrop) leaves the confirm step too.
   useEffect(() => {
@@ -289,11 +303,11 @@ export function CreateMediaDialog({
               <Button
                 onClick={async () => {
                   // Submitting while files are still being prepared would send a list missing them.
-                  if (loadingFiles) return;
+                  if (loadingFiles || isOverLimit) return;
                   setOpen(false);
                   await handleUploadInserts();
                 }}
-                disabled={loadingFiles || uploadableCount === 0}
+                disabled={loadingFiles || uploadableCount === 0 || isOverLimit}
                 variant={"primary"}
                 className="min-h-11 w-full min-w-0 truncate tablet:min-h-9"
               >

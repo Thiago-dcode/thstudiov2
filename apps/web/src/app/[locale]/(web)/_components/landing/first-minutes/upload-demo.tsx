@@ -1,3 +1,4 @@
+import { MAX_MEDIA_UPLOAD_FILES } from "@repo/common-lib/constants/limits";
 import { getTranslations } from "next-intl/server";
 import { buildMediaItem } from "../hero/random-grid";
 import {
@@ -5,9 +6,6 @@ import {
   UploadDemoDialog,
   type UploadDemoFile,
 } from "./upload-demo-dialog";
-
-/** The real dialog's per-upload limit, shown in its header and counters. */
-const MAX_FILES = 20;
 
 /**
  * The files "in" the mock: the hero's CDN photos, fixed (not shuffled) so the server HTML and the
@@ -48,8 +46,8 @@ export async function UploadDemo({ label }: { label: string }) {
     hotspots: t.raw("uploadDemo.hotspots") as UploadDemoCopy["hotspots"],
     ui: {
       title: tUpload("createNewMedia"),
-      subtitle: tUpload("uploadUpToImages", { max: MAX_FILES }),
-      filesCount: tUpload("filesCount", { count, max: MAX_FILES }),
+      subtitle: tUpload("uploadUpToImages", { max: MAX_MEDIA_UPLOAD_FILES }),
+      filesCount: tUpload("filesCount", { count, max: MAX_MEDIA_UPLOAD_FILES }),
       gridHint: tUpload("gridHint"),
       settingsTitle: tUpload("settingsTitle"),
       folder: tUpload("globalFolderLabel"),
