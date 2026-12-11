@@ -1,6 +1,7 @@
 vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
 
 import { BadRequestException } from '@nestjs/common';
+import { writeFile } from 'node:fs/promises';
 import { consoleLogger, consoleRequestService } from 'src/common/testing/console-logger';
 import { MediaModerationException } from 'src/common/exceptions/media-moderation-exception';
 import { UserService } from './users.service';
@@ -17,8 +18,10 @@ const build = (moderation: { is_allowed: boolean; reason?: string }, optimizeFai
     });
   }
   const helpers = {
-    optimizeImage: optimizeFails ? vi.fn().mockRejectedValue(new Error('unsupported')) : vi.fn().mockResolvedValue(Buffer.from('webp')),
-    writeAsset: vi.fn(async (_b: Buffer, path: string) => path),
+    optimizeImageFile: optimizeFails
+      ? vi.fn().mockRejectedValue(new Error('unsupported'))
+      : vi.fn(({ outputPath }: { outputPath: string }) => writeFile(outputPath, 'webp')),
+    writeAssetFile: vi.fn(async (_file: string, path: string) => path),
   };
   const service = new UserService(
     {} as never,
@@ -30,7 +33,7 @@ const build = (moderation: { is_allowed: boolean; reason?: string }, optimizeFai
     { moderateContent: vi.fn().mockResolvedValue({ moderation }) } as never,
     {} as never,
     {} as never,
-    { read: vi.fn().mockResolvedValue(Buffer.from('raw')) } as never,
+    { downloadToFile: vi.fn().mockResolvedValue(undefined) } as never,
     {} as never,
   );
   const store = (kind: 'avatar' | 'banner' = 'avatar') =>

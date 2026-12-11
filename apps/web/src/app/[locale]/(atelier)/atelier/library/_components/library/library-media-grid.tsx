@@ -5,12 +5,10 @@ import { MediaHelper } from "@repo/common-lib/utils/media";
 import { FileInputProvider } from "@repo/ui/contexts/file.provider";
 import { ImageOff } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useUploadSlots } from "@/modules/media/hooks/use-upload-slots";
 import { useSelectMedia } from "@/modules/media/providers/select-media.provider";
 import { CreateMediaDialog } from "../create-media/create-media-dialog";
-import {
-  MAX_FILES,
-  MAX_TOTAL_FILES_SIZE_BYTES,
-} from "../create-media/staged-media.utils";
+import { MAX_TOTAL_FILES_SIZE_BYTES } from "../create-media/staged-media.utils";
 import { UploadFolderProvider } from "../create-media/upload-folder";
 import { EditMediaCard } from "../media-card/edit-media-card";
 import { useLibrary } from "./library";
@@ -37,6 +35,7 @@ export function LibraryMediaGrid() {
     allFolders,
     totalFoldersMedia,
   } = useLibrary();
+  const { slots, onUploadDialogOpenChange } = useUploadSlots();
   const { selectionCount } = useSelectMedia();
 
   const processingUploads = liveMedia.filter(isProcessingUpload);
@@ -54,7 +53,7 @@ export function LibraryMediaGrid() {
         </h2>
         <FileInputProvider
           allowedMimeTypes={ALLOWED_FILE_TYPES}
-          maxFiles={MAX_FILES}
+          maxFiles={slots}
           maxTotalFilesSizeBytes={MAX_TOTAL_FILES_SIZE_BYTES}
           maxFileSizeBytesFor={(file) => MediaHelper.maxUploadBytes(file.type)}
         >
@@ -63,7 +62,10 @@ export function LibraryMediaGrid() {
             folders={allFolders}
             defaultFolderPublicId={folder.public_id}
           >
-            <CreateMediaDialog openFromQuery />
+            <CreateMediaDialog
+              openFromQuery
+              onOpenChange={onUploadDialogOpenChange}
+            />
           </UploadFolderProvider>
         </FileInputProvider>
       </div>

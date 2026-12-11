@@ -29,6 +29,18 @@ export class DbUniqueViolationException extends DbException {
   }
 }
 
+/**
+ * A transaction was rolled back because a statement inside it failed, even though the callback
+ * caught that failure and returned normally. In Postgres one failed statement aborts the whole
+ * transaction, so nothing the callback wrote was saved.
+ */
+export class DbTransactionAbortedException extends DbException {
+  constructor(public readonly cause?: unknown) {
+    super('Transaction rolled back: a statement inside it failed, so nothing was saved');
+    this.name = 'DbTransactionAbortedException';
+  }
+}
+
 /** PostgreSQL `unique_violation`. */
 export const PG_UNIQUE_VIOLATION = '23505';
 

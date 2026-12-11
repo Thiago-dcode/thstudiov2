@@ -12,6 +12,7 @@ import {
   AccordionTrigger,
 } from "@repo/ui/components/shadcn/accordion";
 import { Checkbox } from "@repo/ui/components/shadcn/checkbox";
+import { useInputFile } from "@repo/ui/contexts/file.provider";
 import { cn } from "@repo/ui/lib/utils";
 import { FolderOpen, Gauge, MapPin, Sparkles, Tags } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -133,7 +134,8 @@ export function UploadSettingsPanel() {
   const sharedFolderPath = useFolderPath(sharedFolderId);
 
   const currentCount = mediaStagedToCreate.length;
-  const isMaxReached = currentCount >= MAX_FILES;
+  const { maxFiles = MAX_FILES } = useInputFile();
+  const isMaxReached = currentCount >= maxFiles;
   const uploadingCount = useMemo(
     () => mediaPendingToCreate.filter((m) => m.pending).length,
     [mediaPendingToCreate],
@@ -480,7 +482,7 @@ export function UploadSettingsPanel() {
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
         <span className="text-sm! text-text-muted">
-          {t("filesCount", { count: currentCount, max: MAX_FILES })}
+          {t("filesCount", { count: currentCount, max: maxFiles })}
         </span>
         <span className="flex items-center gap-3">
           <UploadingIndicator count={uploadingCount} />

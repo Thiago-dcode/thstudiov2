@@ -5,7 +5,6 @@ import {
     THUMBNAIL_MAX_EDGE_PX,
     VIDEO_SAMPLE_FRAME_MAX_EDGE_PX,
 } from "./compress.service";
-import { imageSize } from 'image-size';
 import sharp from 'sharp';
 import fs from 'fs/promises';
 import path from 'path';
@@ -13,20 +12,24 @@ import {
     encodeTimeoutMs,
     extractPosterFrame,
     fitInside,
-    hasFastStart,
-    isMp4Brand,
+    isFastStartMp4File,
     probeVideo,
     remuxToMp4,
     transcodeToMp4,
-    withTempDir,
-    writeTempFile,
     type TranscodeAudioPlan,
 } from './ffmpeg';
+import { withTempDir, writeTempFile } from '../../utils/temp-dir';
 import {
+    CompressConfig,
     CompressionOutput,
     ExtractVideoFrameAtInput,
+    ExtractVideoFrameAtOptions,
     ExtractVideoFramesInput,
+    ExtractVideoFramesOptions,
+    FileOutput,
+    ImageFileOutput,
     VideoCompressionOutput,
+    VideoFileOutput,
     VideoFrameEncodeOptions,
     VideoFrameOutput,
     VideoProbe,
@@ -157,6 +160,29 @@ const qualityToEdgeScale = (quality: number): number => {
 const isGifBuffer = (buffer: Buffer): boolean =>
     buffer.subarray(0, 3).toString('latin1') === 'GIF';
 
+/** {@link isGifBuffer} for a file on disk, reading only its first bytes. */
+const isGifFile = async (filePath: string): Promise<boolean> => {
+    const handle = await fs.open(filePath, 'r');
+    try {
+        const header = Buffer.alloc(3);
+        const { bytesRead } = await handle.read(header, 0, 3, 0);
+        return isGifBuffer(header.subarray(0, bytesRead));
+    } finally {
+        await handle.close();
+    }
+};
+
+/** What an encode reports, wherever its bytes went. */
+type EncodedInfo = { size: number; width: number; height: number };
+
+/**
+ * Runs a pipeline and reports the result. The buffer versions keep the bytes in memory, the file
+ * versions write them to disk, and the encode logic is the same for both.
+ */
+type Emit = (pipeline: sharp.Sharp) => Promise<EncodedInfo>;
+
+const emitToFile = (outputPath: string): Emit => (pipeline) => pipeline.toFile(outputPath);
+
 /**
  * Longest edge kept for video. Video is priced per pixel per FRAME: 4K30 is four times the
  * pixels of 1080p for roughly four times the bits, and nothing in the app renders a video wider
@@ -174,8 +200,8 @@ const MAX_VIDEO_FPS = 30;
 
 /**
  * libx264 preset. `medium` is ~15-18% smaller at the same CRF but ~3.5x slower, and wall-clock
- * is the binding constraint here rather than CPU cost: the media worker runs at BullMQ's
- * default concurrency of one, so a six-minute encode stalls every thumbnail queued behind it.
+ * is the binding constraint here rather than CPU cost: the media worker runs only a few jobs at
+ * once, so a six-minute encode holds up everything queued behind it.
  * We buy the bitrate back with a slightly tighter CRF instead, which is the cheaper trade.
  */
 const VIDEO_PRESET = 'veryfast';
@@ -362,6 +388,14 @@ const resolveOriginalName = (
 
 export class SharpCompressService extends CompressService {
 
+    constructor(config: CompressConfig) {
+        super(config);
+        // The file methods read from temp files that are deleted right after. Sharp otherwise keeps
+        // up to 20 input files open in its cache, which stops the delete on Windows and keeps the
+        // disk space in use on Linux. Process-wide, but only file inputs are affected.
+        sharp.cache({ files: 0 });
+    }
+
     /**
      * Optimizes an image to WebP with specified quality and size constraints.
      * @param file - Multer upload or raw image bytes
@@ -369,7 +403,7 @@ export class SharpCompressService extends CompressService {
      * @param quality - Quality level for the WebP output (0-100), defaults to 90
      * @param maxEdgePx - Longest edge kept, defaults to {@link MAX_IMAGE_EDGE_PX}
      */
-    public async sampleAnimationFrames(file: Buffer, count: number, maxEdgePx: number): Promise<Buffer[]> {
+    public async sampleAnimationFrames(file: Buffer | string, count: number, maxEdgePx: number): Promise<Buffer[]> {
         const { pages = 1 } = await sharp(file, { limitInputPixels: GIF_INPUT_PIXEL_LIMIT }).metadata();
         const picks = Math.min(count, pages);
         if (pages <= 1 || picks < 2) return [];
@@ -385,6 +419,19 @@ export class SharpCompressService extends CompressService {
                     .toBuffer(),
             ),
         );
+    }
+
+    /** See {@link CompressService.sampleStillFile}. */
+    public async sampleStillFile(inputPath: string, maxEdgePx: number): Promise<Buffer> {
+        // Sharp's default pixel limit, as `optimizeImageToWebpFile` uses: an input that one rejects
+        // is rejected here with the same message, so `isPermanentMediaError` settles it the same.
+        // `.rotate()` first, so the model sees the photo the way it will be served.
+        return sharp(inputPath)
+            .rotate()
+            .resize(maxEdgePx, maxEdgePx, { fit: 'inside', withoutEnlargement: true })
+            .flatten({ background: '#ffffff' })
+            .jpeg({ quality: 80 })
+            .toBuffer();
     }
 
     public async optimizeImageToWebp(
@@ -413,6 +460,47 @@ export class SharpCompressService extends CompressService {
           };
         }
 
+        let buffer = source;
+        await this.encodeWebpWithinTarget(source, targetSize, quality, maxEdgePx, async (pipeline) => {
+          const { data, info } = await pipeline.toBuffer({ resolveWithObject: true });
+          buffer = data;
+          return info;
+        });
+
+        return {
+          filename: webpFilename,
+          size: buffer.length,
+          buffer,
+          reencoded: true,
+        };
+      }
+
+    /** See {@link CompressService.optimizeImageToWebpFile}. */
+    public async optimizeImageToWebpFile(
+        inputPath: string,
+        outputPath: string,
+        targetSize: number,
+        quality: number = 90,
+        maxEdgePx: number = MAX_IMAGE_EDGE_PX,
+    ): Promise<ImageFileOutput> {
+        const { size, width, height } = await this.encodeWebpWithinTarget(
+            inputPath,
+            targetSize,
+            quality,
+            maxEdgePx,
+            emitToFile(outputPath),
+        );
+        return { path: outputPath, size, width, height };
+    }
+
+    /** The WebP encode and its refine loop, shared by the buffer and file versions. */
+    private async encodeWebpWithinTarget(
+        source: Buffer | string,
+        targetSize: number,
+        quality: number,
+        maxEdgePx: number,
+        emit: Emit,
+    ): Promise<EncodedInfo> {
         //avoid min of 100KB
         const _targetSize = targetSize < 100 * 1024 ? 50 * 1024 : targetSize;
 
@@ -429,22 +517,23 @@ export class SharpCompressService extends CompressService {
         // drops all metadata. Phones store portrait shots as landscape pixels + an Orientation
         // tag; without this the tag is stripped and the photo is served sideways, and the
         // shape/aspect ratio measured from this output comes out wrong too.
-        let buffer = await sharp(source)
-          .rotate()
-          .resize({
-            width: maxEdgePx,
-            height: maxEdgePx,
-            fit: 'inside',
-            withoutEnlargement: true,
-          })
-          .webp({ quality: clampQuality(quality), smartSubsample: true })
-          .toBuffer();
+        let encoded = await emit(
+          sharp(source)
+            .rotate()
+            .resize({
+              width: maxEdgePx,
+              height: maxEdgePx,
+              fit: 'inside',
+              withoutEnlargement: true,
+            })
+            .webp({ quality: clampQuality(quality), smartSubsample: true }),
+        );
 
         //reduce the image size by 10% each time, lowering quality alongside it
         const reduce = 0.9;
         let currentQuality = clampQuality(quality);
-        let { width, height } = imageSize(buffer);
-        for (let loops = 0; buffer.length > _targetSize && loops < 5; loops++) {
+        let { width, height } = encoded;
+        for (let loops = 0; encoded.size > _targetSize && loops < 5; loops++) {
           if (!width || !height) break;
           currentQuality = clampQuality(currentQuality - 5);
           width = Math.floor(width * reduce);
@@ -453,19 +542,15 @@ export class SharpCompressService extends CompressService {
           // times stacks generational loss on top of the quality already being given up.
           // `.rotate()` again: `width`/`height` were measured on the upright output, so the
           // source must be upright too or the box is applied to the swapped dimensions.
-          buffer = await sharp(source)
-            .rotate()
-            .resize({ width, height, fit: 'inside', withoutEnlargement: true })
-            .webp({ quality: currentQuality, smartSubsample: true })
-            .toBuffer();
+          encoded = await emit(
+            sharp(source)
+              .rotate()
+              .resize({ width, height, fit: 'inside', withoutEnlargement: true })
+              .webp({ quality: currentQuality, smartSubsample: true }),
+          );
         }
 
-        return {
-          filename: webpFilename,
-          size: buffer.length,
-          buffer,
-          reencoded: true,
-        };
+        return encoded;
       }
 
     /**
@@ -508,6 +593,73 @@ export class SharpCompressService extends CompressService {
           };
         }
 
+        let buffer = source;
+        const encoded = await this.encodeGifWithinTarget(
+          source,
+          source.length,
+          isGifBuffer(source),
+          targetSize,
+          quality,
+          maxEdgePx,
+          async (pipeline) => {
+            const { data, info } = await pipeline.toBuffer({ resolveWithObject: true });
+            buffer = data;
+            return info;
+          },
+        );
+
+        if (!encoded) {
+          return {
+            filename: gifFilename,
+            size: source.length,
+            buffer: source,
+            reencoded: false,
+          };
+        }
+        return {
+          filename: gifFilename,
+          size: buffer.length,
+          buffer,
+          reencoded: true,
+        };
+      }
+
+    /** See {@link CompressService.optimizeGifFile}. */
+    public async optimizeGifFile(
+        inputPath: string,
+        outputPath: string,
+        targetSize: number,
+        quality: number = 90,
+        maxEdgePx: number = MAX_GIF_EDGE_PX,
+    ): Promise<FileOutput> {
+        const { size: sourceSize } = await fs.stat(inputPath);
+        const encoded = await this.encodeGifWithinTarget(
+            inputPath,
+            sourceSize,
+            await isGifFile(inputPath),
+            targetSize,
+            quality,
+            maxEdgePx,
+            emitToFile(outputPath),
+        );
+        return encoded
+            ? { path: outputPath, size: encoded.size, reencoded: true }
+            : { path: inputPath, size: sourceSize, reencoded: false };
+    }
+
+    /**
+     * The GIF encode and its refine loop, shared by the buffer and file versions. `null` means
+     * the source should be kept as it is.
+     */
+    private async encodeGifWithinTarget(
+        source: Buffer | string,
+        sourceSize: number,
+        sourceIsGif: boolean,
+        targetSize: number,
+        quality: number,
+        maxEdgePx: number,
+        emit: Emit,
+    ): Promise<EncodedInfo | null> {
         //avoid min of 100KB
         const _targetSize = targetSize < 100 * 1024 ? 50 * 1024 : targetSize;
 
@@ -523,7 +675,6 @@ export class SharpCompressService extends CompressService {
         const frameWidth = metadata.width ?? 0;
         const frameHeight = metadata.height ?? 0;
         const oversized = frameWidth > maxEdgePx || frameHeight > maxEdgePx;
-        const sourceIsGif = isGifBuffer(source);
 
         let currentQuality = clampQuality(quality);
         // What THIS compression level asks the frames to fit in, which is the only reason two
@@ -548,28 +699,23 @@ export class SharpCompressService extends CompressService {
           sourceIsGif &&
           !oversized &&
           fitsScaledEdge &&
-          source.length <= _targetSize
+          sourceSize <= _targetSize
         ) {
-          return {
-            filename: gifFilename,
-            size: source.length,
-            buffer: source,
-            reencoded: false,
-          };
+          return null;
         }
 
         // `animated: true` keeps every frame — without it Sharp flattens to the first frame only.
         // `fit: 'inside'` is measured against a single page, so the cap means what it says.
         let width = Math.min(frameWidth || scaledEdge, scaledEdge);
         let height = Math.min(frameHeight || scaledEdge, scaledEdge);
-        let buffer = await this.encodeGif(source, currentQuality, { width, height });
+        let encoded = await emit(this.gifPipeline(source, currentQuality, { width, height }));
 
         // Resizing is by far the strongest lever (and each pass gets cheaper as the raster
         // shrinks), so the fallback drops 30% of each edge and 25 quality points per pass. The
         // previous 10%/-5 budget over 5 passes could not close the gap on a real animation, and
         // whatever came out was still billed against the user's storage quota.
         const reduce = 0.7;
-        for (let loops = 0; buffer.length > _targetSize && loops < 4; loops++) {
+        for (let loops = 0; encoded.size > _targetSize && loops < 4; loops++) {
           const nextQuality = clampQuality(currentQuality - 25);
           const nextWidth = Math.max(1, Math.floor(width * reduce));
           const nextHeight = Math.max(1, Math.floor(height * reduce));
@@ -586,25 +732,15 @@ export class SharpCompressService extends CompressService {
           height = nextHeight;
           // Re-encode from the ORIGINAL each pass rather than from the previous output: chaining
           // GIF encodes compounds palette loss and dithering noise, looking worse for less gain.
-          buffer = await this.encodeGif(source, currentQuality, { width, height });
+          encoded = await emit(this.gifPipeline(source, currentQuality, { width, height }));
         }
 
         // Never hand back something bigger than what we were given.
-        if (sourceIsGif && !oversized && buffer.length >= source.length) {
-          return {
-            filename: gifFilename,
-            size: source.length,
-            buffer: source,
-            reencoded: false,
-          };
+        if (sourceIsGif && !oversized && encoded.size >= sourceSize) {
+          return null;
         }
 
-        return {
-          filename: gifFilename,
-          size: buffer.length,
-          buffer,
-          reencoded: true,
-        };
+        return encoded;
       }
 
     /**
@@ -650,75 +786,93 @@ export class SharpCompressService extends CompressService {
      */
     public async extractVideoFrames({
         file,
-        percentages = VIDEO_PREVIEW_FRAME_PERCENTAGES,
-        poster,
-        sample,
-        posterSeconds,
+        ...options
     }: ExtractVideoFramesInput): Promise<VideoFrameOutput[]> {
-        if (!percentages.length) {
-            throw new Error('Video frame extraction needs at least one percentage');
-        }
         const source = resolveSourceBuffer(file);
         const originalName = resolveOriginalName(file, 'video');
 
         return withTempDir(async (dir) => {
             const inputPath = await writeTempFile(dir, 'source', source);
-            const probe = await probeVideo(inputPath);
-            assertDurationWithinLimit(probe);
-
-            // A picked cover goes in front of the samples rather than over the first one, so the
-            // frames moderation judges are always a superset of the default set.
-            const seeks = [
-                ...(posterSeconds !== undefined ? [clampSeekSeconds(posterSeconds, probe)] : []),
-                ...percentages.map((percentage) =>
-                    seekSecondsAt(percentage, pictureSpanSeconds(probe)),
-                ),
-            ];
-
-            const frames: VideoFrameOutput[] = [];
-            // Sequential on purpose. Each seek is its own ffmpeg process plus a Sharp encode,
-            // and the media worker has one slot: running them all at once would contend for the
-            // same cores and the same temp disk to finish at the same wall-clock moment.
-            for (const [index, seekSeconds] of seeks.entries()) {
-                // Index 0 is the thumbnail — one object serving two columns — so it is the one
-                // frame here that a person ever looks at, and the only one worth thumbnail bytes.
-                const optimized = await this.extractFrameAsWebp(inputPath, dir, probe, {
-                    seekSeconds,
-                    label: `frame-${index}`,
-                    ...(index === 0 ? poster : sample),
-                });
-                frames.push({
-                    ...optimized,
-                    filename: `${originalName}-preview-${index}.webp`,
-                });
-            }
-            return frames;
+            const frames = await this.extractVideoFramesFromFile(inputPath, dir, options);
+            return frames.map((frame, index) => ({
+                ...frame,
+                filename: `${originalName}-preview-${index}.webp`,
+            }));
         });
+    }
+
+    /** The body of {@link extractVideoFrames}; see {@link CompressService.extractVideoFramesFromFile}. */
+    public async extractVideoFramesFromFile(
+        inputPath: string,
+        workDir: string,
+        {
+            percentages = VIDEO_PREVIEW_FRAME_PERCENTAGES,
+            poster,
+            sample,
+            posterSeconds,
+        }: ExtractVideoFramesOptions,
+    ): Promise<VideoFrameOutput[]> {
+        if (!percentages.length) {
+            throw new Error('Video frame extraction needs at least one percentage');
+        }
+        const probe = await probeVideo(inputPath);
+        assertDurationWithinLimit(probe);
+
+        // A picked cover goes in front of the samples rather than over the first one, so the
+        // frames moderation judges are always a superset of the default set.
+        const seeks = [
+            ...(posterSeconds !== undefined ? [clampSeekSeconds(posterSeconds, probe)] : []),
+            ...percentages.map((percentage) =>
+                seekSecondsAt(percentage, pictureSpanSeconds(probe)),
+            ),
+        ];
+
+        const frames: VideoFrameOutput[] = [];
+        // Sequential on purpose. Each seek is its own ffmpeg process plus a Sharp encode,
+        // and the media worker has one slot: running them all at once would contend for the
+        // same cores and the same temp disk to finish at the same wall-clock moment.
+        for (const [index, seekSeconds] of seeks.entries()) {
+            // Index 0 is the thumbnail — one object serving two columns — so it is the one
+            // frame here that a person ever looks at, and the only one worth thumbnail bytes.
+            const optimized = await this.extractFrameAsWebp(inputPath, workDir, probe, {
+                seekSeconds,
+                label: `frame-${index}`,
+                ...(index === 0 ? poster : sample),
+            });
+            frames.push({ ...optimized, filename: `video-preview-${index}.webp` });
+        }
+        return frames;
     }
 
     public async extractVideoFrameAt({
         file,
-        seconds,
-        encode,
+        ...options
     }: ExtractVideoFrameAtInput): Promise<VideoFrameOutput> {
         const source = resolveSourceBuffer(file);
         const originalName = resolveOriginalName(file, 'video');
 
         return withTempDir(async (dir) => {
             const inputPath = await writeTempFile(dir, 'source', source);
-            const probe = await probeVideo(inputPath);
-            assertDurationWithinLimit(probe);
-
-            const optimized = await this.extractFrameAsWebp(inputPath, dir, probe, {
-                seekSeconds: clampSeekSeconds(seconds, probe),
-                label: 'cover',
-                ...encode,
-            });
-            return {
-                ...optimized,
-                filename: `${originalName}-cover.webp`,
-            };
+            const frame = await this.extractVideoFrameAtFromFile(inputPath, dir, options);
+            return { ...frame, filename: `${originalName}-cover.webp` };
         });
+    }
+
+    /** The body of {@link extractVideoFrameAt}; see {@link CompressService.extractVideoFrameAtFromFile}. */
+    public async extractVideoFrameAtFromFile(
+        inputPath: string,
+        workDir: string,
+        { seconds, encode }: ExtractVideoFrameAtOptions,
+    ): Promise<VideoFrameOutput> {
+        const probe = await probeVideo(inputPath);
+        assertDurationWithinLimit(probe);
+
+        const optimized = await this.extractFrameAsWebp(inputPath, workDir, probe, {
+            seekSeconds: clampSeekSeconds(seconds, probe),
+            label: 'cover',
+            ...encode,
+        });
+        return { ...optimized, filename: 'video-cover.webp' };
     }
 
     /**
@@ -796,131 +950,149 @@ export class SharpCompressService extends CompressService {
 
         return withTempDir(async (dir) => {
             const inputPath = await writeTempFile(dir, 'source', source);
-            const probe = await probeVideo(inputPath);
-            assertDurationWithinLimit(probe);
-
-            const { width, height } = probe.video;
-            const tier = tierFor(width * height);
-
-            const asOutput = (
-                buffer: Buffer,
-                overrides: Partial<VideoCompressionOutput> = {},
-            ): VideoCompressionOutput => ({
-                filename,
-                size: buffer.length,
-                buffer,
-                width,
-                height,
-                durationSeconds: probe.durationSeconds,
-                bitRate: probe.bitRate,
-                reencoded: false,
-                ...overrides,
-            });
-
-            /** Container-only rewrite. Bitstreams are untouched, so this is not a re-encode. */
-            const remux = async (): Promise<VideoCompressionOutput> => {
-                const remuxedPath = path.join(dir, 'remuxed.mp4');
-                await remuxToMp4(inputPath, remuxedPath);
-                const remuxed = await fs.readFile(remuxedPath);
-                return asOutput(remuxed);
-            };
-
-            // ── The most important rule in this file ────────────────────────────────────────
-            // Do not re-encode a video the user already compressed. Re-encoding H.264 is
-            // nothing like resizing a JPEG: it is a full decode plus re-encode that costs
-            // minutes of the only media worker slot there is, throws away detail permanently,
-            // and on an already-lean source frequently hands back a LARGER file.
-            //
-            // The tell is BITRATE, not byte size. Sources and already-compressed exports sit in
-            // two cleanly separated populations:
-            //
-            //   iPhone 1080p30 h264           ~17 Mbps    ~4x the ladder
-            //   iPhone 4K60 hevc              ~45 Mbps    ~10x
-            //   Android 1080p30              12-20 Mbps
-            //   Premiere/Resolve "web" export 6-10 Mbps
-            //   Handbrake "Fast 1080p30"       4-5 Mbps   ~1x  ← already done, leave it alone
-            //   Re-download from IG / TikTok 1.5-3 Mbps        ← already done, twice
-            //
-            // `skipBps` sits at 1.35x the delivery target, right inside that gap. Above it a
-            // re-encode wins 60-90%; below it, under 25% — never worth minutes of CPU plus a
-            // generation of loss.
-            //
-            // Byte size is deliberately NOT part of this decision, unlike the GIF path. Bytes
-            // are bitrate × duration: a perfectly encoded four-minute clip exceeds any fixed
-            // byte target, and chasing that number grinds good footage into mush.
-            const alreadyWebReady =
-                probe.video.codec === 'h264' &&
-                isWebSafePixelFormat(probe.video.pixelFormat) &&
-                WEB_SAFE_H264_PROFILES.has(probe.video.profile ?? '') &&
-                Math.max(width, height) <= maxEdgePx &&
-                probe.video.frameRate <= MAX_VIDEO_FPS + 0.5 &&
-                (!probe.audio ||
-                    (probe.audio.codec === 'aac' && probe.audio.channels <= 2)) &&
-                probe.bitRate <= tier.skipBps;
-
-            if (alreadyWebReady) {
-                // Untouched bytes, zero work, zero generational loss — the true analogue of the
-                // GIF path's short-circuit. Only when the container is right AND the index is
-                // already at the front, because both are things a player depends on.
-                if (isMp4Brand(source) && hasFastStart(source)) {
-                    return asOutput(source);
-                }
-                // Everything about the encode is fine but the wrapper is not: either `moov` is
-                // at the end (so a browser must download all 200MB before the first frame) or
-                // this is a `qt`-brand iPhone `.mov`, whose bytes must not be served under a
-                // `.mp4` key. A stream copy fixes both for the price of the I/O.
-                return remux();
-            }
-
-            // Video's budget is bitrate × duration. A caller-supplied byte target that is below
-            // what the source's own resolution is worth would force a pointless quality cut, so
-            // it acts as a floor rather than a ceiling.
-            const effectiveTarget = Math.max(
+            const { path: outputPath, ...result } = await this.optimizeVideoFile(
+                inputPath,
+                dir,
                 targetSize,
-                Math.round((probe.durationSeconds * tier.targetBps) / 8),
+                quality,
+                maxEdgePx,
             );
+            const buffer = outputPath === inputPath ? source : await fs.readFile(outputPath);
+            return { ...result, filename, buffer };
+        });
+    }
 
-            let plan = this.buildTranscodePlan(probe, tier, qualityToCrf(quality), maxEdgePx);
-            let encoded = await this.encodeVideo(inputPath, dir, 0, probe, plan);
+    /** The body of {@link optimizeVideo}; see {@link CompressService.optimizeVideoFile}. */
+    public async optimizeVideoFile(
+        inputPath: string,
+        workDir: string,
+        targetSize: number,
+        quality: number = 55,
+        maxEdgePx: number = MAX_VIDEO_EDGE_PX,
+    ): Promise<VideoFileOutput> {
+        const { size: sourceSize } = await fs.stat(inputPath);
+        const probe = await probeVideo(inputPath);
+        assertDurationWithinLimit(probe);
 
-            // At most ONE retry, unlike the sharp loops' five. Those re-encodes cost 50-300ms
-            // each; this one costs 1-3 minutes, and it costs it on the only media worker slot
-            // there is. Three speculative passes is six minutes of every other user's
-            // thumbnails waiting behind a file whose caller was already warned about the size.
-            const needsRefine = encoded.length > effectiveTarget * VIDEO_TARGET_TOLERANCE;
-            const canRefine = plan.tier !== VIDEO_BITRATE_LADDER[0] || plan.crf < VIDEO_CRF_MAX;
+        const { width, height } = probe.video;
+        const tier = tierFor(width * height);
 
-            if (needsRefine && canRefine) {
-                // Move BOTH knobs, weighted toward resolution. At constant CRF bitrate scales
-                // roughly linearly with pixel count but only as 2^(ΔCRF/6) with quality — so
-                // one step down the ladder is worth ~2.2x while +4 CRF is worth ~1.6x.
-                // Together ~3.5x, which closes any realistic gap in a single shot.
-                const refined = this.stepDownPlan(plan, probe);
-                // Re-encode from the ORIGINAL, never from the previous output: chaining lossy
-                // H.264 makes the second encoder spend bits faithfully reproducing the first
-                // one's blocking — strictly worse output for strictly more CPU.
-                const retry = await this.encodeVideo(inputPath, dir, 1, probe, refined);
-                if (retry.length < encoded.length) {
-                    plan = refined;
-                    encoded = retry;
-                }
+        const asOutput = (
+            file: { path: string; size: number },
+            overrides: Partial<VideoFileOutput> = {},
+        ): VideoFileOutput => ({
+            ...file,
+            width,
+            height,
+            durationSeconds: probe.durationSeconds,
+            bitRate: probe.bitRate,
+            reencoded: false,
+            ...overrides,
+        });
+
+        /** Container-only rewrite. Bitstreams are untouched, so this is not a re-encode. */
+        const remux = async (): Promise<VideoFileOutput> => {
+            const remuxedPath = path.join(workDir, 'remuxed.mp4');
+            await remuxToMp4(inputPath, remuxedPath);
+            const { size } = await fs.stat(remuxedPath);
+            return asOutput({ path: remuxedPath, size });
+        };
+
+        // ── The most important rule in this file ────────────────────────────────────────
+        // Do not re-encode a video the user already compressed. Re-encoding H.264 is
+        // nothing like resizing a JPEG: it is a full decode plus re-encode that costs
+        // minutes of the only media worker slot there is, throws away detail permanently,
+        // and on an already-lean source frequently hands back a LARGER file.
+        //
+        // The tell is BITRATE, not byte size. Sources and already-compressed exports sit in
+        // two cleanly separated populations:
+        //
+        //   iPhone 1080p30 h264           ~17 Mbps    ~4x the ladder
+        //   iPhone 4K60 hevc              ~45 Mbps    ~10x
+        //   Android 1080p30              12-20 Mbps
+        //   Premiere/Resolve "web" export 6-10 Mbps
+        //   Handbrake "Fast 1080p30"       4-5 Mbps   ~1x  ← already done, leave it alone
+        //   Re-download from IG / TikTok 1.5-3 Mbps        ← already done, twice
+        //
+        // `skipBps` sits at 1.35x the delivery target, right inside that gap. Above it a
+        // re-encode wins 60-90%; below it, under 25% — never worth minutes of CPU plus a
+        // generation of loss.
+        //
+        // Byte size is deliberately NOT part of this decision, unlike the GIF path. Bytes
+        // are bitrate × duration: a perfectly encoded four-minute clip exceeds any fixed
+        // byte target, and chasing that number grinds good footage into mush.
+        const alreadyWebReady =
+            probe.video.codec === 'h264' &&
+            isWebSafePixelFormat(probe.video.pixelFormat) &&
+            WEB_SAFE_H264_PROFILES.has(probe.video.profile ?? '') &&
+            Math.max(width, height) <= maxEdgePx &&
+            probe.video.frameRate <= MAX_VIDEO_FPS + 0.5 &&
+            (!probe.audio ||
+                (probe.audio.codec === 'aac' && probe.audio.channels <= 2)) &&
+            probe.bitRate <= tier.skipBps;
+
+        if (alreadyWebReady) {
+            // Untouched bytes, zero work, zero generational loss — the true analogue of the
+            // GIF path's short-circuit. Only when the container is right AND the index is
+            // already at the front, because both are things a player depends on.
+            if (await isFastStartMp4File(inputPath)) {
+                return asOutput({ path: inputPath, size: sourceSize });
             }
+            // Everything about the encode is fine but the wrapper is not: either `moov` is
+            // at the end (so a browser must download all 200MB before the first frame) or
+            // this is a `qt`-brand iPhone `.mov`, whose bytes must not be served under a
+            // `.mp4` key. A stream copy fixes both for the price of the I/O.
+            return remux();
+        }
 
-            // A source that failed the skip test only on RESOLUTION can still come out bigger
-            // after a re-encode — a heavily compressed 480p clip re-encoded at CRF 21 lands
-            // 2-3x larger. That is exactly the "you compressed my already-compressed video"
-            // complaint, so it must not be shipped. Fall back to the stream copy rather than the
-            // raw bytes so the container and faststart stay correct while spending nothing.
-            if (encoded.length >= source.length) {
-                return remux();
+        // Video's budget is bitrate × duration. A caller-supplied byte target that is below
+        // what the source's own resolution is worth would force a pointless quality cut, so
+        // it acts as a floor rather than a ceiling.
+        const effectiveTarget = Math.max(
+            targetSize,
+            Math.round((probe.durationSeconds * tier.targetBps) / 8),
+        );
+
+        let plan = this.buildTranscodePlan(probe, tier, qualityToCrf(quality), maxEdgePx);
+        let encoded = await this.encodeVideo(inputPath, workDir, 0, probe, plan);
+
+        // At most ONE retry, unlike the sharp loops' five. Those re-encodes cost 50-300ms
+        // each; this one costs 1-3 minutes, and it costs it on the only media worker slot
+        // there is. Three speculative passes is six minutes of every other user's
+        // thumbnails waiting behind a file whose caller was already warned about the size.
+        const needsRefine = encoded.size > effectiveTarget * VIDEO_TARGET_TOLERANCE;
+        const canRefine = plan.tier !== VIDEO_BITRATE_LADDER[0] || plan.crf < VIDEO_CRF_MAX;
+
+        if (needsRefine && canRefine) {
+            // Move BOTH knobs, weighted toward resolution. At constant CRF bitrate scales
+            // roughly linearly with pixel count but only as 2^(ΔCRF/6) with quality — so
+            // one step down the ladder is worth ~2.2x while +4 CRF is worth ~1.6x.
+            // Together ~3.5x, which closes any realistic gap in a single shot.
+            const refined = this.stepDownPlan(plan, probe);
+            // Re-encode from the ORIGINAL, never from the previous output: chaining lossy
+            // H.264 makes the second encoder spend bits faithfully reproducing the first
+            // one's blocking — strictly worse output for strictly more CPU.
+            const retry = await this.encodeVideo(inputPath, workDir, 1, probe, refined);
+            if (retry.size < encoded.size) {
+                plan = refined;
+                encoded = retry;
             }
+        }
 
-            return asOutput(encoded, {
-                width: plan.outputWidth,
-                height: plan.outputHeight,
-                bitRate: Math.round((encoded.length * 8) / probe.durationSeconds),
-                reencoded: true,
-            });
+        // A source that failed the skip test only on RESOLUTION can still come out bigger
+        // after a re-encode — a heavily compressed 480p clip re-encoded at CRF 21 lands
+        // 2-3x larger. That is exactly the "you compressed my already-compressed video"
+        // complaint, so it must not be shipped. Fall back to the stream copy rather than the
+        // raw bytes so the container and faststart stay correct while spending nothing.
+        if (encoded.size >= sourceSize) {
+            return remux();
+        }
+
+        return asOutput(encoded, {
+            width: plan.outputWidth,
+            height: plan.outputHeight,
+            bitRate: Math.round((encoded.size * 8) / probe.durationSeconds),
+            reencoded: true,
         });
     }
 
@@ -945,78 +1117,97 @@ export class SharpCompressService extends CompressService {
 
         return withTempDir(async (dir) => {
             const inputPath = await writeTempFile(dir, 'source', source);
-            const probe = await probeVideo(inputPath);
-            assertDurationWithinLimit(probe);
-
-            const durationSeconds = Math.min(probe.durationSeconds, maxDurationSeconds);
-
-            // Tier from the OUTPUT resolution, not the source's. `optimizeVideo` can read it
-            // off the source because it encodes at the full cap, but a preview downscales: a
-            // 1080p source would otherwise be handed 1080p's 6.5 Mbps VBV ceiling to spend on
-            // 720p of picture.
-            const fitted = fitInside(probe.video.width, probe.video.height, maxEdgePx);
-            const tier = tierFor(fitted.width * fitted.height);
-            const plan = this.buildTranscodePlan(
-                probe,
-                tier,
-                qualityToCrf(quality),
+            const { path: outputPath, ...clip } = await this.optimizeVideoPreviewFile(
+                inputPath,
+                dir,
+                targetSize,
+                quality,
                 maxEdgePx,
+                maxDurationSeconds,
             );
-
-            // What gives `targetSize` teeth without a second pass. Capped CRF already carries a
-            // VBV, so sizing that ceiling to the byte budget over the clip's own duration lands
-            // near the target in ONE encode — which is the whole point of this method, since an
-            // unbounded refine loop on a derivative asset is time the queue does not have.
-            // Never raised above the tier (a generous budget must not buy more bitrate than
-            // 720p is worth) and never lowered past the bottom of the ladder (a stingy one must
-            // not buy mush).
-            const maxrateBps = Math.min(
-                tier.maxrateBps,
-                Math.max(
-                    VIDEO_BITRATE_LADDER[0]!.maxrateBps,
-                    Math.round((targetSize * 8) / durationSeconds),
-                ),
-            );
-
-            const outputPath = path.join(dir, 'preview.mp4');
-            await transcodeToMp4(inputPath, outputPath, {
-                crf: plan.crf,
-                preset: VIDEO_PRESET,
-                scale: plan.scale,
-                fps: plan.fps,
-                sourceFps: probe.video.frameRate,
-                maxrateBps,
-                // Silent by design. Browsers only autoplay muted, which is the only context a
-                // preview plays in, so an audio track would be bytes nobody can hear.
-                audio: { mode: 'none' },
-                // Priced on the CLIP, not the source: this encode stops at `-t`, so a ten-second
-                // preview of a ten-minute video gets a ten-second budget.
-                timeoutMs: encodeTimeoutMs(durationSeconds),
-                durationSeconds,
-            });
-
-            const encoded = await fs.readFile(outputPath);
-            return {
-                filename,
-                size: encoded.length,
-                buffer: encoded,
-                width: plan.outputWidth,
-                height: plan.outputHeight,
-                durationSeconds,
-                bitRate: Math.round((encoded.length * 8) / durationSeconds),
-                reencoded: true,
-            };
+            return { ...clip, filename, buffer: await fs.readFile(outputPath) };
         });
     }
 
-    /** One capped-CRF encode at the given plan, returning the produced bytes. */
+    /** The body of {@link optimizeVideoPreview}; see {@link CompressService.optimizeVideoPreviewFile}. */
+    public async optimizeVideoPreviewFile(
+        inputPath: string,
+        workDir: string,
+        targetSize: number,
+        quality: number = 55,
+        maxEdgePx: number = PREVIEW_MAX_EDGE_PX,
+        maxDurationSeconds: number = PREVIEW_MAX_DURATION_SECONDS,
+    ): Promise<VideoFileOutput> {
+        const probe = await probeVideo(inputPath);
+        assertDurationWithinLimit(probe);
+
+        const durationSeconds = Math.min(probe.durationSeconds, maxDurationSeconds);
+
+        // Tier from the OUTPUT resolution, not the source's. `optimizeVideo` can read it
+        // off the source because it encodes at the full cap, but a preview downscales: a
+        // 1080p source would otherwise be handed 1080p's 6.5 Mbps VBV ceiling to spend on
+        // 720p of picture.
+        const fitted = fitInside(probe.video.width, probe.video.height, maxEdgePx);
+        const tier = tierFor(fitted.width * fitted.height);
+        const plan = this.buildTranscodePlan(
+            probe,
+            tier,
+            qualityToCrf(quality),
+            maxEdgePx,
+        );
+
+        // What gives `targetSize` teeth without a second pass. Capped CRF already carries a
+        // VBV, so sizing that ceiling to the byte budget over the clip's own duration lands
+        // near the target in ONE encode — which is the whole point of this method, since an
+        // unbounded refine loop on a derivative asset is time the queue does not have.
+        // Never raised above the tier (a generous budget must not buy more bitrate than
+        // 720p is worth) and never lowered past the bottom of the ladder (a stingy one must
+        // not buy mush).
+        const maxrateBps = Math.min(
+            tier.maxrateBps,
+            Math.max(
+                VIDEO_BITRATE_LADDER[0]!.maxrateBps,
+                Math.round((targetSize * 8) / durationSeconds),
+            ),
+        );
+
+        const outputPath = path.join(workDir, 'preview.mp4');
+        await transcodeToMp4(inputPath, outputPath, {
+            crf: plan.crf,
+            preset: VIDEO_PRESET,
+            scale: plan.scale,
+            fps: plan.fps,
+            sourceFps: probe.video.frameRate,
+            maxrateBps,
+            // Silent by design. Browsers only autoplay muted, which is the only context a
+            // preview plays in, so an audio track would be bytes nobody can hear.
+            audio: { mode: 'none' },
+            // Priced on the CLIP, not the source: this encode stops at `-t`, so a ten-second
+            // preview of a ten-minute video gets a ten-second budget.
+            timeoutMs: encodeTimeoutMs(durationSeconds),
+            durationSeconds,
+        });
+
+        const { size } = await fs.stat(outputPath);
+        return {
+            path: outputPath,
+            size,
+            width: plan.outputWidth,
+            height: plan.outputHeight,
+            durationSeconds,
+            bitRate: Math.round((size * 8) / durationSeconds),
+            reencoded: true,
+        };
+    }
+
+    /** One capped-CRF encode at the given plan, returning the produced file. */
     private async encodeVideo(
         inputPath: string,
         dir: string,
         pass: number,
         probe: VideoProbe,
         plan: TranscodePlan,
-    ): Promise<Buffer> {
+    ): Promise<{ path: string; size: number }> {
         const outputPath = path.join(dir, `out-${pass}.mp4`);
         await transcodeToMp4(inputPath, outputPath, {
             crf: plan.crf,
@@ -1028,7 +1219,8 @@ export class SharpCompressService extends CompressService {
             audio: plan.audio,
             timeoutMs: encodeTimeoutMs(probe.durationSeconds),
         });
-        return fs.readFile(outputPath);
+        const { size } = await fs.stat(outputPath);
+        return { path: outputPath, size };
     }
 
     private buildTranscodePlan(
@@ -1081,11 +1273,11 @@ export class SharpCompressService extends CompressService {
     }
 
     /** One animated GIF encode at the given per-frame bounding box. */
-    private async encodeGif(
-      source: Buffer,
+    private gifPipeline(
+      source: Buffer | string,
       quality: number,
       size: { width: number; height: number },
-    ): Promise<Buffer> {
+    ): sharp.Sharp {
       // The one read that genuinely needs every frame, and so the one Sharp's default pixel limit
       // would reject on frame count alone. See {@link GIF_INPUT_PIXEL_LIMIT}: what bounds an
       // animation here is the upload's byte cap.
@@ -1100,7 +1292,6 @@ export class SharpCompressService extends CompressService {
           colours: GIF_COLOURS,
           dither: GIF_DITHER,
           interFrameMaxError: qualityToInterFrameMaxError(quality),
-        })
-        .toBuffer();
+        });
     }
 }

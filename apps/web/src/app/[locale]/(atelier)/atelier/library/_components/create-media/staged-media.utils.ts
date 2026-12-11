@@ -1,13 +1,14 @@
+import { MAX_MEDIA_UPLOAD_FILES } from "@repo/common-lib/constants/limits";
 import type { CategoryBase } from "@repo/common-lib/types/category";
 import { MediaHelper } from "@repo/common-lib/utils/media";
 import type { UploadMedia } from "@/modules/media/providers/media.provider";
 import type { AiCreditsInfo } from "@/modules/users/providers/user-data.provider";
 
 /** Hard cap on how many files one selection may stage at a time. */
-export const MAX_FILES = 20;
+export const MAX_FILES = MAX_MEDIA_UPLOAD_FILES;
 
-/** Cap on the combined size of every file staged at once: 4 GB. */
-export const MAX_TOTAL_FILES_SIZE_BYTES = 4 * 1024 ** 3;
+/** Cap on the combined size of every file staged at once: 8 GB. */
+export const MAX_TOTAL_FILES_SIZE_BYTES = 8 * 1024 ** 3;
 
 /**
  * AI credit cost of generating metadata for a staged file. A video costs more than an image,

@@ -28,6 +28,10 @@ export abstract class StorageService {
         expireIn: number;
     }): Promise<string>;
     public abstract getBuffer(path: string): Promise<Buffer>;
+    /** Streams an object into a local file, so its size never has to fit in memory. */
+    public abstract downloadToFile(path: string, filePath: string): Promise<void>;
+    /** Streams a local file to `path`, so its size never has to fit in memory. */
+    public abstract uploadFile(filePath: string, path: string): Promise<void>;
     public abstract read(path: string): Promise<File>;
     public abstract delete(path: string): Promise<boolean>;
     public abstract deleteDirectory(prefix: string): Promise<boolean>;

@@ -64,6 +64,15 @@ export const statusKey = (mediaUpload: UploadMedia): UploadStatusKey => {
 const needsPageOpen = (mediaUpload: UploadMedia) =>
   !mediaUpload.pending || (mediaUpload.action === "create" && !mediaUpload.id);
 
+/**
+ * Row order in the panel: bytes going to S3 first (they have the progress bar), then those waiting
+ * their turn, then the ones the API already has. Rows of one stage keep the order they were sent.
+ */
+const stageRank = (mediaUpload: UploadMedia) => {
+  if (!mediaUpload.pending) return 1;
+  return needsPageOpen(mediaUpload) ? 0 : 2;
+};
+
 const requestErrorLines = (
   error: ReturnError<Record<string, string>>,
 ): string[] => {
@@ -283,12 +292,14 @@ export const UploadMediaStatusModal = () => {
         <>
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
             <div className="flex flex-col gap-1 px-2 py-2">
-              {mediaInProgress.map((mediaUpload) => (
-                <UploadingRow
-                  key={`media-uploading-${mediaUpload.unique_id}`}
-                  mediaUpload={mediaUpload}
-                />
-              ))}
+              {mediaInProgress
+                .toSorted((a, b) => stageRank(a) - stageRank(b))
+                .map((mediaUpload) => (
+                  <UploadingRow
+                    key={`media-uploading-${mediaUpload.unique_id}`}
+                    mediaUpload={mediaUpload}
+                  />
+                ))}
               {hasInProgress && hasFailed && (
                 <p className="px-2 pt-2 text-[11px]! font-medium text-error">
                   {t("requestFailed")}

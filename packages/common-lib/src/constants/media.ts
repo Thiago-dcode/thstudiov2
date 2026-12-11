@@ -6,3 +6,10 @@
 export const MEDIA_ORDER_BY_COLUMNS = ['created_at', 'seo_generated_at'] as const;
 
 export const DEFAULT_MEDIA_ORDER_BY = 'created_at' as const;
+
+/**
+ * Private-bucket prefix of claimed originals awaiting moderation:
+ * `originals/{userPublicId}/{mediaPublicId}/{uploadId}`. The API builds these keys and the worker
+ * refuses a `process-media` source outside it.
+ */
+export const PRIVATE_ORIGINALS_PREFIX = 'originals';

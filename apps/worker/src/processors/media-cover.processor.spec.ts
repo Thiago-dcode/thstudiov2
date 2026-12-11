@@ -3,6 +3,12 @@ import { Job } from 'bullmq';
 import { QueueHelper } from '@repo/backend-lib/utils';
 import { UserLimits } from '@repo/common-lib/utils/user-limits';
 import { MediaProcessor } from './media.processor';
+import {
+    THUMBNAIL_MAX_EDGE_PX,
+    THUMBNAIL_QUALITY,
+    THUMBNAIL_TARGET_BYTES,
+} from '@repo/backend-lib/services/compress-service';
+import { fakeMediaCompute } from './__tests__/fake-media-compute';
 
 /**
  * The cover is `previews[0]`, and it stays that whether the artist picked it at upload or changed
@@ -62,41 +68,42 @@ describe('MediaProcessor video cover', () => {
                 status: 'UPLOADING' as const,
                 completed_at: null,
                 compression_level: 'HIGH' as const,
-                url: 'users/u/media/m/hero.source.mp4',
+                url: null,
                 thumbnail_time_seconds,
             };
             const compressService = {
                 config: { driver: 'sharp' },
                 getSizeCompressed: vi.fn().mockReturnValue(20_000_000),
-                extractVideoFrames: vi
-                    .fn()
-                    .mockResolvedValue([frame(90_000, 3.2), frame(9_000, 0.4), frame(9_000, 2)]),
-                optimizeVideo: vi.fn().mockResolvedValue({
-                    filename: 'hero.mp4',
-                    // Under PREVIEW_TARGET_BYTES, so the video is its own preview.
-                    size: 4_000_000,
-                    buffer: Buffer.alloc(8),
-                    width: 1920,
-                    height: 1080,
-                    durationSeconds: 4,
-                    bitRate: 3_000_000,
-                    reencoded: true,
-                }),
-                getImageShape: vi.fn().mockResolvedValue('LANDSCAPE'),
-                getImageAspectRatio: vi.fn().mockResolvedValue('16:9'),
             };
+            // The poster lands at 3.2s, not the 3.25s asked for: the extractor clamps.
+            const { compute: mediaCompute, video } = fakeMediaCompute({
+                frames: [
+                    { size: 90_000, seekSeconds: 3.2 },
+                    { size: 9_000, seekSeconds: 0.4 },
+                    { size: 9_000, seekSeconds: 2 },
+                ],
+            });
             const mediaRepository = {
                 findOneByColumn: vi.fn().mockResolvedValue(uploading),
+                // The storage lock and usage sum, run straight through: the real ones need a database.
+                withStorageLock: vi.fn(async (_userId: number, fn: () => Promise<unknown>) => fn()),
+                sumStorageBytes: vi.fn().mockResolvedValue(0),
                 updateById: vi.fn().mockResolvedValue({ ...finishedVideo }),
             };
             const processor = new MediaProcessor(
                 {
-                    data: { media: uploading, generate_metadata: false },
+                    data: {
+                        media: uploading,
+                        generate_metadata: false,
+                        source: {
+                            original_key: 'originals/u/m/upload-1',
+                            media_path: 'users/u/media/m/hero.mp4',
+                        },
+                    },
                     opts: { attempts: 3 },
                     attemptsMade: 0,
                 } as unknown as Job,
                 {
-                    getBuffer: vi.fn().mockResolvedValue(Buffer.alloc(64)),
                     write: vi.fn().mockResolvedValue(true),
                     delete: vi.fn().mockResolvedValue(true),
                     getUrl: vi.fn().mockResolvedValue('https://cdn.test/x'),
@@ -115,11 +122,13 @@ describe('MediaProcessor video cover', () => {
                 } as any,
                 buildLogger(),
                 { record: vi.fn().mockResolvedValue(false) } as any,
+                mediaCompute as any,
+                () => ({ delete: vi.fn().mockResolvedValue(true) }) as any,
             );
 
             await processor.processMedia();
 
-            const [input] = compressService.extractVideoFrames.mock.calls[0]!;
+            const [input] = video.extractFrames.mock.calls[0]!;
             const completed = mediaRepository.updateById.mock.calls.find(
                 ([, data]) => data.status === 'COMPLETED',
             )?.[1];
@@ -159,16 +168,12 @@ describe('MediaProcessor video cover', () => {
         } = {}) => {
             const storageService = {
                 exists: vi.fn().mockResolvedValue(true),
-                getBuffer: vi.fn().mockResolvedValue(Buffer.alloc(64)),
-                write: vi.fn().mockResolvedValue(true),
                 delete: vi.fn().mockResolvedValue(true),
                 getUrl: vi.fn().mockResolvedValue('https://cdn.test/cover'),
             };
-            const compressService = {
-                extractVideoFrameAt: vi.fn().mockResolvedValue(frame(70_000, 4.5)),
-                getImageShape: vi.fn().mockResolvedValue('LANDSCAPE'),
-                getImageAspectRatio: vi.fn().mockResolvedValue('16:9'),
-            };
+            const { compute: mediaCompute, video } = fakeMediaCompute({
+                cover: { size: 70_000, seekSeconds: 4.5 },
+            });
             const aiService = {
                 moderateContent: vi.fn().mockResolvedValue({
                     moderation: { is_allowed: isAllowed, severity: isAllowed ? 0 : 9, reason: 'x' },
@@ -180,6 +185,9 @@ describe('MediaProcessor video cover', () => {
                     .mockResolvedValueOnce(row)
                     .mockResolvedValueOnce(latest ?? row)
                     .mockResolvedValue(row),
+                // The storage lock and usage sum, run straight through: the real ones need a database.
+                withStorageLock: vi.fn(async (_userId: number, fn: () => Promise<unknown>) => fn()),
+                sumStorageBytes: vi.fn().mockResolvedValue(0),
                 updateById: vi.fn().mockResolvedValue({}),
             };
             const processor = new MediaProcessor(
@@ -190,21 +198,32 @@ describe('MediaProcessor video cover', () => {
                     attemptsMade,
                 } as unknown as Job,
                 storageService as any,
-                compressService as any,
+                {} as any,
                 aiService as any,
                 mediaRepository as any,
                 {} as any,
                 {} as any,
                 buildLogger(),
                 { record: vi.fn().mockResolvedValue(false) } as any,
+                mediaCompute as any,
             );
-            return { processor, storageService, compressService, mediaRepository };
+            return { processor, storageService, mediaCompute, video, mediaRepository };
         };
 
         it('swaps previews[0] for the new frame and keeps the byte sum honest', async () => {
-            const { processor, storageService, mediaRepository } = build();
+            const { processor, storageService, video, mediaRepository } = build();
 
             await processor.setVideoThumbnail();
+
+            // The picked second, encoded with a thumbnail's budget, straight to the new key.
+            expect(video.extractFrameAt).toHaveBeenCalledWith(expect.any(String), {
+                seconds: 4.5,
+                encode: {
+                    targetSize: THUMBNAIL_TARGET_BYTES,
+                    quality: THUMBNAIL_QUALITY,
+                    maxEdgePx: THUMBNAIL_MAX_EDGE_PX,
+                },
+            });
 
             const [, update] = mediaRepository.updateById.mock.calls[0]!;
             // A new versioned key — the CDN serves the old one as immutable.
@@ -244,12 +263,12 @@ describe('MediaProcessor video cover', () => {
         });
 
         it('keeps the old cover when moderation refuses the frame, and still answers the editor', async () => {
-            const { processor, storageService, mediaRepository } = build({ isAllowed: false });
+            const { processor, storageService, video, mediaRepository } = build({ isAllowed: false });
 
             await processor.setVideoThumbnail();
 
             expect(mediaRepository.updateById).not.toHaveBeenCalled();
-            const writtenKey = storageService.write.mock.calls[0]![1];
+            const writtenKey = video.extractFrameAt.mock.calls[0]![0];
             expect(storageService.delete).toHaveBeenCalledWith(writtenKey);
             expect(storageService.delete).not.toHaveBeenCalledWith(PREVIOUS_COVER);
             expect(QueueHelper.createOrUpdateUserNotificationJob).toHaveBeenCalled();
@@ -273,24 +292,24 @@ describe('MediaProcessor video cover', () => {
         });
 
         it('retries rather than racing an edit or the AI metadata run on the same row', async () => {
-            const { processor, compressService, mediaRepository } = build({
+            const { processor, mediaCompute, mediaRepository } = build({
                 row: { ...finishedVideo, status: 'GENERATING_METADATA' },
                 attempts: 6,
             });
 
             await expect(processor.setVideoThumbnail()).rejects.toThrow(/busy/);
-            expect(compressService.extractVideoFrameAt).not.toHaveBeenCalled();
+            expect(mediaCompute.withVideo).not.toHaveBeenCalled();
             expect(mediaRepository.updateById).not.toHaveBeenCalled();
         });
 
         it('removes its frame and retries when the row turns busy mid-run', async () => {
-            const { processor, storageService, mediaRepository } = build({
+            const { processor, storageService, video, mediaRepository } = build({
                 latest: { ...finishedVideo, status: 'UPDATING' },
                 attempts: 6,
             });
 
             await expect(processor.setVideoThumbnail()).rejects.toThrow(/busy/);
-            const writtenKey = storageService.write.mock.calls[0]![1];
+            const writtenKey = video.extractFrameAt.mock.calls[0]![0];
             expect(storageService.delete).toHaveBeenCalledWith(writtenKey);
             expect(mediaRepository.updateById).not.toHaveBeenCalled();
         });
@@ -317,13 +336,13 @@ describe('MediaProcessor video cover', () => {
         });
 
         it('skips anything that is not a finished video', async () => {
-            const { processor, compressService, mediaRepository } = build({
+            const { processor, mediaCompute, mediaRepository } = build({
                 row: { ...finishedVideo, media_type: 'IMAGE' },
             });
 
             await processor.setVideoThumbnail();
 
-            expect(compressService.extractVideoFrameAt).not.toHaveBeenCalled();
+            expect(mediaCompute.withVideo).not.toHaveBeenCalled();
             expect(mediaRepository.updateById).not.toHaveBeenCalled();
         });
     });

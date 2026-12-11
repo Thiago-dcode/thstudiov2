@@ -42,6 +42,13 @@ import {
   CACHE_KEY_USERNAME_EXISTS,
 } from '@repo/common-lib/constants/cache';
 import { StorageService } from '@repo/backend-lib/services/storage-service';
+import { withTempDir } from '@repo/backend-lib/utils/temp-dir';
+import { createWriteStream } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { CancelAccountPaymentsEvent } from '../plan-subscriptions/events/cancel-account-payments.event';
 import { FindUserRequest } from './requests/find-user.request';
 import { Helpers } from 'src/common/services/helpers.service';
@@ -368,31 +375,39 @@ export class UserService {
     nameParts: (string | null | undefined)[];
     targetSizeMb: number;
   }): Promise<string> {
-    const buffer = await this.tempUploads.read(
-      user.public_id,
-      uploadId,
-      MAX_IMAGE_UPLOAD_BYTES,
-    );
-    return this.moderateAndStoreProfileImage({ user, buffer, kind, nameParts, targetSizeMb });
+    return withTempDir(async (workDir) => {
+      const inputPath = join(workDir, 'source');
+      await this.tempUploads.downloadToFile(
+        user.public_id,
+        uploadId,
+        inputPath,
+        MAX_IMAGE_UPLOAD_BYTES,
+      );
+      return this.moderateAndStoreProfileImage({ user, inputPath, workDir, kind, nameParts, targetSizeMb });
+    });
   }
 
   /** Re-encode, moderate, store: shared by presigned uploads and provider avatars. */
   private async moderateAndStoreProfileImage({
     user,
-    buffer,
+    inputPath,
+    workDir,
     kind,
     nameParts,
     targetSizeMb,
   }: {
     user: { id: number; public_id: string };
-    buffer: Buffer;
+    /** The original, on disk. */
+    inputPath: string;
+    /** Temp folder for the re-encoded image; the caller removes it. */
+    workDir: string;
     kind: 'avatar' | 'banner';
     nameParts: (string | null | undefined)[];
     targetSizeMb: number;
   }): Promise<string> {
-    let optimized: Buffer;
+    const outputPath = join(workDir, 'profile.webp');
     try {
-      optimized = await this.helpers.optimizeImage({ asset: buffer, targetSizeMb });
+      await this.helpers.optimizeImageFile({ inputPath, outputPath, targetSizeMb });
     } catch {
       // Sharp failing to decode is how bytes that are not an image surface here: the presigned
       // PUT accepts any body, whatever `content_type` the client declared.
@@ -403,8 +418,9 @@ export class UserService {
       throw new BadRequestException('Uploaded file is not a valid image');
     }
     // Inline, not a CDN URL: the provider had to download a just-written key, always a CDN cache
-    // miss, and timed out on it ("Unable to download content from the provided URL"). The bytes
-    // are already in hand and bounded (0.3MB avatar / 1MB banner after re-encoding).
+    // miss, and timed out on it ("Unable to download content from the provided URL"). Only the
+    // re-encoded image is read into memory, and it is small (0.3MB avatar / 1MB banner).
+    const optimized = await readFile(outputPath);
     const { moderation } = await this.aiModerationService.moderateContent(
       `data:image/webp;base64,${optimized.toString('base64')}`,
       { user_id: user.id },
@@ -419,8 +435,8 @@ export class UserService {
     }
     // Versioned per upload: the CDN serves a stable unsigned URL per key, so reusing
     // `users/<id>/avatar` left every cache showing the previous avatar after a change.
-    return await this.helpers.writeAsset(
-      optimized,
+    return await this.helpers.writeAssetFile(
+      outputPath,
       versionedAssetPath(
         `users/${user.public_id}/${descriptiveFilename(nameParts, kind)}`,
       ),
@@ -448,13 +464,17 @@ export class UserService {
     try {
       if (await this.userRepository.getAvatar(user.id)) return;
 
-      const buffer = await this.downloadImage(url, MAX_IMAGE_UPLOAD_BYTES);
-      const path = await this.moderateAndStoreProfileImage({
-        user,
-        buffer,
-        kind: 'avatar',
-        nameParts,
-        targetSizeMb: 0.3,
+      const path = await withTempDir(async (workDir) => {
+        const inputPath = join(workDir, 'source');
+        await this.downloadImage(url, inputPath, MAX_IMAGE_UPLOAD_BYTES);
+        return this.moderateAndStoreProfileImage({
+          user,
+          inputPath,
+          workDir,
+          kind: 'avatar',
+          nameParts,
+          targetSizeMb: 0.3,
+        });
       });
 
       // Conditional: an avatar uploaded while this ran wins, and ours is removed.
@@ -490,10 +510,10 @@ export class UserService {
   }
 
   /**
-   * GET `url` into memory, at most `maxBytes`. No redirects: the caller vetted the host, and a
-   * redirect could point anywhere (internal addresses included).
+   * Streams `url` into `filePath`, at most `maxBytes`. No redirects: the caller vetted the host,
+   * and a redirect could point anywhere (internal addresses included).
    */
-  private async downloadImage(url: string, maxBytes: number): Promise<Buffer> {
+  private async downloadImage(url: string, filePath: string, maxBytes: number): Promise<void> {
     const response = await fetch(url, {
       redirect: 'error',
       signal: AbortSignal.timeout(10_000),
@@ -510,20 +530,19 @@ export class UserService {
     }
 
     // Content-Length can lie or be missing: count the bytes as they arrive.
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
     let total = 0;
-    for (; ;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        throw new Error('Avatar download too large');
-      }
-      chunks.push(value);
-    }
-    return Buffer.concat(chunks);
+    await pipeline(
+      Readable.fromWeb(response.body as WebReadableStream<Uint8Array>),
+      async function* (chunks: AsyncIterable<Uint8Array>) {
+        for await (const chunk of chunks) {
+          total += chunk.byteLength;
+          // Throwing ends the pipeline, which cancels the rest of the download.
+          if (total > maxBytes) throw new Error('Avatar download too large');
+          yield chunk;
+        }
+      },
+      createWriteStream(filePath),
+    );
   }
 
   /**
@@ -1069,6 +1088,13 @@ export class UserService {
       throw new Error(`Could not delete storage folder of user [${userId}]`);
     }
     log.info('Account storage deleted', { prefix_kind: 'user' });
+    // Claimed originals awaiting moderation, in the private bucket. Required like the public
+    // folder: they are the user's unmoderated originals, kept for up to the backstop expiry, so
+    // a failure throws and the job retries before any DB delete.
+    if (!(await this.tempUploads.deleteUserOriginals(user.public_id))) {
+      throw new Error(`Could not delete private originals of user [${userId}]`);
+    }
+    log.info('Account storage deleted', { prefix_kind: 'originals' });
     // Uploads never claimed live in the private bucket, outside that folder. Best-effort: its
     // lifecycle rule expires them within days anyway, so a failure here — including a missing
     // PRIVATE_BUCKET, which throws — must not abort a deletion whose media is already gone.

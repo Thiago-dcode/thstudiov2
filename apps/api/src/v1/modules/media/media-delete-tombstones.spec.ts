@@ -32,6 +32,7 @@ import {
   JOB_PROCESS_MEDIA,
   JOB_SET_VIDEO_THUMBNAIL,
   MEDIA_QUEUE,
+  MEDIA_VIDEO_QUEUE,
   MEDIA_THUMBNAIL_QUEUE,
 } from '@repo/common-lib/constants/queues';
 import { requestStorage } from 'src/common/services/request-storage';
@@ -126,7 +127,7 @@ const buildMedia = () => new MediaService(
   helpers as never,
   events as never,
   {} as never,
-  {} as never,
+  { deleteMediaOriginals: vi.fn().mockResolvedValue(true) } as never,
 );
 const buildTask = (service = buildMedia()) => new MediaCleanupTask(
   repository as never,
@@ -332,6 +333,7 @@ describe('media deletion lifecycle and nightly cleanup', () => {
 
   it.each([
     ['deterministic processing job', MEDIA_QUEUE, `process-media-21`, JOB_PROCESS_MEDIA, { media: { id: 21 } }, 'active'],
+    ['deterministic video processing job', MEDIA_VIDEO_QUEUE, `process-media-21`, JOB_PROCESS_MEDIA, { media: { id: 21 } }, 'waiting'],
     ...['waiting', 'active', 'delayed', 'paused', 'prioritized', 'waiting-children'].map((state) => [
       `payload-keyed cover job (${state})`,
       MEDIA_THUMBNAIL_QUEUE,

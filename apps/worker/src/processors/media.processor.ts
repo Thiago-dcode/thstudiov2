@@ -9,7 +9,7 @@ import { SEO_METADATA_CACHE_TTL } from "@repo/common-lib/constants/cache";
 import { Job } from "bullmq";
 import { StorageService } from '@repo/backend-lib/services/storage-service';
 import { FactoryStorageService } from '@repo/backend-lib/services/storage-service';
-import { compressConfig, s3StorageConfig } from "@repo/backend-lib/config/storage";
+import { compressConfig, s3PrivateStorageConfig, s3StorageConfig } from "@repo/backend-lib/config/storage";
 import { AiModerationService } from "@repo/backend-lib/services/ai-moderation-service";
 import { FactoryLLMService } from "@repo/backend-lib/services/llm-service";
 import { openAiLLMConfig } from "@repo/backend-lib/config/llm";
@@ -18,6 +18,7 @@ import {
     compressionLevelToQuality,
     CompressService,
     isPermanentMediaError,
+    MODERATION_SAMPLE_MAX_EDGE_PX,
     PREVIEW_MAX_EDGE_PX,
     PREVIEW_TARGET_BYTES,
     THUMBNAIL_MAX_EDGE_PX,
@@ -27,17 +28,21 @@ import {
     VIDEO_SAMPLE_FRAME_QUALITY,
     VIDEO_SAMPLE_FRAME_TARGET_BYTES,
 } from '@repo/backend-lib/services/compress-service';
-import {
-    CompressionOutput,
-    VideoCompressionOutput,
-    VideoFrameOutput,
-} from '@repo/backend-lib/services/compress-service';
 import { ContentModerationFields } from '@repo/common-lib/types/ai';
 import { FactoryCompressService } from '@repo/backend-lib/services/compress-service';
+import {
+    ImageAsset,
+    LocalMediaComputeService,
+    MediaCompute,
+    OptimizedVideo,
+    ThumbnailSource,
+    VideoSource,
+} from '@repo/backend-lib/services/media-compute-service';
 import {
     DeleteReplacedMediaObjectJobInput,
     Media,
     MediaJobDto,
+    MediaJobSource,
     RegenerateMediaThumbnailJobInput,
     SetVideoThumbnailJobInput,
 } from "@repo/common-lib/types/media";
@@ -58,6 +63,8 @@ import {
 import { UserLimits } from "@repo/common-lib/utils/user-limits";
 import { BasePlan } from "@repo/common-lib/types/plan";
 import { MediaHelper } from "@repo/common-lib/utils/media";
+import { resolveAspectRatio, resolveShape } from "@repo/common-lib/utils/aspect-ratio";
+import { PRIVATE_ORIGINALS_PREFIX } from "@repo/common-lib/constants/media";
 
 /**
  * How long a replaced cover outlives its replacement. Past the longest cache that can still hand
@@ -65,6 +72,64 @@ import { MediaHelper } from "@repo/common-lib/utils/media";
  * card is ever left pointing at an object that is gone.
  */
 const REPLACED_COVER_DELETE_DELAY_MS = SEO_METADATA_CACHE_TTL + 60 * 60 * 1000;
+
+/** Every thumbnail, a video's poster included, is encoded with the same budget. */
+const THUMBNAIL_ENCODE = {
+    targetSize: THUMBNAIL_TARGET_BYTES,
+    quality: THUMBNAIL_QUALITY,
+    maxEdgePx: THUMBNAIL_MAX_EDGE_PX,
+};
+
+/** Moderation input, inline: the original has no public URL to hand the model. */
+const toDataUrl = (mime: 'image/jpeg' | 'image/webp', data: Buffer): string =>
+    `data:${mime};base64,${data.toString('base64')}`;
+
+/** Why the job is deleting its private original, for the log line. */
+type OriginalDeleteReason = 'completed' | 'rejected' | 'failed' | 'skipped';
+
+/**
+ * The two computes a job may use. Both write to the public media bucket; they differ in where they
+ * read: `uploads` reads originals from the private bucket, `published` the finished media itself.
+ */
+export type MediaComputes = {
+    /** Built on first use, so jobs that never read an original never construct the private store. */
+    uploads: () => MediaCompute;
+    published: MediaCompute;
+};
+
+/** What one `processMedia` run knows, shared by the per-type flows. */
+type MediaJobContext = {
+    /** The snapshot the job was queued with. */
+    media: Media;
+    /** Private-bucket key of the original. Read only, never written. */
+    originalKey: string;
+    mediaPath: string;
+    /** Where a still's thumbnail goes. A video's thumbnail is its first frame instead. */
+    thumbnailPath: string;
+    compressionLevel: NonNullable<Media['compression_level']>;
+    /** Every key the job may have written. Add a key BEFORE writing it. */
+    deletePaths: Set<string>;
+    log: WorkerLogger;
+};
+
+/** What a per-type flow produced, already in storage. */
+type ProcessedMedia = {
+    bytes: number;
+    thumbnail: ImageAsset;
+    /** Video only: every frame, `paths[0]` being the thumbnail. */
+    previews: { paths: string[]; bytes: number } | null;
+    thumbnailTimeSeconds: number | null;
+    /** Video only. `bytes` is null when the media is its own preview. */
+    videoPreview: { path: string; bytes: number | null } | null;
+    /** Video only. */
+    durationSeconds: number | null;
+    /** One entry per distinct stored object, for the storage ledger. */
+    billedObjects: { path: string; bytes: number }[];
+};
+
+type MediaOutcome =
+    | { status: 'rejected'; reason: string }
+    | { status: 'processed'; result: ProcessedMedia };
 
 export class MediaProcessor {
     constructor(
@@ -77,13 +142,38 @@ export class MediaProcessor {
         private readonly plansRepository: PlansRepository,
         private readonly logFor: (operation: string) => WorkerLogger,
         private readonly userMilestonesRepository: UserMilestonesRepository,
+        /** Where the heavy file work runs, per source bucket. */
+        private readonly computes: MediaComputes,
+        /**
+         * The private bucket holding originals awaiting moderation. Resolved on use, so the jobs
+         * that never touch an original run without `PRIVATE_BUCKET`.
+         */
+        private readonly privateStorage: () => StorageService,
     ) { }
 
     static async handle(job: Job): Promise<void> {
+        const storageService = FactoryStorageService.create(s3StorageConfig);
+        const compressService = FactoryCompressService.create(compressConfig);
+        let privateStorage: StorageService | undefined;
+        const getPrivateStorage = () =>
+            (privateStorage ??= FactoryStorageService.create(s3PrivateStorageConfig()));
+        let uploads: MediaCompute | undefined;
+        // Every output goes to the public bucket. Uploads read their original from the private
+        // one; re-made thumbnails and covers read the finished media.
+        const computes: MediaComputes = {
+            uploads: () => (uploads ??= new LocalMediaComputeService(compressService, {
+                source: getPrivateStorage(),
+                destination: storageService,
+            })),
+            published: new LocalMediaComputeService(compressService, {
+                source: storageService,
+                destination: storageService,
+            }),
+        };
         const instance = new MediaProcessor(
             job,
-            FactoryStorageService.create(s3StorageConfig),
-            FactoryCompressService.create(compressConfig),
+            storageService,
+            compressService,
             AiModerationService.instance(FactoryLLMService.create(openAiLLMConfig)),
             MediaRepository.instance(),
             UserExtraDataRepository.instance(),
@@ -91,6 +181,8 @@ export class MediaProcessor {
             // The job's own logger per flow, with the trace id of whoever enqueued it (the upload request).
             (operation) => workerLogger('media', job, { operation }),
             UserMilestonesRepository.instance(),
+            computes,
+            getPrivateStorage,
         );
         switch (job.name) {
             case JOB_PROCESS_MEDIA:
@@ -210,27 +302,37 @@ export class MediaProcessor {
         return this.plansRepository.findFreePlan();
     }
 
-    /** Returns a user-facing failure reason, or null when within limits. */
+    /**
+     * Returns a user-facing failure reason, or null when within limits.
+     *
+     * The storage in use is summed from the media rows, not read from `storage_used_mb`: that
+     * figure is refreshed by a queued job after each completion, so it lags behind the very uploads
+     * this check has to count. Call it under `withStorageLock` so the sum cannot change before the
+     * caller writes. `exceptMediaId` is the media being completed, which is the "incoming" size.
+     */
     private async checkUserLimits(
         userId: number,
         totalSizeBytes: number,
         enforceCompressionLevel: boolean,
+        exceptMediaId: number,
     ): Promise<string | null> {
-        const [userExtraData, userPlan] = await Promise.all([
+        const [userExtraData, userPlan, usedBytes] = await Promise.all([
             this.userExtraDataRepository.findByUserId(userId),
             this.resolveUserPlan(userId),
+            this.mediaRepository.sumStorageBytes(userId, exceptMediaId),
         ]);
 
         const sizeMb = Math.round(bytesToMB(totalSizeBytes) * 100) / 100;
+        const usedMb = Math.round(bytesToMB(usedBytes) * 100) / 100;
 
         if (
             !UserLimits.storageSize({
-                userExtraData,
+                userExtraData: { ...userExtraData, storage_used_mb: usedMb },
                 userPlan,
                 incomingSize: sizeMb,
             })
         ) {
-            return `Media size limit exceeded. Current: ${userExtraData.storage_used_mb}MB, Adding: ${sizeMb}MB, Max allowed: ${userPlan.storage_limit_mb}MB`;
+            return `Media size limit exceeded. Current: ${usedMb}MB, Adding: ${sizeMb}MB, Max allowed: ${userPlan.storage_limit_mb}MB`;
         }
 
         if (
@@ -241,32 +343,6 @@ export class MediaProcessor {
         }
 
         return null;
-    }
-
-    /**
-     * Every branch gets the level as a real quality argument, because for none of them is the byte
-     * target enough on its own.
-     *
-     * `targetSize` is a CEILING that a refine loop chases only when the first encode overshoots
-     * it, and images and GIFs routinely land far underneath — an 18MB GIF compressed to 1.5MB
-     * against a 5MB target, so the loop ran zero passes and the two ends of the ladder produced
-     * byte-identical files. Video never had that problem for a different reason: an encode costs
-     * minutes, so the level always had to reach libx264 as CRF on the first attempt.
-     */
-    private optimize(
-        mediaType: Media['media_type'],
-        buffer: Buffer,
-        targetSize: number,
-        compressLevel: NonNullable<Media['compression_level']>,
-    ): Promise<CompressionOutput | VideoCompressionOutput> {
-        const quality = compressionLevelToQuality(compressLevel);
-        if (mediaType === 'VIDEO') {
-            return this.compressService.optimizeVideo(buffer, targetSize, quality);
-        }
-        if (mediaType === 'GIF') {
-            return this.compressService.optimizeGif(buffer, targetSize, quality);
-        }
-        return this.compressService.optimizeImageToWebp(buffer, targetSize, quality);
     }
 
     /**
@@ -298,204 +374,383 @@ export class MediaProcessor {
         });
     }
 
+    /** Asks the vision model about one image or several (URLs or `data:` URLs), billed to the media's owner. */
+    private async moderate(media: Media, input: string | string[]): Promise<ContentModerationFields> {
+        const { moderation } = await this.aiModerationService.moderateContent(
+            input,
+            { user_id: media.user_id },
+            this.traceLog(),
+        );
+        return moderation;
+    }
+
+    private logModeration(
+        { media, log }: MediaJobContext,
+        moderation: ContentModerationFields,
+        input: 'frames' | 'sample',
+        count: number,
+    ) {
+        log.info('Moderation result', {
+            media_id: media.id,
+            public_id: media.public_id,
+            is_allowed: moderation.is_allowed,
+            severity: moderation.severity,
+            // Video and animated GIFs are judged on frames sampled from them, stills on one
+            // sample. Never the inputs themselves: they are inline image data.
+            moderation_input: input,
+            moderated_count: count,
+        });
+    }
+
+    private logCompressionStart({ media, log }: MediaJobContext) {
+        log.info('Starting compression', {
+            media_id: media.id,
+            compression_level: media.compression_level,
+            media_type: media.media_type,
+            driver: this.compressService.config.driver,
+        });
+    }
+
+    private logCompressed(
+        { media, compressionLevel, log }: MediaJobContext,
+        result: {
+            bytes: number;
+            targetSize: number;
+            sourceBytes: number;
+            reencoded: boolean;
+            /** Video only. */
+            video?: { durationSeconds: number; bitRate: number };
+        },
+    ) {
+        log.info('Media compressed', {
+            media_id: media.id,
+            compression_level: compressionLevel,
+            media_bytes: result.bytes,
+            target_size: result.targetSize,
+            // `source_bytes` and `reencoded` for EVERY media type, not just video. Without
+            // them the log cannot distinguish "compressed to 1.5MB" from "handed back the
+            // 1.5MB it was given", and that distinction is the whole of diagnosing a
+            // compression level that does nothing.
+            source_bytes: result.sourceBytes,
+            reencoded: result.reencoded,
+            ...(result.video
+                ? {
+                    duration_seconds: Math.round(result.video.durationSeconds),
+                    bit_rate: result.video.bitRate,
+                }
+                : {}),
+        });
+        if (result.bytes > result.targetSize) {
+            // Not a failure — the encoder gave what it could. Worth surfacing because the
+            // difference is charged against the user's storage quota.
+            log.warn('Compressed media is still above its target size', {
+                media_id: media.id,
+                media_type: media.media_type,
+                media_bytes: result.bytes,
+                target_size: result.targetSize,
+            });
+        }
+    }
+
     /**
-     * Produces the thumbnail and the moderation verdict in the order the media type requires.
+     * Video: frames first, because a vision model cannot read an MP4, so the frames are what gets
+     * judged. They are held in memory and sent inline; nothing is stored until the verdict, so a
+     * rejected video never reaches the public bucket. Judging before the transcode is also what
+     * makes a rejection cheap: banned content never reaches ffmpeg.
      *
-     * For video the frames have to be extracted AND uploaded first: moderation is a vision call
-     * over URLs (`image_url`) and cannot read an MP4, so those frames are what gets judged.
-     * Judging before the transcode is also what makes a rejection cheap — banned content never
-     * reaches ffmpeg. The trade is that a rejected video leaves its frames in the bucket, which
-     * is why the caller deletes them alongside the source.
-     *
-     * Images and GIFs keep the original order: the stored upload is already something the
-     * vision model can read, so there is nothing to gain from writing the thumbnail first.
+     * The video is downloaded once; the frames, the transcode and the preview clip all read the
+     * same local copy.
      */
-    private async buildThumbnailAndModerate(
-        media: Media,
-        buffer: Buffer,
-        sourcePath: string,
-        mediaPath: string,
-        thumbnailPath: string,
-        /**
-         * Keys this job may have to clean up. The video branch registers its frames the moment
-         * it knows their names, so a failure part-way through those uploads still leaves nothing
-         * behind in the bucket.
-         */
-        deletePaths: Set<string>,
-        /**
-         * The media's own level, which the thumbnail is encoded at too. A tile that stays
-         * pristine while the media it stands for is squeezed misrepresents that media.
-         */
-        compressLevel: NonNullable<Media['compression_level']>,
-    ): Promise<{
-        thumbnail: CompressionOutput;
-        /** Where the thumbnail lives: `previews[0]`'s key for video, the poster key otherwise. */
-        thumbnailPath: string;
-        /** Video only. The frames moderation judged, `previews[0]` being the thumbnail itself. */
-        previews: VideoFrameOutput[] | null;
-        /**
-         * Video only: the second the picked cover was actually taken at, after clamping. Null when
-         * nothing was picked, so the column keeps meaning "the artist chose this".
-         */
-        thumbnailTimeSeconds: number | null;
-        previewPaths: string[] | null;
-        moderation: ContentModerationFields;
-        /** Keys already in storage, which the caller must not rewrite. */
-        writtenPaths: string[];
-    } | null> {
-        if (media.media_type === 'VIDEO') {
+    private processVideo(ctx: MediaJobContext): Promise<MediaOutcome> {
+        const { media, originalKey, mediaPath, compressionLevel, deletePaths, log } = ctx;
+        const quality = compressionLevelToQuality(compressionLevel);
+
+        return this.computes.uploads().withVideo(originalKey, async (video) => {
             const pickedSeconds = media.thumbnail_time_seconds ?? undefined;
             // Several frames rather than one poster: a verdict drawn from the opening second
-            // can only ever vouch for the opening second. See `extractVideoFrames`.
-            const previews = await this.compressService.extractVideoFrames({
-                file: buffer,
+            // can only ever vouch for the opening second.
+            const pending = await video.extractFrames({
                 percentages: VIDEO_PREVIEW_FRAME_PERCENTAGES,
                 // The artist's cover, when they picked one. It is prepended, not swapped in, so
                 // the moderation samples stay the same set every video gets.
                 posterSeconds: pickedSeconds,
                 // Frame 0 is the thumbnail, so it gets a thumbnail's budget. Frames 1..N are
-                // read by the moderation and SEO models and by nothing else, and there are nine
-                // of them billed against the user's quota — they get a fraction of it.
-                poster: {
-                    targetSize: THUMBNAIL_TARGET_BYTES,
-                    quality: THUMBNAIL_QUALITY,
-                    maxEdgePx: THUMBNAIL_MAX_EDGE_PX,
-                },
+                // read by the moderation and SEO models and by nothing else, and each is billed
+                // against the user's quota — they get a fraction of it.
+                poster: THUMBNAIL_ENCODE,
                 sample: {
                     targetSize: VIDEO_SAMPLE_FRAME_TARGET_BYTES,
                     // Never above the poster's. At VERY_HIGH the media's own quality (40) drops
                     // under the sample constant, and a throwaway frame encoded better than the
                     // tile it sits next to is not a trade anyone asked for.
-                    quality: Math.min(
-                        VIDEO_SAMPLE_FRAME_QUALITY,
-                        compressionLevelToQuality(compressLevel),
-                    ),
+                    quality: Math.min(VIDEO_SAMPLE_FRAME_QUALITY, quality),
                     maxEdgePx: VIDEO_SAMPLE_FRAME_MAX_EDGE_PX,
                 },
             });
-            const [poster] = previews;
-            if (!poster) {
+            if (!pending.length) {
                 throw new Error('No frames could be extracted from the video');
             }
 
-            const previewPaths = previews.map((_, index) =>
-                MediaHelper.previewScreenshotPath(mediaPath, index),
+            // Every frame in ONE call. A single request yields a single verdict, a single usage
+            // record and a single moderation job — several calls would have to be reconciled
+            // into one decision here, and any rule for doing that is a rule for letting a bad
+            // frame through.
+            const moderation = await this.moderate(
+                media,
+                pending.map((frame) => toDataUrl('image/webp', frame.data)),
             );
-            previewPaths.forEach((path) => deletePaths.add(path));
+            this.logModeration(ctx, moderation, 'frames', pending.length);
+            if (!moderation.is_allowed) {
+                return { status: 'rejected', reason: moderation.reason };
+            }
 
-            const writes = await Promise.all(
-                previews.map((preview, index) =>
-                    this.storageService.write(preview.buffer, previewPaths[index]!),
-                ),
-            );
-            if (!writes.every(Boolean)) return null;
+            // Approved: only now do the frames go public. Every key is registered before the
+            // first write, so a failure part-way through still leaves nothing behind.
+            const frames = await video.publishFrames(pending, (index) => {
+                const key = MediaHelper.previewScreenshotPath(mediaPath, index);
+                deletePaths.add(key);
+                return key;
+            });
+            const [poster] = frames;
+            if (!poster) {
+                throw new Error('No frames could be extracted from the video');
+            }
+            const framePaths = frames.map((frame) => frame.path);
 
-            // Every frame in ONE call. The image tokens cost the same either way, but a single
-            // request yields a single verdict, a single usage record and a single moderation
-            // job — three calls would have to be reconciled into one decision here, and any
-            // rule for doing that is a rule for letting a bad frame through.
-            const { moderation } = await this.aiModerationService.moderateContent(
-                await Promise.all(
-                    previewPaths.map((path) => this.storageService.getUrl(path)),
-                ),
-                { user_id: media.user_id },
-                this.traceLog(),
-            );
+            // Frame 0's bytes are in here too, since it IS the thumbnail.
+            const previewsBytes = frames.reduce((total, frame) => total + frame.size, 0);
+            log.info('Thumbnail compressed', {
+                media_id: media.id,
+                thumbnail_bytes: poster.size,
+                previews_count: frames.length,
+                previews_bytes: previewsBytes,
+            });
+
+            const targetSize = this.resolveTargetSize('VIDEO', video.sourceSize, compressionLevel);
+            this.logCompressionStart(ctx);
+            const optimized = await video.optimizeForWeb(mediaPath, { targetSize, quality });
+            this.logCompressed(ctx, {
+                bytes: optimized.size,
+                targetSize,
+                sourceBytes: video.sourceSize,
+                reencoded: optimized.reencoded,
+                video: optimized,
+            });
+
+            const preview = await this.resolveVideoPreview(ctx, video, optimized, quality);
 
             return {
-                // The thumbnail IS `previews[0]`: one object, one key, two columns. That is what
-                // keeps every existing thumbnail consumer — grid tiles, video poster, OG and
-                // sitemap images, AI SEO metadata — working unchanged for video, and it means
-                // the frame is never written, billed or deleted twice.
-                thumbnail: poster,
-                thumbnailPath: previewPaths[0]!,
-                previews,
-                thumbnailTimeSeconds: pickedSeconds !== undefined ? poster.seekSeconds : null,
-                previewPaths,
-                moderation,
-                writtenPaths: previewPaths,
+                status: 'processed',
+                result: {
+                    bytes: optimized.size,
+                    // The thumbnail IS `previews[0]`: one object, one key, two columns. That is
+                    // what keeps every thumbnail consumer — grid tiles, video poster, OG and
+                    // sitemap images, AI SEO metadata — working unchanged for video, and it means
+                    // the frame is never written, billed or deleted twice.
+                    thumbnail: poster,
+                    previews: { paths: framePaths, bytes: previewsBytes },
+                    // The clamped second, so the cover editor reopens on the frame actually
+                    // stored. Null when nothing was picked, so the column keeps meaning "the
+                    // artist chose this".
+                    thumbnailTimeSeconds: pickedSeconds !== undefined ? poster.seekSeconds : null,
+                    videoPreview: preview,
+                    durationSeconds: optimized.durationSeconds,
+                    // One entry per DISTINCT object: the thumbnail is inside the frames, and an
+                    // aliased preview is the media itself.
+                    billedObjects: [
+                        { path: mediaPath, bytes: optimized.size },
+                        ...frames.map((frame) => ({ path: frame.path, bytes: frame.size })),
+                        ...(preview.bytes !== null
+                            ? [{ path: preview.path, bytes: preview.bytes }]
+                            : []),
+                    ],
+                },
             };
-        }
-
-        // A vision model reads only an animated GIF's first frame, so a GIF is judged on frames
-        // sampled across the whole animation, in one multi-frame call like a video's.
-        const gifFrames = media.media_type === 'GIF'
-            ? await this.compressService.sampleAnimationFrames(
-                buffer,
-                VIDEO_PREVIEW_FRAME_PERCENTAGES.length,
-                VIDEO_SAMPLE_FRAME_MAX_EDGE_PX,
-            )
-            : [];
-        const { moderation } = await this.aiModerationService.moderateContent(
-            gifFrames.length
-                ? gifFrames.map((frame) => `data:image/jpeg;base64,${frame.toString('base64')}`)
-                : await this.storageService.getUrl(sourcePath),
-            { user_id: media.user_id },
-            this.traceLog(),
-        );
-
-        // Always a static WebP, whatever the media is. A GIF thumbnail would be a second
-        // animated GIF — megabytes per grid tile, for a poster frame that costs ~20KB here.
-        const thumbnail = await this.compressService.optimizeImageToWebp(
-            buffer,
-            THUMBNAIL_TARGET_BYTES,
-            THUMBNAIL_QUALITY,
-            THUMBNAIL_MAX_EDGE_PX,
-        );
-        return {
-            thumbnail,
-            thumbnailPath,
-            previews: null,
-            thumbnailTimeSeconds: null,
-            previewPaths: null,
-            moderation,
-            writtenPaths: [],
-        };
+        });
     }
 
     /**
-     * Resolves the video's preview clip, encoding one only when the source needs it.
+     * The video's preview clip, encoded only when the media itself will not do.
      *
-     * `optimizeVideo` has already probed the source, so asking "is this shorter than the preview
-     * window?" costs nothing. When it is, the media IS its own preview and the column points at
-     * `mediaPath`: no encode, no second object, no extra PUT, nothing charged against the user's
-     * quota. Callers therefore cannot assume the two keys differ — the API's delete and its
-     * SEO-rename both account for that.
+     * When the compressed media is within both preview budgets (bytes AND clip length), the
+     * media IS its own preview and the column points at `mediaPath`: no encode, no second object,
+     * nothing charged against the user's quota. Callers therefore cannot assume the two keys
+     * differ — the API's delete and its SEO-rename both account for that. Duration matters too: a
+     * small file can still be a long, low-bitrate video.
      *
-     * @returns the key to persist plus the clip to upload, or `null` for non-video.
+     * Otherwise the clip is encoded from the ORIGINAL source, not from the compressed output:
+     * chaining lossy H.264 makes the second encoder spend its bits reproducing the first one's
+     * blocking.
+     *
+     * @returns the key to store, with `bytes: null` when it is the media itself.
      */
     private async resolveVideoPreview(
-        mediaCompressed: CompressionOutput | VideoCompressionOutput,
-        buffer: Buffer,
-        mediaPath: string,
-        compressLevel: NonNullable<Media['compression_level']>,
-    ): Promise<{ path: string; clip: VideoCompressionOutput | null } | null> {
-        if (!('durationSeconds' in mediaCompressed)) return null;
-
-        // Already within both preview budgets (bytes AND clip length): the media IS its own
-        // preview. `clip: null` + `mediaPath` is the aliasing contract the rest of the system
-        // relies on (no upload, no billing, no `video_preview_bytes`, API delete/rename).
-        // Duration matters too: a small file can still be a long, low-bitrate video, and
-        // serving that whole thing as a grid autoplay "preview" defeats the purpose.
+        { media, mediaPath, deletePaths, log }: MediaJobContext,
+        video: VideoSource,
+        optimized: OptimizedVideo,
+        quality: number,
+    ): Promise<{ path: string; bytes: number | null }> {
         if (
-            mediaCompressed.size <= PREVIEW_TARGET_BYTES &&
-            mediaCompressed.durationSeconds <= PREVIEW_MAX_DURATION_SECONDS
+            optimized.size <= PREVIEW_TARGET_BYTES &&
+            optimized.durationSeconds <= PREVIEW_MAX_DURATION_SECONDS
         ) {
-            return { path: mediaPath, clip: null };
+            log.info('Video is its own preview; no clip encoded', {
+                media_id: media.id,
+                duration_seconds: Math.round(optimized.durationSeconds),
+            });
+            return { path: mediaPath, bytes: null };
         }
 
-        // From the ORIGINAL source, not from the compressed output: chaining lossy H.264 makes
-        // the second encoder spend its bits faithfully reproducing the first one's blocking.
-        // `-t` bounds the cost either way — only the clip's own seconds are ever decoded.
-        const clip = await this.compressService.optimizeVideoPreview(
-            buffer,
-            PREVIEW_TARGET_BYTES,
-            compressionLevelToQuality(compressLevel),
-            PREVIEW_MAX_EDGE_PX,
+        const path = MediaHelper.videoPreviewPath(mediaPath);
+        deletePaths.add(path);
+        const clip = await video.generatePreview(path, {
+            targetSize: PREVIEW_TARGET_BYTES,
+            quality,
+            maxEdgePx: PREVIEW_MAX_EDGE_PX,
             // The service already clamps to the probed duration; this is the cap, not a guess.
-            PREVIEW_MAX_DURATION_SECONDS,
-        );
-        return { path: MediaHelper.videoPreviewPath(mediaPath), clip };
+            maxDurationSeconds: PREVIEW_MAX_DURATION_SECONDS,
+        });
+        log.info('Video preview clip encoded', {
+            media_id: media.id,
+            video_preview_bytes: clip.size,
+            duration_seconds: clip.durationSeconds,
+            bit_rate: clip.bitRate,
+        });
+        return { path, bytes: clip.size };
+    }
+
+    /**
+     * Image: judged on one JPEG sample of the original, sent inline (see
+     * {@link MODERATION_SAMPLE_MAX_EDGE_PX}), before anything is written. A rejected image costs
+     * a download and a sample encode, and never reaches the public bucket.
+     */
+    private processImage(ctx: MediaJobContext): Promise<MediaOutcome> {
+        const { media, originalKey, mediaPath, thumbnailPath, compressionLevel } = ctx;
+
+        return this.computes.uploads().withImage(originalKey, async (image) => {
+            const sample = await image.moderationSample(MODERATION_SAMPLE_MAX_EDGE_PX);
+            const moderation = await this.moderate(media, toDataUrl('image/jpeg', sample));
+            this.logModeration(ctx, moderation, 'sample', 1);
+            if (!moderation.is_allowed) {
+                return { status: 'rejected', reason: moderation.reason };
+            }
+
+            const thumbnail = await this.makeThumbnail(ctx, image);
+
+            const targetSize = this.resolveTargetSize('IMAGE', image.sourceSize, compressionLevel);
+            this.logCompressionStart(ctx);
+            const optimized = await image.optimizeForWeb(mediaPath, {
+                targetSize,
+                quality: compressionLevelToQuality(compressionLevel),
+            });
+            this.logCompressed(ctx, {
+                bytes: optimized.size,
+                targetSize,
+                sourceBytes: image.sourceSize,
+                reencoded: optimized.reencoded,
+            });
+
+            return {
+                status: 'processed',
+                result: {
+                    bytes: optimized.size,
+                    thumbnail,
+                    previews: null,
+                    thumbnailTimeSeconds: null,
+                    videoPreview: null,
+                    durationSeconds: null,
+                    billedObjects: [
+                        { path: mediaPath, bytes: optimized.size },
+                        { path: thumbnailPath, bytes: thumbnail.size },
+                    ],
+                },
+            };
+        });
+    }
+
+    /**
+     * GIF: a vision model reads only an animated GIF's first frame, so a GIF is judged on frames
+     * sampled across the whole animation, in one multi-frame call like a video's. A single-frame
+     * GIF is judged on one sample, as an image is. Both are sent inline, before anything is written.
+     */
+    private processGif(ctx: MediaJobContext): Promise<MediaOutcome> {
+        const { media, originalKey, mediaPath, thumbnailPath, compressionLevel } = ctx;
+
+        return this.computes.uploads().withGif(originalKey, async (gif) => {
+            const frames = await gif.sampleFrames(
+                VIDEO_PREVIEW_FRAME_PERCENTAGES.length,
+                VIDEO_SAMPLE_FRAME_MAX_EDGE_PX,
+            );
+            const moderation = await this.moderate(
+                media,
+                frames.length
+                    ? frames.map((frame) => toDataUrl('image/jpeg', frame))
+                    : toDataUrl('image/jpeg', await gif.moderationSample(MODERATION_SAMPLE_MAX_EDGE_PX)),
+            );
+            this.logModeration(ctx, moderation, frames.length ? 'frames' : 'sample', frames.length || 1);
+            if (!moderation.is_allowed) {
+                return { status: 'rejected', reason: moderation.reason };
+            }
+
+            const thumbnail = await this.makeThumbnail(ctx, gif);
+
+            const targetSize = this.resolveTargetSize('GIF', gif.sourceSize, compressionLevel);
+            this.logCompressionStart(ctx);
+            const optimized = await gif.optimizeForWeb(mediaPath, {
+                targetSize,
+                quality: compressionLevelToQuality(compressionLevel),
+            });
+            this.logCompressed(ctx, {
+                bytes: optimized.size,
+                targetSize,
+                sourceBytes: gif.sourceSize,
+                reencoded: optimized.reencoded,
+            });
+
+            return {
+                status: 'processed',
+                result: {
+                    bytes: optimized.size,
+                    thumbnail,
+                    previews: null,
+                    thumbnailTimeSeconds: null,
+                    videoPreview: null,
+                    durationSeconds: null,
+                    billedObjects: [
+                        { path: mediaPath, bytes: optimized.size },
+                        { path: thumbnailPath, bytes: thumbnail.size },
+                    ],
+                },
+            };
+        });
+    }
+
+    /**
+     * Always a static WebP, whatever the media is. A GIF thumbnail would be a second animated
+     * GIF — megabytes per grid tile, for a poster frame that costs ~20KB here.
+     */
+    private async makeThumbnail(
+        { media, thumbnailPath, log }: MediaJobContext,
+        source: ThumbnailSource,
+    ): Promise<ImageAsset> {
+        const thumbnail = await source.makeThumbnail(thumbnailPath, THUMBNAIL_ENCODE);
+        log.info('Thumbnail compressed', {
+            media_id: media.id,
+            thumbnail_bytes: thumbnail.size,
+        });
+        return thumbnail;
+    }
+
+    /** One flow per media type. Anything that is not a video or a GIF is a still image. */
+    private processByType(ctx: MediaJobContext): Promise<MediaOutcome> {
+        switch (ctx.media.media_type) {
+            case 'VIDEO':
+                return this.processVideo(ctx);
+            case 'GIF':
+                return this.processGif(ctx);
+            default:
+                return this.processImage(ctx);
+        }
     }
 
     /**
@@ -542,13 +797,6 @@ export class MediaProcessor {
             return;
         }
 
-        const source = await this.storageService.getBuffer(media.url);
-        const thumbnail = await this.compressService.optimizeImageToWebp(
-            source,
-            THUMBNAIL_TARGET_BYTES,
-            THUMBNAIL_QUALITY,
-            THUMBNAIL_MAX_EDGE_PX,
-        );
         // A NEW key, never the old one rewritten: the CDN serves the stored key at a stable,
         // unsigned URL with `max-age=1y, immutable`, so overwriting would leave every browser,
         // CloudFront and the next/image optimizer showing the old bytes. The old object is
@@ -557,9 +805,12 @@ export class MediaProcessor {
             media.thumbnail,
             randomBytes(4).toString('hex'),
         );
-        if (!(await this.storageService.write(thumbnail.buffer, newKey))) {
-            throw new Error('Storage write could not complete');
-        }
+        // The stored file is fetched to disk, never into memory, and the new thumbnail is
+        // uploaded to `newKey` straight from there.
+        const { published } = this.computes;
+        const thumbnail = await (media.media_type === 'GIF'
+            ? published.withGif(media.url, (gif) => gif.makeThumbnail(newKey, THUMBNAIL_ENCODE))
+            : published.withImage(media.url, (image) => image.makeThumbnail(newKey, THUMBNAIL_ENCODE)));
 
         try {
             // The SEO rename moves `media.thumbnail` to a new key. If that happened while this
@@ -701,25 +952,19 @@ export class MediaProcessor {
             return;
         }
 
-        const source = await this.storageService.getBuffer(media.url);
-        const cover = await this.compressService.extractVideoFrameAt({
-            file: source,
-            seconds: thumbnail_time_seconds,
-            encode: {
-                targetSize: THUMBNAIL_TARGET_BYTES,
-                quality: THUMBNAIL_QUALITY,
-                maxEdgePx: THUMBNAIL_MAX_EDGE_PX,
-            },
-        });
-
         const previousKey = media.thumbnail;
         const newKey = MediaHelper.versionedThumbnailPath(
             previousKey,
             randomBytes(4).toString('hex'),
         );
-        if (!(await this.storageService.write(cover.buffer, newKey))) {
-            throw new Error('Storage write could not complete');
-        }
+        // The stored MP4 is fetched to disk, never into memory; the frame is extracted there and
+        // uploaded to `newKey`.
+        const cover = await this.computes.published.withVideo(media.url, (video) =>
+            video.extractFrameAt(newKey, {
+                seconds: thumbnail_time_seconds,
+                encode: THUMBNAIL_ENCODE,
+            }),
+        );
 
         try {
             const { moderation } = await this.aiModerationService.moderateContent(
@@ -758,10 +1003,8 @@ export class MediaProcessor {
                 return;
             }
 
-            const [shape, aspect_ratio] = await Promise.all([
-                this.compressService.getImageShape(cover.buffer),
-                this.compressService.getImageAspectRatio(cover.buffer),
-            ]);
+            const shape = resolveShape(cover.width, cover.height);
+            const aspect_ratio = resolveAspectRatio(cover.width, cover.height);
             await this.mediaRepository.updateById(media.id, {
                 thumbnail: newKey,
                 previews: [newKey, ...latest.previews.slice(1)],
@@ -857,22 +1100,70 @@ export class MediaProcessor {
         log.info('Replaced object deleted', { media_id, path });
     }
 
+    /**
+     * Whether the payload names the original in the private bucket and the media's public key,
+     * as the API that claimed the upload always does.
+     */
+    private static isValidJobSource(source: MediaJobSource | undefined): source is MediaJobSource {
+        return (
+            !!source?.original_key?.startsWith(`${PRIVATE_ORIGINALS_PREFIX}/`) &&
+            !!source.media_path?.startsWith('users/')
+        );
+    }
+
+    /**
+     * Removes the job's own original from the private bucket once nothing will read it again.
+     * Never throws: a leftover original is not worth failing or retrying the job for, since the
+     * bucket's backstop expiry and the tombstone cleanup remove it later.
+     */
+    private async deleteOriginal(
+        media: Media,
+        originalKey: string,
+        reason: OriginalDeleteReason,
+        log: WorkerLogger,
+    ) {
+        const fields = { media_id: media.id, step: 'delete-original', reason };
+        try {
+            if (await this.privateStorage().delete(originalKey)) {
+                log.info('Original deleted from private storage', fields);
+                return;
+            }
+            log.error('Could not delete original from private storage', fields);
+        } catch (error) {
+            log.error('Could not delete original from private storage', {
+                ...fields,
+                error_name: error instanceof Error ? error.name : typeof error,
+            });
+        }
+    }
+
     async processMedia() {
         const log = this.logFor('create');
-        const { media, generate_metadata }: MediaJobDto = this.job.data;
+        // Typed as required, but read from a queue: a payload without it is guarded below.
+        const { media, generate_metadata, source: jobSource }: Partial<MediaJobDto> & Pick<MediaJobDto, 'media'> = this.job.data;
         const extension = MediaHelper.outputExtension(media.media_type);
-        const sourcePath = media.url;
-        if (!sourcePath) {
+        // Only our API builds this payload, so a missing source or keys outside these prefixes
+        // "can't happen". Nothing is deleted: a key that is not what it claims to be could be
+        // anyone's.
+        if (!MediaProcessor.isValidJobSource(jobSource)) {
+            log.critical('Media job source keys are invalid', {
+                media_id: media.id,
+                step: 'validate-source',
+            });
             await this.markFailed(media, 'Media has no storage path', log);
             return;
         }
-        const mediaPath = MediaHelper.outputPath(sourcePath, extension);
+        const { original_key: originalKey, media_path: mediaPath } = jobSource;
+        const deleteOriginal = (reason: OriginalDeleteReason) =>
+            this.deleteOriginal(media, originalKey, reason, log);
         const thumbnailPath = MediaHelper.thumbnailPath(mediaPath);
         // Grows as the job commits to each key. A video's frames and its preview clip cannot be
         // named up front — the frame count comes from the extractor and the clip's key depends
         // on whether one is needed at all — and every key that gets written has to be reachable
         // from the failure branches below, or a rejected upload leaves orphans behind.
-        const deletePaths = new Set([sourcePath, mediaPath, thumbnailPath]);
+        //
+        // Public keys only: the private original is removed through `deleteOriginal` instead.
+        const deletePaths = new Set([mediaPath, thumbnailPath]);
         // Gates the catch below: once the row is COMPLETED the output is real, and a later error
         // must not be allowed to revert it or delete it.
         let completed = false;
@@ -884,6 +1175,7 @@ export class MediaProcessor {
                 user_id: media.user_id,
                 status: media.status,
                 media_type: media.media_type,
+                source_store: 'private',
             });
 
             // BullMQ redelivers a job whose lock it lost, and `media` is the snapshot taken when
@@ -900,6 +1192,8 @@ export class MediaProcessor {
                     media_id: media.id,
                     public_id: media.public_id,
                 });
+                // Its own key only, never a prefix: a newer upload may share the media's folder.
+                await deleteOriginal('skipped');
                 return;
             }
             if (MediaHelper.isCompleted(current)) {
@@ -908,227 +1202,100 @@ export class MediaProcessor {
                     public_id: media.public_id,
                     completed_at: current.completed_at,
                 });
+                await deleteOriginal('skipped');
                 return;
             }
 
-            const buffer = await this.storageService.getBuffer(sourcePath);
-
-            // Resolved up here rather than beside the compression call below: the thumbnail is
-            // encoded at the media's own level too, and it is produced first.
-            const compressionLevel = media.compression_level || DEFAULT_COMPRESSION_LVL;
-
-            const prepared = await this.buildThumbnailAndModerate(
+            const outcome = await this.processByType({
                 media,
-                buffer,
-                sourcePath,
+                originalKey,
                 mediaPath,
                 thumbnailPath,
+                compressionLevel: media.compression_level || DEFAULT_COMPRESSION_LVL,
                 deletePaths,
-                compressionLevel,
-            );
-            if (!prepared) {
-                await this.markFailed(media, 'Storage write could not complete', log, {
+                log,
+            });
+            if (outcome.status === 'rejected') {
+                // Nothing was written for the media itself before the verdict; the public keys
+                // go anyway, as they always have.
+                await this.markFailed(media, outcome.reason, log, {
                     deletePaths: [...deletePaths],
                 });
+                await deleteOriginal('rejected');
                 return;
             }
-            const {
-                thumbnail,
-                previews,
-                previewPaths,
-                thumbnailTimeSeconds,
-                moderation,
-                writtenPaths,
-            } = prepared;
-            // For video this is `previews[0]`'s key, not the `-thumbnail.webp` one: the same
-            // object serves both columns.
-            const resolvedThumbnailPath = prepared.thumbnailPath;
-            // Frame 0's bytes are in here too, since it IS the thumbnail. Null for everything
-            // that has no frames, which is what keeps `MediaHelper.storageBytes` honest.
-            const previewsBytes = previews
-                ? previews.reduce((total, preview) => total + preview.size, 0)
-                : null;
-
-            log.info('Moderation result', {
-                media_id: media.id,
-                public_id: media.public_id,
-                is_allowed: moderation.is_allowed,
-                severity: moderation.severity,
-                // Video is judged on the frames sampled from it, not on the video itself.
-                moderated_paths: writtenPaths.length ? writtenPaths : [sourcePath],
-            });
-
-            if (!moderation.is_allowed) {
-                await this.markFailed(media, moderation.reason, log, {
-                    // A video's frames are already in the bucket — they had to be, for the
-                    // vision model to read them — so they go too, or a rejected upload leaves
-                    // orphans nothing will ever clean up.
-                    deletePaths: [sourcePath, ...writtenPaths],
-                });
-                return;
-            }
-
-            log.info('Thumbnail compressed', {
-                media_id: media.id,
-                thumbnail_bytes: thumbnail.size,
-                ...(previews
-                    ? { previews_count: previews.length, previews_bytes: previewsBytes }
-                    : {}),
-            });
-
-            log.info('Starting compression', {
-                media_id: media.id,
-                compression_level: media.compression_level,
-                media_type: media.media_type,
-                driver: this.compressService.config.driver,
-            });
-
-            const targetSize = this.resolveTargetSize(
-                media.media_type,
-                buffer.length,
-                compressionLevel,
-            );
-            const mediaCompressed = await this.optimize(
-                media.media_type,
-                buffer,
-                targetSize,
-                compressionLevel,
-            );
-            log.info('Media compressed', {
-                media_id: media.id,
-                compression_level: compressionLevel,
-                media_bytes: mediaCompressed.size,
-                target_size: targetSize,
-                // `source_bytes` and `reencoded` for EVERY media type, not just video. Without
-                // them the log cannot distinguish "compressed to 1.5MB" from "handed back the
-                // 1.5MB it was given", and that distinction is the whole of diagnosing a
-                // compression level that does nothing.
-                source_bytes: buffer.length,
-                reencoded: mediaCompressed.reencoded ?? true,
-                // Discriminated on `durationSeconds`, as `resolveVideoPreview` does: `reencoded`
-                // stopped being video-only the moment images and GIFs started reporting it.
-                ...('durationSeconds' in mediaCompressed
-                    ? {
-                        duration_seconds: Math.round(mediaCompressed.durationSeconds),
-                        bit_rate: mediaCompressed.bitRate,
-                    }
-                    : {}),
-            });
-            if (mediaCompressed.size > targetSize) {
-                // Not a failure — the encoder gave what it could. Worth surfacing because the
-                // difference is charged against the user's storage quota below.
-                log.warn('Compressed media is still above its target size', {
-                    media_id: media.id,
-                    media_type: media.media_type,
-                    media_bytes: mediaCompressed.size,
-                    target_size: targetSize,
-                });
-            }
-
-            const videoPreview = await this.resolveVideoPreview(
-                mediaCompressed,
-                buffer,
-                mediaPath,
-                compressionLevel,
-            );
-            if (videoPreview?.clip) {
-                deletePaths.add(videoPreview.path);
-                log.info('Video preview clip encoded', {
-                    media_id: media.id,
-                    video_preview_bytes: videoPreview.clip.size,
-                    duration_seconds: videoPreview.clip.durationSeconds,
-                    bit_rate: videoPreview.clip.bitRate,
-                });
-            } else if (videoPreview) {
-                log.info('Video is its own preview; no clip encoded', {
-                    media_id: media.id,
-                    duration_seconds:
-                        'durationSeconds' in mediaCompressed
-                            ? Math.round(mediaCompressed.durationSeconds)
-                            : null,
-                });
-            }
+            const { result } = outcome;
 
             // The same arithmetic the row will be stored with, so the quota gate and the
             // recomputed metric can never disagree: an aliased asset contributes nothing, and
-            // `thumbnail` is inside `previewsBytes` rather than added on top of it.
+            // `thumbnail` is inside `previews_bytes` rather than added on top of it.
             const totalSize = MediaHelper.storageBytes({
-                bytes: mediaCompressed.size,
-                thumbnail_bytes: thumbnail.size,
-                previews_bytes: previewsBytes,
-                video_preview_bytes: videoPreview?.clip?.size ?? null,
+                bytes: result.bytes,
+                thumbnail_bytes: result.thumbnail.size,
+                previews_bytes: result.previews?.bytes ?? null,
+                video_preview_bytes: result.videoPreview?.bytes ?? null,
             });
-            const limitReason = await this.checkUserLimits(
-                media.user_id,
-                totalSize,
-                false,
-            );
-            if (limitReason) {
-                await this.markFailed(media, limitReason, log, {
-                    deletePaths: [sourcePath, ...writtenPaths],
+            // The quota check and the write that completes the media are one step per user. Image
+            // jobs run side by side, so without the lock several of one user's uploads read the same
+            // free space, all fit, and together go over the plan. Everything slow has already run;
+            // only this short step waits for the user's other jobs.
+            const completion = await this.mediaRepository.withStorageLock(media.user_id, async () => {
+                const limitReason = await this.checkUserLimits(
+                    media.user_id,
+                    totalSize,
+                    false,
+                    media.id,
+                );
+                if (limitReason) return { limitReason, completedMedia: null };
+
+                // Kept: `media` is the snapshot the job was queued with (still `UPLOADING`,
+                // `completed_at: null`), so anything asking "is this media done?" has to read the row
+                // this write returns, not the payload.
+                const completedMedia = await this.mediaRepository.updateById(media.id, {
+                    bytes: result.bytes,
+                    thumbnail_bytes: result.thumbnail.size,
+                    thumbnail: result.thumbnail.path,
+                    previews: result.previews?.paths ?? null,
+                    previews_bytes: result.previews?.bytes ?? null,
+                    thumbnail_time_seconds: result.thumbnailTimeSeconds,
+                    video_preview: result.videoPreview?.path ?? null,
+                    // Null when the clip is the media itself: those bytes are already `bytes`, and
+                    // repeating them here would double-charge the user's storage.
+                    video_preview_bytes: result.videoPreview?.bytes ?? null,
+                    // For VideoObject.duration and the video sitemap. Only sent for video, so images and
+                    // GIFs never depend on the column (it arrived by migration, run after the deploy).
+                    ...(result.durationSeconds !== null
+                        ? { duration_seconds: Math.round(result.durationSeconds) }
+                        : {}),
+                    url: mediaPath,
+                    extension,
+                    // From the THUMBNAIL rather than the media itself: for video that is the only
+                    // option, and for images it is equivalent — the thumbnail is fitted `inside` its
+                    // box, whose aspect error is far below the gap between aspect-ratio buckets.
+                    shape: resolveShape(result.thumbnail.width, result.thumbnail.height),
+                    aspect_ratio: resolveAspectRatio(result.thumbnail.width, result.thumbnail.height),
+                    status: 'COMPLETED',
+                    completed_at: new Date(),
+                    failed_reason: null,
                 });
-                return;
-            }
-
-            const [thumbnailWriteOk, mediaWriteOk, videoPreviewWriteOk] = await Promise.all([
-                // A video's frames went up before moderation so the vision model could read
-                // them; re-uploading identical bytes would just be a second PUT.
-                writtenPaths.includes(resolvedThumbnailPath)
-                    ? Promise.resolve(true)
-                    : this.storageService.write(thumbnail.buffer, resolvedThumbnailPath),
-                this.storageService.write(mediaCompressed.buffer, mediaPath),
-                // Nothing to write when the media is its own preview.
-                videoPreview?.clip
-                    ? this.storageService.write(videoPreview.clip.buffer, videoPreview.path)
-                    : Promise.resolve(true),
-            ]);
-
-            if (!thumbnailWriteOk || !mediaWriteOk || !videoPreviewWriteOk) {
-                await this.markFailed(media, 'Storage write could not complete', log, {
+                return { limitReason: null, completedMedia };
+            });
+            if (completion.limitReason !== null) {
+                // The outputs are already in storage (each step uploads what it produces), so
+                // they are removed along with the original. Settled: no attempt reads it again.
+                await this.markFailed(media, completion.limitReason, log, {
                     deletePaths: [...deletePaths],
                 });
+                await deleteOriginal('failed');
                 return;
             }
-
-            // Derived from the THUMBNAIL rather than the media itself. For video that is the
-            // only option — `image-size` cannot read an MP4 — and for images it is equivalent:
-            // the thumbnail is produced with `fit: 'inside'`, whose aspect error at 800px is
-            // under 0.2%, while `resolveAspectRatio` buckets are ~22% apart at their closest.
-            // One code path beats a media-type branch that can only ever agree with itself.
-            const [shape, aspect_ratio] = await Promise.all([
-                this.compressService.getImageShape(thumbnail.buffer),
-                this.compressService.getImageAspectRatio(thumbnail.buffer),
-            ]);
-
-            // Kept: `media` is the snapshot the job was queued with (still `UPLOADING`,
-            // `completed_at: null`), so anything asking "is this media done?" has to read the row
-            // this write returns, not the payload.
-            const completedMedia = await this.mediaRepository.updateById(media.id, {
-                bytes: mediaCompressed.size,
-                thumbnail_bytes: thumbnail.size,
-                thumbnail: resolvedThumbnailPath,
-                previews: previewPaths,
-                previews_bytes: previewsBytes,
-                // The clamped second, so the cover editor reopens on the frame actually stored.
-                thumbnail_time_seconds: thumbnailTimeSeconds,
-                video_preview: videoPreview?.path ?? null,
-                // Null when the clip is the media itself: those bytes are already `bytes`, and
-                // repeating them here would double-charge the user's storage.
-                video_preview_bytes: videoPreview?.clip?.size ?? null,
-                // For VideoObject.duration and the video sitemap. Only sent for video, so images and
-                // GIFs never depend on the column (it arrived by migration, run after the deploy).
-                ...('durationSeconds' in mediaCompressed
-                    ? { duration_seconds: Math.round(mediaCompressed.durationSeconds) }
-                    : {}),
-                url: mediaPath,
-                extension,
-                shape,
-                aspect_ratio,
-                status: 'COMPLETED',
-                completed_at: new Date(),
-                failed_reason: null,
-            });
+            const completedMedia = completion.completedMedia;
             completed = true;
+            // Deliberately after the commit, never before it: a crash between a delete and the
+            // commit would strand the media, with neither a finished row for the retry to skip nor
+            // the original it needs to redo the work. Before the liveness check, so a media
+            // deleted mid-job still loses its original. Never throws, so nothing below depends on it.
+            await deleteOriginal('completed');
             if (!(await this.mediaRepository.findOneByColumn('id', media.id))) {
                 log.info('Skipping post-processing effects: media is no longer live', {
                     media_id: media.id,
@@ -1139,14 +1306,6 @@ export class MediaProcessor {
             // Never throws.
             await this.recordFirstArtwork(completedMedia);
 
-            // Deliberately after the commit, not before it. Deleting the source earlier left a
-            // window where a crash between the delete and the commit stranded the media for good:
-            // the retry found neither a finished row to skip nor the source it needed to redo the
-            // work. Now every step up to the commit can be repeated safely.
-            if (sourcePath !== mediaPath) {
-                await this.storageService.delete(sourcePath);
-            }
-
             if (!(await this.mediaRepository.findOneByColumn('id', media.id))) {
                 log.info('Skipping media completion notification: media is no longer live', {
                     media_id: media.id,
@@ -1155,24 +1314,8 @@ export class MediaProcessor {
                 return;
             }
 
-            // One job per DISTINCT object. `thumbnail` is `previews[0]` and an aliased
-            // `video_preview` is `mediaPath`, so billing either separately would charge the
-            // same stored bytes twice.
-            const billedObjects: { path: string; bytes: number }[] = [
-                { path: mediaPath, bytes: mediaCompressed.size },
-                ...(previews && previewPaths
-                    ? previews.map((preview, index) => ({
-                        path: previewPaths[index]!,
-                        bytes: preview.size,
-                    }))
-                    : [{ path: resolvedThumbnailPath, bytes: thumbnail.size }]),
-                ...(videoPreview?.clip
-                    ? [{ path: videoPreview.path, bytes: videoPreview.clip.size }]
-                    : []),
-            ];
-
             await Promise.all([
-                ...billedObjects.map((object) =>
+                ...result.billedObjects.map((object) =>
                     QueueHelper.createStorageRequestJob({
                         path: object.path,
                         bytes: object.bytes,
@@ -1192,18 +1335,18 @@ export class MediaProcessor {
             log.info('Media processing completed', {
                 media_id: media.id,
                 public_id: media.public_id,
-                bytes: mediaCompressed.size,
-                thumbnail_bytes: thumbnail.size,
-                thumbnail_path: resolvedThumbnailPath,
+                bytes: result.bytes,
+                thumbnail_bytes: result.thumbnail.size,
+                thumbnail_path: result.thumbnail.path,
                 media_path: mediaPath,
                 storage_bytes: totalSize,
-                ...(previewPaths ? { preview_paths: previewPaths } : {}),
-                ...(videoPreview
+                ...(result.previews ? { preview_paths: result.previews.paths } : {}),
+                ...(result.videoPreview
                     ? {
-                        video_preview_path: videoPreview.path,
+                        video_preview_path: result.videoPreview.path,
                         // False means the media is its own preview — worth having in the log,
                         // since it is the difference between one stored object and two.
-                        video_preview_encoded: !!videoPreview.clip,
+                        video_preview_encoded: result.videoPreview.bytes !== null,
                     }
                     : {}),
             });
@@ -1270,6 +1413,7 @@ export class MediaProcessor {
                 await this.markFailed(media, message, log, {
                     deletePaths: [...deletePaths],
                 });
+                await deleteOriginal('failed');
                 return;
             }
 
@@ -1287,8 +1431,8 @@ export class MediaProcessor {
             // already CONSUMED before this one, so this is the last one precisely when
             // `attemptsMade + 1 >= attempts`. On every earlier attempt the row is left as-is
             // (still its pre-job status, e.g. UPLOADING) rather than flapping to FAILED and
-            // back if the retry succeeds, and nothing in `deletePaths` — the source above all —
-            // is deleted, since the next attempt reads that same source back from storage.
+            // back if the retry succeeds, and nothing in `deletePaths` is deleted, nor the original
+            // above all, since the next attempt reads that same original back from storage.
             const maxAttempts = this.job.opts?.attempts ?? 1;
             const attempt = (this.job.attemptsMade ?? 0) + 1;
             const isFinalAttempt = attempt >= maxAttempts;
@@ -1299,6 +1443,7 @@ export class MediaProcessor {
             await this.markFailed(media, message, log, {
                 deletePaths: [...deletePaths],
             });
+            await deleteOriginal('failed');
         }
     }
 }

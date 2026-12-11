@@ -31,8 +31,8 @@ export type FileValidationError = {
 export type MaxFileSizeResolver = (file: File) => number
 
 /**
- * A held file with the SHA-256 of its bytes (see `fingerprintFile`). Absent only where the browser
- * cannot hash (an insecure origin): such a file is held all the same, just never deduplicated.
+ * A held file with the SHA-256 of its bytes (see `fingerprintFile`). Absent only when the file
+ * could not be read to hash it: it is held all the same, just never deduplicated.
  */
 export type HashedFile = File & { content_hash?: string }
 
@@ -60,7 +60,7 @@ type FileContextProvider = {
     subscribe: (listener: FilesAddedListener) => () => void
 }
 
-/** A file this browser can fingerprint gets its hash; one it cannot is kept without it. */
+/** A file that can be fingerprinted gets its hash; one that cannot is kept without it. */
 const hashFile = async (file: File): Promise<HashedFile> => {
     try {
         return Object.assign(file, { content_hash: await fingerprintFile(file) })
@@ -177,7 +177,7 @@ export const FileInputProvider = ({ children, allowedMimeTypes, maxFiles, maxFil
             valid.push(file)
         }
 
-        // One at a time: each file is read whole into memory to be hashed, and a pick can be twenty videos.
+        // One at a time: hashing is CPU work and a pick can be twenty videos.
         const hashed: HashedFile[] = []
         for (const file of valid) hashed.push(await hashFile(file))
 

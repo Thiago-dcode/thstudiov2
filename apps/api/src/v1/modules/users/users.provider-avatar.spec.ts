@@ -4,6 +4,7 @@ vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
   stripeWebhookSecret: '',
 }));
 
+import { writeFile } from 'node:fs/promises';
 import { UPDATE_PROFILE_STATUS_EVENT } from '@repo/common-lib/constants/events';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@repo/common-lib/constants/limits';
 import { UserService } from './users.service';
@@ -23,8 +24,8 @@ const build = ({ currentAvatar = null as string | null, setResult = true, modera
   const eventEmitter = { emit: vi.fn() };
   const logService = { info: vi.fn(), success: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
   const helpers = {
-    optimizeImage: vi.fn().mockResolvedValue(optimized),
-    writeAsset: vi.fn(async (_buffer: Buffer, path: string) => path),
+    optimizeImageFile: vi.fn(({ outputPath }: { outputPath: string }) => writeFile(outputPath, optimized)),
+    writeAssetFile: vi.fn(async (_file: string, path: string) => path),
     deleteAsset: vi.fn().mockResolvedValue(undefined),
   };
   const aiService = { moderateContent: vi.fn().mockResolvedValue({ moderation }) };
@@ -67,7 +68,7 @@ describe('UserService.importProviderAvatar', () => {
 
     expect(fetchMock).toHaveBeenCalledWith(URL_, expect.objectContaining({ redirect: 'error' }));
     expect(aiService.moderateContent).toHaveBeenCalled();
-    const path = helpers.writeAsset.mock.calls[0][1];
+    const path = helpers.writeAssetFile.mock.calls[0][1];
     expect(path).toMatch(new RegExp(`^users/${USER.public_id}/.+avatar.+\\.webp$`));
     expect(userRepository.setAvatarIfEmpty).toHaveBeenCalledWith(USER.id, path);
     expect(eventEmitter.emit).toHaveBeenCalledWith(
@@ -83,7 +84,7 @@ describe('UserService.importProviderAvatar', () => {
     await run();
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(helpers.writeAsset).not.toHaveBeenCalled();
+    expect(helpers.writeAssetFile).not.toHaveBeenCalled();
   });
 
   it('removes its stored copy when an avatar was set while it ran', async () => {
@@ -92,7 +93,7 @@ describe('UserService.importProviderAvatar', () => {
 
     await run();
 
-    expect(helpers.deleteAsset).toHaveBeenCalledWith(helpers.writeAsset.mock.calls[0][1]);
+    expect(helpers.deleteAsset).toHaveBeenCalledWith(helpers.writeAssetFile.mock.calls[0][1]);
     expect(eventEmitter.emit).not.toHaveBeenCalled();
   });
 
@@ -101,7 +102,7 @@ describe('UserService.importProviderAvatar', () => {
     const { run, helpers, logService } = build();
 
     await expect(run()).resolves.toBeUndefined();
-    expect(helpers.optimizeImage).not.toHaveBeenCalled();
+    expect(helpers.optimizeImageFile).not.toHaveBeenCalled();
     expect(logService.error).toHaveBeenCalledWith(
       'Provider avatar import failed',
       expect.objectContaining({ error_message: 'Avatar download too large', operation: 'profile-image' }),
@@ -118,7 +119,7 @@ describe('UserService.importProviderAvatar', () => {
     await run();
 
     expect(getReader).not.toHaveBeenCalled();
-    expect(helpers.optimizeImage).not.toHaveBeenCalled();
+    expect(helpers.optimizeImageFile).not.toHaveBeenCalled();
     getReader.mockRestore();
   });
 
@@ -128,7 +129,7 @@ describe('UserService.importProviderAvatar', () => {
 
     await run();
 
-    expect(helpers.optimizeImage).not.toHaveBeenCalled();
+    expect(helpers.optimizeImageFile).not.toHaveBeenCalled();
     expect(logService.error).toHaveBeenCalledWith(
       'Provider avatar import failed',
       expect.objectContaining({ error_message: 'Avatar download answered 404' }),
@@ -141,7 +142,7 @@ describe('UserService.importProviderAvatar', () => {
 
     await run();
 
-    expect(helpers.optimizeImage).not.toHaveBeenCalled();
+    expect(helpers.optimizeImageFile).not.toHaveBeenCalled();
   });
 
   it('stores nothing when moderation rejects the picture, and logs no error', async () => {
@@ -149,7 +150,7 @@ describe('UserService.importProviderAvatar', () => {
     const { run, helpers, logService, userRepository } = build({ moderation: { is_allowed: false, reason: 'nsfw' } as never });
 
     await expect(run()).resolves.toBeUndefined();
-    expect(helpers.writeAsset).not.toHaveBeenCalled();
+    expect(helpers.writeAssetFile).not.toHaveBeenCalled();
     expect(userRepository.setAvatarIfEmpty).not.toHaveBeenCalled();
     expect(logService.warn).toHaveBeenCalledWith('Profile image rejected', expect.objectContaining({ reason: 'moderation' }));
     expect(logService.error).not.toHaveBeenCalled();

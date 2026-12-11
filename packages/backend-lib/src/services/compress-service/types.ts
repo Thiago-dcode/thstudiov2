@@ -76,6 +76,9 @@ export type ExtractVideoFramesInput = {
     posterSeconds?: number;
 };
 
+/** {@link ExtractVideoFramesInput} without the source, for a video already on disk. */
+export type ExtractVideoFramesOptions = Omit<ExtractVideoFramesInput, 'file'>;
+
 /** Input for `extractVideoFrameAt`: one still at an exact second, e.g. a cover the artist picked. */
 export type ExtractVideoFrameAtInput = {
     /** Multer upload or raw video bytes. */
@@ -84,6 +87,9 @@ export type ExtractVideoFrameAtInput = {
     seconds: number;
     encode: VideoFrameEncodeOptions;
 };
+
+/** {@link ExtractVideoFrameAtInput} without the source, for a video already on disk. */
+export type ExtractVideoFrameAtOptions = Omit<ExtractVideoFrameAtInput, 'file'>;
 
 /** One extracted still, with the second it was actually taken at (after clamping). */
 export type VideoFrameOutput = CompressionOutput & {
@@ -143,3 +149,23 @@ export type VideoCompressionOutput = CompressionOutput & {
     reencoded: boolean;
 };
 
+/** {@link VideoCompressionOutput} for a result left on disk instead of loaded into memory. */
+export type VideoFileOutput = Omit<VideoCompressionOutput, 'buffer' | 'filename'> & {
+    /** Local path of the result. It is the input path when the source needed no changes. */
+    path: string;
+};
+
+/** A still image written to disk. */
+export type ImageFileOutput = {
+    path: string;
+    size: number;
+    width: number;
+    height: number;
+};
+
+/** A file written to disk, or the input path itself when the source needed no changes. */
+export type FileOutput = {
+    path: string;
+    size: number;
+    reencoded: boolean;
+};

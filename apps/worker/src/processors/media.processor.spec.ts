@@ -13,6 +13,7 @@ import { FactoryCompressService } from '@repo/backend-lib/services/compress-serv
 import { EnumType } from '@repo/common-lib/constants/enums';
 import { UserLimits } from '@repo/common-lib/utils/user-limits';
 import { MediaProcessor } from './media.processor';
+import { fakeMediaCompute } from './__tests__/fake-media-compute';
 
 /**
  * Both cases here are the same production incident from opposite ends.
@@ -35,8 +36,13 @@ describe('MediaProcessor.processMedia', () => {
         media_type: 'VIDEO' as const,
         status: 'UPLOADING' as const,
         compression_level: 'HIGH' as const,
-        url: 'users/u/media/m/hero-drone-video.source.mp4',
+        // `url` stays NULL until COMPLETED: the job names both keys instead.
+        url: null,
     };
+    const ORIGINAL = 'originals/u/m/upload-1';
+    /** The payload's keys, for a media of this type. */
+    const sourceFor = (mediaPath: string) => ({ original_key: ORIGINAL, media_path: mediaPath });
+    const VIDEO_PATH = 'users/u/media/m/hero-drone-video.mp4';
 
     beforeEach(() => {
         // Same reason as the collection slug specs: the failure path notifies through
@@ -61,12 +67,15 @@ describe('MediaProcessor.processMedia', () => {
         currentRow: Record<string, unknown> | null,
         overrides: {
             storage?: Record<string, unknown>;
+            /** Rejects the media download, the first thing the pipeline does. */
+            computeError?: unknown;
             job?: { attempts?: number; attemptsMade?: number };
         } = {},
     ) => {
         const { logger, log } = buildLogger();
+        const { compute: mediaCompute } = fakeMediaCompute({ error: overrides.computeError });
+        const privateStorage = { delete: vi.fn().mockResolvedValue(true) };
         const storageService = {
-            getBuffer: vi.fn(),
             write: vi.fn().mockResolvedValue(true),
             delete: vi.fn().mockResolvedValue(true),
             getUrl: vi.fn().mockResolvedValue('https://cdn.test/x'),
@@ -74,13 +83,16 @@ describe('MediaProcessor.processMedia', () => {
         };
         const mediaRepository = {
             findOneByColumn: vi.fn().mockResolvedValue(currentRow),
+            // The storage lock and usage sum, run straight through: the real ones need a database.
+            withStorageLock: vi.fn(async (_userId: number, fn: () => Promise<unknown>) => fn()),
+            sumStorageBytes: vi.fn().mockResolvedValue(0),
             updateById: vi.fn().mockResolvedValue({ ...media, status: 'FAILED' }),
         };
         // `opts.attempts` / `attemptsMade` drive the catch-path retry gate: without them a
         // rethrown failure never engages BullMQ's backoff, and without them in the mock the
         // final-attempt FAILED path would crash reading `job.opts.attempts`.
         const job = {
-            data: { media, generate_metadata: false },
+            data: { media, generate_metadata: false, source: sourceFor(VIDEO_PATH) },
             opts: { attempts: overrides.job?.attempts ?? 1 },
             attemptsMade: overrides.job?.attemptsMade ?? 0,
         } as unknown as Job;
@@ -95,13 +107,15 @@ describe('MediaProcessor.processMedia', () => {
             {} as any,
             logger,
             { record: vi.fn().mockResolvedValue(false) } as any,
+            mediaCompute as any,
+            () => privateStorage as any,
         );
 
-        return { processor, storageService, mediaRepository, log };
+        return { processor, storageService, privateStorage, mediaRepository, mediaCompute, log };
     };
 
     it('skips a job whose media an earlier attempt already completed', async () => {
-        const { processor, storageService, mediaRepository } = build({
+        const { processor, storageService, mediaRepository, mediaCompute } = build({
             ...media,
             status: 'COMPLETED',
             completed_at: new Date('2026-09-05T10:47:46.692Z'),
@@ -111,7 +125,7 @@ describe('MediaProcessor.processMedia', () => {
         await processor.processMedia();
 
         // The decisive one: never re-read the source, so the transcode is never redone.
-        expect(storageService.getBuffer).not.toHaveBeenCalled();
+        expect(mediaCompute.withVideo).not.toHaveBeenCalled();
         // ...and never touch the files the first attempt produced.
         expect(storageService.delete).not.toHaveBeenCalled();
         expect(storageService.write).not.toHaveBeenCalled();
@@ -120,11 +134,11 @@ describe('MediaProcessor.processMedia', () => {
     });
 
     it('skips a job whose media row has since been deleted', async () => {
-        const { processor, storageService, mediaRepository } = build(null);
+        const { processor, mediaRepository, mediaCompute } = build(null);
 
         await processor.processMedia();
 
-        expect(storageService.getBuffer).not.toHaveBeenCalled();
+        expect(mediaCompute.withVideo).not.toHaveBeenCalled();
         expect(mediaRepository.updateById).not.toHaveBeenCalled();
     });
 
@@ -136,7 +150,7 @@ describe('MediaProcessor.processMedia', () => {
         });
         const { processor, storageService, mediaRepository } = build(
             { ...media, status: 'UPLOADING', completed_at: null, blocked_at: null },
-            { storage: { getBuffer: vi.fn().mockRejectedValue(notFound) } },
+            { computeError: notFound },
         );
 
         await processor.processMedia();
@@ -164,7 +178,7 @@ describe('MediaProcessor.processMedia', () => {
         const { processor, storageService, mediaRepository, log } = build(
             { ...media, status: 'UPLOADING', completed_at: null, blocked_at: null },
             {
-                storage: { getBuffer: vi.fn().mockRejectedValue(notFound) },
+                computeError: notFound,
                 // attempts: 3, attemptsMade: 0 → this is attempt 1 of 3, not the last one.
                 job: { attempts: 3, attemptsMade: 0 },
             },
@@ -197,7 +211,7 @@ describe('MediaProcessor.processMedia', () => {
             build(
                 { ...media, status: 'UPLOADING', completed_at: null, blocked_at: null },
                 {
-                    storage: { getBuffer: vi.fn().mockRejectedValue(tooLong) },
+                    computeError: tooLong,
                     // Attempt 1 of 3: the retry gate would normally rethrow here.
                     job: { attempts: 3, attemptsMade: 0 },
                 },
@@ -225,11 +239,11 @@ describe('MediaProcessor.processMedia', () => {
         });
 
         it('cleans the upload out of storage, since no later attempt needs it', async () => {
-            const { processor, storageService } = buildPermanent();
+            const { processor, privateStorage } = buildPermanent();
 
             await processor.processMedia();
 
-            expect(storageService.delete).toHaveBeenCalledWith(media.url);
+            expect(privateStorage.delete).toHaveBeenCalledWith(ORIGINAL);
         });
 
         it('never asks for an edge purge: a failed upload was never public', async () => {
@@ -247,7 +261,7 @@ describe('MediaProcessor.processMedia', () => {
             const { processor, storageService, mediaRepository } = build(
                 { ...media, status: 'UPLOADING', completed_at: null, blocked_at: null },
                 {
-                    storage: { getBuffer: vi.fn().mockRejectedValue(transient) },
+                    computeError: transient,
                     job: { attempts: 3, attemptsMade: 0 },
                 },
             );
@@ -275,13 +289,6 @@ describe('MediaProcessor.processMedia', () => {
                 ...media,
                 media_type: 'GIF' as const,
                 compression_level: level,
-                url: 'users/u/media/m/jigglypuff-ball.gif',
-            };
-            const compressed = {
-                filename: 'jigglypuff-ball.gif',
-                size: 1_549_897,
-                buffer: Buffer.alloc(8),
-                reencoded: true,
             };
             // The REAL `getSizeCompressed`, so this covers the target arithmetic and the quality
             // argument in one pass - the two halves of the bug were independent, and either one
@@ -290,21 +297,12 @@ describe('MediaProcessor.processMedia', () => {
             const compressService = {
                 config: { driver: 'sharp' },
                 getSizeCompressed: real.getSizeCompressed.bind(real),
-                optimizeGif: vi.fn().mockResolvedValue(compressed),
-                sampleAnimationFrames: vi
-                    .fn()
-                    .mockResolvedValue([Buffer.from('frame-a'), Buffer.from('frame-b')]),
-                optimizeImageToWebp: vi.fn().mockResolvedValue({
-                    filename: 'jigglypuff-ball-thumbnail.webp',
-                    size: 5_584,
-                    buffer: Buffer.alloc(4),
-                    reencoded: true,
-                }),
-                getImageShape: vi.fn().mockResolvedValue('LANDSCAPE'),
-                getImageAspectRatio: vi.fn().mockResolvedValue('16:9'),
             };
+            const { compute: mediaCompute, gif } = fakeMediaCompute({
+                sourceSize: SOURCE_BYTES,
+                sampleFrames: [Buffer.from('frame-a'), Buffer.from('frame-b')],
+            });
             const storageService = {
-                getBuffer: vi.fn().mockResolvedValue(Buffer.alloc(SOURCE_BYTES)),
                 write: vi.fn().mockResolvedValue(true),
                 delete: vi.fn().mockResolvedValue(true),
                 getUrl: vi.fn().mockResolvedValue('https://cdn.test/x'),
@@ -320,6 +318,9 @@ describe('MediaProcessor.processMedia', () => {
                     completed_at: null,
                     blocked_at: null,
                 }),
+                // The storage lock and usage sum, run straight through: the real ones need a database.
+                withStorageLock: vi.fn(async (_userId: number, fn: () => Promise<unknown>) => fn()),
+                sumStorageBytes: vi.fn().mockResolvedValue(0),
                 updateById: vi.fn().mockResolvedValue({
                     ...gifMedia,
                     status: 'COMPLETED',
@@ -328,7 +329,11 @@ describe('MediaProcessor.processMedia', () => {
                 }),
             };
             const job = {
-                data: { media: gifMedia, generate_metadata: false },
+                data: {
+                    media: gifMedia,
+                    generate_metadata: false,
+                    source: sourceFor('users/u/media/m/jigglypuff-ball.gif'),
+                },
                 opts: { attempts: 3 },
                 attemptsMade: 0,
             } as unknown as Job;
@@ -346,9 +351,11 @@ describe('MediaProcessor.processMedia', () => {
                 } as any,
                 logger,
                 { record: vi.fn().mockResolvedValue(false) } as any,
+                mediaCompute as any,
+                () => ({ delete: vi.fn().mockResolvedValue(true) }) as any,
             );
 
-            return { processor, compressService, aiService };
+            return { processor, gif, aiService };
         };
 
         beforeEach(() => {
@@ -395,30 +402,28 @@ describe('MediaProcessor.processMedia', () => {
         });
 
         it('passes the level as a real quality argument, not a hardcoded 100', async () => {
-            const { processor, compressService } = buildGif('HIGH');
+            const { processor, gif } = buildGif('HIGH');
 
             await processor.processMedia();
 
-            expect(compressService.optimizeGif).toHaveBeenCalledWith(
-                expect.any(Buffer),
-                expect.any(Number),
-                compressionLevelToQuality('HIGH'),
-            );
+            expect(gif.optimizeForWeb).toHaveBeenCalledWith(expect.any(String), {
+                targetSize: expect.any(Number),
+                quality: compressionLevelToQuality('HIGH'),
+            });
         });
 
         it('encodes the thumbnail at the media\'s own level, not a fixed quality', async () => {
-            const { processor, compressService } = buildGif('VERY_HIGH');
+            const { processor, gif } = buildGif('VERY_HIGH');
 
             await processor.processMedia();
 
             // The level is spent on the media itself; a tile at q40 is visibly blocky, and it is
             // the image on every grid card, OG share and sitemap entry.
-            expect(compressService.optimizeImageToWebp).toHaveBeenCalledWith(
-                expect.any(Buffer),
-                THUMBNAIL_TARGET_BYTES,
-                THUMBNAIL_QUALITY,
-                THUMBNAIL_MAX_EDGE_PX,
-            );
+            expect(gif.makeThumbnail).toHaveBeenCalledWith(expect.any(String), {
+                targetSize: THUMBNAIL_TARGET_BYTES,
+                quality: THUMBNAIL_QUALITY,
+                maxEdgePx: THUMBNAIL_MAX_EDGE_PX,
+            });
         });
 
         it('gives two levels two different targets and two different qualities', async () => {
@@ -428,10 +433,10 @@ describe('MediaProcessor.processMedia', () => {
             await loose.processor.processMedia();
             await tight.processor.processMedia();
 
-            const [, looseTarget, looseQuality] =
-                loose.compressService.optimizeGif.mock.calls[0]!;
-            const [, tightTarget, tightQuality] =
-                tight.compressService.optimizeGif.mock.calls[0]!;
+            const [, { targetSize: looseTarget, quality: looseQuality }] =
+                loose.gif.optimizeForWeb.mock.calls[0]! as unknown as [string, { targetSize: number; quality: number }];
+            const [, { targetSize: tightTarget, quality: tightQuality }] =
+                tight.gif.optimizeForWeb.mock.calls[0]! as unknown as [string, { targetSize: number; quality: number }];
 
             // Both used to be equal: the target saturated a 5MB cap applied AFTER the ratio, and
             // the quality was the same literal either way.
@@ -451,41 +456,20 @@ describe('MediaProcessor.processMedia', () => {
         const captureFrameInput = async (level: EnumType<'COMPRESSION_LEVEL'>) => {
             const { logger } = buildLogger();
             const videoMedia = { ...media, compression_level: level };
-            const frame = (size: number) => ({
-                filename: 'f.webp',
-                size,
-                buffer: Buffer.alloc(4),
-                reencoded: true,
-            });
             const compressService = {
                 config: { driver: 'sharp' },
                 getSizeCompressed: vi.fn().mockReturnValue(20_000_000),
-                extractVideoFrames: vi
-                    .fn()
-                    .mockResolvedValue([frame(90_000), frame(9_000), frame(9_000)]),
-                optimizeVideo: vi.fn().mockResolvedValue({
-                    filename: 'hero.mp4',
-                    // Under PREVIEW_TARGET_BYTES, so the video is its own preview and this
-                    // frame-focused test never reaches the preview encoder.
-                    size: 4_000_000,
-                    buffer: Buffer.alloc(8),
-                    width: 1920,
-                    height: 1080,
-                    durationSeconds: 4,
-                    bitRate: 3_000_000,
-                    reencoded: true,
-                }),
-                getImageShape: vi.fn().mockResolvedValue('LANDSCAPE'),
-                getImageAspectRatio: vi.fn().mockResolvedValue('16:9'),
             };
+            // The fake's optimized video is under PREVIEW_TARGET_BYTES, so the video is its own
+            // preview and this frame-focused test never reaches the preview encoder.
+            const { compute: mediaCompute, video } = fakeMediaCompute();
             const processor = new MediaProcessor(
                 {
-                    data: { media: videoMedia, generate_metadata: false },
+                    data: { media: videoMedia, generate_metadata: false, source: sourceFor(VIDEO_PATH) },
                     opts: { attempts: 3 },
                     attemptsMade: 0,
                 } as unknown as Job,
                 {
-                    getBuffer: vi.fn().mockResolvedValue(Buffer.alloc(64)),
                     write: vi.fn().mockResolvedValue(true),
                     delete: vi.fn().mockResolvedValue(true),
                     getUrl: vi.fn().mockResolvedValue('https://cdn.test/x'),
@@ -500,6 +484,9 @@ describe('MediaProcessor.processMedia', () => {
                     findOneByColumn: vi
                         .fn()
                         .mockResolvedValue({ ...videoMedia, completed_at: null, blocked_at: null }),
+                    // The storage lock and usage sum, run straight through: the real ones need a database.
+                    withStorageLock: vi.fn(async (_userId: number, fn: () => Promise<unknown>) => fn()),
+                    sumStorageBytes: vi.fn().mockResolvedValue(0),
                     updateById: vi.fn().mockResolvedValue({
                         ...videoMedia,
                         status: 'COMPLETED',
@@ -514,11 +501,13 @@ describe('MediaProcessor.processMedia', () => {
                 } as any,
                 logger,
                 { record: vi.fn().mockResolvedValue(false) } as any,
+                mediaCompute as any,
+                () => ({ delete: vi.fn().mockResolvedValue(true) }) as any,
             );
 
             await processor.processMedia();
 
-            const [input] = compressService.extractVideoFrames.mock.calls[0]!;
+            const [input] = video.extractFrames.mock.calls[0]!;
             return input as {
                 poster: { targetSize: number; quality: number; maxEdgePx: number };
                 sample: { targetSize: number; quality: number; maxEdgePx: number };

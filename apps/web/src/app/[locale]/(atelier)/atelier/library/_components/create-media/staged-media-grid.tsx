@@ -55,10 +55,14 @@ export function StagedMediaGrid({
     setFiles,
     errors: fileErrors,
     maxFileSizeBytes,
+    maxFiles = MAX_FILES,
   } = useInputFile();
 
   const currentCount = files?.length ?? 0;
-  const isMaxReached = currentCount >= MAX_FILES;
+  const remaining = Math.max(0, maxFiles - currentCount);
+  const isMaxReached = remaining === 0;
+  // Slots taken by files still uploading or processing (see `useUploadSlots`).
+  const inFlight = MAX_FILES - maxFiles;
   const uploadingCount = useMemo(
     () => mediaPendingToCreate.filter((m) => m.pending).length,
     [mediaPendingToCreate],
@@ -142,13 +146,15 @@ export function StagedMediaGrid({
     >
       <ImagePlus className="size-8 text-text" />
       <p className="text-sm! font-medium text-text">
-        {isMaxReached
-          ? t("dropOverlayFull", { max: MAX_FILES })
-          : t("dropOverlayTitle")}
+        {!isMaxReached
+          ? t("dropOverlayTitle")
+          : inFlight > 0
+            ? t("uploadsFull", { uploading: inFlight })
+            : t("dropOverlayFull", { max: MAX_FILES })}
       </p>
       {!isMaxReached ? (
         <p className="text-xs! text-text-muted">
-          {t("dropzoneRemaining", { remaining: MAX_FILES - currentCount })}
+          {t("dropzoneRemaining", { remaining })}
         </p>
       ) : null}
     </div>
@@ -163,9 +169,10 @@ export function StagedMediaGrid({
       e.code === "duplicate" ? [e.fileName] : [],
     );
     const list = errors.flatMap(
-      ({ code, fileName, limitBytes, max = MAX_FILES, remaining = 0 }) => {
+      ({ code, fileName, limitBytes, remaining = 0 }) => {
         if (code === "duplicate") return [];
-        if (code === "too_many") return t("maxFilesError", { max, remaining });
+        if (code === "too_many")
+          return t("maxFilesError", { max: MAX_FILES, remaining });
         if (code === "total_too_large") {
           return t("totalTooLargeError", {
             name: fileName,
@@ -204,6 +211,15 @@ export function StagedMediaGrid({
     </div>
   ) : null;
 
+  const inFlightNotice =
+    inFlight > 0 ? (
+      <p role="status" className="text-sm! text-text-muted">
+        {remaining > 0
+          ? t("uploadsInProgress", { uploading: inFlight, remaining })
+          : t("uploadsFull", { uploading: inFlight })}
+      </p>
+    ) : null;
+
   // Stands in for the dropzone's label while the picked files are being prepared.
   const preparingLabel = (
     <p
@@ -224,10 +240,11 @@ export function StagedMediaGrid({
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm! text-text-muted">
-            {t("filesCount", { count: currentCount, max: MAX_FILES })}
+            {t("filesCount", { count: currentCount, max: maxFiles })}
           </span>
           <UploadingIndicator count={uploadingCount} />
         </div>
+        {inFlightNotice}
         {errorList}
         <div className="min-h-0 flex-1">
           <FileInput
@@ -309,6 +326,7 @@ export function StagedMediaGrid({
         </div>
       </div>
 
+      {inFlightNotice}
       {errorList}
 
       <FileInput
@@ -325,9 +343,7 @@ export function StagedMediaGrid({
                 {t("dropzoneAddMore")}
               </p>
               <p className="text-xs! text-text-muted">
-                {t("dropzoneRemaining", {
-                  remaining: MAX_FILES - currentCount,
-                })}
+                {t("dropzoneRemaining", { remaining })}
               </p>
             </>
           )

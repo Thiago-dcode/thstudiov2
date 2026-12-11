@@ -7,6 +7,7 @@ import usersService from "@/modules/users/users.service";
 import { AdminPageContainer } from "../../../../__components/admin-page.component";
 import { Library } from ".";
 import { folderMediaCounts } from "./folder-media-counts";
+import { LibraryRateLimited } from "./library-rate-limited";
 import { libraryApiParams, parseMediaListQuery } from "./media.params";
 
 const UUID_RE =
@@ -72,6 +73,8 @@ export const LibraryView = async ({
   if (!response.data) {
     // Only a missing folder is a 404; a failed read (expired session, server error) must not pose as one.
     if (response.error?.status_code === 404) notFound();
+    // Handled here: in production the error boundary never learns the status of a server error.
+    if (response.error?.status_code === 429) return <LibraryRateLimited />;
     throw new Error(response.error?.message ?? "Could not load the library");
   }
 

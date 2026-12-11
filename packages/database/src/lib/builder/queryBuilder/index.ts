@@ -183,6 +183,26 @@ export class QueryBuilder extends BaseBuilder {
   }
 
   /**
+   * Run `fn` inside one database transaction: committed when it resolves, rolled back when it
+   * throws (the error is rethrown). `fn` receives this class, so `query.table(...)` and
+   * `query.raw(...)` read naturally; any repository called from inside joins the transaction too.
+   * A transaction opened inside another joins the outer one.
+   *
+   * Keep the callback to database work only: it holds a pool connection until it returns.
+   *
+   * @example
+   * ```ts
+   * await Query.transaction(async (query) => {
+   *   await query.raw('SELECT pg_advisory_xact_lock($1)', [userId]);
+   *   await query.table('media').where('id', '=', mediaId).update(['status'], ['COMPLETED']);
+   * });
+   * ```
+   */
+  public static async transaction<R>(fn: (query: typeof QueryBuilder) => Promise<R>): Promise<R> {
+    return await getClient().transaction(() => fn(this));
+  }
+
+  /**
    * Execute an INSERT query
    * @param columns - Array of column names to insert into
    * @param values - Array of values to insert (must match columns length)

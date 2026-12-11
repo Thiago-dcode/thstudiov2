@@ -19,7 +19,7 @@ describe('UserService.deleteAccount', () => {
   const eventEmitter = { emit: vi.fn(), emitAsync: vi.fn() };
   const logService = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), success: vi.fn() };
   const helpers = { deleteManyCached: vi.fn() };
-  const tempUploads = { deleteUser: vi.fn() };
+  const tempUploads = { deleteUser: vi.fn(), deleteUserOriginals: vi.fn() };
   const usernameHistoryRepository = { findReservedByUser: vi.fn() };
   const storageService = { deleteDirectory: vi.fn() };
   const requestService: { log: () => typeof logService; user?: { id: number } } = { log: () => logService };
@@ -43,6 +43,7 @@ describe('UserService.deleteAccount', () => {
     eventEmitter.emitAsync.mockResolvedValue([undefined]);
     storageService.deleteDirectory.mockResolvedValue(true);
     tempUploads.deleteUser.mockResolvedValue(true);
+    tempUploads.deleteUserOriginals.mockResolvedValue(true);
     usernameHistoryRepository.findReservedByUser.mockResolvedValue(['ana-old']);
     service = new UserService(
       userRepository as never,
@@ -163,6 +164,42 @@ describe('UserService.deleteAccount', () => {
 
     await expect(service.deleteAccount(7)).rejects.toThrow();
     expect(userRepository.hardDeleteById).not.toHaveBeenCalled();
+  });
+
+  describe('private originals (plan private-originals-until-moderated)', () => {
+    it('AC-22: deletes originals/{u}/ after the public folder and before any DB delete', async () => {
+      await expect(service.deleteAccount(7)).resolves.toEqual({ deleted: true });
+
+      expect(tempUploads.deleteUserOriginals).toHaveBeenCalledWith(user.public_id);
+      expect(storageService.deleteDirectory.mock.invocationCallOrder[0]).toBeLessThan(
+        tempUploads.deleteUserOriginals.mock.invocationCallOrder[0],
+      );
+      expect(tempUploads.deleteUserOriginals.mock.invocationCallOrder[0]).toBeLessThan(
+        userRepository.hardDeleteById.mock.invocationCallOrder[0],
+      );
+      expect(logService.info).toHaveBeenCalledWith(
+        'Account storage deleted',
+        expect.objectContaining({ prefix_kind: 'originals', operation: 'hard-delete' }),
+      );
+    });
+
+    it.each([
+      ['returns false', () => tempUploads.deleteUserOriginals.mockResolvedValue(false)],
+      ['throws', () => tempUploads.deleteUserOriginals.mockRejectedValue(new Error('S3 down'))],
+    ])('AC-22: when the originals delete %s, it throws before any DB delete (the job retries)', async (_label, arrange) => {
+      arrange();
+
+      await expect(service.deleteAccount(7)).rejects.toThrow();
+      expect(userRepository.hardDeleteById).not.toHaveBeenCalled();
+      expect(helpers.deleteManyCached).not.toHaveBeenCalled();
+    });
+
+    it('AC-22: the uploads/ delete stays best-effort', async () => {
+      tempUploads.deleteUser.mockResolvedValue(false);
+
+      await expect(service.deleteAccount(7)).resolves.toEqual({ deleted: true });
+      expect(logService.error).toHaveBeenCalledWith('Could not delete pending uploads', expect.anything());
+    });
   });
 
   describe('forceDelete', () => {

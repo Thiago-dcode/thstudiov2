@@ -1,34 +1,143 @@
-import { Pool } from 'mysql2/promise';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   DatabaseClient,
   DatabaseConfig,
   FullDatabaseConfig,
 } from '@repo/common-lib/types/database';
-import { Pool as PgPool } from 'pg';
-import mysql from 'mysql2/promise';
+import { Pool as PgPool, PoolClient as PgPoolClient } from 'pg';
+import { ClientNotInitializedException } from './exceptions';
 import {
-  ClientNotInitializedException,
-  InvalidDatabaseClientException,
-} from './exceptions';
-import {
+  DbTransactionAbortedException,
   DbUniqueViolationException,
   PG_UNIQUE_VIOLATION,
 } from '../exceptions';
 import { DEFAULT_DATABASE_SETTINGS } from '@repo/common-lib/constants/database';
 import { setDatabaseCliConfig } from '../scripts/utils/config';
-export abstract class Client<T> {
-  protected client: T | null = null;
+/**
+ * The connection a transaction holds. Queries made inside the transaction callback find it through
+ * `AsyncLocalStorage`, so every repository and `Query` call there joins the transaction without
+ * being handed a connection.
+ */
+type TransactionScope = {
+  connection: PgPoolClient;
+  /**
+   * The tail of this transaction's queries. One connection runs one query at a time, so queries
+   * started together (a `Promise.all` inside the callback) are chained rather than sent at once.
+   */
+  tail: Promise<unknown>;
+  /**
+   * Set once the transaction stops taking queries, just before COMMIT or ROLLBACK is sent; see
+   * {@link PostgresClient.activeScope}.
+   */
+  closed: boolean;
+  /**
+   * The first statement inside the transaction that failed. Postgres aborts the whole transaction on
+   * any failure, so once this is set COMMIT can only roll back, even if the callback caught it.
+   */
+  failure?: unknown;
+};
+
+export class PostgresClient {
+  protected client: PgPool | null = null;
   protected _initialized: boolean = false;
+  private readonly transactionStorage = new AsyncLocalStorage<TransactionScope>();
 
   constructor(protected _config: FullDatabaseConfig) {
     // Don't call setup() in constructor - it's async
     // Setup will be called by initClient after construction
   }
 
-  protected abstract setup(): Promise<void>;
-  public abstract connect(): Promise<void>;
-  public abstract disconnect(): Promise<void>;
-  public abstract query(query: string, values?: any[]): Promise<any>;
+  /**
+   * Runs `fn` inside one database transaction: COMMIT when it resolves, ROLLBACK when it throws
+   * (and the error is rethrown). Every query made while `fn` runs, through `Query` or any
+   * repository, uses the transaction's connection.
+   *
+   * A transaction started inside another joins the outer one: there is a single COMMIT, at the end
+   * of the outermost.
+   *
+   * Keep `fn` short and free of slow work (uploads, image processing, HTTP calls): it holds a pool
+   * connection, and any row locks it took, until it returns.
+   *
+   * Any failed statement aborts the transaction, so catch-and-retry inside `fn` (a slug allocator
+   * retrying a unique violation, say) cannot recover: every later statement fails too. If `fn`
+   * catches such a failure and returns anyway, this throws {@link DbTransactionAbortedException}
+   * instead of reporting a commit that saved nothing.
+   */
+  public async transaction<R>(fn: () => Promise<R>): Promise<R> {
+    this.throwIfNotInitialized();
+    if (this.activeScope()) return fn();
+
+    const connection = await this.client!.connect();
+    const scope: TransactionScope = { connection, tail: Promise.resolve(), closed: false };
+    let broken: Error | undefined;
+    try {
+      await connection.query('BEGIN');
+      const result = await this.transactionStorage.run(scope, fn);
+      // Queries the callback started without awaiting still finish inside the transaction.
+      await this.drainAndClose(scope);
+      if (scope.failure !== undefined) throw new DbTransactionAbortedException(scope.failure);
+      const commit = await connection.query('COMMIT');
+      // Postgres answers COMMIT on an aborted transaction with a rollback, not an error.
+      if (commit?.command === 'ROLLBACK') throw new DbTransactionAbortedException();
+      return result;
+    } catch (error) {
+      await this.drainAndClose(scope);
+      try {
+        await connection.query('ROLLBACK');
+      } catch (rollbackError) {
+        // A connection that cannot roll back may still hold the open transaction: never reuse it.
+        broken = rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError));
+      }
+      throw error;
+    } finally {
+      scope.closed = true;
+      connection.release(broken);
+    }
+  }
+
+  /** Whether the caller is running inside {@link transaction}. */
+  public get inTransaction(): boolean {
+    return this.activeScope() !== null;
+  }
+
+  /**
+   * The transaction the caller is running in, or null. A scope that is finishing or finished counts
+   * as none: work the callback left running past its end (a fire-and-forget write) would otherwise
+   * send queries behind COMMIT, to a connection that is about to go back to the pool.
+   */
+  private activeScope(): TransactionScope | null {
+    const scope = this.transactionStorage.getStore();
+    return scope && !scope.closed ? scope : null;
+  }
+
+  /**
+   * Runs `query` on the active transaction's connection, after the transaction's earlier queries,
+   * or returns `undefined` when there is no active transaction.
+   */
+  protected queryInTransaction(query: string, values?: any[]): Promise<any> | undefined {
+    const scope = this.activeScope();
+    if (!scope) return undefined;
+    // `tail` never rejects (see below), so one query failing does not skip the ones after it.
+    const run = scope.tail.then(() => scope.connection.query(query, values));
+    scope.tail = run.catch((error) => {
+      if (scope.failure === undefined) scope.failure = error ?? new Error('Query failed');
+    });
+    return run;
+  }
+
+  /**
+   * Waits for every query queued on the scope, including any queued while waiting, then closes it.
+   * The close happens in the same synchronous step as the check that nothing more is queued, so no
+   * query can slip in between the last wait and COMMIT or ROLLBACK; later ones go to the pool.
+   */
+  private async drainAndClose(scope: TransactionScope): Promise<void> {
+    let seen: Promise<unknown>;
+    do {
+      seen = scope.tail;
+      await seen;
+    } while (seen !== scope.tail);
+    scope.closed = true;
+  }
 
   protected throwIfNotInitialized() {
     if (!this._initialized || !this.client) {
@@ -48,40 +157,6 @@ export abstract class Client<T> {
   }
   public get initialized() {
     return this.client && this._initialized;
-  }
-}
-
-export class MysqlClient extends Client<Pool> {
-  constructor(config: FullDatabaseConfig) {
-    super(config);
-  }
-
-  protected async setup(): Promise<void> {
-    this.client = mysql.createPool({
-      host: this.config.host,
-      port: this.config.port,
-      user: this.config.username,
-      password: this.config.password,
-      database: this.config.database,
-    });
-  }
-
-  public async connect(): Promise<void> {
-    await this.client?.getConnection();
-  }
-
-  public async disconnect(): Promise<void> {
-    await this.client?.end();
-  }
-
-  public async query(query: string, values?: any[]) {
-    return await this.client?.query(query, values);
-  }
-}
-
-export class PostgresClient extends Client<PgPool> {
-  constructor(config: FullDatabaseConfig) {
-    super(config);
   }
 
   protected async setup(): Promise<void> {
@@ -114,6 +189,8 @@ export class PostgresClient extends Client<PgPool> {
 
   public async query(query: string, values?: any[]): Promise<any> {
     try {
+      const inTransaction = this.queryInTransaction(query, values);
+      if (inTransaction) return await inTransaction;
       return await this.client?.query(query, values);
     } catch (error) {
       // Surface unique violations as a typed error so callers can recover (e.g. a slug
@@ -130,35 +207,32 @@ export class PostgresClient extends Client<PgPool> {
   }
 }
 
-let client: Client<any> | null = null;
+let client: PostgresClient | null = null;
+
+/** Postgres is the only database this package talks to; the name is what `getClientConfig` reports. */
+const DATABASE_CLIENT: DatabaseClient = 'postgres';
 let clientChoosen: DatabaseClient | null = null;
+
 export const initClient = async (config: DatabaseConfig) => {
-  // Create a new config object with default settings merged
+  // Create a new config object with default settings merged. `client` is whatever the caller
+  // passed (or nothing, or a typo such as `DB_CLIENT=postgress`): it is replaced, because the
+  // query builder still reads `config.client` and this package only talks to Postgres.
   const fullConfig: FullDatabaseConfig = {
     ...config,
+    client: DATABASE_CLIENT,
     settings: {
       ...DEFAULT_DATABASE_SETTINGS,
       ...config?.settings,
     },
   };
   setDatabaseCliConfig(fullConfig.settings);
-  if (client && clientChoosen === fullConfig.client) {
+  if (client) {
     client.config = fullConfig;
     return client;
   }
 
-  clientChoosen = fullConfig.client;
-
-  switch (fullConfig.client) {
-    case 'mysql':
-      client = new MysqlClient(fullConfig);
-      break;
-    case 'postgres':
-      client = new PostgresClient(fullConfig);
-      break;
-    default:
-      throw new InvalidDatabaseClientException();
-  }
+  client = new PostgresClient(fullConfig);
+  clientChoosen = DATABASE_CLIENT;
   // Initialize the client after construction
   if (!client.initialized) await client.initialize();
   return client;
