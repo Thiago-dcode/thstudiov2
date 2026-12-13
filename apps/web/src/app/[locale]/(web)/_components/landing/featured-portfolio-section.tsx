@@ -46,8 +46,8 @@ export async function FeaturedPortfolioSection({
   ]);
   reportSectionError("featured-portfolio", portfolioResponse);
   const portfolio = portfolioResponse.data;
-
-  if (!portfolio) return null;
+  if (!portfolio || portfolio.collections.length + portfolio.media.length < 10)
+    return null;
 
   const portfolioItems = buildPortfolioItemsFromFullPortfolio(portfolio);
   const mediaItems = extractMediaFromPortfolioItems(portfolioItems);
