@@ -464,7 +464,6 @@ export class PortfolioService {
       CACHE_KEY_PORTFOLIO_SEO(portfolio.user_id, portfolio.slug),
       { appended_language: true },
     );
-    if (portfolio.is_featured) await this.helpers.deleteCached(CACHE_KEY_FEATURED_PORTFOLIO)
     await this.invalidateFeaturedIfAffected(portfolio, 'update');
     this.eventEmitter.emit(
       ARTIST_PUBLIC_PAGES_CHANGED_EVENT,
