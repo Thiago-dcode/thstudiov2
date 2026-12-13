@@ -1,0 +1,107 @@
+// Alloy: the SERVER itself (system logs + CPU/RAM/disk), next to the app logs in config.alloy.
+// Prod only. Prod loads this whole folder, and Alloy merges every *.alloy file in it into one
+// config, which is why `loki.write.default` (defined in config.alloy) can be used here. Local
+// mounts config.alloy alone: Docker Desktop has no systemd journal to read.
+//
+//   PROMETHEUS_URL  Prometheus remote-write endpoint, from .env on the server
+
+// ---- System logs: systemd journal -> Loki --------------------------------------------------------
+
+// 1. Journal fields arrive as hidden `__journal_*` labels. Keep the few low-cardinality ones.
+loki.relabel "journal" {
+  forward_to = [] // only `rules` is used, by the source below
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+  // Every login gets its own `session-<n>.scope`. Fold them into one value, or each login would
+  // create a new Loki stream.
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    regex         = `session-.+\.scope`
+    target_label  = "unit"
+    replacement   = "session.scope"
+  }
+  // Who wrote the line (sshd, sudo, kernel...). Kernel lines have no unit, so this finds them.
+  rule {
+    source_labels = ["__journal_syslog_identifier"]
+    target_label  = "identifier"
+  }
+  // emerg | alert | crit | error | warning | notice | info | debug. Not named `level`: that label
+  // holds the app's own levels (INFO, ERROR...), which are different words.
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "priority"
+  }
+}
+
+// 2. Read the journal. The position is saved in the data volume, so a restart resumes.
+loki.source.journal "system" {
+  path          = "/var/log/journal"
+  max_age       = "24h" // how far back the very first run goes
+  relabel_rules = loki.relabel.journal.rules
+  labels        = { job = "journal" }
+  forward_to    = [loki.process.journal.receiver]
+}
+
+// 3. Each docker healthcheck makes systemd log a mount coming and going, every few seconds.
+loki.process "journal" {
+  stage.drop {
+    expression          = `run-docker-.*\.mount: Deactivated successfully`
+    drop_counter_reason = "docker_healthcheck_noise"
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+// ---- Host metrics: CPU, RAM, disk -> Prometheus --------------------------------------------------
+
+// 4. Built-in node_exporter. It reads the kernel's counters through the host's /proc and /sys.
+//    Network collectors are left out on purpose: in a container they would report the container's
+//    own network card, not the server's.
+prometheus.exporter.unix "host" {
+  procfs_path    = "/host/proc"
+  sysfs_path     = "/host/sys"
+  rootfs_path    = "/rootfs"
+  set_collectors = ["cpu", "meminfo", "loadavg", "filesystem", "diskstats", "stat", "vmstat"]
+
+  // Only `/`. See the /rootfs mount in compose.prod.yaml: it exposes no host files.
+  filesystem {
+    mount_points_exclude = "^/.+"
+  }
+}
+
+// 5. The default `instance` is the container id, which changes on every recreate and would start
+//    new series each deploy. Use a fixed name.
+discovery.relabel "host" {
+  targets = prometheus.exporter.unix.host.targets
+
+  rule {
+    target_label = "instance"
+    replacement  = "app-server"
+  }
+  rule {
+    target_label = "job"
+    replacement  = "host"
+  }
+}
+
+// 6. Read the numbers every 30 s.
+prometheus.scrape "host" {
+  targets         = discovery.relabel.host.output
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.default.receiver]
+}
+
+// 7. Push them. Prometheus normally pulls, but it cannot reach into this server, so we push like
+//    the logs do. If it is unreachable, samples wait on disk and are sent later.
+prometheus.remote_write "default" {
+  endpoint {
+    url = coalesce(sys.env("PROMETHEUS_URL"), "http://prometheus:9090/api/v1/write")
+  }
+
+  external_labels = {
+    env = coalesce(sys.env("ALLOY_ENV"), "local"),
+  }
+}

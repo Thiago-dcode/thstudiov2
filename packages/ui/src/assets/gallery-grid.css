@@ -120,7 +120,7 @@
   display: grid;
   grid-template-columns: 1fr;
   gap: var(--size-base);
-  margin: 0 auto;
+  /* margin: 0 auto; */
 }
 
 @media (min-width: 768px) {
@@ -188,7 +188,7 @@
   display: grid;
   grid-template-columns: repeat(var(--layout-cols-mobile, 1), 1fr);
   gap: var(--size-base);
-  margin: 0 auto;
+  /* margin: 0 auto; */
 }
 
 @media (min-width: 768px) {
