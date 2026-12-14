@@ -2125,6 +2125,7 @@ const messages = {
     },
     profile: {
       metaTitleLocation: "{name} — {profession} in {location}",
+      metaTitleProfession: "{name} — {profession}",
       bannerAlt: "Banner of {name}",
       avatarAlt: "Portrait of {name}",
       bannerRegion: "Profile banner",

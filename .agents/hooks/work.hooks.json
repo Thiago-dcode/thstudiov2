@@ -1,0 +1,24 @@
+{
+  "work-lane-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node guard.mjs work"
+          }
+        ]
+      },
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node guard.mjs bash"
+          }
+        ]
+      }
+    ]
+  }
+}

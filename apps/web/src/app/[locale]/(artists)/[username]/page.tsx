@@ -60,7 +60,7 @@ export async function generateMetadata({
 
   const path = artistPath(profile.username);
 
-  // A profile still missing work, name, profession or locality must not read as a finished artist
+  // A profile still missing work, name or profession must not read as a finished artist
   // page: a messenger caches whatever it fetched the first time, so pasting the link would keep
   // showing a polished card for an unfinished profile. Brand card + neutral copy + noindex until
   // the artist completes it (same gate as the sitemap — see `is_share_ready`).
@@ -75,25 +75,25 @@ export async function generateMetadata({
   }
 
   const name = artistDisplayName(profile);
-  // Share-ready guarantees both, so the fallbacks always have real values to fill in.
+  // Share-ready guarantees name and profession; locality is optional.
   const profession = profile.profession?.trim() ?? "";
   const location =
     profile.address?.city?.trim() || profile.address?.state?.trim() || "";
-  const summary = t("summaryProfessionLocation", {
-    name,
-    profession,
-    location,
-  });
+  const summary = location
+    ? t("summaryProfessionLocation", { name, profession, location })
+    : t("summaryProfession", { name, profession });
 
   // The AI-generated copy is already resolved to this locale by the API (falling back to the EN
   // row). It is only ever a replacement, never a gap: when generation has not run — or its output
   // was rejected — these hand-built strings still carry the page. The fallback title leads with the
-  // name (what people type) and carries the locality (what local searches match on).
+  // name (what people type) and includes the locality when set (what local searches match on).
   return buildStaticPageMetadata({
     path,
     title:
       profile.seo_title?.trim() ||
-      t("metaTitleLocation", { name, profession, location }),
+      (location
+        ? t("metaTitleLocation", { name, profession, location })
+        : t("metaTitleProfession", { name, profession })),
     description:
       profile.seo_description?.trim() ||
       profile.short_biography?.trim() ||
