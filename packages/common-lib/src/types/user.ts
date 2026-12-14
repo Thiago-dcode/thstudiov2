@@ -81,7 +81,7 @@ export type UserProfile = Pick<UserSchema,
   address: ProfileAddress | null;
   categories: Omit<CategoryBase,'is_featured'>[];
   /**
-   * Complete enough to be shared/indexed: a public portfolio plus name, profession and locality
+   * Complete enough to be shared/indexed: a public portfolio or collection plus name and profession
    * (see `isArtistShareReady`). Drives `noindex` + the muted share card on incomplete profiles.
    */
   is_share_ready: boolean;
@@ -130,6 +130,11 @@ export type UserMetrics = {
 export type ArtistIndexRequest = OffsetPaginationRequest & {
   search?: string;
   is_featured?:boolean;
+  /**
+   * When `true` or omitted (default), returns only share-ready artists (`artistShareReadySql`).
+   * When `false`, bypasses the share-ready gate and returns all visible public-role artists.
+   */
+  is_share_ready?: boolean;
   //Array of category slugs
   categories?: string[];
   /** Matches `addresses.city` (case-insensitive substring on API). */

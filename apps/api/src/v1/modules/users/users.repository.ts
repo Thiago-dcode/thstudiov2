@@ -377,8 +377,6 @@ export class UserRepository extends BaseRepository {
       is_share_ready: isArtistShareReady({
         name: profile.name,
         profession: profile.profession,
-        city: profile.address?.city,
-        state: profile.address?.state,
         has_public_portfolio: Boolean(row.has_public_portfolio),
         has_public_collection: Boolean(row.has_public_collection),
       }),
@@ -425,7 +423,7 @@ export class UserRepository extends BaseRepository {
 
   /**
    * SQL mirror of `isArtistShareReady`: an artist only enters the sitemap with published work AND
-   * the identity facts a listing needs (name, profession, locality). Shared by the enumeration and
+   * the identity facts a listing needs (name, profession). Shared by the enumeration and
    * its count so the two can never drift.
    */
   private static readonly SITEMAP_ARTIST_PREDICATE = artistShareReadySql('u.id');
@@ -1129,10 +1127,14 @@ export class UserRepository extends BaseRepository {
     // Only artist-facing roles belong in the public directory — the support account was listed as
     // an "artist" on /artists, an indexable hub, while its profile page is noindex.
     this.joinUserRole(query).whereIn(`${TABLES_ENUM.ROLES}.name`, [...PUBLIC_PROFILE_ROLE_NAMES]);
-    // Only share-ready artists (a public, non-empty portfolio or collection plus name, profession
-    // and locality): the same rule as the profile's `noindex`, the sitemap and the directory-open
-    // count, so the directory never lists a profile it doesn't index. Also bounds the page count.
-    query.where(`(${artistShareReadySql('users.id')})`, '=', true);
+    // By default (`is_share_ready !== false`), list only share-ready artists (a public, non-empty
+    // portfolio or collection plus name and profession): the same rule as the profile's `noindex`,
+    // the sitemap and the directory-open count, so the directory never lists a profile it doesn't
+    // index. Callers may pass `is_share_ready: false` (e.g. header search) to include all visible
+    // public-role artists. Also bounds the page count when active.
+    if (filters.is_share_ready !== false) {
+      query.where(`(${artistShareReadySql('users.id')})`, '=', true);
+    }
 
     await this.applyArtistFilters(filters, query);
 

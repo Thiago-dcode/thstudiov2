@@ -40,7 +40,11 @@ export function ArtistSearch({ className }: { className?: string }) {
     action: async () => {
       const search = inputRef.current?.value.trim() ?? "";
       if (!search) return null;
-      return await findArtistsAction({ search, paginated: true });
+      return await findArtistsAction({
+        search,
+        paginated: true,
+        is_share_ready: true,
+      });
     },
     settings: { rateLimit: 1.5 },
   });

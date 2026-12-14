@@ -4,7 +4,7 @@ import { publicCollectionSql, publicPortfolioSql } from './visible-media-sql';
 /**
  * Whether an artist profile is complete enough to be shared and indexed as a real artist page.
  *
- * All four signals are required (strict AND; the published-work signal is a public portfolio OR a
+ * All three signals are required (strict AND; the published-work signal is a public portfolio OR a
  * public collection, each non-empty): a share card or a search result built from a profile
  * that is still being filled in reads as a finished portfolio and cannot be un-cached once a
  * messenger or crawler has seen it. The same predicate gates the sitemap enumeration, so discovery
@@ -13,8 +13,6 @@ import { publicCollectionSql, publicPortfolioSql } from './visible-media-sql';
 export type ArtistShareReadyInput = {
   name?: string | null;
   profession?: string | null;
-  city?: string | null;
-  state?: string | null;
   /**
    * At least one portfolio that is active, indexable, not blocked and has visible media
    * (`publicPortfolioSql`): an empty portfolio is a 404, so it can't make an artist public.
@@ -31,9 +29,7 @@ export function isArtistShareReady(input: ArtistShareReadyInput): boolean {
     // Published work: one public portfolio or one public collection is enough.
     (input.has_public_portfolio || input.has_public_collection) &&
     isFilled(input.name) &&
-    isFilled(input.profession) &&
-    // Either half of the locality is enough — the visible summary and JSON-LD both fall back to state.
-    (isFilled(input.city) || isFilled(input.state))
+    isFilled(input.profession)
   );
 }
 
@@ -73,11 +69,6 @@ export const artistShareReadySql = (userIdExpr: string): string => `EXISTS (
       AND ${visibleAccountSql('sr_u')}
       AND BTRIM(COALESCE(sr_u.name, '')) <> ''
       AND BTRIM(COALESCE(sr_u.profession, '')) <> ''
-      AND EXISTS (
-        SELECT 1 FROM ${TABLES_ENUM.ADDRESSES} sr_a
-        WHERE sr_a.user_id = sr_u.id
-          AND (BTRIM(COALESCE(sr_a.city, '')) <> '' OR BTRIM(COALESCE(sr_a.state, '')) <> '')
-      )
       AND (
         EXISTS (
           SELECT 1 FROM ${TABLES_ENUM.PORTFOLIOS} sr_p

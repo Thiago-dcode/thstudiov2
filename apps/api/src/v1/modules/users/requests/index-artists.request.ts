@@ -24,6 +24,14 @@ export class IndexArtistsRequest extends OffsetPaginationRequest {
   @ToBoolean()
   is_featured?: boolean;
 
+  /**
+   * Defaults to `true`: restrict results to share-ready artists (`artistShareReadySql`).
+   * Pass `false` / `0` to include all visible public-role artists (e.g. header search).
+   */
+  @IsOptional()
+  @ToBoolean()
+  is_share_ready?: boolean = true;
+
   @IsOptional()
   @IsArray()
   @IsString({ each: true })

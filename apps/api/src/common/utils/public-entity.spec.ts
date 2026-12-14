@@ -5,7 +5,13 @@ import {
   publicPortfolioSql,
   visibleMediaSql,
 } from './public-entity';
-import { artistShareReadySql, isArtistShareReady } from '@repo/common-lib/utils/artist-share-ready';
+import {
+  artistShareReadySql,
+  isArtistShareReady,
+  PUBLIC_PROFILE_ROLE_NAMES,
+  visibleAccountSql,
+  type ArtistShareReadyInput,
+} from '@repo/common-lib/utils/artist-share-ready';
 
 /** Whitespace-insensitive view of a SQL fragment. */
 const flat = (sql: string) => sql.replace(/\s+/g, ' ').trim();
@@ -92,20 +98,35 @@ describe('visible-media SQL helpers (the single emptiness rule)', () => {
 });
 
 describe('share-ready (amended Q1: a public portfolio OR a public collection, each non-empty)', () => {
-  const filled = { name: 'Ana', profession: 'Photographer', city: 'Lisbon', state: null };
+  const filled = { name: 'Ana', profession: 'Photographer' };
 
-  it('Q1: isArtistShareReady needs a public portfolio or a public collection', () => {
+  it('AC-1 / Q1: isArtistShareReady needs a public portfolio or a public collection and does not require an address', () => {
     expect(isArtistShareReady({ ...filled, has_public_portfolio: false, has_public_collection: false })).toBe(false);
     expect(isArtistShareReady({ ...filled, has_public_portfolio: true, has_public_collection: false })).toBe(true);
     expect(isArtistShareReady({ ...filled, has_public_portfolio: false, has_public_collection: true })).toBe(true);
+
+    // Compile-time check: ArtistShareReadyInput must not include city or state.
+    type HasAddressKeys = Extract<keyof ArtistShareReadyInput, 'city' | 'state'>;
+    const noAddressKeys: [HasAddressKeys] extends [never] ? true : false = true;
+    expect(noAddressKeys).toBe(true);
   });
 
-  it('Q1: the identity half is still required with published work', () => {
+  it('AC-1 / Q1: the identity half (name and profession) is still required with published work', () => {
     expect(isArtistShareReady({ ...filled, name: ' ', has_public_portfolio: true, has_public_collection: true })).toBe(false);
+    expect(isArtistShareReady({ ...filled, name: null, has_public_portfolio: true, has_public_collection: true })).toBe(false);
+    expect(isArtistShareReady({ ...filled, profession: ' ', has_public_portfolio: true, has_public_collection: true })).toBe(false);
+    expect(isArtistShareReady({ ...filled, profession: undefined, has_public_portfolio: true, has_public_collection: true })).toBe(false);
   });
 
-  it('Q1: artistShareReadySql ORs a publicPortfolioSql EXISTS with a publicCollectionSql EXISTS', () => {
+  it('AC-2 / Q1: artistShareReadySql requires visible public-role user, name, profession, and publicPortfolioSql OR publicCollectionSql without querying addresses', () => {
     const sql = flat(artistShareReadySql('x.user_id'));
+    expect(sql).toContain('sr_u.id = x.user_id');
+    expect(sql).toContain(
+      `sr_r.name IN (${PUBLIC_PROFILE_ROLE_NAMES.map((role) => `'${role}'`).join(', ')})`,
+    );
+    expect(sql).toContain(flat(visibleAccountSql('sr_u')));
+    expect(sql).toContain("BTRIM(COALESCE(sr_u.name, '')) <> ''");
+    expect(sql).toContain("BTRIM(COALESCE(sr_u.profession, '')) <> ''");
     expect(sql).toContain(
       `EXISTS ( SELECT 1 FROM portfolios sr_p WHERE sr_p.user_id = sr_u.id AND ${flat(publicPortfolioSql('sr_p'))} )`,
     );
@@ -119,5 +140,8 @@ describe('share-ready (amended Q1: a public portfolio OR a public collection, ea
     // So an empty portfolio (no visible media) can never make an artist share-ready.
     expect(sql).toContain('hv_pm.portfolio_id = sr_p.id');
     expect(sql).toContain('hv_cm.collection_id = sr_c.id');
+    // Locality is no longer required for share-ready.
+    expect(sql).not.toContain('addresses');
+    expect(sql).not.toContain('sr_a');
   });
 });
