@@ -45,9 +45,9 @@
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@swc/cli": "^0.8.2",
-    "@swc/core": "^1.16.21",
+    "@swc/core": "^1.16.30",
     "@types/bcrypt": "^6.0.0",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",
     "vitest": "5.1.2"
