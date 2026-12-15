@@ -123,6 +123,26 @@ describe('PlanSubscriptionsService logging', () => {
     expect('benefit_id' in params.subscription_data.metadata).toBe(false);
   });
 
+  it('checks out without a benefit when getByIdAndUser returns null', async () => {
+    mockStripe.checkout.sessions.create.mockResolvedValue({ id: 'cs_3', url: CHECKOUT_URL });
+    const { service, lines, userBenefitsService } = build();
+    userBenefitsService.getByIdAndUser.mockResolvedValue(null);
+
+    const result = await runWithTraceId('R', () =>
+      service.handleStripeSubscription(input(freeSub, { benefit_id: 5 })),
+    );
+
+    expect(result.redirect_url).toBe(CHECKOUT_URL);
+    const params = mockStripe.checkout.sessions.create.mock.calls[0][0];
+    expect('benefit_id' in params.subscription_data.metadata).toBe(false);
+    expect(params.subscription_data.trial_period_days).toBeUndefined();
+    expect(params.payment_method_collection).toBe('always');
+    expect(line(lines, 'Benefit not granted to user; checking out without it')).toHaveLength(1);
+    expect(line(lines, 'Benefit found and not redeemed')).toHaveLength(0);
+    const [created] = line(lines, 'Stripe checkout session created');
+    expect(created.extraInfo).toMatchObject({ benefit_id: null, trial_days: null });
+  });
+
   it('AC-19: a plan change passes trace metadata and logs the outcome with the subscription id', async () => {
     mockStripe.subscriptions.retrieve.mockResolvedValue({ status: 'active' });
     mockStripe.subscriptions.update.mockResolvedValue({ status: 'active', object: 'subscription', items: { data: [] } });

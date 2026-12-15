@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { BaseRepository } from '@repo/database/repositories';
 import { BenefitSchema, FullBenefitSchemaColumns, FullUserBenefitSchema } from '@repo/common-lib/schemas/benefit';
-import {  BenefitWithRedeemed } from '@repo/common-lib/types/benefit';
-import { DbException } from '@repo/database/exceptions';
+import { BenefitWithRedeemed } from '@repo/common-lib/types/benefit';
 import { EnumType } from '@repo/common-lib/constants/enums';
 
 @Injectable()
@@ -22,7 +21,7 @@ export class BenefitRepository extends BaseRepository {
     super('benefits');
   }
 
-  async findByIdAndUser(id: number, userId: number): Promise<BenefitWithRedeemed> {
+  async findByIdAndUser(id: number, userId: number): Promise<BenefitWithRedeemed | null> {
 
     const result = await this.query()
       .select(this.COLUMNS)
@@ -31,7 +30,7 @@ export class BenefitRepository extends BaseRepository {
       .where('user_benefits.user_id', userId)
       .first<FullUserBenefitSchema>();
     if (!result) {
-      throw new DbException('Could not redeem user benefit');
+      return null;
     }
 
     return this.format(result);
