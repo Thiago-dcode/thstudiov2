@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Library,
   LibrarySquare,
+  NotebookPen,
   Settings,
   UserRoundPen,
 } from "lucide-react";
@@ -61,6 +62,11 @@ const routes: Route[] = [
     nameKey: "services",
     url: "services",
     icon: <Briefcase size={20} />,
+  },
+  {
+    nameKey: "journal",
+    url: "journal",
+    icon: <NotebookPen size={20} />,
   },
   {
     nameKey: "about",

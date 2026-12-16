@@ -93,6 +93,11 @@ export const ArtistsHeader = () => {
       visible: (sections?.servicesActiveCount ?? 0) > 0,
     },
     {
+      label: t("nav.journals"),
+      href: artistListPath(username, "journals"),
+      visible: (sections?.journalsActiveCount ?? 0) > 0,
+    },
+    {
       label: t("nav.about"),
       href: artistAboutPath(username),
       visible: sections?.has_about_page === true,

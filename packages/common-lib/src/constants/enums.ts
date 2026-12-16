@@ -156,9 +156,12 @@ export const TABLES_ENUM = {
   LAYOUTS: 'layouts',
   LAYOUT_CONFIG: 'layout_config',
   CONTENT_REPORTS: 'content_reports',
-  USER_REVIEWS:'user_reviews',
+  USER_REVIEWS: 'user_reviews',
   USER_REVIEW_TRANSLATIONS: 'user_review_translations',
   USER_REVIEW_PROMPTS: 'user_review_prompts',
+  JOURNALS: 'journals',
+  JOURNAL_TRANSLATIONS: 'journal_translations',
+  JOURNAL_CATEGORIES: 'journal_categories',
 } as const;
 
 export const COUNTRY_TO_LANGUAGES: Record<string, string> = {

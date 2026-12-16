@@ -3,6 +3,7 @@ import {
   SitemapArtistItem,
   SitemapCounts,
   SitemapEntityItem,
+  SitemapInternalJournalItem,
   SitemapMediaItem,
 } from '@repo/common-lib/types/sitemap';
 import { Helpers } from 'src/common/services/helpers.service';
@@ -11,6 +12,7 @@ import { PortfolioRepository } from '../portfolios/portfolio.repository';
 import { CollectionRepository } from '../collections/collection.repository';
 import { MediaRepository } from '../media/media.repository';
 import { ServiceRepository } from '../services/service.repository';
+import { JournalsRepository } from '../journals/journals.repository';
 
 /** Upper bound on `per_page` so a single call can't ask for an unbounded page. */
 const MAX_PER_PAGE = 5000;
@@ -23,6 +25,7 @@ export class SitemapService {
     private readonly collectionRepository: CollectionRepository,
     private readonly serviceRepository: ServiceRepository,
     private readonly mediaRepository: MediaRepository,
+    private readonly journalsRepository: JournalsRepository,
     private readonly helpers: Helpers,
   ) {}
 
@@ -40,14 +43,17 @@ export class SitemapService {
   }
 
   async counts(): Promise<SitemapCounts> {
-    const [artists, portfolios, collections, services, media] = await Promise.all([
-      this.userRepository.countSitemapArtists(),
-      this.portfolioRepository.countSitemapPortfolios(),
-      this.collectionRepository.countSitemapCollections(),
-      this.serviceRepository.countSitemapServices(),
-      this.mediaRepository.countSitemapMedia(),
-    ]);
-    return { artists, portfolios, collections, services, media };
+    const [artists, portfolios, collections, services, media, journals, internal_journals] =
+      await Promise.all([
+        this.userRepository.countSitemapArtists(),
+        this.portfolioRepository.countSitemapPortfolios(),
+        this.collectionRepository.countSitemapCollections(),
+        this.serviceRepository.countSitemapServices(),
+        this.mediaRepository.countSitemapMedia(),
+        this.journalsRepository.countSitemapJournals(),
+        this.journalsRepository.countSitemapInternalJournals(),
+      ]);
+    return { artists, portfolios, collections, services, media, journals, internal_journals };
   }
 
   async artists(page?: number, perPage?: number): Promise<SitemapArtistItem[]> {
@@ -134,6 +140,31 @@ export class SitemapService {
         slug: row.slug,
         updated_at: row.updated_at,
         images: await this.signImages([row.thumbnail]),
+      })),
+    );
+  }
+
+  async journals(page?: number, perPage?: number): Promise<SitemapEntityItem[]> {
+    const { limit, offset } = this.normalize(page, perPage);
+    const rows = await this.journalsRepository.getSitemapJournals(limit, offset);
+    return Promise.all(
+      rows.map(async (row) => ({
+        username: row.username,
+        slug: row.slug,
+        updated_at: row.updated_at,
+        images: await this.signImages([row.cover_image]),
+      })),
+    );
+  }
+
+  async internalJournals(page?: number, perPage?: number): Promise<SitemapInternalJournalItem[]> {
+    const { limit, offset } = this.normalize(page, perPage);
+    const rows = await this.journalsRepository.getSitemapInternalJournals(limit, offset);
+    return Promise.all(
+      rows.map(async (row) => ({
+        slug: row.slug,
+        updated_at: row.updated_at,
+        images: await this.signImages([row.cover_image]),
       })),
     );
   }

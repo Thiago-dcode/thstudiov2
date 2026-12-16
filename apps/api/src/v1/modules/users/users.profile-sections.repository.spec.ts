@@ -8,6 +8,7 @@ import { UserRepository } from './users.repository';
 import { PortfolioRepository } from '../portfolios/portfolio.repository';
 import { CollectionRepository } from '../collections/collection.repository';
 import { ServiceRepository } from '../services/service.repository';
+import { JournalsRepository } from '../journals/journals.repository';
 
 const PROFILE_ROW = {
   id: 42,
@@ -54,6 +55,7 @@ describe('UserRepository profile sections (counts + about flag)', () => {
       expect(sql).toContain(PortfolioRepository.LISTED_PORTFOLIO_PREDICATE);
       expect(sql).toContain(CollectionRepository.LISTED_COLLECTION_PREDICATE);
       expect(sql).toContain(ServiceRepository.LISTED_SERVICE_PREDICATE);
+      expect(sql).toContain(JournalsRepository.LISTED_JOURNAL_PREDICATE);
       expect(sql).toContain('about_page');
       expect(sql).not.toContain(PortfolioRepository.PUBLIC_PORTFOLIO_PREDICATE);
       expect(sql).not.toContain(CollectionRepository.PUBLIC_COLLECTION_PREDICATE);
@@ -61,6 +63,7 @@ describe('UserRepository profile sections (counts + about flag)', () => {
       expect(sql).toContain('AS portfolios_active_count');
       expect(sql).toContain('AS collections_active_count');
       expect(sql).toContain('AS services_active_count');
+      expect(sql).toContain('AS journals_active_count');
       expect(sql).toContain('AS has_about_page');
     },
   );
@@ -71,6 +74,7 @@ describe('UserRepository profile sections (counts + about flag)', () => {
       portfolios_active_count: 2,
       collections_active_count: 0,
       services_active_count: 1,
+      journals_active_count: 4,
       has_about_page: false,
     });
     const profile = await repository.getUserProfile('ada');
@@ -82,9 +86,11 @@ describe('UserRepository profile sections (counts + about flag)', () => {
       portfoliosActiveCount: 2,
       collectionsActiveCount: 0,
       servicesActiveCount: 1,
+      journalsActiveCount: 4,
       has_about_page: false,
     });
     expect(profile).not.toHaveProperty('portfolios_active_count');
+    expect(profile).not.toHaveProperty('journals_active_count');
     expect(profile).not.toHaveProperty('has_public_portfolio');
   });
 
@@ -94,6 +100,7 @@ describe('UserRepository profile sections (counts + about flag)', () => {
       portfolios_active_count: '3',
       collections_active_count: 0,
       services_active_count: null,
+      journals_active_count: '5',
       has_about_page: 't',
     });
     const profile = await repository.getUserProfileById(42);
@@ -102,9 +109,11 @@ describe('UserRepository profile sections (counts + about flag)', () => {
       portfoliosActiveCount: 3,
       collectionsActiveCount: 0,
       servicesActiveCount: 0,
+      journalsActiveCount: 5,
       has_about_page: true,
     });
     expect(typeof profile!.portfoliosActiveCount).toBe('number');
+    expect(typeof profile!.journalsActiveCount).toBe('number');
   });
 
   it('AC-9: boolean true and the string "true" are true, "f" and false are false', async () => {
@@ -123,17 +132,24 @@ describe('UserRepository profile sections (counts + about flag)', () => {
       portfoliosActiveCount: 0,
       collectionsActiveCount: 0,
       servicesActiveCount: 0,
+      journalsActiveCount: 0,
       has_about_page: false,
       is_share_ready: false,
     });
   });
 
   it('AC-9: a non-numeric count becomes 0, not NaN', async () => {
-    rawRow({ portfolios_active_count: 'abc', collections_active_count: undefined, services_active_count: NaN });
+    rawRow({
+      portfolios_active_count: 'abc',
+      collections_active_count: undefined,
+      services_active_count: NaN,
+      journals_active_count: 'xyz',
+    });
     const profile = await repository.getUserProfile('ada');
 
     expect(profile!.portfoliosActiveCount).toBe(0);
     expect(profile!.collectionsActiveCount).toBe(0);
     expect(profile!.servicesActiveCount).toBe(0);
+    expect(profile!.journalsActiveCount).toBe(0);
   });
 });

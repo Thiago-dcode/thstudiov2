@@ -43,6 +43,7 @@ export default async function Layout({ children, params }: Props) {
         portfoliosActiveCount: profile.portfoliosActiveCount,
         collectionsActiveCount: profile.collectionsActiveCount,
         servicesActiveCount: profile.servicesActiveCount,
+        journalsActiveCount: profile.journalsActiveCount,
         has_about_page: profile.has_about_page,
       }
     : null;

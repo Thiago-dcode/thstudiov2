@@ -2,11 +2,13 @@
 
 import {
   MAX_HIGHLIGHT_COLLECTIONS,
+  MAX_HIGHLIGHT_JOURNALS,
   MAX_HIGHLIGHT_PORTFOLIOS,
   MAX_HIGHLIGHT_SERVICES,
 } from "@repo/common-lib/constants/highlights";
 import {
   artistCollectionPath,
+  artistJournalPath,
   artistListPath,
   artistPortfolioPath,
 } from "@repo/common-lib/utils/artist-path";
@@ -18,14 +20,16 @@ import {
   TabsTrigger,
 } from "@repo/ui/components/shadcn/tabs";
 import { cn } from "@repo/ui/lib/utils";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 import { CollectionCard } from "@/modules/collections/components/collection-card";
+import { JournalCard } from "@/modules/journals/components/journal-card";
 import { PortfolioCard } from "@/modules/portfolios/components/portfolio-card";
 import { ServiceCard } from "@/modules/user-services/components/service-card";
 import {
   hasMoreThan,
+  JOURNAL_GRID_CLASS,
   PORTFOLIO_GRID_CLASS,
   SECTION_GRID_CLASS,
 } from "./artist-sections.constants";
@@ -49,9 +53,11 @@ export const ArtistSectionsTabsView = ({
   username,
 }: ArtistSectionsViewProps) => {
   const t = useTranslations("artists.sections");
+  const locale = useLocale();
   const portfolios = sections.portfolios.data ?? [];
   const collections = sections.collections.data ?? [];
   const services = sections.services.data ?? [];
+  const journals = sections.journals.data ?? [];
 
   const tabs: TabSection[] = [];
   if (portfolios.length) {
@@ -122,6 +128,31 @@ export const ArtistSectionsTabsView = ({
               service={service}
               username={username}
             />
+          ))}
+        </div>
+      ),
+    });
+  }
+  if (journals.length) {
+    tabs.push({
+      value: "journals",
+      label: t("journals"),
+      viewAll: hasMoreThan(sections.journals, MAX_HIGHLIGHT_JOURNALS)
+        ? {
+            href: artistListPath(username, "journals"),
+            ariaLabel: t("viewAllJournals"),
+          }
+        : undefined,
+      content: (
+        <div className={JOURNAL_GRID_CLASS}>
+          {journals.map((journal) => (
+            <Link
+              key={journal.id}
+              href={artistJournalPath(username, journal.slug)}
+              className="block w-full min-w-0"
+            >
+              <JournalCard journal={journal} locale={locale} />
+            </Link>
           ))}
         </div>
       ),

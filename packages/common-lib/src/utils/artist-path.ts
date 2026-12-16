@@ -6,7 +6,7 @@ import { USERNAME_ROUTE_PATTERN } from './username';
 
 const seg = (value: string): string => encodeURIComponent(value);
 
-export type ArtistListKind = 'portfolios' | 'collections' | 'services';
+export type ArtistListKind = 'portfolios' | 'collections' | 'services' | 'journals';
 
 /** `/{u}`: the artist's profile. */
 export const artistPath = (username: string): string => `/${seg(username)}`;
@@ -14,7 +14,7 @@ export const artistPath = (username: string): string => `/${seg(username)}`;
 /** `/{u}/about` */
 export const artistAboutPath = (username: string): string => `${artistPath(username)}/about`;
 
-/** `/{u}/{kind}`: the artist's portfolios, collections or services list. */
+/** `/{u}/{kind}`: the artist's portfolios, collections, services or journals list. */
 export const artistListPath = (username: string, kind: ArtistListKind): string =>
   `${artistPath(username)}/${kind}`;
 
@@ -29,6 +29,10 @@ export const artistCollectionPath = (username: string, slug: string): string =>
 /** `/{u}/services/{slug}` */
 export const artistServicePath = (username: string, slug: string): string =>
   `${artistListPath(username, 'services')}/${seg(slug)}`;
+
+/** `/{u}/journals/{slug}` */
+export const artistJournalPath = (username: string, slug: string): string =>
+  `${artistListPath(username, 'journals')}/${seg(slug)}`;
 
 /** `/{u}/media/{public_id}`: the PRIMARY media URL the nested views canonicalize to. */
 export const artistMediaPath = (username: string, publicId: string): string =>

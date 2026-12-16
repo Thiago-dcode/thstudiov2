@@ -8,6 +8,8 @@ export type ContactResource =
   | "collections"
   | "service"
   | "services"
+  | "journal"
+  | "journals"
   | "media"
   | "about";
 

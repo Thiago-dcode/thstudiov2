@@ -66,6 +66,8 @@ export type ArtistPublicSections = {
   collectionsActiveCount: number;
   /** Active, unblocked services: the `/{u}/services` list. */
   servicesActiveCount: number;
+  /** Active, non-internal journals: the `/{u}/journals` list. */
+  journalsActiveCount: number;
   /** An about_page row exists: `/{u}/about` renders the story, not its empty state. */
   has_about_page: boolean;
 };

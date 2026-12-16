@@ -30,6 +30,7 @@ export const LOG_CHANNELS = [
     'health',
     'indexnow',
     'invitation-links',
+    'journals',
     'layouts',
     'locations',
     'mail',

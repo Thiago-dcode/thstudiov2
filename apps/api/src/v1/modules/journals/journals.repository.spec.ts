@@ -1,0 +1,582 @@
+import type { Mock } from 'vitest';
+import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
+import type { TiptapContent } from '@repo/common-lib/types/journal';
+import { artistShareReadySql, visibleAccountSql } from '@repo/common-lib/utils/artist-share-ready';
+import { Query } from '@repo/database/facades';
+import { JournalsRepository } from './journals.repository';
+
+vi.mock('@repo/database/facades', () => ({
+  Query: {
+    table: vi.fn(),
+    raw: vi.fn(),
+  },
+}));
+
+const sql = (q: string) => q.replace(/\s+/g, ' ').trim();
+const DOC: TiptapContent = { type: 'doc', content: [{ type: 'paragraph' }] };
+
+describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
+  let repository: JournalsRepository;
+  let queryBuilder: Record<string, Mock>;
+
+  beforeEach(() => {
+    queryBuilder = {
+      rawSelect: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      join: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      orderBy: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      offset: vi.fn().mockReturnThis(),
+      exists: vi.fn().mockResolvedValue(false),
+      insertAndGet: vi.fn().mockResolvedValue({ id: 1, slug: 'post' }),
+      first: vi.fn().mockResolvedValue(null),
+      get: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
+      clone: vi.fn(),
+    };
+    queryBuilder.clone.mockReturnValue(queryBuilder);
+    (Query.table as Mock).mockReturnValue(queryBuilder);
+    (Query.raw as Mock).mockResolvedValue({ rows: [] });
+
+    repository = new JournalsRepository();
+    Object.assign(repository, {
+      query: vi.fn(() => queryBuilder),
+    });
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('AC-2: createJournal serializes content JSONB with JSON.stringify and persists cover_image', async () => {
+    await repository.createJournal({
+      user_id: 7,
+      title: 'Post',
+      slug: 'post',
+      content: DOC,
+      cover_image: 'https://cdn.example.com/banner.jpg',
+      is_internal: false,
+      is_active: false,
+      published_at: null,
+      seo_title: 'SEO',
+      seo_description: 'Desc',
+    });
+
+    expect(queryBuilder.insertAndGet).toHaveBeenCalledTimes(1);
+    const [columns, values] = queryBuilder.insertAndGet.mock.calls[0] as [string[], unknown[]];
+    const contentIdx = columns.indexOf('content');
+    const coverIdx = columns.indexOf('cover_image');
+    expect(contentIdx).toBeGreaterThanOrEqual(0);
+    expect(values[contentIdx]).toBe(JSON.stringify(DOC));
+    expect(coverIdx).toBeGreaterThanOrEqual(0);
+    expect(values[coverIdx]).toBe('https://cdn.example.com/banner.jpg');
+  });
+
+  it('AC-6: updateForOwner serializes content JSONB, supports setting and clearing cover_image to NULL, and never updates slug', async () => {
+    (Query.raw as Mock).mockResolvedValue({ rows: [{ id: 101, user_id: 7 }] });
+
+    await repository.updateForOwner(101, 7, {
+      title: 'New Title',
+      content: DOC,
+      cover_image: null,
+    });
+
+    expect(Query.raw).toHaveBeenCalledTimes(1);
+    const [query, params] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
+    const normalized = sql(query);
+    expect(normalized).toContain(`UPDATE ${TABLES_ENUM.JOURNALS}`);
+    expect(normalized).toContain('cover_image = NULL');
+    expect(normalized).not.toContain('slug =');
+    expect(normalized).toMatch(/WHERE id = \$\d+ AND user_id = \$\d+/);
+    expect(params).toContain(JSON.stringify(DOC));
+  });
+
+  it('AC-4: findPublicBySlug enforces visible account predicates, is_internal = true, and COALESCE translation fallback', async () => {
+    (Query.raw as Mock).mockResolvedValueOnce({
+      rows: [
+        {
+          id: 10,
+          user_id: 1,
+          title: 'Translated',
+          slug: 'launch',
+          content: DOC,
+          cover_image: null,
+          is_internal: true,
+          is_active: true,
+          published_at: null,
+          seo_title: null,
+          seo_description: null,
+          created_at: new Date(),
+          updated_at: new Date(),
+          u_id: 1,
+          username: 'admin',
+          name: 'Admin',
+          avatar: null,
+        },
+      ],
+    });
+    (Query.raw as Mock).mockResolvedValueOnce({ rows: [] });
+
+    await repository.findPublicBySlug('launch', 'ES', { includeInactive: false });
+
+    const [query, params] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
+    const normalized = sql(query);
+    expect(normalized).toContain('COALESCE(jt.title, j.title) AS title');
+    expect(normalized).toContain('COALESCE(jt.content, j.content) AS content');
+    expect(normalized).toContain('j.is_internal = true');
+    expect(normalized).toContain('j.is_active = true');
+    expect(normalized).toContain('u.is_active = true');
+    expect(normalized).toContain('u.banned = false');
+    expect(normalized).toContain('u.deletion_requested_at IS NULL');
+    expect(params).toEqual(['launch', 'ES']);
+  });
+
+  it('AC-3: findPage with visibleAccountsOnly enforces active, non-banned, non-pending-deletion accounts', async () => {
+    await repository.findPage({
+      lang: 'EN',
+      isInternal: true,
+      includeInactive: false,
+      visibleAccountsOnly: true,
+      pagination: { paginated: true, page: 1, per_page: 10 },
+    });
+
+    expect(queryBuilder.where).toHaveBeenCalledWith('journals.is_internal', '=', true);
+    expect(queryBuilder.where).toHaveBeenCalledWith('journals.is_active', '=', true);
+    expect(queryBuilder.where).toHaveBeenCalledWith('users.is_active', '=', true);
+    expect(queryBuilder.where).toHaveBeenCalledWith('users.banned', '=', false);
+    expect(queryBuilder.where).toHaveBeenCalledWith('users.deletion_requested_at', '=', null);
+  });
+
+  it('AC-7: deleteByIdForOwner scopes DELETE to id and user_id', async () => {
+    (Query.raw as Mock).mockResolvedValueOnce({ rows: [{ id: 101 }] });
+
+    const deleted = await repository.deleteByIdForOwner(101, 7);
+    expect(deleted).toBe(true);
+    const [query, params] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
+    expect(sql(query)).toBe(
+      `DELETE FROM ${TABLES_ENUM.JOURNALS} WHERE id = $1 AND user_id = $2 RETURNING id`,
+    );
+    expect(params).toEqual([101, 7]);
+  });
+
+  it('AC-2: findPage omits is_internal and is_active predicates when isInternal is undefined and includeInactive is true', async () => {
+    await repository.findPage({
+      lang: 'EN',
+      userId: 7,
+      includeInactive: true,
+      visibleAccountsOnly: false,
+      pagination: { paginated: true, page: 1, per_page: 20 },
+    });
+
+    expect(queryBuilder.where).toHaveBeenCalledWith('journals.user_id', '=', 7);
+    const whereColumns = queryBuilder.where.mock.calls.map((c) => c[0]);
+    expect(whereColumns).not.toContain('journals.is_internal');
+    expect(whereColumns).not.toContain('journals.is_active');
+    expect(whereColumns).not.toContain('users.is_active');
+  });
+
+  it('AC-5: findByOwnerAndSlug returns owned journal (internal or non-internal, active or draft) and supports optional isInternal disambiguator', async () => {
+    const sampleRow = {
+      id: 20,
+      user_id: 7,
+      title: 'Owner Draft',
+      slug: 'owner-draft',
+      content: DOC,
+      cover_image: 'users/pub-7/journals/owner-draft/owner-draft-cover-1.webp',
+      is_internal: true,
+      is_active: false,
+      published_at: null,
+      seo_title: null,
+      seo_description: null,
+      created_at: new Date(),
+      updated_at: new Date(),
+      u_id: 7,
+      username: 'artist7',
+      name: 'Artist Seven',
+      avatar: null,
+    };
+
+    // Without isInternal disambiguator
+    (Query.raw as Mock).mockResolvedValueOnce({ rows: [sampleRow] });
+    (Query.raw as Mock).mockResolvedValueOnce({ rows: [] });
+
+    const found = await repository.findByOwnerAndSlug(7, 'owner-draft', 'ES');
+    expect(found).not.toBeNull();
+    expect(found!.id).toBe(20);
+    expect(found!.is_internal).toBe(true);
+    expect(found!.is_active).toBe(false);
+
+    const [q1, p1] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
+    const normalized1 = sql(q1);
+    expect(normalized1).toContain('COALESCE(jt.title, j.title) AS title');
+    expect(normalized1).toContain('WHERE j.user_id = $1 AND j.slug = $2');
+    expect(normalized1).not.toContain('j.is_internal =');
+    expect(normalized1).not.toContain('j.is_active = true');
+    expect(p1).toEqual([7, 'owner-draft', 'ES']);
+
+    // With isInternal disambiguator
+    (Query.raw as Mock).mockClear();
+    (Query.raw as Mock).mockResolvedValueOnce({ rows: [sampleRow] });
+    (Query.raw as Mock).mockResolvedValueOnce({ rows: [] });
+
+    await repository.findByOwnerAndSlug(7, 'owner-draft', 'EN', { isInternal: true });
+    const [q2, p2] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
+    expect(sql(q2)).toContain('AND j.is_internal = $4');
+    expect(p2).toEqual([7, 'owner-draft', 'EN', true]);
+
+    // Missing row returns null
+    (Query.raw as Mock).mockClear();
+    (Query.raw as Mock).mockResolvedValueOnce({ rows: [] });
+    await expect(repository.findByOwnerAndSlug(7, 'missing', 'EN')).resolves.toBeNull();
+  });
+
+  describe('public artist journals (AC-2, AC-3)', () => {
+    it('AC-2: LISTED_JOURNAL_PREDICATE enforces active non-internal journals', () => {
+      expect(JournalsRepository.LISTED_JOURNAL_PREDICATE).toBe(
+        'j.is_active = true AND j.is_internal = false',
+      );
+    });
+
+    it('AC-2: findByUsernameAndSlug selects and maps author.surname and author.profession', async () => {
+      (Query.raw as Mock).mockResolvedValueOnce({
+        rows: [
+          {
+            id: 42,
+            user_id: 7,
+            title: 'Light in Lisbon',
+            slug: 'light-in-lisbon',
+            content: DOC,
+            cover_image: 'users/pub-7/journals/light/cover.webp',
+            is_internal: false,
+            is_active: true,
+            published_at: new Date('2026-12-10T09:00:00.000Z'),
+            seo_title: null,
+            seo_description: null,
+            created_at: new Date('2026-12-10T08:00:00.000Z'),
+            updated_at: new Date('2026-12-12T10:00:00.000Z'),
+            u_id: 7,
+            username: 'ada',
+            name: 'Ada',
+            surname: 'Lovelace',
+            avatar: 'users/pub-7/avatar.webp',
+            profession: 'Photographer',
+          },
+        ],
+      });
+      (Query.raw as Mock).mockResolvedValueOnce({ rows: [] });
+
+      const result = await repository.findByUsernameAndSlug('ada', 'light-in-lisbon', 'EN', {
+        includeInactive: false,
+      });
+
+      const [query] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
+      const normalized = sql(query);
+      expect(normalized).toContain('u.surname');
+      expect(normalized).toContain('u.profession');
+      expect(normalized).toContain('j.is_internal = false');
+      expect(normalized).toContain('j.is_active = true');
+      expect(result?.author).toEqual({
+        id: 7,
+        username: 'ada',
+        name: 'Ada',
+        surname: 'Lovelace',
+        avatar: 'users/pub-7/avatar.webp',
+        profession: 'Photographer',
+      });
+    });
+
+    it('AC-2: findPage aligns list ordering with COALESCE(published_at, created_at) DESC, created_at DESC, id DESC and projects surname/profession', async () => {
+      await repository.findPage({
+        lang: 'EN',
+        userId: 7,
+        isInternal: false,
+        includeInactive: false,
+        pagination: { paginated: true, page: 1, per_page: 4 },
+      });
+
+      const rawSelectArg = queryBuilder.rawSelect.mock.calls[0]?.[0] as string;
+      expect(rawSelectArg).toContain('users.surname');
+      expect(rawSelectArg).toContain('users.profession');
+      expect(queryBuilder.orderBy).toHaveBeenNthCalledWith(
+        1,
+        'COALESCE(journals.published_at, journals.created_at)',
+        'DESC',
+      );
+      expect(queryBuilder.orderBy).toHaveBeenNthCalledWith(2, 'journals.created_at', 'DESC');
+      expect(queryBuilder.orderBy).toHaveBeenNthCalledWith(3, 'journals.id', 'DESC');
+    });
+
+    it('AC-2: getNeighbours queries next (older, < / DESC) and prev (newer, > / ASC) using LISTED_JOURNAL_PREDICATE, deterministic tuple, and translation fallback', async () => {
+      const older = {
+        id: 10,
+        slug: 'older-post',
+        title: 'Older',
+        cover_image: 'k/older.webp',
+      };
+      const newer = {
+        id: 30,
+        slug: 'newer-post',
+        title: 'Newer',
+        cover_image: null,
+      };
+      (Query.raw as Mock)
+        .mockResolvedValueOnce({ rows: [older] })
+        .mockResolvedValueOnce({ rows: [newer] });
+
+      const publishedAt = new Date('2026-12-10T12:00:00.000Z');
+      const createdAt = new Date('2026-12-09T10:00:00.000Z');
+
+      const neighbours = await repository.getNeighbours(
+        { id: 20, user_id: 7, published_at: publishedAt, created_at: createdAt },
+        'ES',
+      );
+
+      expect(neighbours).toEqual({ prev: newer, next: older });
+      expect(Query.raw).toHaveBeenCalledTimes(2);
+
+      const [nextSql, nextParams] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
+      const [prevSql, prevParams] = (Query.raw as Mock).mock.calls[1] as [string, unknown[]];
+
+      for (const q of [nextSql, prevSql]) {
+        const normalized = sql(q);
+        expect(normalized).toContain('INNER JOIN journals cur ON cur.id = $2');
+        expect(normalized).toContain('j.user_id = $1');
+        expect(normalized).toContain('j.id <> cur.id');
+        expect(normalized).toContain(JournalsRepository.LISTED_JOURNAL_PREDICATE);
+        expect(normalized).toContain('COALESCE(jt.title, j.title) AS title');
+        expect(normalized).toContain('jt.language_code = $3');
+        expect(normalized).toContain('LIMIT 1');
+      }
+
+      expect(sql(nextSql)).toContain(
+        '(COALESCE(j.published_at, j.created_at), j.created_at, j.id) < (COALESCE(cur.published_at, cur.created_at), cur.created_at, cur.id)',
+      );
+      expect(sql(nextSql)).toContain(
+        'ORDER BY COALESCE(j.published_at, j.created_at) DESC, j.created_at DESC, j.id DESC',
+      );
+
+      expect(sql(prevSql)).toContain(
+        '(COALESCE(j.published_at, j.created_at), j.created_at, j.id) > (COALESCE(cur.published_at, cur.created_at), cur.created_at, cur.id)',
+      );
+      expect(sql(prevSql)).toContain(
+        'ORDER BY COALESCE(j.published_at, j.created_at) ASC, j.created_at ASC, j.id ASC',
+      );
+
+      const expectedParams = [7, 20, 'ES'];
+      expect(nextParams).toEqual(expectedParams);
+      expect(prevParams).toEqual(expectedParams);
+    });
+
+    it('AC-2: getNeighbours falls back to created_at when published_at is null and returns nulls when empty', async () => {
+      (Query.raw as Mock)
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [] });
+
+      const createdAt = new Date('2026-12-09T10:00:00.000Z');
+      const neighbours = await repository.getNeighbours(
+        { id: 20, user_id: 7, published_at: null, created_at: createdAt },
+        'EN',
+      );
+
+      expect(neighbours).toEqual({ prev: null, next: null });
+      const [, params] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
+      expect(params).toEqual([7, 20, 'EN']);
+    });
+
+    it('AC-3: countSitemapJournals enforces LISTED_JOURNAL_PREDICATE, visibleAccountSql, and artistShareReadySql', async () => {
+      (Query.raw as Mock).mockResolvedValueOnce({ rows: [{ count: 14 }] });
+
+      const count = await repository.countSitemapJournals();
+
+      expect(count).toBe(14);
+      const [query] = (Query.raw as Mock).mock.calls[0] as [string];
+      const normalized = sql(query);
+      expect(normalized).toContain(`FROM ${TABLES_ENUM.JOURNALS} j`);
+      expect(normalized).toContain(JournalsRepository.LISTED_JOURNAL_PREDICATE);
+      expect(normalized).toContain(sql(visibleAccountSql('u')));
+      expect(normalized).toContain(sql(artistShareReadySql('u.id')));
+    });
+
+    it('AC-3: getSitemapJournals enforces visibility/share-ready predicates, paginates with LIMIT/OFFSET, and maps rows', async () => {
+      (Query.raw as Mock).mockResolvedValueOnce({
+        rows: [
+          {
+            username: 'ada',
+            slug: 'light-in-lisbon',
+            updated_at: '2026-12-14T10:00:00.000Z',
+            cover_image: 'users/pub-7/journals/light/cover.webp',
+          },
+          {
+            username: 'ada',
+            slug: 'no-cover',
+            updated_at: '2026-12-13T10:00:00.000Z',
+            cover_image: undefined,
+          },
+        ],
+      });
+
+      const rows = await repository.getSitemapJournals(2000, 4000);
+
+      expect(rows).toEqual([
+        {
+          username: 'ada',
+          slug: 'light-in-lisbon',
+          updated_at: '2026-12-14T10:00:00.000Z',
+          cover_image: 'users/pub-7/journals/light/cover.webp',
+        },
+        {
+          username: 'ada',
+          slug: 'no-cover',
+          updated_at: '2026-12-13T10:00:00.000Z',
+          cover_image: null,
+        },
+      ]);
+
+      const [query, params] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
+      const normalized = sql(query);
+      expect(normalized).toContain(JournalsRepository.LISTED_JOURNAL_PREDICATE);
+      expect(normalized).toContain(sql(visibleAccountSql('u')));
+      expect(normalized).toContain(sql(artistShareReadySql('u.id')));
+      expect(normalized).toContain('ORDER BY j.id ASC LIMIT $1 OFFSET $2');
+      expect(params).toEqual([2000, 4000]);
+    });
+  });
+
+  describe('public internal journals (AC-2, AC-3)', () => {
+    it('AC-2: LISTED_INTERNAL_JOURNAL_PREDICATE enforces active internal journals', () => {
+      expect(JournalsRepository.LISTED_INTERNAL_JOURNAL_PREDICATE).toBe(
+        'j.is_active = true AND j.is_internal = true',
+      );
+    });
+
+    it('AC-2: getInternalNeighbours queries next (older, < / DESC) and prev (newer, > / ASC) with j.id <> cur.id, LISTED_INTERNAL_JOURNAL_PREDICATE, visibleAccountSql, and translation fallback', async () => {
+      const older = {
+        id: 10,
+        slug: 'older-dispatch',
+        title: 'Older',
+        cover_image: 'k/older.webp',
+      };
+      const newer = {
+        id: 30,
+        slug: 'newer-dispatch',
+        title: 'Newer',
+        cover_image: null,
+      };
+      (Query.raw as Mock)
+        .mockResolvedValueOnce({ rows: [older] })
+        .mockResolvedValueOnce({ rows: [newer] });
+
+      const neighbours = await repository.getInternalNeighbours(
+        {
+          id: 20,
+          published_at: new Date('2026-12-10T12:00:00.000Z'),
+          created_at: new Date('2026-12-09T10:00:00.000Z'),
+        },
+        'ES',
+      );
+
+      expect(neighbours).toEqual({ prev: newer, next: older });
+      expect(Query.raw).toHaveBeenCalledTimes(2);
+
+      const [nextSql, nextParams] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
+      const [prevSql, prevParams] = (Query.raw as Mock).mock.calls[1] as [string, unknown[]];
+
+      for (const q of [nextSql, prevSql]) {
+        const normalized = sql(q);
+        expect(normalized).toContain(`INNER JOIN ${TABLES_ENUM.JOURNALS} cur ON cur.id = $1`);
+        expect(normalized).toContain(`INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id`);
+        expect(normalized).toContain('j.id <> cur.id');
+        expect(normalized).toContain(JournalsRepository.LISTED_INTERNAL_JOURNAL_PREDICATE);
+        expect(normalized).toContain(sql(visibleAccountSql('u')));
+        expect(normalized).toContain('COALESCE(jt.title, j.title) AS title');
+        expect(normalized).toContain('jt.language_code = $2');
+        expect(normalized).toContain('LIMIT 1');
+        expect(normalized).not.toContain('j.user_id =');
+      }
+
+      expect(sql(nextSql)).toContain(
+        '(COALESCE(j.published_at, j.created_at), j.created_at, j.id) < (COALESCE(cur.published_at, cur.created_at), cur.created_at, cur.id)',
+      );
+      expect(sql(nextSql)).toContain(
+        'ORDER BY COALESCE(j.published_at, j.created_at) DESC, j.created_at DESC, j.id DESC',
+      );
+
+      expect(sql(prevSql)).toContain(
+        '(COALESCE(j.published_at, j.created_at), j.created_at, j.id) > (COALESCE(cur.published_at, cur.created_at), cur.created_at, cur.id)',
+      );
+      expect(sql(prevSql)).toContain(
+        'ORDER BY COALESCE(j.published_at, j.created_at) ASC, j.created_at ASC, j.id ASC',
+      );
+
+      expect(nextParams).toEqual([20, 'ES']);
+      expect(prevParams).toEqual([20, 'ES']);
+    });
+
+    it('AC-2: getInternalNeighbours returns { prev: null, next: null } when no neighbours exist', async () => {
+      (Query.raw as Mock)
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [] });
+
+      const neighbours = await repository.getInternalNeighbours(
+        { id: 20, published_at: null, created_at: new Date('2026-12-09T10:00:00.000Z') },
+        'EN',
+      );
+
+      expect(neighbours).toEqual({ prev: null, next: null });
+    });
+
+    it('AC-3: countSitemapInternalJournals enforces LISTED_INTERNAL_JOURNAL_PREDICATE and visibleAccountSql', async () => {
+      (Query.raw as Mock).mockResolvedValueOnce({ rows: [{ count: 6 }] });
+
+      const count = await repository.countSitemapInternalJournals();
+
+      expect(count).toBe(6);
+      const [query] = (Query.raw as Mock).mock.calls[0] as [string];
+      const normalized = sql(query);
+      expect(normalized).toContain(`FROM ${TABLES_ENUM.JOURNALS} j`);
+      expect(normalized).toContain(`INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id`);
+      expect(normalized).toContain(JournalsRepository.LISTED_INTERNAL_JOURNAL_PREDICATE);
+      expect(normalized).toContain(sql(visibleAccountSql('u')));
+    });
+
+    it('AC-3: getSitemapInternalJournals enforces LISTED_INTERNAL_JOURNAL_PREDICATE and visibleAccountSql, paginates with LIMIT/OFFSET, and maps rows', async () => {
+      (Query.raw as Mock).mockResolvedValueOnce({
+        rows: [
+          {
+            slug: 'platform-launch',
+            updated_at: '2026-12-14T10:00:00.000Z',
+            cover_image: 'users/pub-1/journals/launch/cover.webp',
+          },
+          {
+            slug: 'text-only-update',
+            updated_at: '2026-12-13T10:00:00.000Z',
+            cover_image: undefined,
+          },
+        ],
+      });
+
+      const rows = await repository.getSitemapInternalJournals(2000, 4000);
+
+      expect(rows).toEqual([
+        {
+          slug: 'platform-launch',
+          updated_at: '2026-12-14T10:00:00.000Z',
+          cover_image: 'users/pub-1/journals/launch/cover.webp',
+        },
+        {
+          slug: 'text-only-update',
+          updated_at: '2026-12-13T10:00:00.000Z',
+          cover_image: null,
+        },
+      ]);
+
+      const [query, params] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
+      const normalized = sql(query);
+      expect(normalized).toContain(JournalsRepository.LISTED_INTERNAL_JOURNAL_PREDICATE);
+      expect(normalized).toContain(sql(visibleAccountSql('u')));
+      expect(normalized).toContain('ORDER BY j.id ASC LIMIT $1 OFFSET $2');
+      expect(params).toEqual([2000, 4000]);
+    });
+  });
+});

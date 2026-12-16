@@ -2,6 +2,7 @@ import {
   artistAboutPath,
   artistCollectionMediaPath,
   artistCollectionPath,
+  artistJournalPath,
   artistListPath,
   artistMediaPath,
   artistPath,
@@ -98,5 +99,13 @@ describe('parseArtistPath', () => {
   it('round-trips every builder', () => {
     expect(parseArtistPath(artistMediaPath('ana', 'id1'))).toEqual({ username: 'ana', rest: '/media/id1' });
     expect(parseArtistPath(artistServicePath('ana', 's1'))).toEqual({ username: 'ana', rest: '/services/s1' });
+    expect(parseArtistPath(artistJournalPath('ana', 'j1'))).toEqual({ username: 'ana', rest: '/journals/j1' });
+  });
+
+  it('AC-3/AC-6/AC-7: artistJournalPath and artistListPath("journals") build encoded root journal URLs', () => {
+    expect(artistListPath('thsworld', 'journals')).toBe('/thsworld/journals');
+    expect(artistJournalPath('thsworld', 'studio-notes')).toBe('/thsworld/journals/studio-notes');
+    expect(artistJournalPath('u/x', 'a/b?c#d')).toBe('/u%2Fx/journals/a%2Fb%3Fc%23d');
+    expect(artistJournalPath('thsworld', 'studio-notes')).not.toContain('/artists');
   });
 });

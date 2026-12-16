@@ -1,10 +1,12 @@
 import {
   MAX_HIGHLIGHT_COLLECTIONS,
+  MAX_HIGHLIGHT_JOURNALS,
   MAX_HIGHLIGHT_PORTFOLIOS,
   MAX_HIGHLIGHT_SERVICES,
 } from "@repo/common-lib/constants/highlights";
 import {
   artistCollectionPath,
+  artistJournalPath,
   artistListPath,
   artistPortfolioPath,
 } from "@repo/common-lib/utils/artist-path";
@@ -16,10 +18,11 @@ import {
   AccordionTrigger,
 } from "@repo/ui/components/shadcn/accordion";
 import { ArrowRight } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 import { CollectionCard } from "@/modules/collections/components/collection-card";
+import { JournalCard } from "@/modules/journals/components/journal-card";
 import { PortfolioCard } from "@/modules/portfolios/components/portfolio-card";
 import {
   ServiceCard,
@@ -27,6 +30,7 @@ import {
 } from "@/modules/user-services/components/service-card";
 import {
   hasMoreThan,
+  JOURNAL_GRID_CLASS,
   PORTFOLIO_GRID_CLASS,
   SECTION_GRID_CLASS,
 } from "./artist-sections.constants";
@@ -52,10 +56,14 @@ export const ArtistSectionsListView = async ({
   sections,
   username,
 }: ArtistSectionsViewProps) => {
-  const t = await getTranslations("artists.sections");
+  const [t, locale] = await Promise.all([
+    getTranslations("artists.sections"),
+    getLocale(),
+  ]);
   const portfolios = sections.portfolios.data ?? [];
   const collections = sections.collections.data ?? [];
   const services = sections.services.data ?? [];
+  const journals = sections.journals.data ?? [];
 
   const portfolioCards = portfolios.map((portfolio) => (
     <Link
@@ -72,6 +80,15 @@ export const ArtistSectionsListView = async ({
       href={artistCollectionPath(username, collection.slug)}
     >
       <CollectionCard collection={collection} />
+    </Link>
+  ));
+  const journalCards = journals.map((journal) => (
+    <Link
+      key={journal.id}
+      href={artistJournalPath(username, journal.slug)}
+      className="block w-full min-w-0"
+    >
+      <JournalCard journal={journal} locale={locale} />
     </Link>
   ));
 
@@ -133,6 +150,21 @@ export const ArtistSectionsListView = async ({
       desktop: services.map((service) => (
         <ServiceCard key={service.id} service={service} username={username} />
       )),
+    });
+  }
+  if (journals.length) {
+    list.push({
+      value: "journals",
+      label: t("journals"),
+      viewAll: hasMoreThan(sections.journals, MAX_HIGHLIGHT_JOURNALS)
+        ? {
+            href: artistListPath(username, "journals"),
+            ariaLabel: t("viewAllJournals"),
+          }
+        : undefined,
+      mobile: <div className="grid grid-cols-1 gap-8">{journalCards}</div>,
+      desktop: journalCards,
+      gridClassName: JOURNAL_GRID_CLASS,
     });
   }
 

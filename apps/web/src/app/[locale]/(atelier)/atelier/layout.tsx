@@ -8,6 +8,8 @@ import { isOnboardingPending } from "@/modules/auth/auth.utils";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import { AlertCollectionButton } from "@/modules/collections/components/alert-collection.button";
 import { CollectionProvider } from "@/modules/collections/providers/create-update-collection.provider";
+import { AlertJournalButton } from "@/modules/journals/components/alert-journal.button";
+import { CreateUpdateJournalProvider } from "@/modules/journals/providers/create-update-journal.provider";
 import { UploadMediaStatusModal } from "@/modules/media/components/upload-media-status-modal";
 import MediaProvider from "@/modules/media/providers/media.provider";
 import { AlertPortfolioButton } from "@/modules/portfolios/components/alert-portfolio.button";
@@ -61,28 +63,31 @@ const AdminLayout = async ({ children }: { children: ReactNode }) => {
               <PortfolioProvider user={userAuth}>
                 <CollectionProvider user={userAuth}>
                   <CreateUpdateServiceProvider user={userAuth}>
-                    <UserAccountBannedModal />
-                    <ReviewPromptDialog />
-                    {/* Account status comes from the metrics the atelier already loads (no layout fetch). */}
-                    <PendingDeletionModal userId={userAuth.id} />
-                    {/* Lifted above a form's sticky Save footer while one is on screen, so it never covers it. */}
-                    <div className="fixed flex flex-col items-end bottom-6 right-6 z-100 gap-2 transition-[bottom] duration-200 [body:has([data-sticky-form-footer])_&]:bottom-28">
-                      <ProfileSetupGuide />
-                      <UploadMediaStatusModal />
-                      <AlertPortfolioButton />
-                      <AlertCollectionButton />
-                      <AlertServiceButton />
-                    </div>
-                    <div className="flex size-full items-center justify-start">
-                      <AdminHeader />
-                      <main className="size-full flex flex-col items-start justify-start ">
-                        <TopNav username={userAuth.username} />
-                        <div className="relative flex w-full min-h-0 flex-1 justify-start overflow-y-auto">
-                          {" "}
-                          {children}
-                        </div>
-                      </main>
-                    </div>
+                    <CreateUpdateJournalProvider user={userAuth}>
+                      <UserAccountBannedModal />
+                      <ReviewPromptDialog />
+                      {/* Account status comes from the metrics the atelier already loads (no layout fetch). */}
+                      <PendingDeletionModal userId={userAuth.id} />
+                      {/* Lifted above a form's sticky Save footer while one is on screen, so it never covers it. */}
+                      <div className="fixed flex flex-col items-end bottom-6 right-6 z-100 gap-2 transition-[bottom] duration-200 [body:has([data-sticky-form-footer])_&]:bottom-28">
+                        <ProfileSetupGuide />
+                        <UploadMediaStatusModal />
+                        <AlertPortfolioButton />
+                        <AlertCollectionButton />
+                        <AlertServiceButton />
+                        <AlertJournalButton />
+                      </div>
+                      <div className="flex size-full items-center justify-start">
+                        <AdminHeader />
+                        <main className="size-full flex flex-col items-start justify-start ">
+                          <TopNav username={userAuth.username} />
+                          <div className="relative flex w-full min-h-0 flex-1 justify-start overflow-y-auto">
+                            {" "}
+                            {children}
+                          </div>
+                        </main>
+                      </div>
+                    </CreateUpdateJournalProvider>
                   </CreateUpdateServiceProvider>
                 </CollectionProvider>
               </PortfolioProvider>

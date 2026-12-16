@@ -1,6 +1,7 @@
 import type { SitemapMediaItem } from "@repo/common-lib/types/sitemap";
 import {
   artistCollectionPath,
+  artistJournalPath,
   artistMediaPath,
   artistPath,
   artistPortfolioPath,
@@ -13,6 +14,8 @@ import { languageAlternates, localizedUrl } from "@/lib/seo/core";
 import {
   getSitemapArtists,
   getSitemapCollections,
+  getSitemapInternalJournals,
+  getSitemapJournals,
   getSitemapMedia,
   getSitemapPortfolios,
   getSitemapServices,
@@ -117,6 +120,7 @@ const STATIC_PATHS = [
   "/artists",
   "/portfolios",
   ...DISCIPLINE_LANDING_KEYS.map(disciplineLandingPath),
+  "/journals",
   "/about",
   "/faqs",
   "/support",
@@ -198,6 +202,22 @@ export default async function sitemap(props: {
           r.updated_at,
           r.images,
           mediaVideos(r),
+        ),
+      );
+    }
+    case "journals": {
+      const rows = await getSitemapJournals(desc.page, perPage);
+      return rows.flatMap((r) =>
+        entries(artistJournalPath(r.username, r.slug), r.updated_at, r.images),
+      );
+    }
+    case "internal_journals": {
+      const rows = await getSitemapInternalJournals(desc.page, perPage);
+      return rows.flatMap((r) =>
+        entries(
+          `/journals/${encodeURIComponent(r.slug)}`,
+          r.updated_at,
+          r.images,
         ),
       );
     }

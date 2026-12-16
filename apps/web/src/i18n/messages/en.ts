@@ -1039,6 +1039,7 @@ const messages = {
       artists: "Browse artists",
       portfolios: "Browse portfolios",
       forPhotographers: "For photographers",
+      journals: "Journal",
     },
     contact: {
       heading: "Contact",
@@ -2053,6 +2054,8 @@ const messages = {
         collections: "Collections",
         service: "Service",
         services: "Services",
+        journal: "Journal",
+        journals: "Journals",
         media: "Artwork",
         about: "About",
       },
@@ -2079,6 +2082,7 @@ const messages = {
         portfolios: "Portfolios",
         collections: "Collections",
         services: "Services",
+        journals: "Journal",
         about: "About",
       },
     },
@@ -2113,10 +2117,12 @@ const messages = {
       portfolios: "Portfolios",
       collections: "Collections",
       services: "Services",
+      journals: "Journal",
       viewAll: "View all",
       viewAllPortfolios: "View all portfolios",
       viewAllCollections: "View all collections",
       viewAllServices: "View all services",
+      viewAllJournals: "View all journal entries",
       emptyState: {
         title: "{name} hasn't published any work yet.",
         subtitle: "Check back soon, or reach out to start a conversation.",
@@ -2151,6 +2157,7 @@ const messages = {
       editPortfolio: "Edit portfolio",
       editCollection: "Edit collection",
       editService: "Edit service",
+      editJournal: "Edit journal",
       editMedia: "Edit media",
       editAboutPage: "Edit about page",
     },
@@ -2209,6 +2216,25 @@ const messages = {
       previousShort: "Previous",
       nextShort: "Next",
       contactDetail: "Ask about this service",
+    },
+    journals: {
+      metaDescriptionDetailed:
+        "Journal entries by {name}, {profession} in {location} — notes, stories and essays on A11STUDIO.",
+      listTitle: "Journal by {name}",
+      listIntro: "Notes, essays and stories by {name}.",
+      pageTitle: "Journal",
+      metaDescription:
+        "Read journal entries by {name} on A11STUDIO — notes, stories and reflections behind the work.",
+      empty: "No journal entries yet.",
+      publishedLabel: "Published",
+      updatedLabel: "Updated",
+      bylineLabel: "Written by",
+      untitled: "Untitled",
+      neighboursNav: "More journal entries",
+      previous: "Previous entry",
+      next: "Next entry",
+      previousShort: "Previous",
+      nextShort: "Next",
     },
     about: {
       metaTitleNamed: "{title} — {name}",
@@ -2457,6 +2483,8 @@ const messages = {
       creatingPortfolio: "Creating portfolio",
       editingService: "Editing service",
       creatingService: "Creating service",
+      editingJournal: "Editing journal",
+      creatingJournal: "Creating journal",
       planLimitReached: "Plan limit reached",
       planLimitDescription:
         "You’ve used <strong>{count}</strong> of <strong>{limit}</strong> {label} allowed on your current plan. Upgrade your plan to create more, or manage your existing {label}.",
@@ -2521,6 +2549,12 @@ const messages = {
           "Your changes will be saved and applied to your live service.",
         createServiceDescription:
           "Your service will be created and saved to your account.",
+        updateJournalTitle: "Update journal",
+        saveJournalTitle: "Save journal",
+        updateJournalDescription:
+          "Your changes will be saved to this journal entry.",
+        createJournalDescription:
+          "Your journal entry will be created and saved to your account.",
       },
     },
     itemsBoard: {
@@ -3498,6 +3532,7 @@ const messages = {
       collections: "Collections",
       portfolios: "Portfolios",
       services: "Services",
+      journal: "Journal",
       misc: "Misc",
       contacts: "Contacts",
       notifications: "Notifications",
@@ -3534,6 +3569,64 @@ const messages = {
     },
     journal: {
       entryAria: "Journal entry",
+      pageTitle: "Journal",
+      pageInfo:
+        "Write stories, process notes, and studio updates. Save entries as drafts and publish them when you're ready.",
+      createButtonLabel: "New entry",
+      createTitle: "New journal entry",
+      editTitlePrefix: "Edit: {title}",
+      emptyStateDescription:
+        "No journal entries yet. Start writing your first story or studio update.",
+      loadError: "We couldn't load your journal entries. Please try again.",
+      statusPublished: "Published",
+      statusDraft: "Draft",
+      badgeInternal: "Internal",
+      toastCreated: "Journal entry created successfully",
+      toastUpdated: "Journal entry updated successfully",
+      validation: {
+        invalidContent: "Journal content must be a valid rich-text document.",
+        maxCategories: "Journals can have up to {max} categories",
+      },
+      deleteJournal: {
+        ariaLabel: "Delete journal entry",
+        title: "Delete journal entry",
+        description:
+          "<strong>{title}</strong> will be permanently deleted. This action cannot be undone.",
+        cancel: "Cancel",
+        delete: "Delete",
+        successToast: "Journal entry deleted",
+      },
+      form: {
+        titleLabel: "Title",
+        titlePlaceholder: "Give your journal entry a title",
+        coverImageLabel: "Cover image",
+        coverImageInfo:
+          "Optional header image shown at the top of your journal entry and on its preview card.",
+        coverImageHint: "JPEG, PNG, WebP or GIF up to 25 MB.",
+        coverImageAlt: "Journal cover image",
+        changeCoverImage: "Change cover image",
+        removeCoverImage: "Remove cover image",
+        contentLabel: "Content",
+        contentPlaceholder: "Start writing your journal entry…",
+        categoriesLabel: "Categories",
+        categoriesInfo:
+          "Add up to 5 categories so readers can discover this entry.",
+        seoSectionTitle: "Search & social preview (optional)",
+        seoSectionDescription:
+          "Customize how this entry appears in search results. Leave blank to use the title automatically.",
+        seoTitleLabel: "SEO title",
+        seoTitlePlaceholder: "Custom title for search engines",
+        seoDescriptionLabel: "SEO description",
+        seoDescriptionPlaceholder: "Short summary for search engines",
+        visibilitySectionTitle: "Publishing",
+        publishLabel: "Publish entry",
+        publishInfo:
+          "Published entries are visible to visitors. Turn off to keep this entry as a private draft.",
+        internalLabel: "Internal studio journal",
+        internalInfo:
+          "Marks this entry as an official A11STUDIO editorial post rather than a personal artist journal.",
+        backToList: "Back to Journal",
+      },
     },
     about: {
       pageTitle: "About Page",
@@ -3713,6 +3806,27 @@ const messages = {
     invalidMediaId: "Invalid media ID",
     unexpectedError: "An unexpected error occurred",
     userIdAndMediaIdRequired: "user_id and media_id are required",
+  },
+  journals: {
+    metadata: {
+      title: "Journal",
+      description:
+        "Notes, essays, and dispatches from A11STUDIO — stories on photography, portfolio craft, and building a quiet home for visual work.",
+    },
+    label: "Journal",
+    title: "Notes from the studio.",
+    subtitle: "Notes, essays, and dispatches from A11STUDIO.",
+    listAria: "Journal entries",
+    empty: "No journal entries yet.",
+    backToJournal: "All journal entries",
+    bylineLabel: "By",
+    publishedLabel: "Published",
+    updatedLabel: "Updated",
+    neighboursNav: "More journal entries",
+    previous: "Previous entry",
+    next: "Next entry",
+    previousShort: "Previous",
+    nextShort: "Next",
   },
 };
 

@@ -8,7 +8,7 @@ import {
 import { DbUniqueViolationException } from '@repo/database/exceptions';
 
 /** Seeds the slug when a title carries no usable Latin characters. Also the prefix for collision suffixes. */
-export type SlugFallbackPrefix = 'portfolio' | 'service' | 'collection';
+export type SlugFallbackPrefix = 'portfolio' | 'service' | 'collection' | 'journal';
 
 /**
  * Derives a user-facing entity's slug from its title and resolves collisions.
