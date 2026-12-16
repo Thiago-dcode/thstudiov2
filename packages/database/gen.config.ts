@@ -32,5 +32,6 @@ export default defineGen({
     'user-review-prompt': { tables: ['user_review_prompts'], module: 'user-review-prompts' },
     media: { tables: ['media', 'media_translations'], module: false },
     'batch-media-update': { tables: ['batch_media_updates'], module: 'batch-media-updates' },
+    journal: { tables: ['journals', 'journal_translations', 'journal_categories'], module: 'journals' },
   },
 });

@@ -1,5 +1,6 @@
 import {
   artistCollectionPath,
+  artistJournalPath,
   artistPortfolioPath,
   artistServicePath,
 } from "@repo/common-lib/utils/artist-path";
@@ -11,7 +12,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 
-type NeighbourKind = "portfolios" | "collections" | "services";
+type NeighbourKind = "portfolios" | "collections" | "services" | "journals";
 
 type Neighbour = { slug: string; title: string };
 
@@ -42,6 +43,7 @@ const NEIGHBOUR_PATH: Record<
   portfolios: artistPortfolioPath,
   collections: artistCollectionPath,
   services: artistServicePath,
+  journals: artistJournalPath,
 };
 
 // No muted/hover colour on the link itself: the label row carries the hover cue (a colour change,

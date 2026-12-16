@@ -48,6 +48,7 @@ import { publicCollectionSql, publicPortfolioSql } from 'src/common/utils/public
 import { PortfolioRepository } from '../portfolios/portfolio.repository';
 import { CollectionRepository } from '../collections/collection.repository';
 import { ServiceRepository } from '../services/service.repository';
+import { JournalsRepository } from '../journals/journals.repository';
 
 /** A driver count (`3`, `'3'`, null) as a finite integer, `0` when missing. */
 const toCount = (value: unknown): number => {
@@ -366,6 +367,8 @@ export class UserRepository extends BaseRepository {
            WHERE c.user_id = $1 AND ${CollectionRepository.LISTED_COLLECTION_PREDICATE}) AS collections_active_count,
          (SELECT COUNT(*)::int FROM ${TABLES_ENUM.SERVICES} s
            WHERE s.user_id = $1 AND ${ServiceRepository.LISTED_SERVICE_PREDICATE}) AS services_active_count,
+         (SELECT COUNT(*)::int FROM ${TABLES_ENUM.JOURNALS} j
+           WHERE j.user_id = $1 AND ${JournalsRepository.LISTED_JOURNAL_PREDICATE}) AS journals_active_count,
          EXISTS(SELECT 1 FROM ${TABLES_ENUM.ABOUT_PAGE} ap WHERE ap.user_id = $1) AS has_about_page`,
       [profile.id],
     );
@@ -383,6 +386,7 @@ export class UserRepository extends BaseRepository {
       portfoliosActiveCount: toCount(row.portfolios_active_count),
       collectionsActiveCount: toCount(row.collections_active_count),
       servicesActiveCount: toCount(row.services_active_count),
+      journalsActiveCount: toCount(row.journals_active_count),
       has_about_page: toFlag(row.has_about_page),
     };
   }

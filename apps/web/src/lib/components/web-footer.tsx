@@ -36,8 +36,9 @@ const legalLinks = [
 const discoverLinks = [
   { href: "/artists", key: "artists" },
   { href: "/portfolios", key: "portfolios" },
-  // The discipline landings need an inbound link from every page for the same reason.
+  // The discipline landings and platform journal need an inbound link from every page for the same reason.
   { href: "/for/photographers", key: "forPhotographers" },
+  { href: "/journals", key: "journals" },
 ] as const;
 
 /** Icon + aria-label key for each {@link SOCIAL} entry, so adding a network only needs a row here. */

@@ -6,6 +6,7 @@ import {
   SERVICE_DESCRIPTION_ALLOWED_TAGS,
 } from "@repo/common-lib/constants/rich-text";
 import type { FullCollection } from "@repo/common-lib/types/collection";
+import type { FullJournal } from "@repo/common-lib/types/journal";
 import type {
   MediaPortfolio,
   MediaWithUser,
@@ -16,6 +17,7 @@ import type { UserProfile } from "@repo/common-lib/types/user";
 import {
   artistAboutPath,
   artistCollectionPath,
+  artistJournalPath,
   artistListPath,
   artistMediaPath,
   artistPath,
@@ -23,7 +25,11 @@ import {
   artistServicePath,
 } from "@repo/common-lib/utils/artist-path";
 import { htmlToText } from "@repo/common-lib/utils/rich-text";
-import { collapseWhitespace } from "@repo/common-lib/utils/seo-text";
+import {
+  collapseWhitespace,
+  toMetaDescription,
+} from "@repo/common-lib/utils/seo-text";
+import { countWords, tiptapToPlainText } from "@repo/common-lib/utils/tiptap";
 import { serverEnv } from "@/env/server";
 import { ORGANIZATION_SAME_AS } from "@/lib/config";
 import { localizedUrl, resolveLocale, SITE_NAME } from "@/lib/seo/core";
@@ -795,6 +801,152 @@ export function buildServiceJsonLd(
       artistCrumb(artist),
       { name: listName, path: artistListPath(artist.username, "services") },
       { name: service.title, path },
+    ]),
+  ]);
+}
+
+/**
+ * BlogPosting + breadcrumb for a public artist journal entry.
+ * Always emits both `datePublished` and `dateModified`, linked to the artist's Person `@id`
+ * and the platform's Organization `@id`.
+ */
+export function buildJournalJsonLd(
+  journal: FullJournal,
+  artist: ArtistRef,
+  locale: string,
+  listName: string,
+) {
+  const path = artistJournalPath(artist.username, journal.slug);
+  const plainText = tiptapToPlainText(journal.content);
+  const wordCount = countWords(plainText);
+  const description =
+    text(journal.seo_description) ||
+    (plainText ? toMetaDescription(plainText) : undefined);
+  const datePublished = isoDate(journal.published_at ?? journal.created_at);
+  const dateModified = isoDate(
+    journal.updated_at ?? journal.published_at ?? journal.created_at,
+  );
+  const keywords = (journal.categories ?? [])
+    .map((c) => c.name)
+    .filter(Boolean)
+    .join(", ");
+
+  return graph([
+    {
+      "@type": "BlogPosting",
+      ...pageBase(locale, path),
+      mainEntityOfPage: {
+        "@type": "WebPage",
+        "@id": localizedUrl(locale, path),
+      },
+      headline: journal.title,
+      description,
+      image: journal.cover_image
+        ? { "@type": "ImageObject", contentUrl: journal.cover_image }
+        : undefined,
+      author: personRef(artist, locale),
+      publisher: { "@id": ORGANIZATION_ID() },
+      datePublished,
+      dateModified,
+      keywords: keywords || undefined,
+      wordCount: wordCount > 0 ? wordCount : undefined,
+    },
+    breadcrumb(locale, [
+      artistCrumb(artist),
+      { name: listName, path: artistListPath(artist.username, "journals") },
+      { name: journal.title, path },
+    ]),
+  ]);
+}
+
+/**
+ * CollectionPage + ItemList + breadcrumb for the platform journal index (`/journals`).
+ */
+export function buildInternalJournalsListJsonLd(
+  locale: string,
+  list: {
+    name: string;
+    description?: string;
+    items: { name: string; path: string; image?: string | null }[];
+  },
+) {
+  return graph([
+    {
+      "@type": "CollectionPage",
+      ...pageBase(locale, "/journals"),
+      name: list.name,
+      description: list.description,
+      publisher: { "@id": ORGANIZATION_ID() },
+      mainEntity: {
+        "@type": "ItemList",
+        numberOfItems: list.items.length,
+        itemListElement: list.items.map((item, i) =>
+          compact({
+            "@type": "ListItem",
+            position: i + 1,
+            name: item.name,
+            url: localizedUrl(locale, item.path),
+            image: item.image,
+          }),
+        ),
+      },
+    },
+    breadcrumb(locale, [{ name: list.name, path: "/journals" }]),
+  ]);
+}
+
+/**
+ * BlogPosting + breadcrumb for a public internal platform journal entry (`/journals/{slug}`).
+ * Credits A11STUDIO (`ORGANIZATION_ID`) as both editorial author and publisher.
+ */
+export function buildInternalJournalJsonLd(
+  journal: FullJournal,
+  locale: string,
+  listName: string,
+) {
+  const path = `/journals/${encodeURIComponent(journal.slug)}`;
+  const plainText = tiptapToPlainText(journal.content);
+  const wordCount = countWords(plainText);
+  const description =
+    text(journal.seo_description) ||
+    (plainText ? toMetaDescription(plainText) : undefined);
+  const datePublished = isoDate(journal.published_at ?? journal.created_at);
+  const dateModified = isoDate(
+    journal.updated_at ?? journal.published_at ?? journal.created_at,
+  );
+  const keywords = (journal.categories ?? [])
+    .map((c) => c.name)
+    .filter(Boolean)
+    .join(", ");
+
+  return graph([
+    {
+      "@type": "BlogPosting",
+      ...pageBase(locale, path),
+      mainEntityOfPage: {
+        "@type": "WebPage",
+        "@id": localizedUrl(locale, path),
+      },
+      headline: journal.title,
+      description,
+      image: journal.cover_image
+        ? { "@type": "ImageObject", contentUrl: journal.cover_image }
+        : undefined,
+      author: {
+        "@type": "Organization",
+        "@id": ORGANIZATION_ID(),
+        name: SITE_NAME,
+        url: localizedUrl("en", "/"),
+      },
+      publisher: { "@id": ORGANIZATION_ID() },
+      datePublished,
+      dateModified,
+      keywords: keywords || undefined,
+      wordCount: wordCount > 0 ? wordCount : undefined,
+    },
+    breadcrumb(locale, [
+      { name: listName, path: "/journals" },
+      { name: journal.title, path },
     ]),
   ]);
 }

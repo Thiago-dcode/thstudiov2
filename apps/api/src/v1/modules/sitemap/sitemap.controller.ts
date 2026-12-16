@@ -67,4 +67,22 @@ export class SitemapController {
   ) {
     return this.sitemapService.services(Number(page), Number(perPage));
   }
+
+  @Public()
+  @Get('journals')
+  async journals(
+    @Query('page') page?: string,
+    @Query('per_page') perPage?: string,
+  ) {
+    return this.sitemapService.journals(Number(page), Number(perPage));
+  }
+
+  @Public()
+  @Get('internal-journals')
+  async internalJournals(
+    @Query('page') page?: string,
+    @Query('per_page') perPage?: string,
+  ) {
+    return this.sitemapService.internalJournals(Number(page), Number(perPage));
+  }
 }

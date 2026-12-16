@@ -53,6 +53,7 @@ const LOCALE_PREFIX = /^\/(?:es|pt)(?=\/|$)/;
 
 const STATIC_PATHS: ReadonlySet<string> = new Set([
   "/",
+  "/journals",
   "/about",
   "/faqs",
   "/legal/privacy",
@@ -62,6 +63,7 @@ const STATIC_PATHS: ReadonlySet<string> = new Set([
 ]);
 
 const DISCIPLINE_PATH = /^\/for\/([^/.]+)$/;
+const INTERNAL_JOURNAL_PATH = /^\/journals\/[^/.]+$/;
 /** Segments after the username (slugs, media ids): non-empty and dot-free, so file-like paths never qualify. */
 const ARTIST_SUB_SEGMENT = /^[^/.]+$/;
 
@@ -83,13 +85,15 @@ const isArtistPath = (pathname: string): boolean => {
 
 /**
  * Whether `pathname` is one of the public pages whose anonymous render is identical for every
- * visitor: home, the discipline landings, about, FAQs, legal pages and artist pages, unprefixed
- * (English) or under `/es` / `/pt`. Unknown disciplines are excluded so their 404 keeps today's
- * cookies; other 404s and redirects are filtered by nginx on status.
+ * visitor: home, the platform journal (`/journals` and `/journals/:slug`), the discipline landings,
+ * about, FAQs, legal pages and artist pages, unprefixed (English) or under `/es` / `/pt`. Unknown
+ * disciplines are excluded so their 404 keeps today's cookies; other 404s and redirects are
+ * filtered by nginx on status.
  */
 export const isEdgeCacheablePath = (pathname: string): boolean => {
   const unprefixed = pathname.replace(LOCALE_PREFIX, "") || "/";
   if (STATIC_PATHS.has(unprefixed)) return true;
+  if (INTERNAL_JOURNAL_PATH.test(unprefixed)) return true;
   if (isArtistPath(unprefixed)) return true;
   const discipline = DISCIPLINE_PATH.exec(unprefixed)?.[1];
   return discipline !== undefined && isDisciplineLandingKey(discipline);

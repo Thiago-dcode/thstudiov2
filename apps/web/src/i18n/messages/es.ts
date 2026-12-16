@@ -1033,6 +1033,7 @@ const messages = {
       artists: "Explorar artistas",
       portfolios: "Explorar portafolios",
       forPhotographers: "Para fotógrafos",
+      journals: "Diario",
     },
     contact: {
       heading: "Contacto",
@@ -2055,6 +2056,8 @@ const messages = {
         collections: "Colecciones",
         service: "Servicio",
         services: "Servicios",
+        journal: "Diario",
+        journals: "Diario",
         media: "Obra",
         about: "Acerca de",
       },
@@ -2081,6 +2084,7 @@ const messages = {
         portfolios: "Portafolios",
         collections: "Colecciones",
         services: "Servicios",
+        journals: "Diario",
         about: "Acerca de",
       },
     },
@@ -2115,10 +2119,12 @@ const messages = {
       portfolios: "Portafolios",
       collections: "Colecciones",
       services: "Servicios",
+      journals: "Diario",
       viewAll: "Ver todo",
       viewAllPortfolios: "Ver todos los portafolios",
       viewAllCollections: "Ver todas las colecciones",
       viewAllServices: "Ver todos los servicios",
+      viewAllJournals: "Ver todas las entradas del diario",
       emptyState: {
         title: "{name} aún no ha publicado ningún trabajo.",
         subtitle:
@@ -2155,6 +2161,7 @@ const messages = {
       editPortfolio: "Editar portafolio",
       editCollection: "Editar colección",
       editService: "Editar servicio",
+      editJournal: "Editar entrada",
       editMedia: "Editar contenido",
       editAboutPage: "Editar página Acerca de",
     },
@@ -2213,6 +2220,25 @@ const messages = {
       previousShort: "Anterior",
       nextShort: "Siguiente",
       contactDetail: "Pregunta por este servicio",
+    },
+    journals: {
+      metaDescriptionDetailed:
+        "Entradas del diario de {name}, {profession} en {location}: notas, historias y ensayos en A11STUDIO.",
+      listTitle: "Diario de {name}",
+      listIntro: "Notas, ensayos e historias de {name}.",
+      pageTitle: "Diario",
+      metaDescription:
+        "Lee el diario de {name} en A11STUDIO: notas, historias y reflexiones detrás de su obra.",
+      empty: "Aún no hay entradas en el diario.",
+      publishedLabel: "Publicado",
+      updatedLabel: "Actualizado",
+      bylineLabel: "Escrito por",
+      untitled: "Sin título",
+      neighboursNav: "Más entradas del diario",
+      previous: "Entrada anterior",
+      next: "Entrada siguiente",
+      previousShort: "Anterior",
+      nextShort: "Siguiente",
     },
     about: {
       metaTitleNamed: "{title} — {name}",
@@ -2463,6 +2489,8 @@ const messages = {
       creatingPortfolio: "Creando portafolio",
       editingService: "Editando servicio",
       creatingService: "Creando servicio",
+      editingJournal: "Editando diario",
+      creatingJournal: "Creando diario",
       planLimitReached: "Límite del plan alcanzado",
       planLimitDescription:
         "Has usado <strong>{count}</strong> de <strong>{limit}</strong> {label} permitidos en tu plan actual. Actualiza tu plan para crear más, o gestiona tus {label} existentes.",
@@ -2527,6 +2555,12 @@ const messages = {
           "Tus cambios se guardarán y se aplicarán a tu servicio en vivo.",
         createServiceDescription:
           "Tu servicio se creará y se guardará en tu cuenta.",
+        updateJournalTitle: "Actualizar entrada",
+        saveJournalTitle: "Guardar entrada",
+        updateJournalDescription:
+          "Tus cambios se guardarán en esta entrada del diario.",
+        createJournalDescription:
+          "Tu entrada del diario se creará y se guardará en tu cuenta.",
       },
     },
     itemsBoard: {
@@ -3517,6 +3551,7 @@ const messages = {
       collections: "Colecciones",
       portfolios: "Portafolios",
       services: "Servicios",
+      journal: "Diario",
       misc: "Varios",
       contacts: "Contactos",
       notifications: "Notificaciones",
@@ -3554,6 +3589,67 @@ const messages = {
     },
     journal: {
       entryAria: "Entrada del diario",
+      pageTitle: "Diario",
+      pageInfo:
+        "Escribe historias, notas de proceso y novedades del estudio. Guarda entradas como borrador y publícalas cuando estés listo.",
+      createButtonLabel: "Nueva entrada",
+      createTitle: "Nueva entrada del diario",
+      editTitlePrefix: "Editar: {title}",
+      emptyStateDescription:
+        "Aún no hay entradas en el diario. Empieza a escribir tu primera historia o novedad del estudio.",
+      loadError:
+        "No pudimos cargar tus entradas del diario. Inténtalo de nuevo.",
+      statusPublished: "Publicado",
+      statusDraft: "Borrador",
+      badgeInternal: "Interno",
+      toastCreated: "Entrada del diario creada correctamente",
+      toastUpdated: "Entrada del diario actualizada correctamente",
+      validation: {
+        invalidContent:
+          "El contenido del diario debe ser un documento de texto enriquecido válido.",
+        maxCategories:
+          "Las entradas del diario pueden tener hasta {max} categorías",
+      },
+      deleteJournal: {
+        ariaLabel: "Eliminar entrada del diario",
+        title: "Eliminar entrada del diario",
+        description:
+          "<strong>{title}</strong> se eliminará permanentemente. Esta acción no se puede deshacer.",
+        cancel: "Cancelar",
+        delete: "Eliminar",
+        successToast: "Entrada del diario eliminada",
+      },
+      form: {
+        titleLabel: "Título",
+        titlePlaceholder: "Pon un título a tu entrada del diario",
+        coverImageLabel: "Imagen de portada",
+        coverImageInfo:
+          "Imagen opcional que se muestra en la parte superior de tu entrada y en su tarjeta.",
+        coverImageHint: "JPEG, PNG, WebP o GIF de hasta 25 MB.",
+        coverImageAlt: "Imagen de portada del diario",
+        changeCoverImage: "Cambiar imagen de portada",
+        removeCoverImage: "Eliminar imagen de portada",
+        contentLabel: "Contenido",
+        contentPlaceholder: "Empieza a escribir tu entrada del diario…",
+        categoriesLabel: "Categorías",
+        categoriesInfo:
+          "Añade hasta 5 categorías para que los lectores puedan descubrir esta entrada.",
+        seoSectionTitle: "Vista previa en buscadores y redes (opcional)",
+        seoSectionDescription:
+          "Personaliza cómo aparece esta entrada en los resultados de búsqueda. Déjalo vacío para usar el título automáticamente.",
+        seoTitleLabel: "Título SEO",
+        seoTitlePlaceholder: "Título personalizado para buscadores",
+        seoDescriptionLabel: "Descripción SEO",
+        seoDescriptionPlaceholder: "Resumen breve para buscadores",
+        visibilitySectionTitle: "Publicación",
+        publishLabel: "Publicar entrada",
+        publishInfo:
+          "Las entradas publicadas son visibles para los visitantes. Desactívalo para mantenerla como borrador privado.",
+        internalLabel: "Diario interno del estudio",
+        internalInfo:
+          "Marca esta entrada como una publicación editorial oficial de A11STUDIO en lugar de un diario personal.",
+        backToList: "Volver al Diario",
+      },
     },
     about: {
       pageTitle: "Página Sobre mí",
@@ -3735,6 +3831,27 @@ const messages = {
     invalidMediaId: "ID de archivo no válido",
     unexpectedError: "Ocurrió un error inesperado",
     userIdAndMediaIdRequired: "Se requieren user_id y media_id",
+  },
+  journals: {
+    metadata: {
+      title: "Diario",
+      description:
+        "Notas, ensayos y crónicas de A11STUDIO: historias sobre fotografía, oficio de portafolio y un espacio tranquilo para la obra visual.",
+    },
+    label: "Diario",
+    title: "Notas desde el estudio.",
+    subtitle: "Notas, ensayos y crónicas desde A11STUDIO.",
+    listAria: "Entradas del diario",
+    empty: "Aún no hay entradas en el diario.",
+    backToJournal: "Todas las entradas",
+    bylineLabel: "Por",
+    publishedLabel: "Publicado",
+    updatedLabel: "Actualizado",
+    neighboursNav: "Más entradas del diario",
+    previous: "Entrada anterior",
+    next: "Entrada siguiente",
+    previousShort: "Anterior",
+    nextShort: "Siguiente",
   },
 } satisfies Messages;
 

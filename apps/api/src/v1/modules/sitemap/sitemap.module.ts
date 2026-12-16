@@ -6,6 +6,7 @@ import { PortfolioModule } from '../portfolios/portfolio.module';
 import { CollectionModule } from '../collections/collection.module';
 import { MediaModule } from '../media/media.module';
 import { ServiceModule } from '../services/service.module';
+import { JournalsModule } from '../journals/journals.module';
 
 /**
  * Read-only module powering the Next.js sitemap. Reuses the repositories exported by each feature
@@ -13,7 +14,7 @@ import { ServiceModule } from '../services/service.module';
  * globally provided by the common ServicesModule.
  */
 @Module({
-  imports: [UserModule, PortfolioModule, CollectionModule, ServiceModule, MediaModule],
+  imports: [UserModule, PortfolioModule, CollectionModule, ServiceModule, MediaModule, JournalsModule],
   controllers: [SitemapController],
   providers: [SitemapService],
 })

@@ -145,3 +145,20 @@ describe('RESERVED_USERNAMES route coverage (AC-11)', () => {
     for (const locale of LOCALES) expect(isReservedUsername(locale)).toBe(true);
   });
 });
+
+describe('internal-journals reserved username (AC-1)', () => {
+  it('AC-1: reserves "journals" in RESERVED_USERNAME_GROUPS.ROUTES (sorted, no duplicates), blocks artist route matching, and covers [locale]/journals', () => {
+    const routes = RESERVED_USERNAME_GROUPS.ROUTES;
+    expect(routes).toContain('journals');
+    expect(new Set(routes).size).toBe(routes.length);
+    expect([...routes].sort()).toEqual([...routes]);
+
+    expect(RESERVED_USERNAMES).toHaveProperty('journals', true);
+    expect(isReservedUsername('journals')).toBe(true);
+    expect(isReservedUsername('JOURNALS')).toBe(true);
+    expect(isArtistRouteSegment('journals')).toBe(false);
+
+    const localeSegments = firstLevelSegments(LOCALE_DIR);
+    expect(localeSegments).toContain('journals');
+  });
+});

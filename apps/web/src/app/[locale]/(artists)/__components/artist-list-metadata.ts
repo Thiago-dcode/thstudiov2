@@ -1,4 +1,7 @@
-import { artistListPath } from "@repo/common-lib/utils/artist-path";
+import {
+  type ArtistListKind,
+  artistListPath,
+} from "@repo/common-lib/utils/artist-path";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -7,7 +10,7 @@ import { artistDisplayName } from "@/lib/seo/json-ld";
 import { buildStaticPageMetadata } from "@/lib/seo/static-metadata";
 import { getArtistProfileResponse } from "@/modules/users/get-artist-share-ready";
 
-export type ArtistListKind = "portfolios" | "collections" | "services";
+export type { ArtistListKind };
 
 /**
  * Metadata for an artist's list page (`/{u}/portfolios|collections|services`).
@@ -23,6 +26,7 @@ export async function buildArtistListMetadata({
   username,
   count,
   image,
+  canonicalQuery,
 }: {
   kind: ArtistListKind;
   locale: string;
@@ -31,6 +35,8 @@ export async function buildArtistListMetadata({
   count: number;
   /** Share image: the first item's cover, else the artist's banner/avatar. */
   image?: string | null;
+  /** Pagination query string (`?page=2`) so paginated list pages self-canonicalize. */
+  canonicalQuery?: string;
 }): Promise<Metadata> {
   const [response, t] = await Promise.all([
     getArtistProfileResponse(username),
@@ -57,5 +63,6 @@ export async function buildArtistListMetadata({
       ? image || profile.banner || profile.avatar
       : null,
     noindex: !profile.is_share_ready || count === 0,
+    canonicalQuery,
   });
 }

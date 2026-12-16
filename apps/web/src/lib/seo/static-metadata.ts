@@ -24,6 +24,13 @@ type StaticPageMetaInput = {
   ogType?: "website" | "article" | "profile";
   /** Open Graph `profile:*` tags, for `ogType: "profile"`. */
   profile?: { firstName?: string; lastName?: string; username?: string };
+  /** Open Graph `article:*` tags, for `ogType: "article"`. */
+  article?: {
+    publishedTime?: string;
+    modifiedTime?: string;
+    authors?: string[];
+    tags?: string[];
+  };
   /**
    * Keep the page out of the index. `true` = `noindex, nofollow`; `"follow"` = `noindex, follow`, for
    * pages whose links still lead somewhere worth crawling (filtered directory results).
@@ -59,6 +66,7 @@ export function buildStaticPageMetadata({
   image,
   ogType = "website",
   profile,
+  article,
   noindex = false,
   titleAbsolute = false,
   canonicalQuery = "",
@@ -102,6 +110,7 @@ export function buildStaticPageMetadata({
       ),
       images: [card],
       ...(ogType === "profile" && profile ? profile : {}),
+      ...(ogType === "article" && article ? article : {}),
     },
     twitter: {
       card: "summary_large_image",

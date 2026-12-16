@@ -1033,6 +1033,7 @@ const messages = {
       artists: "Explorar artistas",
       portfolios: "Explorar portfólios",
       forPhotographers: "Para fotógrafos",
+      journals: "Diário",
     },
     contact: {
       heading: "Contato",
@@ -2055,6 +2056,8 @@ const messages = {
         collections: "Coleções",
         service: "Serviço",
         services: "Serviços",
+        journal: "Diário",
+        journals: "Diário",
         media: "Obra",
         about: "Sobre",
       },
@@ -2081,6 +2084,7 @@ const messages = {
         portfolios: "Portfólios",
         collections: "Coleções",
         services: "Serviços",
+        journals: "Diário",
         about: "Sobre",
       },
     },
@@ -2115,10 +2119,12 @@ const messages = {
       portfolios: "Portfólios",
       collections: "Coleções",
       services: "Serviços",
+      journals: "Diário",
       viewAll: "Ver tudo",
       viewAllPortfolios: "Ver todos os portfólios",
       viewAllCollections: "Ver todas as coleções",
       viewAllServices: "Ver todos os serviços",
+      viewAllJournals: "Ver todas as entradas do diário",
       emptyState: {
         title: "{name} ainda não publicou nenhum trabalho.",
         subtitle:
@@ -2155,6 +2161,7 @@ const messages = {
       editPortfolio: "Editar portfólio",
       editCollection: "Editar coleção",
       editService: "Editar serviço",
+      editJournal: "Editar entrada",
       editMedia: "Editar mídia",
       editAboutPage: "Editar página Sobre",
     },
@@ -2213,6 +2220,25 @@ const messages = {
       previousShort: "Anterior",
       nextShort: "Próximo",
       contactDetail: "Pergunte sobre este serviço",
+    },
+    journals: {
+      metaDescriptionDetailed:
+        "Entradas do diário de {name}, {profession} em {location}: notas, histórias e ensaios na A11STUDIO.",
+      listTitle: "Diário de {name}",
+      listIntro: "Notas, ensaios e histórias de {name}.",
+      pageTitle: "Diário",
+      metaDescription:
+        "Leia o diário de {name} na A11STUDIO: notas, histórias e reflexões por trás do seu trabalho.",
+      empty: "Ainda não há entradas no diário.",
+      publishedLabel: "Publicado",
+      updatedLabel: "Atualizado",
+      bylineLabel: "Escrito por",
+      untitled: "Sem título",
+      neighboursNav: "Mais entradas do diário",
+      previous: "Entrada anterior",
+      next: "Próxima entrada",
+      previousShort: "Anterior",
+      nextShort: "Próxima",
     },
     about: {
       metaTitleNamed: "{title} — {name}",
@@ -2462,6 +2488,8 @@ const messages = {
       creatingPortfolio: "Criando portfólio",
       editingService: "Editando serviço",
       creatingService: "Criando serviço",
+      editingJournal: "Editando diário",
+      creatingJournal: "Criando diário",
       planLimitReached: "Limite do plano atingido",
       planLimitDescription:
         "Você usou <strong>{count}</strong> de <strong>{limit}</strong> {label} permitidos no seu plano atual. Faça upgrade do seu plano para criar mais, ou gerencie seus {label} existentes.",
@@ -2526,6 +2554,12 @@ const messages = {
           "Suas alterações serão salvas e aplicadas ao seu serviço ativo.",
         createServiceDescription:
           "Seu serviço será criado e salvo na sua conta.",
+        updateJournalTitle: "Atualizar entrada",
+        saveJournalTitle: "Salvar entrada",
+        updateJournalDescription:
+          "Suas alterações serão salvas nesta entrada do diário.",
+        createJournalDescription:
+          "Sua entrada do diário será criada e salva na sua conta.",
       },
     },
     itemsBoard: {
@@ -3511,6 +3545,7 @@ const messages = {
       collections: "Coleções",
       portfolios: "Portfólios",
       services: "Serviços",
+      journal: "Diário",
       misc: "Diversos",
       contacts: "Contatos",
       notifications: "Notificações",
@@ -3548,6 +3583,66 @@ const messages = {
     },
     journal: {
       entryAria: "Entrada do diário",
+      pageTitle: "Diário",
+      pageInfo:
+        "Escreva histórias, notas de processo e novidades do estúdio. Salve entradas como rascunho e publique quando estiver pronto.",
+      createButtonLabel: "Nova entrada",
+      createTitle: "Nova entrada do diário",
+      editTitlePrefix: "Editar: {title}",
+      emptyStateDescription:
+        "Ainda não há entradas no diário. Comece a escrever sua primeira história ou novidade do estúdio.",
+      loadError:
+        "Não foi possível carregar suas entradas do diário. Tente novamente.",
+      statusPublished: "Publicado",
+      statusDraft: "Rascunho",
+      badgeInternal: "Interno",
+      toastCreated: "Entrada do diário criada com sucesso",
+      toastUpdated: "Entrada do diário atualizada com sucesso",
+      validation: {
+        invalidContent:
+          "O conteúdo do diário deve ser um documento de texto formatado válido.",
+        maxCategories: "As entradas do diário podem ter até {max} categorias",
+      },
+      deleteJournal: {
+        ariaLabel: "Excluir entrada do diário",
+        title: "Excluir entrada do diário",
+        description:
+          "<strong>{title}</strong> será excluída permanentemente. Esta ação não pode ser desfeita.",
+        cancel: "Cancelar",
+        delete: "Excluir",
+        successToast: "Entrada do diário excluída",
+      },
+      form: {
+        titleLabel: "Título",
+        titlePlaceholder: "Dê um título à sua entrada do diário",
+        coverImageLabel: "Imagem de capa",
+        coverImageInfo:
+          "Imagem opcional exibida no topo da sua entrada e no cartão de pré-visualização.",
+        coverImageHint: "JPEG, PNG, WebP ou GIF de até 25 MB.",
+        coverImageAlt: "Imagem de capa do diário",
+        changeCoverImage: "Alterar imagem de capa",
+        removeCoverImage: "Remover imagem de capa",
+        contentLabel: "Conteúdo",
+        contentPlaceholder: "Comece a escrever sua entrada do diário…",
+        categoriesLabel: "Categorias",
+        categoriesInfo:
+          "Adicione até 5 categorias para que os leitores encontrem esta entrada.",
+        seoSectionTitle: "Pré-visualização em buscas e redes (opcional)",
+        seoSectionDescription:
+          "Personalize como esta entrada aparece nos resultados de busca. Deixe em branco para usar o título automaticamente.",
+        seoTitleLabel: "Título SEO",
+        seoTitlePlaceholder: "Título personalizado para mecanismos de busca",
+        seoDescriptionLabel: "Descrição SEO",
+        seoDescriptionPlaceholder: "Resumo curto para mecanismos de busca",
+        visibilitySectionTitle: "Publicação",
+        publishLabel: "Publicar entrada",
+        publishInfo:
+          "Entradas publicadas ficam visíveis para visitantes. Desative para manter como rascunho privado.",
+        internalLabel: "Diário interno do estúdio",
+        internalInfo:
+          "Marca esta entrada como uma publicação editorial oficial do A11STUDIO em vez de um diário pessoal.",
+        backToList: "Voltar ao Diário",
+      },
     },
     about: {
       pageTitle: "Página Sobre",
@@ -3730,6 +3825,27 @@ const messages = {
     invalidMediaId: "ID de mídia inválido",
     unexpectedError: "Ocorreu um erro inesperado",
     userIdAndMediaIdRequired: "user_id e media_id são obrigatórios",
+  },
+  journals: {
+    metadata: {
+      title: "Diário",
+      description:
+        "Notas, ensaios e relatos da A11STUDIO: histórias sobre fotografia, ofício de portfólio e um espaço tranquilo para o trabalho visual.",
+    },
+    label: "Diário",
+    title: "Notas do estúdio.",
+    subtitle: "Notas, ensaios e relatos da A11STUDIO.",
+    listAria: "Entradas do diário",
+    empty: "Ainda não há entradas no diário.",
+    backToJournal: "Todas as entradas",
+    bylineLabel: "Por",
+    publishedLabel: "Publicado",
+    updatedLabel: "Atualizado",
+    neighboursNav: "Mais entradas do diário",
+    previous: "Entrada anterior",
+    next: "Próxima entrada",
+    previousShort: "Anterior",
+    nextShort: "Próxima",
   },
 } satisfies Messages;
 
