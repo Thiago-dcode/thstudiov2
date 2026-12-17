@@ -19,7 +19,7 @@ import {
 export default function Step2() {
   const t = useTranslations("editUser.profile");
   const { user, setInputs, handleOnChange } = useFunnelActions();
-  const { inputs } = useFunnelState();
+  const { inputs, inputErrors } = useFunnelState();
   const nameRef = useRef<HTMLInputElement>(null);
   const surnameRef = useRef<HTMLInputElement>(null);
   const professionRef = useRef<HTMLInputElement>(null);
@@ -48,6 +48,7 @@ export default function Step2() {
         autoComplete="given-name"
         required
         autoFocus
+        error={inputErrors?.name}
         onChange={handleOnChange}
       />
 
@@ -66,6 +67,7 @@ export default function Step2() {
         placeholder={t("lastName.placeholder")}
         autoComplete="family-name"
         required
+        error={inputErrors?.surname}
         onChange={handleOnChange}
       />
 
@@ -83,6 +85,7 @@ export default function Step2() {
         }
         placeholder={t("profession.placeholder")}
         autoComplete="organization-title"
+        error={inputErrors?.profession}
         onChange={handleOnChange}
       />
 
@@ -98,6 +101,7 @@ export default function Step2() {
         }
         placeholder={t("shortBio.placeholder")}
         rows={4}
+        error={inputErrors?.short_biography}
         onChange={handleOnChange}
       />
       <ButtonSubmitFunnel />

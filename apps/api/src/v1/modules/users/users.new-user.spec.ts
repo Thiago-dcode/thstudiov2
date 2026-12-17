@@ -47,7 +47,7 @@ const build = () => {
     {} as never,
     {} as never,
   );
-  return { service, lines, userRepository, eventEmitter, welcomeMail };
+  return { service, lines, userRepository, eventEmitter, welcomeMail, mailService };
 };
 
 const customer = { id: 'cus_new', object: 'customer', email: EMAIL, phone: '+34600000000', address: { line1: 'Street 1' } };
@@ -157,6 +157,27 @@ describe('UserService.handleNewUserEvent logging', () => {
     const params = mockStripe.customers.create.mock.calls[0][0];
     expect(params).not.toHaveProperty('business_name');
     expect(JSON.stringify(params)).not.toContain('freshname');
+  });
+
+  it.each(['ADMIN', 'SUPPORT'] as const)('skips the welcome email for %s role while finishing onboarding', async (roleName) => {
+    mockStripe.customers.create.mockResolvedValue(customer);
+    const { service, lines, welcomeMail, mailService } = build();
+    await service.handleNewUserEvent({
+      user: { ...event.user, role: { id: 1, name: roleName } },
+    } as never);
+    expect(welcomeMail.setUser).not.toHaveBeenCalled();
+    expect(mailService.sendAsync).not.toHaveBeenCalled();
+    expect(lines.some((l) => l.message === 'New user onboarding completed')).toBe(true);
+  });
+
+  it.each(['ARTIST', 'CLIENT'] as const)('sends the welcome email for %s role', async (roleName) => {
+    mockStripe.customers.create.mockResolvedValue(customer);
+    const { service, welcomeMail, mailService } = build();
+    await service.handleNewUserEvent({
+      user: { ...event.user, role: { id: 4, name: roleName } },
+    } as never);
+    expect(welcomeMail.setUser).toHaveBeenCalledTimes(1);
+    expect(mailService.sendAsync).toHaveBeenCalledTimes(1);
   });
 });
 

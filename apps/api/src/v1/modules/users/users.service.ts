@@ -112,6 +112,12 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 /** Generated usernames are at most 20 chars: a base of up to 12, then an 8-char random suffix. */
 const USERNAME_BASE_MAX_LENGTH = 12;
 
+/** Staff roles that do not receive the new-user welcome email on account creation. */
+const WELCOME_EMAIL_SKIPPED_ROLES: ReadonlySet<EnumType<'USER_ROLE'>> = new Set([
+  'ADMIN',
+  'SUPPORT',
+]);
+
 @Injectable()
 export class UserService {
   private readonly logService: ApiLogger;
@@ -1273,13 +1279,15 @@ export class UserService {
       );
       step = 'profile-status';
       await this.profileStatusService.create({ user_id: event.user.id });
-      //Notify user
-      step = 'welcome-mail';
-      // Rendered now and delivered after the delay, so a name saved meanwhile is not in it; without
-      // a name the mail uses its nameless greeting, never the random username.
-      await this.mailService.sendAsync(this.notifyNewUserMail.setUser(profile, profile.language), {
-        delay: 3 * 60 * 1000
-      }, this.requestService.traceCarrier());
+      // Notify user (skip staff accounts: ADMIN and SUPPORT do not receive the welcome email).
+      if (!event.user.role?.name || !WELCOME_EMAIL_SKIPPED_ROLES.has(event.user.role.name)) {
+        step = 'welcome-mail';
+        // Rendered now and delivered after the delay, so a name saved meanwhile is not in it; without
+        // a name the mail uses its nameless greeting, never the random username.
+        await this.mailService.sendAsync(this.notifyNewUserMail.setUser(profile, profile.language), {
+          delay: 3 * 60 * 1000
+        }, this.requestService.traceCarrier());
+      }
       this.logService.info('New user onboarding completed', { user_id: event.user.id, ...fields });
     } catch (error) {
       const failure = {

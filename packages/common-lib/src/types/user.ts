@@ -97,6 +97,17 @@ export type CreateUserInput = Omit<
   // Invitation drip state: set by DB defaults on insert and only written by the drip's own queries.
   | 'complete_account_invitation_started_at' | 'complete_account_invitation_sent_at' | 'complete_account_invitation_count'
 >;
+
+/** Body of `POST /api/v1/admin/users`. */
+export type AdminCreateUserInput = {
+  email: string;
+  password: string;
+  role_id: number;
+  username?: string;
+  name?: string;
+  surname?: string;
+  language?: EnumType<'LANGUAGE_CODE'>;
+};
 export type UpdateUserInput = Partial<CreateUserInput>;
 export type UpdateUserInputWithAssets = Omit<UpdateUserInput, 'avatar' | 'banner'> & {
   categories?: (string | number)[]

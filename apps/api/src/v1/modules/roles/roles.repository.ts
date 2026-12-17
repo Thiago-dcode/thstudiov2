@@ -18,6 +18,14 @@ export class RoleRepository extends BaseRepository {
     return rows ?? [];
   }
 
+  async findById(id: number): Promise<Role | null> {
+    const result = await this.query()
+      .select(['id', 'name'])
+      .where('id', '=', id)
+      .first<Role>();
+    return result ?? null;
+  }
+
   async findByName(name: EnumType<'USER_ROLE'>): Promise<Role> {
     const result = await this.query()
       .select(['id', 'name'])
