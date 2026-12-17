@@ -98,11 +98,11 @@ export const findChains = (source: string): Chain[] => {
 const TERMINAL = /\.\s*(?:run\s*\(\s*\)|toSQL\s*\(\s*\)|columnExist\s*\([\s\S]*\))\s*$/;
 
 /**
- * `createIndex` / `dropIndex` run immediately and never flush the queue, so they only count as a
- * terminal when called straight on `Alter.table(x)`: after queued actions they would silently
- * drop those actions.
+ * `createIndex` / `dropIndex` / `renameCol` run immediately and never flush the queue, so they
+ * only count as a terminal when called straight on `Alter.table(x)`: after queued actions they
+ * would silently drop those actions.
  */
-const IMMEDIATE_ONLY = /^(?:Alter|AlterBuilder)\.table\([^()]*\)\s*\.\s*(?:createIndex|dropIndex)\s*\([\s\S]*\)$/;
+const IMMEDIATE_ONLY = /^(?:Alter|AlterBuilder)\.table\([^()]*\)\s*\.\s*(?:createIndex|dropIndex|renameCol)\s*\([\s\S]*\)$/;
 
 export const isTerminated = (chain: string) => TERMINAL.test(chain.trim()) || IMMEDIATE_ONLY.test(chain.trim());
 
@@ -202,14 +202,16 @@ describe('AC-14: Alter run-guard', () => {
       expect(unterminated(src)).toEqual([]);
     });
 
-    it('AC-14: accepts createIndex/dropIndex called directly on Alter.table(x)', () => {
+    it('AC-14: accepts createIndex/dropIndex/renameCol called directly on Alter.table(x)', () => {
       expect(unterminated(`await Alter.table(MEDIA).createIndex('folder_id', { unique: true });`)).toEqual([]);
       expect(unterminated(`await Alter.table('media').dropIndex(['folder_id']);`)).toEqual([]);
+      expect(unterminated(`await Alter.table('journals').renameCol('is_internal', 'is_official');`)).toEqual([]);
     });
 
-    it('AC-14: flags createIndex/dropIndex after queued actions (they would never run)', () => {
+    it('AC-14: flags createIndex/dropIndex/renameCol after queued actions (they would never run)', () => {
       expect(unterminated(`await Alter.table(USERS).setNotNull('email').createIndex('email');`)).toHaveLength(1);
       expect(unterminated(`await Alter.table(USERS).dropColumn('x').dropIndex('idx_x');`)).toHaveLength(1);
+      expect(unterminated(`await Alter.table(USERS).dropColumn('x').renameCol('a', 'b');`)).toHaveLength(1);
     });
 
     it('AC-14: accepts toSQL()', () => {

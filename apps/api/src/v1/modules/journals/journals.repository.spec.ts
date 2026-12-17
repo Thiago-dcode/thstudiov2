@@ -56,7 +56,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       slug: 'post',
       content: DOC,
       cover_image: 'https://cdn.example.com/banner.jpg',
-      is_internal: false,
+      is_official: false,
       is_active: false,
       published_at: null,
       seo_title: 'SEO',
@@ -92,7 +92,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
     expect(params).toContain(JSON.stringify(DOC));
   });
 
-  it('AC-4: findPublicBySlug enforces visible account predicates, is_internal = true, and COALESCE translation fallback', async () => {
+  it('AC-4: findPublicBySlug enforces visible account predicates, is_official = true, and COALESCE translation fallback', async () => {
     (Query.raw as Mock).mockResolvedValueOnce({
       rows: [
         {
@@ -102,7 +102,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
           slug: 'launch',
           content: DOC,
           cover_image: null,
-          is_internal: true,
+          is_official: true,
           is_active: true,
           published_at: null,
           seo_title: null,
@@ -113,6 +113,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
           username: 'admin',
           name: 'Admin',
           avatar: null,
+          u_is_share_ready: true,
         },
       ],
     });
@@ -124,7 +125,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
     const normalized = sql(query);
     expect(normalized).toContain('COALESCE(jt.title, j.title) AS title');
     expect(normalized).toContain('COALESCE(jt.content, j.content) AS content');
-    expect(normalized).toContain('j.is_internal = true');
+    expect(normalized).toContain('j.is_official = true');
     expect(normalized).toContain('j.is_active = true');
     expect(normalized).toContain('u.is_active = true');
     expect(normalized).toContain('u.banned = false');
@@ -135,13 +136,13 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
   it('AC-3: findPage with visibleAccountsOnly enforces active, non-banned, non-pending-deletion accounts', async () => {
     await repository.findPage({
       lang: 'EN',
-      isInternal: true,
+      isOfficial: true,
       includeInactive: false,
       visibleAccountsOnly: true,
       pagination: { paginated: true, page: 1, per_page: 10 },
     });
 
-    expect(queryBuilder.where).toHaveBeenCalledWith('journals.is_internal', '=', true);
+    expect(queryBuilder.where).toHaveBeenCalledWith('journals.is_official', '=', true);
     expect(queryBuilder.where).toHaveBeenCalledWith('journals.is_active', '=', true);
     expect(queryBuilder.where).toHaveBeenCalledWith('users.is_active', '=', true);
     expect(queryBuilder.where).toHaveBeenCalledWith('users.banned', '=', false);
@@ -160,7 +161,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
     expect(params).toEqual([101, 7]);
   });
 
-  it('AC-2: findPage omits is_internal and is_active predicates when isInternal is undefined and includeInactive is true', async () => {
+  it('AC-2: findPage omits is_official and is_active predicates when isOfficial is undefined and includeInactive is true', async () => {
     await repository.findPage({
       lang: 'EN',
       userId: 7,
@@ -171,12 +172,12 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
 
     expect(queryBuilder.where).toHaveBeenCalledWith('journals.user_id', '=', 7);
     const whereColumns = queryBuilder.where.mock.calls.map((c) => c[0]);
-    expect(whereColumns).not.toContain('journals.is_internal');
+    expect(whereColumns).not.toContain('journals.is_official');
     expect(whereColumns).not.toContain('journals.is_active');
     expect(whereColumns).not.toContain('users.is_active');
   });
 
-  it('AC-5: findByOwnerAndSlug returns owned journal (internal or non-internal, active or draft) and supports optional isInternal disambiguator', async () => {
+  it('AC-5: findByOwnerAndSlug returns owned journal (official or non-official, active or draft) and supports optional isOfficial disambiguator', async () => {
     const sampleRow = {
       id: 20,
       user_id: 7,
@@ -184,7 +185,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       slug: 'owner-draft',
       content: DOC,
       cover_image: 'users/pub-7/journals/owner-draft/owner-draft-cover-1.webp',
-      is_internal: true,
+      is_official: true,
       is_active: false,
       published_at: null,
       seo_title: null,
@@ -195,34 +196,35 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       username: 'artist7',
       name: 'Artist Seven',
       avatar: null,
+      u_is_share_ready: false,
     };
 
-    // Without isInternal disambiguator
+    // Without isOfficial disambiguator
     (Query.raw as Mock).mockResolvedValueOnce({ rows: [sampleRow] });
     (Query.raw as Mock).mockResolvedValueOnce({ rows: [] });
 
     const found = await repository.findByOwnerAndSlug(7, 'owner-draft', 'ES');
     expect(found).not.toBeNull();
     expect(found!.id).toBe(20);
-    expect(found!.is_internal).toBe(true);
+    expect(found!.is_official).toBe(true);
     expect(found!.is_active).toBe(false);
 
     const [q1, p1] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
     const normalized1 = sql(q1);
     expect(normalized1).toContain('COALESCE(jt.title, j.title) AS title');
     expect(normalized1).toContain('WHERE j.user_id = $1 AND j.slug = $2');
-    expect(normalized1).not.toContain('j.is_internal =');
+    expect(normalized1).not.toContain('j.is_official =');
     expect(normalized1).not.toContain('j.is_active = true');
     expect(p1).toEqual([7, 'owner-draft', 'ES']);
 
-    // With isInternal disambiguator
+    // With isOfficial disambiguator
     (Query.raw as Mock).mockClear();
     (Query.raw as Mock).mockResolvedValueOnce({ rows: [sampleRow] });
     (Query.raw as Mock).mockResolvedValueOnce({ rows: [] });
 
-    await repository.findByOwnerAndSlug(7, 'owner-draft', 'EN', { isInternal: true });
+    await repository.findByOwnerAndSlug(7, 'owner-draft', 'EN', { isOfficial: true });
     const [q2, p2] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
-    expect(sql(q2)).toContain('AND j.is_internal = $4');
+    expect(sql(q2)).toContain('AND j.is_official = $4');
     expect(p2).toEqual([7, 'owner-draft', 'EN', true]);
 
     // Missing row returns null
@@ -232,13 +234,13 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
   });
 
   describe('public artist journals (AC-2, AC-3)', () => {
-    it('AC-2: LISTED_JOURNAL_PREDICATE enforces active non-internal journals', () => {
+    it('AC-2: LISTED_JOURNAL_PREDICATE enforces active non-official journals', () => {
       expect(JournalsRepository.LISTED_JOURNAL_PREDICATE).toBe(
-        'j.is_active = true AND j.is_internal = false',
+        'j.is_active = true AND j.is_official = false',
       );
     });
 
-    it('AC-2: findByUsernameAndSlug selects and maps author.surname and author.profession', async () => {
+    it('AC-2: findByUsernameAndSlug selects and maps author.surname, author.profession, and author.is_share_ready', async () => {
       (Query.raw as Mock).mockResolvedValueOnce({
         rows: [
           {
@@ -248,7 +250,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
             slug: 'light-in-lisbon',
             content: DOC,
             cover_image: 'users/pub-7/journals/light/cover.webp',
-            is_internal: false,
+            is_official: false,
             is_active: true,
             published_at: new Date('2026-12-10T09:00:00.000Z'),
             seo_title: null,
@@ -261,6 +263,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
             surname: 'Lovelace',
             avatar: 'users/pub-7/avatar.webp',
             profession: 'Photographer',
+            u_is_share_ready: true,
           },
         ],
       });
@@ -274,7 +277,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       const normalized = sql(query);
       expect(normalized).toContain('u.surname');
       expect(normalized).toContain('u.profession');
-      expect(normalized).toContain('j.is_internal = false');
+      expect(normalized).toContain('j.is_official = false');
       expect(normalized).toContain('j.is_active = true');
       expect(result?.author).toEqual({
         id: 7,
@@ -283,6 +286,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
         surname: 'Lovelace',
         avatar: 'users/pub-7/avatar.webp',
         profession: 'Photographer',
+        is_share_ready: true,
       });
     });
 
@@ -290,7 +294,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       await repository.findPage({
         lang: 'EN',
         userId: 7,
-        isInternal: false,
+        isOfficial: false,
         includeInactive: false,
         pagination: { paginated: true, page: 1, per_page: 4 },
       });
@@ -443,14 +447,14 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
     });
   });
 
-  describe('public internal journals (AC-2, AC-3)', () => {
-    it('AC-2: LISTED_INTERNAL_JOURNAL_PREDICATE enforces active internal journals', () => {
-      expect(JournalsRepository.LISTED_INTERNAL_JOURNAL_PREDICATE).toBe(
-        'j.is_active = true AND j.is_internal = true',
+  describe('public official journals (AC-2, AC-3)', () => {
+    it('AC-2: LISTED_OFFICIAL_JOURNAL_PREDICATE enforces active official journals', () => {
+      expect(JournalsRepository.LISTED_OFFICIAL_JOURNAL_PREDICATE).toBe(
+        'j.is_active = true AND j.is_official = true',
       );
     });
 
-    it('AC-2: getInternalNeighbours queries next (older, < / DESC) and prev (newer, > / ASC) with j.id <> cur.id, LISTED_INTERNAL_JOURNAL_PREDICATE, visibleAccountSql, and translation fallback', async () => {
+    it('AC-2: getOfficialNeighbours queries next (older, < / DESC) and prev (newer, > / ASC) with j.id <> cur.id, LISTED_OFFICIAL_JOURNAL_PREDICATE, visibleAccountSql, and translation fallback', async () => {
       const older = {
         id: 10,
         slug: 'older-dispatch',
@@ -467,7 +471,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
         .mockResolvedValueOnce({ rows: [older] })
         .mockResolvedValueOnce({ rows: [newer] });
 
-      const neighbours = await repository.getInternalNeighbours(
+      const neighbours = await repository.getOfficialNeighbours(
         {
           id: 20,
           published_at: new Date('2026-12-10T12:00:00.000Z'),
@@ -487,7 +491,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
         expect(normalized).toContain(`INNER JOIN ${TABLES_ENUM.JOURNALS} cur ON cur.id = $1`);
         expect(normalized).toContain(`INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id`);
         expect(normalized).toContain('j.id <> cur.id');
-        expect(normalized).toContain(JournalsRepository.LISTED_INTERNAL_JOURNAL_PREDICATE);
+        expect(normalized).toContain(JournalsRepository.LISTED_OFFICIAL_JOURNAL_PREDICATE);
         expect(normalized).toContain(sql(visibleAccountSql('u')));
         expect(normalized).toContain('COALESCE(jt.title, j.title) AS title');
         expect(normalized).toContain('jt.language_code = $2');
@@ -513,12 +517,12 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       expect(prevParams).toEqual([20, 'ES']);
     });
 
-    it('AC-2: getInternalNeighbours returns { prev: null, next: null } when no neighbours exist', async () => {
+    it('AC-2: getOfficialNeighbours returns { prev: null, next: null } when no neighbours exist', async () => {
       (Query.raw as Mock)
         .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [] });
 
-      const neighbours = await repository.getInternalNeighbours(
+      const neighbours = await repository.getOfficialNeighbours(
         { id: 20, published_at: null, created_at: new Date('2026-12-09T10:00:00.000Z') },
         'EN',
       );
@@ -526,21 +530,21 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       expect(neighbours).toEqual({ prev: null, next: null });
     });
 
-    it('AC-3: countSitemapInternalJournals enforces LISTED_INTERNAL_JOURNAL_PREDICATE and visibleAccountSql', async () => {
+    it('AC-3: countSitemapOfficialJournals enforces LISTED_OFFICIAL_JOURNAL_PREDICATE and visibleAccountSql', async () => {
       (Query.raw as Mock).mockResolvedValueOnce({ rows: [{ count: 6 }] });
 
-      const count = await repository.countSitemapInternalJournals();
+      const count = await repository.countSitemapOfficialJournals();
 
       expect(count).toBe(6);
       const [query] = (Query.raw as Mock).mock.calls[0] as [string];
       const normalized = sql(query);
       expect(normalized).toContain(`FROM ${TABLES_ENUM.JOURNALS} j`);
       expect(normalized).toContain(`INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id`);
-      expect(normalized).toContain(JournalsRepository.LISTED_INTERNAL_JOURNAL_PREDICATE);
+      expect(normalized).toContain(JournalsRepository.LISTED_OFFICIAL_JOURNAL_PREDICATE);
       expect(normalized).toContain(sql(visibleAccountSql('u')));
     });
 
-    it('AC-3: getSitemapInternalJournals enforces LISTED_INTERNAL_JOURNAL_PREDICATE and visibleAccountSql, paginates with LIMIT/OFFSET, and maps rows', async () => {
+    it('AC-3: getSitemapOfficialJournals enforces LISTED_OFFICIAL_JOURNAL_PREDICATE and visibleAccountSql, paginates with LIMIT/OFFSET, and maps rows', async () => {
       (Query.raw as Mock).mockResolvedValueOnce({
         rows: [
           {
@@ -556,7 +560,7 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
         ],
       });
 
-      const rows = await repository.getSitemapInternalJournals(2000, 4000);
+      const rows = await repository.getSitemapOfficialJournals(2000, 4000);
 
       expect(rows).toEqual([
         {
@@ -573,10 +577,79 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
 
       const [query, params] = (Query.raw as Mock).mock.calls[0] as [string, unknown[]];
       const normalized = sql(query);
-      expect(normalized).toContain(JournalsRepository.LISTED_INTERNAL_JOURNAL_PREDICATE);
+      expect(normalized).toContain(JournalsRepository.LISTED_OFFICIAL_JOURNAL_PREDICATE);
       expect(normalized).toContain(sql(visibleAccountSql('u')));
       expect(normalized).toContain('ORDER BY j.id ASC LIMIT $1 OFFSET $2');
       expect(params).toEqual([2000, 4000]);
+    });
+
+    it('AC-3: findPublicBySlug selects artistShareReadySql as u_is_share_ready and maps author.is_share_ready and categories[].type', async () => {
+      (Query.raw as Mock)
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              id: 55,
+              user_id: 1,
+              title: 'Official Note',
+              slug: 'official-note',
+              content: DOC,
+              cover_image: null,
+              is_official: true,
+              is_active: true,
+              published_at: new Date('2026-12-16T10:00:00.000Z'),
+              seo_title: null,
+              seo_description: null,
+              created_at: new Date('2026-12-16T10:00:00.000Z'),
+              updated_at: new Date('2026-12-16T10:00:00.000Z'),
+              u_id: 1,
+              username: 'founder',
+              name: 'Alex',
+              surname: 'Rivera',
+              avatar: null,
+              profession: 'Creative Director',
+              u_is_share_ready: false,
+            },
+          ],
+        })
+        .mockResolvedValueOnce({
+          rows: [
+            {
+              journal_id: 55,
+              id: 99,
+              name: 'A11STUDIO',
+              slug: 'a11studio',
+              type: 'JOURNAL',
+            },
+          ],
+        });
+
+      const result = await repository.findPublicBySlug('official-note', 'EN', {
+        includeInactive: false,
+      });
+
+      const [journalSql] = (Query.raw as Mock).mock.calls[0] as [string];
+      expect(sql(journalSql)).toContain(sql(`${artistShareReadySql('u.id')} AS u_is_share_ready`));
+
+      const [catSql] = (Query.raw as Mock).mock.calls[1] as [string];
+      expect(sql(catSql)).toContain('c.type');
+
+      expect(result?.author.is_share_ready).toBe(false);
+      expect(result?.categories).toEqual([
+        { id: 99, name: 'A11STUDIO', slug: 'a11studio', type: 'JOURNAL' },
+      ]);
+    });
+
+    it('AC-3: findPage projects artistShareReadySql as u_is_share_ready for official journal listings', async () => {
+      await repository.findPage({
+        lang: 'EN',
+        isOfficial: true,
+        includeInactive: false,
+        visibleAccountsOnly: true,
+        pagination: { paginated: true, page: 1, per_page: 10 },
+      });
+
+      const rawSelectArg = queryBuilder.rawSelect.mock.calls[0]?.[0] as string;
+      expect(sql(rawSelectArg)).toContain(sql(`${artistShareReadySql('users.id')} AS u_is_share_ready`));
     });
   });
 });

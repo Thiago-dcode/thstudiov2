@@ -14,9 +14,9 @@ import { languageAlternates, localizedUrl } from "@/lib/seo/core";
 import {
   getSitemapArtists,
   getSitemapCollections,
-  getSitemapInternalJournals,
   getSitemapJournals,
   getSitemapMedia,
+  getSitemapOfficialJournals,
   getSitemapPortfolios,
   getSitemapServices,
   getSitemapShardIds,
@@ -211,8 +211,8 @@ export default async function sitemap(props: {
         entries(artistJournalPath(r.username, r.slug), r.updated_at, r.images),
       );
     }
-    case "internal_journals": {
-      const rows = await getSitemapInternalJournals(desc.page, perPage);
+    case "official_journals": {
+      const rows = await getSitemapOfficialJournals(desc.page, perPage);
       return rows.flatMap((r) =>
         entries(
           `/journals/${encodeURIComponent(r.slug)}`,

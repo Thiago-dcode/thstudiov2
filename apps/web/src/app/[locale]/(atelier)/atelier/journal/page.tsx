@@ -105,7 +105,7 @@ export default async function JournalPage({ searchParams }: Props) {
                   slug: journal.slug,
                   title: journal.title,
                   is_active: journal.is_active,
-                  is_internal: journal.is_internal,
+                  is_official: journal.is_official,
                   media: (
                     <JournalCoverPreview
                       src={journal.cover_image}

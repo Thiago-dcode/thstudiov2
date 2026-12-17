@@ -4,8 +4,8 @@ import type {
   SitemapArtistItem,
   SitemapCounts,
   SitemapEntityItem,
-  SitemapInternalJournalItem,
   SitemapMediaItem,
+  SitemapOfficialJournalItem,
 } from "@repo/common-lib/types/sitemap";
 import { serverEnv } from "@/env/server";
 import { isIndexableEnv } from "@/lib/seo/indexability";
@@ -24,7 +24,7 @@ const EMPTY_COUNTS: SitemapCounts = {
   services: 0,
   media: 0,
   journals: 0,
-  internal_journals: 0,
+  official_journals: 0,
 };
 
 /**
@@ -76,7 +76,7 @@ export const SITEMAP_SHARD_SIZE = {
   services: 5000,
   media: 2000,
   journals: 2000,
-  internal_journals: 2000,
+  official_journals: 2000,
 } as const;
 
 export type SitemapKind = keyof typeof SITEMAP_SHARD_SIZE;
@@ -94,7 +94,7 @@ export const SITEMAP_KIND_ORDER: SitemapKind[] = [
   "services",
   "media",
   "journals",
-  "internal_journals",
+  "official_journals",
 ];
 
 export type SitemapDescriptor =
@@ -239,12 +239,12 @@ export function getSitemapJournals(
   );
 }
 
-export function getSitemapInternalJournals(
+export function getSitemapOfficialJournals(
   page: number,
   perPage: number,
-): Promise<SitemapInternalJournalItem[]> {
-  return getData<SitemapInternalJournalItem[]>(
-    `/sitemap/internal-journals?page=${page}&per_page=${perPage}`,
+): Promise<SitemapOfficialJournalItem[]> {
+  return getData<SitemapOfficialJournalItem[]>(
+    `/sitemap/official-journals?page=${page}&per_page=${perPage}`,
     [],
   );
 }

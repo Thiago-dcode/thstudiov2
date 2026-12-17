@@ -67,7 +67,7 @@ export class UpdateJournalRequest {
 
   @IsOptional()
   @ToBoolean()
-  is_internal?: boolean;
+  is_official?: boolean;
 
   @IsOptional()
   @ToBoolean()

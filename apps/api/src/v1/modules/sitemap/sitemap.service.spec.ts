@@ -30,8 +30,8 @@ const buildService = () => {
   const journalsRepository = {
     countSitemapJournals: vi.fn().mockResolvedValue(12),
     getSitemapJournals: vi.fn().mockResolvedValue([]),
-    countSitemapInternalJournals: vi.fn().mockResolvedValue(4),
-    getSitemapInternalJournals: vi.fn().mockResolvedValue([]),
+    countSitemapOfficialJournals: vi.fn().mockResolvedValue(4),
+    getSitemapOfficialJournals: vi.fn().mockResolvedValue([]),
   };
   const helpers = {
     getAsset: vi.fn().mockImplementation(async (path: string) => `https://cdn.example.com/${path}`),
@@ -60,13 +60,13 @@ const buildService = () => {
 };
 
 describe('SitemapService (AC-3)', () => {
-  it('AC-3: counts() includes journals and internal_journals from journalsRepository', async () => {
+  it('AC-3: counts() includes journals and official_journals from journalsRepository', async () => {
     const { service, journalsRepository } = buildService();
 
     const counts = await service.counts();
 
     expect(journalsRepository.countSitemapJournals).toHaveBeenCalledTimes(1);
-    expect(journalsRepository.countSitemapInternalJournals).toHaveBeenCalledTimes(1);
+    expect(journalsRepository.countSitemapOfficialJournals).toHaveBeenCalledTimes(1);
     expect(counts).toEqual({
       artists: 10,
       portfolios: 20,
@@ -74,7 +74,7 @@ describe('SitemapService (AC-3)', () => {
       services: 3,
       media: 100,
       journals: 12,
-      internal_journals: 4,
+      official_journals: 4,
     });
   });
 
@@ -124,9 +124,9 @@ describe('SitemapService (AC-3)', () => {
     expect(journalsRepository.getSitemapJournals).toHaveBeenCalledWith(5000, 0);
   });
 
-  it('AC-3: internalJournals(page, perPage) paginates and signs non-null cover_image keys into images[] (empty array when null)', async () => {
+  it('AC-3: officialJournals(page, perPage) paginates and signs non-null cover_image keys into images[] (empty array when null)', async () => {
     const { service, journalsRepository, helpers } = buildService();
-    journalsRepository.getSitemapInternalJournals.mockResolvedValue([
+    journalsRepository.getSitemapOfficialJournals.mockResolvedValue([
       {
         slug: 'platform-launch',
         updated_at: '2026-12-14T10:00:00.000Z',
@@ -139,9 +139,9 @@ describe('SitemapService (AC-3)', () => {
       },
     ]);
 
-    const items = await service.internalJournals(2, 500);
+    const items = await service.officialJournals(2, 500);
 
-    expect(journalsRepository.getSitemapInternalJournals).toHaveBeenCalledWith(500, 1000);
+    expect(journalsRepository.getSitemapOfficialJournals).toHaveBeenCalledWith(500, 1000);
     expect(helpers.getAsset).toHaveBeenCalledTimes(1);
     expect(helpers.getAsset).toHaveBeenCalledWith('users/pub-1/journals/launch/cover.webp');
     expect(items).toEqual([
@@ -158,12 +158,12 @@ describe('SitemapService (AC-3)', () => {
     ]);
   });
 
-  it('AC-3: internalJournals() clamps perPage to MAX_PER_PAGE (5000) and defaults negative page to 0', async () => {
+  it('AC-3: officialJournals() clamps perPage to MAX_PER_PAGE (5000) and defaults negative page to 0', async () => {
     const { service, journalsRepository } = buildService();
 
-    await service.internalJournals(-3, 99999);
+    await service.officialJournals(-3, 99999);
 
-    expect(journalsRepository.getSitemapInternalJournals).toHaveBeenCalledWith(5000, 0);
+    expect(journalsRepository.getSitemapOfficialJournals).toHaveBeenCalledWith(5000, 0);
   });
 });
 
@@ -191,24 +191,24 @@ describe('SitemapController journals endpoint (AC-3)', () => {
     expect(sitemapService.journals).toHaveBeenCalledWith(1, 2000);
   });
 
-  it('AC-3: exposes @Public GET /sitemap/internal-journals guarded by AppTokenGuard', () => {
+  it('AC-3: exposes @Public GET /sitemap/official-journals guarded by AppTokenGuard', () => {
     expect(Reflect.getMetadata(PATH_METADATA, SitemapController)).toBe('sitemap');
     const guards = Reflect.getMetadata(GUARDS_METADATA, SitemapController) as unknown[];
     expect(guards).toContain(AppTokenGuard);
 
-    expect(Reflect.getMetadata(PATH_METADATA, proto.internalJournals)).toBe('internal-journals');
-    expect(Reflect.getMetadata(METHOD_METADATA, proto.internalJournals)).toBe(RequestMethod.GET);
-    expect(Reflect.getMetadata(IS_PUBLIC_KEY, proto.internalJournals)).toBe(true);
+    expect(Reflect.getMetadata(PATH_METADATA, proto.officialJournals)).toBe('official-journals');
+    expect(Reflect.getMetadata(METHOD_METADATA, proto.officialJournals)).toBe(RequestMethod.GET);
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, proto.officialJournals)).toBe(true);
   });
 
-  it('AC-3: delegates GET /sitemap/internal-journals query params to SitemapService.internalJournals', async () => {
+  it('AC-3: delegates GET /sitemap/official-journals query params to SitemapService.officialJournals', async () => {
     const sitemapService = {
-      internalJournals: vi.fn().mockResolvedValue([]),
+      officialJournals: vi.fn().mockResolvedValue([]),
     };
     const controller = new SitemapController(sitemapService as never);
 
-    await controller.internalJournals('1', '2000');
+    await controller.officialJournals('1', '2000');
 
-    expect(sitemapService.internalJournals).toHaveBeenCalledWith(1, 2000);
+    expect(sitemapService.officialJournals).toHaveBeenCalledWith(1, 2000);
   });
 });

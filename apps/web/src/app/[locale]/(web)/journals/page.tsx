@@ -5,10 +5,10 @@ import { getTranslations } from "next-intl/server";
 import { cache } from "react";
 import { localePrefix } from "@/i18n/routing";
 import { type PageSearchParams, resolveLocale } from "@/lib/seo/core";
-import { buildInternalJournalsListJsonLd, JsonLd } from "@/lib/seo/json-ld";
+import { buildOfficialJournalsListJsonLd, JsonLd } from "@/lib/seo/json-ld";
 import { buildStaticPageMetadata } from "@/lib/seo/static-metadata";
 import journalService from "@/modules/journals/journal.service";
-import { InternalJournalEntry } from "./_components/internal-journal-entry";
+import { OfficialJournalEntry } from "./_components/official-journal-entry";
 
 const JOURNALS_PER_PAGE = 12;
 
@@ -54,7 +54,7 @@ export async function generateMetadata({
   });
 }
 
-export default async function InternalJournalsPage({
+export default async function OfficialJournalsPage({
   params,
   searchParams,
 }: Props) {
@@ -101,7 +101,7 @@ export default async function InternalJournalsPage({
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-5 py-20 tablet:gap-20 tablet:px-10 tablet:py-28">
       <JsonLd
-        data={buildInternalJournalsListJsonLd(locale, {
+        data={buildOfficialJournalsListJsonLd(locale, {
           name: t("metadata.title"),
           description: t("metadata.description"),
           items: journals.map((j) => ({
@@ -129,9 +129,10 @@ export default async function InternalJournalsPage({
             className="flex flex-col gap-20 tablet:gap-28"
           >
             {lead ? (
-              <InternalJournalEntry
+              <OfficialJournalEntry
                 journal={lead}
                 locale={locale}
+                bylineLabel={t("bylineLabel")}
                 variant="lead"
                 priority
               />
@@ -140,10 +141,11 @@ export default async function InternalJournalsPage({
             {features.length > 0 ? (
               <div className="grid grid-cols-1 gap-x-10 gap-y-16 border-t border-border pt-12 tablet:grid-cols-2 tablet:pt-16">
                 {features.map((journal) => (
-                  <InternalJournalEntry
+                  <OfficialJournalEntry
                     key={journal.id}
                     journal={journal}
                     locale={locale}
+                    bylineLabel={t("bylineLabel")}
                     variant="feature"
                   />
                 ))}
@@ -153,10 +155,11 @@ export default async function InternalJournalsPage({
             {rest.length > 0 ? (
               <div className="grid grid-cols-1 gap-x-10 gap-y-14 border-t border-border pt-12 tablet:grid-cols-2 tablet:pt-16 laptop:grid-cols-3">
                 {rest.map((journal, index) => (
-                  <InternalJournalEntry
+                  <OfficialJournalEntry
                     key={journal.id}
                     journal={journal}
                     locale={locale}
+                    bylineLabel={t("bylineLabel")}
                     priority={!isFirstPage && index < 3}
                   />
                 ))}

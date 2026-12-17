@@ -24,6 +24,7 @@ const build = () => {
     {} as never,
     publicViewer as never,
     {} as never,
+    { assertCategoriesAllowedForUser: vi.fn().mockResolvedValue([]) } as never,
   );
   return { service, repository, publicViewer };
 };

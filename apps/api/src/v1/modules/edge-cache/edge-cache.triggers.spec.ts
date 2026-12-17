@@ -199,6 +199,7 @@ describe('edge purge triggers', () => {
         {} as never,
         {} as never,
         { recordFirstPortfolioPublished: vi.fn().mockResolvedValue(false) } as never,
+        { assertCategoriesAllowedForUser: vi.fn().mockResolvedValue([]) } as never,
       );
 
       await service.delete(3);
@@ -232,6 +233,7 @@ describe('edge purge triggers', () => {
         {} as never,
         {} as never,
         { recordFirstPortfolioPublished: vi.fn().mockResolvedValue(false) } as never,
+        { assertCategoriesAllowedForUser: vi.fn().mockResolvedValue([]) } as never,
       );
       return { service, repository, emitter };
     };

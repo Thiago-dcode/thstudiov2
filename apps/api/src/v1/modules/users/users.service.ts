@@ -84,6 +84,7 @@ import { TempUploadService } from 'src/common/services/temp-upload.service';
 import { withUserLock } from 'src/common/utils/user-lock';
 import { ArtistPublicPagesChangedEvent } from '../edge-cache/events/artist-public-pages-changed.event';
 import { AccountDeletionCodeMail } from './mails/account-deletion-code.mail';
+import { CategoriesService } from '../categories/categories.service';
 import { API_ERRORS } from '@repo/common-lib/constants/api-errors';
 import { AccountDeletionCodeResult } from '@repo/common-lib/types/user';
 import {
@@ -135,6 +136,7 @@ export class UserService {
     private readonly usernameHistoryRepository: UsernameHistoryRepository,
     private readonly storageService: StorageService,
     private readonly accountDeletionCodeMail: AccountDeletionCodeMail,
+    private readonly categoriesService: CategoriesService,
   ) {
     this.logService = this.requestService.log('users');
   }
@@ -603,6 +605,12 @@ export class UserService {
     }
     if (user.id !== this.requestService.user.id) {
       throw new HttpException('Unauthorized', 403);
+    }
+    if (categories?.length) {
+      await this.categoriesService.assertCategoriesAllowedForUser(
+        categories,
+        this.requestService.user,
+      );
     }
     const userUpdateData: UpdateUserInput = rest;
     const nameParts = [

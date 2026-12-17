@@ -11,7 +11,7 @@ import { LinkControl } from "./link";
 import { Lists } from "./lists";
 import { BoldButton, ItalicButton, StrikeButton } from "./marks";
 import { SimpleStarter } from "./simple-starter";
-import { HighlightToggle, QuoteButton } from "./toggles";
+import { HighlightToggle, HorizontalRuleButton, QuoteButton } from "./toggles";
 
 // Labels are keys under `richTextEditor` in the i18n messages.
 
@@ -61,6 +61,7 @@ export const MenuBar = Object.assign(MenuBarRoot, {
   Alignment: AlignmentControl,
   HighlightToggle,
   Quote: QuoteButton,
+  HorizontalRule: HorizontalRuleButton,
   /** Every control the `simple` preset supports, in toolbar order. */
   SimpleStarter,
 });

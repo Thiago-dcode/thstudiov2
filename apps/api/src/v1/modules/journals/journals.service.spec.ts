@@ -31,7 +31,7 @@ const makeFullJournal = (overrides: Partial<FullJournal> = {}): FullJournal => (
   slug: 'studio-notes',
   content: SAMPLE_CONTENT,
   cover_image: 'https://cdn.example.com/journals/cover.jpg',
-  is_internal: false,
+  is_official: false,
   is_active: false,
   published_at: null,
   seo_title: 'Studio Notes SEO',
@@ -88,7 +88,6 @@ const build = (options?: {
 
   const journalsRepository = {
     slugExists: vi.fn().mockResolvedValue(false),
-    findExistingCategoryIds: vi.fn().mockImplementation(async (ids: number[]) => ids),
     createJournal: vi.fn().mockImplementation(async (data) => ({
       id: 101,
       ...data,
@@ -104,7 +103,7 @@ const build = (options?: {
       slug: 'studio-notes',
       content: SAMPLE_CONTENT,
       cover_image: 'https://cdn.example.com/journals/cover.jpg',
-      is_internal: false,
+      is_official: false,
       is_active: false,
       published_at: null,
       seo_title: null,
@@ -117,14 +116,14 @@ const build = (options?: {
     }),
     deleteByIdForOwner: vi.fn().mockResolvedValue(true),
     findPage: vi.fn().mockResolvedValue({
-      rows: [makeListItem({ is_internal: true, is_active: true })],
+      rows: [makeListItem({ is_official: true, is_active: true })],
       pagination: { current_page: 1, last_page: 1, per_page: 10, total: 1 },
     }),
-    findPublicBySlug: vi.fn().mockResolvedValue(makeFullJournal({ is_internal: true, is_active: true })),
-    findByUsernameAndSlug: vi.fn().mockResolvedValue(makeFullJournal({ is_internal: false, is_active: true })),
-    findByOwnerAndSlug: vi.fn().mockResolvedValue(makeFullJournal({ is_internal: false, is_active: false })),
+    findPublicBySlug: vi.fn().mockResolvedValue(makeFullJournal({ is_official: true, is_active: true })),
+    findByUsernameAndSlug: vi.fn().mockResolvedValue(makeFullJournal({ is_official: false, is_active: true })),
+    findByOwnerAndSlug: vi.fn().mockResolvedValue(makeFullJournal({ is_official: false, is_active: false })),
     getNeighbours: vi.fn().mockResolvedValue({ prev: null, next: null }),
-    getInternalNeighbours: vi.fn().mockResolvedValue({ prev: null, next: null }),
+    getOfficialNeighbours: vi.fn().mockResolvedValue({ prev: null, next: null }),
   };
 
   const userRepository = {
@@ -149,6 +148,12 @@ const build = (options?: {
     }),
   };
 
+  const categoriesService = {
+    assertCategoriesAllowedForUser: vi
+      .fn()
+      .mockImplementation(async (ids: number[]) => [...new Set(ids)]),
+  };
+
   const service = new JournalsService(
     journalsRepository as never,
     userRepository as never,
@@ -156,6 +161,7 @@ const build = (options?: {
     publicViewer as never,
     helpers as never,
     aiModerationService as never,
+    categoriesService as never,
   );
 
   const journalLines = () => lines.filter((l) => l.channel === 'journals');
@@ -168,6 +174,7 @@ const build = (options?: {
     publicViewer,
     helpers,
     aiModerationService,
+    categoriesService,
     lines,
     journalLines,
   };
@@ -192,7 +199,7 @@ describe('JournalsService', () => {
       });
 
       expect(journalsRepository.slugExists).toHaveBeenCalledWith('studio-notes', {
-        isInternal: false,
+        isOfficial: false,
         userId: 7,
       });
       expect(journalsRepository.createJournal).toHaveBeenCalledWith(
@@ -202,7 +209,7 @@ describe('JournalsService', () => {
           slug: 'studio-notes',
           content: SAMPLE_CONTENT,
           cover_image: 'https://cdn.example.com/journals/cover.jpg',
-          is_internal: false,
+          is_official: false,
           is_active: false,
           published_at: null,
           seo_title: 'Studio Notes SEO',
@@ -283,41 +290,43 @@ describe('JournalsService', () => {
       expect(payload.published_at).toBeInstanceOf(Date);
     });
 
-    it('AC-2: rejects non-admin caller setting is_internal = true with 403 Forbidden', async () => {
+    it('AC-2: rejects non-admin caller setting is_official = true with 403 Forbidden', async () => {
       const { service, journalsRepository } = build({ isAdmin: false });
 
       await expect(
         service.create({
-          title: 'Internal Announcement',
+          title: 'Official Announcement',
           content: SAMPLE_CONTENT,
-          is_internal: true,
+          is_official: true,
         }),
       ).rejects.toBeInstanceOf(ForbiddenException);
 
       expect(journalsRepository.createJournal).not.toHaveBeenCalled();
     });
 
-    it('AC-2: allows admin caller to create an internal journal with internal slug scope', async () => {
+    it('AC-2: allows admin caller to create an official journal with official slug scope', async () => {
       const { service, journalsRepository } = build({ user: { id: 1 }, isAdmin: true });
 
       await service.create({
         title: 'Platform Update',
         content: SAMPLE_CONTENT,
-        is_internal: true,
+        is_official: true,
       });
 
       expect(journalsRepository.slugExists).toHaveBeenCalledWith('platform-update', {
-        isInternal: true,
+        isOfficial: true,
         userId: 1,
       });
       expect(journalsRepository.createJournal).toHaveBeenCalledWith(
-        expect.objectContaining({ is_internal: true }),
+        expect.objectContaining({ is_official: true }),
       );
     });
 
     it('AC-2: rejects non-existent category_ids with 400 BadRequest before inserting', async () => {
-      const { service, journalsRepository } = build();
-      journalsRepository.findExistingCategoryIds.mockResolvedValue([1]);
+      const { service, journalsRepository, categoriesService } = build();
+      categoriesService.assertCategoriesAllowedForUser.mockRejectedValueOnce(
+        new BadRequestException('One or more category_ids do not exist.'),
+      );
 
       await expect(
         service.create({
@@ -327,6 +336,11 @@ describe('JournalsService', () => {
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
+      expect(categoriesService.assertCategoriesAllowedForUser).toHaveBeenCalledWith(
+        [1, 999],
+        expect.objectContaining({ id: 7 }),
+        { requireAllExist: true, allowedTypes: ['JOURNAL'] },
+      );
       expect(journalsRepository.createJournal).not.toHaveBeenCalled();
     });
 
@@ -340,19 +354,19 @@ describe('JournalsService', () => {
   });
 
   describe('findAllPublic (AC-3)', () => {
-    it('AC-3: returns paginated active internal journals from visible accounts using request language', async () => {
+    it('AC-3: returns paginated active official journals from visible accounts using request language', async () => {
       const { service, journalsRepository, requestService } = build({ language: 'ES' });
 
       const rows = await service.findAllPublic({
         page: 2,
         per_page: 12,
         category_id: 5,
-        is_internal: false, // must be ignored; public /journals is internal-only
+        is_official: false, // must be ignored; public /journals is official-only
       } as never);
 
       expect(journalsRepository.findPage).toHaveBeenCalledWith({
         lang: 'ES',
-        isInternal: true,
+        isOfficial: true,
         includeInactive: false,
         visibleAccountsOnly: true,
         categoryId: 5,
@@ -395,28 +409,28 @@ describe('JournalsService', () => {
         isAdmin: false,
       });
       journalsRepository.findPublicBySlug.mockResolvedValue(
-        makeFullJournal({ user_id: 7, is_internal: true, is_active: false }),
+        makeFullJournal({ user_id: 7, is_official: true, is_active: false }),
       );
 
-      await expect(service.findPublicBySlug('draft-internal')).rejects.toBeInstanceOf(
+      await expect(service.findPublicBySlug('draft-official')).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });
 
-    it('AC-4: allows owner or admin to view an inactive internal journal', async () => {
+    it('AC-4: allows owner or admin to view an inactive official journal', async () => {
       const ownerCtx = build({ viewer: { id: 7 }, isAdmin: false });
       ownerCtx.journalsRepository.findPublicBySlug.mockResolvedValue(
-        makeFullJournal({ user_id: 7, is_internal: true, is_active: false }),
+        makeFullJournal({ user_id: 7, is_official: true, is_active: false }),
       );
-      await expect(ownerCtx.service.findPublicBySlug('draft-internal')).resolves.toMatchObject({
+      await expect(ownerCtx.service.findPublicBySlug('draft-official')).resolves.toMatchObject({
         is_active: false,
       });
 
       const adminCtx = build({ viewer: { id: 1 }, isAdmin: true });
       adminCtx.journalsRepository.findPublicBySlug.mockResolvedValue(
-        makeFullJournal({ user_id: 7, is_internal: true, is_active: false }),
+        makeFullJournal({ user_id: 7, is_official: true, is_active: false }),
       );
-      await expect(adminCtx.service.findPublicBySlug('draft-internal')).resolves.toMatchObject({
+      await expect(adminCtx.service.findPublicBySlug('draft-official')).resolves.toMatchObject({
         is_active: false,
       });
     });
@@ -438,7 +452,7 @@ describe('JournalsService', () => {
       expect(pub.journalsRepository.findPage).toHaveBeenCalledWith(
         expect.objectContaining({
           lang: 'FR',
-          isInternal: false,
+          isOfficial: false,
           userId: 7,
           includeInactive: false,
         }),
@@ -448,7 +462,7 @@ describe('JournalsService', () => {
       await owner.service.findAllByUsername('artist7', { page: 1, per_page: 10 } as never);
       expect(owner.journalsRepository.findPage).toHaveBeenCalledWith(
         expect.objectContaining({
-          isInternal: false,
+          isOfficial: false,
           userId: 7,
           includeInactive: true,
         }),
@@ -464,7 +478,7 @@ describe('JournalsService', () => {
       } as never);
       expect(owner.journalsRepository.findPage).toHaveBeenCalledWith(
         expect.objectContaining({
-          isInternal: false,
+          isOfficial: false,
           userId: 7,
           includeInactive: false,
         }),
@@ -542,7 +556,7 @@ describe('JournalsService', () => {
       journalsRepository.findById.mockResolvedValue({
         id: 101,
         user_id: 7,
-        is_internal: false,
+        is_official: false,
         is_active: true,
         published_at: new Date('2026-12-01T00:00:00.000Z'),
       });
@@ -558,22 +572,22 @@ describe('JournalsService', () => {
       journalsRepository.findById.mockResolvedValue(null);
       await expect(service.update(999, { title: 'X' })).rejects.toBeInstanceOf(NotFoundException);
 
-      journalsRepository.findById.mockResolvedValue({ id: 101, user_id: 88, is_internal: false });
+      journalsRepository.findById.mockResolvedValue({ id: 101, user_id: 88, is_official: false });
       await expect(service.update(101, { title: 'X' })).rejects.toBeInstanceOf(NotFoundException);
       expect(journalsRepository.updateForOwner).not.toHaveBeenCalled();
     });
 
-    it('AC-6: rejects non-admin toggling is_internal with 403 Forbidden and maps slug collision to 409 Conflict', async () => {
+    it('AC-6: rejects non-admin toggling is_official with 403 Forbidden and maps slug collision to 409 Conflict', async () => {
       const nonAdmin = build({ user: { id: 7 }, isAdmin: false });
-      await expect(nonAdmin.service.update(101, { is_internal: true })).rejects.toBeInstanceOf(
+      await expect(nonAdmin.service.update(101, { is_official: true })).rejects.toBeInstanceOf(
         ForbiddenException,
       );
 
       const admin = build({ user: { id: 7 }, isAdmin: true });
       admin.journalsRepository.updateForOwner.mockRejectedValue(
-        new DbUniqueViolationException('uq_journals_internal_slug'),
+        new DbUniqueViolationException('uq_journals_official_slug'),
       );
-      await expect(admin.service.update(101, { is_internal: true })).rejects.toBeInstanceOf(
+      await expect(admin.service.update(101, { is_official: true })).rejects.toBeInstanceOf(
         ConflictException,
       );
     });
@@ -596,7 +610,7 @@ describe('JournalsService', () => {
   });
 
   describe('logging (AC-8)', () => {
-    it('AC-8: journal-create logs info + success with user_id, journal_id, slug, is_internal, category_count and never logs content/title/secrets', async () => {
+    it('AC-8: journal-create logs info + success with user_id, journal_id, slug, is_official, category_count and never logs content/title/secrets', async () => {
       const { service, journalLines } = build({ user: { id: 7, email: 'secret@example.com' } });
 
       await service.create({
@@ -612,7 +626,7 @@ describe('JournalsService', () => {
         message: 'Journal create started',
         channel: 'journals',
         operation: 'journal-create',
-        extraInfo: { user_id: 7, is_internal: false },
+        extraInfo: { user_id: 7, is_official: false },
       });
       expect(found[1]).toMatchObject({
         level: 'SUCCESS',
@@ -623,7 +637,7 @@ describe('JournalsService', () => {
           user_id: 7,
           journal_id: 101,
           slug: 'super-secret-draft-title',
-          is_internal: false,
+          is_official: false,
           category_count: 2,
         },
       });
@@ -660,7 +674,7 @@ describe('JournalsService', () => {
       // 4xx rejection should NOT emit an error log
       const forbiddenCtx = build({ user: { id: 7 }, isAdmin: false });
       await expect(
-        forbiddenCtx.service.create({ title: 'X', content: SAMPLE_CONTENT, is_internal: true }),
+        forbiddenCtx.service.create({ title: 'X', content: SAMPLE_CONTENT, is_official: true }),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(forbiddenCtx.journalLines().filter((l) => l.level === 'ERROR')).toHaveLength(0);
     });
@@ -751,17 +765,17 @@ describe('JournalsService', () => {
         rows: [
           makeListItem({
             id: 1,
-            is_internal: false,
+            is_official: false,
             is_active: false,
             cover_image: 'users/pub-7/journals/a/a-cover-1.webp',
           }),
           makeListItem({
             id: 2,
-            is_internal: true,
+            is_official: true,
             is_active: true,
             cover_image: 'https://external.example.com/keep.jpg',
           }),
-          makeListItem({ id: 3, is_internal: false, is_active: true, cover_image: null }),
+          makeListItem({ id: 3, is_official: false, is_active: true, cover_image: null }),
         ],
         pagination: { current_page: 1, last_page: 1, per_page: 20, total: 3 },
       });
@@ -770,7 +784,7 @@ describe('JournalsService', () => {
 
       expect(journalsRepository.findPage).toHaveBeenCalledWith({
         lang: 'PT',
-        isInternal: undefined,
+        isOfficial: undefined,
         userId: 7,
         includeInactive: true,
         visibleAccountsOnly: false,
@@ -790,13 +804,13 @@ describe('JournalsService', () => {
       expect(rows[2].cover_image).toBeNull();
     });
 
-    it('AC-2: findAllForOwner forwards optional is_internal and category_id filters and rejects unauthenticated callers with 401', async () => {
+    it('AC-2: findAllForOwner forwards optional is_official and category_id filters and rejects unauthenticated callers with 401', async () => {
       const { service, journalsRepository } = build({ user: { id: 7 } });
-      await service.findAllForOwner({ page: 1, per_page: 10, is_internal: true, category_id: 4 } as never);
+      await service.findAllForOwner({ page: 1, per_page: 10, is_official: true, category_id: 4 } as never);
       expect(journalsRepository.findPage).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: 7,
-          isInternal: true,
+          isOfficial: true,
           categoryId: 4,
           includeInactive: true,
         }),
@@ -808,21 +822,21 @@ describe('JournalsService', () => {
       );
     });
 
-    it('AC-5: findOneForOwner returns owned journal (draft/internal), supports optional is_internal disambiguator, resolves cover_image, and throws 404/401 appropriately', async () => {
+    it('AC-5: findOneForOwner returns owned journal (draft/official), supports optional is_official disambiguator, resolves cover_image, and throws 404/401 appropriately', async () => {
       const { service, journalsRepository, helpers } = build({ user: { id: 7 }, language: 'ES' });
       journalsRepository.findByOwnerAndSlug.mockResolvedValue(
         makeFullJournal({
           id: 55,
           slug: 'studio-draft',
-          is_internal: true,
+          is_official: true,
           is_active: false,
           cover_image: 'users/pub-7/journals/studio-draft/studio-draft-cover-1.webp',
         }),
       );
 
-      const result = await service.findOneForOwner('studio-draft', { is_internal: true });
+      const result = await service.findOneForOwner('studio-draft', { is_official: true });
       expect(journalsRepository.findByOwnerAndSlug).toHaveBeenCalledWith(7, 'studio-draft', 'ES', {
-        isInternal: true,
+        isOfficial: true,
       });
       expect(helpers.getAsset).toHaveBeenCalledWith(
         'users/pub-7/journals/studio-draft/studio-draft-cover-1.webp',
@@ -831,13 +845,13 @@ describe('JournalsService', () => {
         'https://cdn.example.com/users/pub-7/journals/studio-draft/studio-draft-cover-1.webp',
       );
 
-      // Omitted query passes isInternal: undefined
+      // Omitted query passes isOfficial: undefined
       await service.findOneForOwner('studio-draft');
       expect(journalsRepository.findByOwnerAndSlug).toHaveBeenLastCalledWith(
         7,
         'studio-draft',
         'ES',
-        { isInternal: undefined },
+        { isOfficial: undefined },
       );
 
       // Missing returns 404
@@ -983,7 +997,7 @@ describe('JournalsService', () => {
         user_id: 7,
         slug: 'studio-notes',
         cover_image: oldKey,
-        is_internal: false,
+        is_official: false,
         is_active: false,
         published_at: null,
       });
@@ -1025,7 +1039,7 @@ describe('JournalsService', () => {
         user_id: 7,
         slug: 'studio-notes',
         cover_image: oldKey,
-        is_internal: false,
+        is_official: false,
         is_active: false,
         published_at: null,
       });
@@ -1042,7 +1056,7 @@ describe('JournalsService', () => {
         user_id: 7,
         slug: 'studio-notes',
         cover_image: oldKey,
-        is_internal: false,
+        is_official: false,
         is_active: false,
         published_at: null,
       });
@@ -1059,7 +1073,7 @@ describe('JournalsService', () => {
         user_id: 7,
         slug: 'studio-notes',
         cover_image: 'https://external.example.com/pic.jpg',
-        is_internal: false,
+        is_official: false,
         is_active: false,
         published_at: null,
       });
@@ -1077,7 +1091,7 @@ describe('JournalsService', () => {
         user_id: 7,
         slug: 'studio-notes',
         cover_image: oldKey,
-        is_internal: false,
+        is_official: false,
         is_active: false,
         published_at: null,
       });
@@ -1099,7 +1113,7 @@ describe('JournalsService', () => {
         user_id: 7,
         slug: 'studio-notes',
         cover_image: oldKey,
-        is_internal: false,
+        is_official: false,
         is_active: false,
         published_at: null,
       });
@@ -1184,7 +1198,7 @@ describe('JournalsService', () => {
         id: 20,
         user_id: 7,
         slug: 'current-post',
-        is_internal: false,
+        is_official: false,
         is_active: true,
         cover_image: 'users/pub-7/journals/current/cover.webp',
         published_at: new Date('2026-12-10T10:00:00.000Z'),
@@ -1275,7 +1289,7 @@ describe('JournalsService', () => {
         rows: [
           makeListItem({
             id: 1,
-            is_internal: false,
+            is_official: false,
             is_active: true,
             cover_image: 'users/pub-7/journals/a/cover.webp',
             author: {
@@ -1316,7 +1330,7 @@ describe('JournalsService', () => {
     });
   });
 
-  describe('public internal journals neighbours & asset resolution (AC-2)', () => {
+  describe('public official journals neighbours & asset resolution (AC-2)', () => {
     it('AC-2: findPublicBySlug with withNeighbours=true returns prev/next neighbours and resolves cover_image, author.avatar, and neighbour cover_image keys', async () => {
       const { service, journalsRepository, helpers } = build({
         viewer: null,
@@ -1326,7 +1340,7 @@ describe('JournalsService', () => {
         id: 20,
         user_id: 1,
         slug: 'platform-dispatch',
-        is_internal: true,
+        is_official: true,
         is_active: true,
         cover_image: 'users/pub-1/journals/dispatch/cover.webp',
         published_at: new Date('2026-12-10T10:00:00.000Z'),
@@ -1340,7 +1354,7 @@ describe('JournalsService', () => {
         },
       });
       journalsRepository.findPublicBySlug.mockResolvedValue(journal);
-      journalsRepository.getInternalNeighbours.mockResolvedValue({
+      journalsRepository.getOfficialNeighbours.mockResolvedValue({
         prev: {
           id: 30,
           slug: 'newer-dispatch',
@@ -1359,7 +1373,7 @@ describe('JournalsService', () => {
         withNeighbours: true,
       });
 
-      expect(journalsRepository.getInternalNeighbours).toHaveBeenCalledWith(journal, 'PT');
+      expect(journalsRepository.getOfficialNeighbours).toHaveBeenCalledWith(journal, 'PT');
       expect(result.cover_image).toBe('https://cdn.example.com/users/pub-1/journals/dispatch/cover.webp');
       expect(result.author.avatar).toBe('https://cdn.example.com/users/pub-1/avatar.webp');
       expect((result as { prev?: unknown; next?: unknown }).prev).toEqual({
@@ -1379,30 +1393,30 @@ describe('JournalsService', () => {
       expect(helpers.getAsset).toHaveBeenCalledWith('users/pub-1/journals/newer/cover.webp');
     });
 
-    it('AC-2: findPublicBySlug without withNeighbours preserves FullJournal shape and skips getInternalNeighbours', async () => {
+    it('AC-2: findPublicBySlug without withNeighbours preserves FullJournal shape and skips getOfficialNeighbours', async () => {
       const { service, journalsRepository } = build({ viewer: null, language: 'EN' });
       journalsRepository.findPublicBySlug.mockResolvedValue(
         makeFullJournal({
-          is_internal: true,
+          is_official: true,
           is_active: true,
           cover_image: 'https://external.example.com/cover.jpg',
         }),
       );
 
       const omittedResult = await service.findPublicBySlug('platform-dispatch');
-      expect(journalsRepository.getInternalNeighbours).not.toHaveBeenCalled();
+      expect(journalsRepository.getOfficialNeighbours).not.toHaveBeenCalled();
       expect(omittedResult).not.toHaveProperty('prev');
       expect(omittedResult).not.toHaveProperty('next');
 
       const falseResult = await service.findPublicBySlug('platform-dispatch', {
         withNeighbours: false,
       });
-      expect(journalsRepository.getInternalNeighbours).not.toHaveBeenCalled();
+      expect(journalsRepository.getOfficialNeighbours).not.toHaveBeenCalled();
       expect(falseResult).not.toHaveProperty('prev');
       expect(falseResult).not.toHaveProperty('next');
     });
 
-    it('AC-2: findPublicBySlug throws 404 on draft for anonymous viewer even when withNeighbours=true, without calling getInternalNeighbours', async () => {
+    it('AC-2: findPublicBySlug throws 404 on draft for anonymous viewer even when withNeighbours=true, without calling getOfficialNeighbours', async () => {
       const { service, journalsRepository } = build({ viewer: null, language: 'EN' });
       journalsRepository.findPublicBySlug.mockResolvedValue(null);
 
@@ -1413,7 +1427,119 @@ describe('JournalsService', () => {
       expect(journalsRepository.findPublicBySlug).toHaveBeenCalledWith('draft-dispatch', 'EN', {
         includeInactive: false,
       });
-      expect(journalsRepository.getInternalNeighbours).not.toHaveBeenCalled();
+      expect(journalsRepository.getOfficialNeighbours).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('category restrictions & official logging (AC-6, AC-10)', () => {
+    it('AC-6: create rejects non-admin attaching an is_internal_only category with 403 Forbidden before DB insert', async () => {
+      const { service, journalsRepository, categoriesService } = build({
+        user: { id: 7 },
+        isAdmin: false,
+      });
+      categoriesService.assertCategoriesAllowedForUser.mockRejectedValueOnce(
+        new ForbiddenException('You do not have permission to assign one or more selected categories.'),
+      );
+
+      await expect(
+        service.create({
+          title: 'My Post',
+          content: SAMPLE_CONTENT,
+          category_ids: [99],
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(categoriesService.assertCategoriesAllowedForUser).toHaveBeenCalledWith(
+        [99],
+        expect.objectContaining({ id: 7 }),
+        { requireAllExist: true, allowedTypes: ['JOURNAL'] },
+      );
+      expect(journalsRepository.createJournal).not.toHaveBeenCalled();
+    });
+
+    it('AC-6: update rejects non-admin attaching an is_internal_only category with 403 Forbidden and non-JOURNAL category with 400 BadRequest before DB write', async () => {
+      const nonAdmin = build({ user: { id: 7 }, isAdmin: false });
+      nonAdmin.categoriesService.assertCategoriesAllowedForUser.mockRejectedValueOnce(
+        new ForbiddenException('Restricted'),
+      );
+
+      await expect(
+        nonAdmin.service.update(101, { category_ids: [99] }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(nonAdmin.categoriesService.assertCategoriesAllowedForUser).toHaveBeenCalledWith(
+        [99],
+        expect.objectContaining({ id: 7 }),
+        { requireAllExist: true, allowedTypes: ['JOURNAL'] },
+      );
+      expect(nonAdmin.journalsRepository.updateForOwner).not.toHaveBeenCalled();
+      expect(nonAdmin.journalsRepository.syncCategories).not.toHaveBeenCalled();
+
+      const badType = build({ user: { id: 7 }, isAdmin: true });
+      badType.categoriesService.assertCategoriesAllowedForUser.mockRejectedValueOnce(
+        new BadRequestException('Categories must be of type: JOURNAL.'),
+      );
+
+      await expect(
+        badType.service.update(101, { category_ids: [1] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(badType.journalsRepository.updateForOwner).not.toHaveBeenCalled();
+      expect(badType.journalsRepository.syncCategories).not.toHaveBeenCalled();
+    });
+
+    it('AC-6: admin can attach an is_internal_only JOURNAL category on create and update', async () => {
+      const { service, journalsRepository, categoriesService } = build({
+        user: { id: 1 },
+        isAdmin: true,
+      });
+
+      await service.create({
+        title: 'Official Dispatch',
+        content: SAMPLE_CONTENT,
+        is_official: true,
+        category_ids: [99],
+      });
+
+      expect(categoriesService.assertCategoriesAllowedForUser).toHaveBeenCalledWith(
+        [99],
+        expect.objectContaining({ id: 1 }),
+        { requireAllExist: true, allowedTypes: ['JOURNAL'] },
+      );
+      expect(journalsRepository.syncCategories).toHaveBeenCalledWith(101, [99]);
+    });
+
+    it('AC-10: journal-create logs is_official: true (never is_internal) for official journals and never leaks content/title/email', async () => {
+      const { service, journalLines } = build({
+        user: { id: 1, email: 'admin@example.com' },
+        isAdmin: true,
+      });
+
+      await service.create({
+        title: SECRET_TITLE,
+        content: SAMPLE_CONTENT,
+        is_official: true,
+        category_ids: [99],
+      });
+
+      const found = journalLines();
+      expect(found).toHaveLength(2);
+      expect(found[0]).toMatchObject({
+        level: 'INFO',
+        channel: 'journals',
+        operation: 'journal-create',
+        extraInfo: { user_id: 1, is_official: true },
+      });
+      expect(found[1]).toMatchObject({
+        level: 'SUCCESS',
+        channel: 'journals',
+        operation: 'journal-create',
+        extraInfo: { user_id: 1, journal_id: 101, is_official: true, category_count: 1 },
+      });
+
+      const dumped = JSON.stringify(found);
+      expect(dumped).not.toContain('is_internal');
+      expect(dumped).not.toContain(SECRET_BODY_TEXT);
+      expect(dumped).not.toContain(SECRET_TITLE);
+      expect(dumped).not.toContain('admin@example.com');
     });
   });
 });

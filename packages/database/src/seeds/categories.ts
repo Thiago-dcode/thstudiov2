@@ -185,8 +185,10 @@ type SeedCategory = {
     tags: string[],
     /** Category kind; children inherit their parent's type. Defaults to DISCIPLINE. */
     type?: EnumType<'CATEGORY_TYPE'>,
-    /** False = only the artist may choose it, never the AI. Defaults to true. */
+    /** False = only the artist may choose it, never the AI. Defaults to true (false for JOURNAL). */
     aiSelectable?: boolean,
+    /** True = restricted to platform administrators (hidden from public and non-admin pickers). Defaults to false. */
+    isInternalOnly?: boolean,
     translations: {
         code: EnumType<'LANGUAGE_CODE'>,
         name: string
@@ -195,6 +197,7 @@ type SeedCategory = {
 
 }
 export const main = async () => {
+    usedCategorySlugs.clear();
 
     const categories: SeedCategory[] = [
         {
@@ -1518,6 +1521,189 @@ export const main = async () => {
         { name: 'Cool Tones', tags: ['cool-tones', 'cool', 'tonos fríos', 'tons frios'], translations: [{ code: 'EN', name: 'Cool Tones' }, { code: 'ES', name: 'Tonos Fríos' }, { code: 'PT', name: 'Tons Frios' }] },
     ];
 
+    const journalCategories: SeedCategory[] = [
+        {
+            name: 'Tutorial',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['tutorial', 'guide', 'how-to', 'guia', 'guía', 'passo a passo', 'paso a paso'],
+            translations: [
+                { code: 'EN', name: 'Tutorial' },
+                { code: 'ES', name: 'Tutorial' },
+                { code: 'PT', name: 'Tutorial' },
+            ],
+        },
+        {
+            name: 'POV',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['pov', 'point-of-view', 'perspective', 'punto de vista', 'perspectiva', 'ponto de vista'],
+            translations: [
+                { code: 'EN', name: 'POV' },
+                { code: 'ES', name: 'Punto de Vista' },
+                { code: 'PT', name: 'Ponto de Vista' },
+            ],
+        },
+        {
+            name: 'Opinion',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['opinion', 'editorial', 'commentary', 'opinión', 'opinião', 'comentario', 'comentário'],
+            translations: [
+                { code: 'EN', name: 'Opinion' },
+                { code: 'ES', name: 'Opinión' },
+                { code: 'PT', name: 'Opinião' },
+            ],
+        },
+        {
+            name: 'Behind the Scenes',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['behind-the-scenes', 'bts', 'making-of', 'detrás de cámaras', 'detras de camaras', 'bastidores'],
+            translations: [
+                { code: 'EN', name: 'Behind the Scenes' },
+                { code: 'ES', name: 'Detrás de Cámaras' },
+                { code: 'PT', name: 'Bastidores' },
+            ],
+        },
+        {
+            name: 'Case Study',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['case-study', 'breakdown', 'project-study', 'caso de estudio', 'estudo de caso'],
+            translations: [
+                { code: 'EN', name: 'Case Study' },
+                { code: 'ES', name: 'Caso de Estudio' },
+                { code: 'PT', name: 'Estudo de Caso' },
+            ],
+        },
+        {
+            name: 'Essay',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['essay', 'visual-essay', 'longform', 'ensayo', 'ensaio'],
+            translations: [
+                { code: 'EN', name: 'Essay' },
+                { code: 'ES', name: 'Ensayo' },
+                { code: 'PT', name: 'Ensaio' },
+            ],
+        },
+        {
+            name: 'Interview',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['interview', 'conversation', 'q-and-a', 'entrevista', 'conversación', 'conversa'],
+            translations: [
+                { code: 'EN', name: 'Interview' },
+                { code: 'ES', name: 'Entrevista' },
+                { code: 'PT', name: 'Entrevista' },
+            ],
+        },
+        {
+            name: 'Process',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['process', 'workflow', 'craft', 'proceso', 'processo', 'flujo de trabajo', 'fluxo de trabalho'],
+            translations: [
+                { code: 'EN', name: 'Process' },
+                { code: 'ES', name: 'Proceso' },
+                { code: 'PT', name: 'Processo' },
+            ],
+        },
+        {
+            name: 'Gear & Tools',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['gear', 'tools', 'equipment', 'kit', 'equipo', 'herramientas', 'equipamento', 'ferramentas'],
+            translations: [
+                { code: 'EN', name: 'Gear & Tools' },
+                { code: 'ES', name: 'Equipo y Herramientas' },
+                { code: 'PT', name: 'Equipamento e Ferramentas' },
+            ],
+        },
+        {
+            name: 'Exhibition & Review',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['exhibition', 'review', 'critique', 'show', 'exposición', 'reseña', 'exposição', 'crítica'],
+            translations: [
+                { code: 'EN', name: 'Exhibition & Review' },
+                { code: 'ES', name: 'Exposición y Reseña' },
+                { code: 'PT', name: 'Exposição e Crítica' },
+            ],
+        },
+        {
+            name: 'Field Notes',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['field-notes', 'notes', 'dispatch', 'journal', 'notas de campo', 'apuntes', 'diario de campo'],
+            translations: [
+                { code: 'EN', name: 'Field Notes' },
+                { code: 'ES', name: 'Notas de Campo' },
+                { code: 'PT', name: 'Notas de Campo' },
+            ],
+        },
+        {
+            name: 'News & Updates',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['news', 'updates', 'announcement', 'noticias', 'novedades', 'notícias', 'novidades', 'anuncio'],
+            translations: [
+                { code: 'EN', name: 'News & Updates' },
+                { code: 'ES', name: 'Noticias y Novedades' },
+                { code: 'PT', name: 'Notícias e Novidades' },
+            ],
+        },
+        {
+            name: 'Travel & Location',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['travel', 'location', 'scouting', 'viajes', 'locaciones', 'viagem', 'locação', 'locais'],
+            translations: [
+                { code: 'EN', name: 'Travel & Location' },
+                { code: 'ES', name: 'Viajes y Locaciones' },
+                { code: 'PT', name: 'Viagem e Locação' },
+            ],
+        },
+        {
+            name: 'Business & Practice',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: false,
+            tags: ['business', 'practice', 'studio-life', 'career', 'negocio', 'práctica', 'negócios', 'prática', 'carrera', 'carreira'],
+            translations: [
+                { code: 'EN', name: 'Business & Practice' },
+                { code: 'ES', name: 'Negocio y Práctica' },
+                { code: 'PT', name: 'Negócios e Prática' },
+            ],
+        },
+        {
+            name: 'A11STUDIO',
+            type: 'JOURNAL',
+            aiSelectable: false,
+            isInternalOnly: true,
+            tags: ['a11studio', 'official', 'studio', 'platform', 'editorial', 'oficial', 'estudio', 'estúdio'],
+            translations: [
+                { code: 'EN', name: 'A11STUDIO' },
+                { code: 'ES', name: 'A11STUDIO' },
+                { code: 'PT', name: 'A11STUDIO' },
+            ],
+        },
+    ];
+
     const s3Ok = isS3Configured();
     const compressService = s3Ok
       ? FactoryCompressService.create({ driver: 'sharp' })
@@ -1562,7 +1748,21 @@ export const main = async () => {
         }
         const isFeatured = thumbnail != null;
 
-        const columns = ['name', 'slug', 'tags', 'thumbnail', 'is_featured', 'is_active', 'type', 'ai_selectable'];
+        const aiSelectable =
+          category.aiSelectable ?? (categoryType === 'JOURNAL' ? false : true);
+        const isInternalOnly = category.isInternalOnly ?? false;
+
+        const columns = [
+          'name',
+          'slug',
+          'tags',
+          'thumbnail',
+          'is_featured',
+          'is_active',
+          'type',
+          'ai_selectable',
+          'is_internal_only',
+        ];
         const values: unknown[] = [
           category.name,
           slug,
@@ -1571,7 +1771,8 @@ export const main = async () => {
           isFeatured,
           isActive,
           categoryType,
-          category.aiSelectable ?? true,
+          aiSelectable,
+          isInternalOnly,
         ];
 
         if (parentId !== undefined) {
@@ -1629,5 +1830,10 @@ export const main = async () => {
     // user-facing pickers filter by type, so these never appear in the discipline/style selectors.
     for (const tag of contentTags) {
         await createCategories(tag, undefined, true, 'TAGS');
+    }
+
+    // Editorial JOURNAL categories (plus admin-only A11STUDIO): active, typed JOURNAL, never AI-selectable.
+    for (const journalCategory of journalCategories) {
+        await createCategories(journalCategory, undefined, true, 'JOURNAL');
     }
 };

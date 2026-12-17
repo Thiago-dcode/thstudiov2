@@ -9,7 +9,7 @@ export type JournalSchema = {
   slug: string;
   content: unknown;
   cover_image: string | null;
-  is_internal: boolean;
+  is_official: boolean;
   is_active: boolean;
   published_at: Date | null;
   seo_title: string | null;

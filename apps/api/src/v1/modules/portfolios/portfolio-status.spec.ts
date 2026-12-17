@@ -64,6 +64,7 @@ const build = (opts: { current?: Current; highlightCount?: number; updated?: unk
     {} as never,
     {} as never,
     { recordFirstPortfolioPublished: vi.fn().mockResolvedValue(false) } as never,
+    { assertCategoriesAllowedForUser: vi.fn().mockResolvedValue([]) } as never,
   );
   return { service, repository, emitter, helpers, lines };
 };

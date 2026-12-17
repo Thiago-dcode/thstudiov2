@@ -862,7 +862,7 @@ export function buildJournalJsonLd(
 /**
  * CollectionPage + ItemList + breadcrumb for the platform journal index (`/journals`).
  */
-export function buildInternalJournalsListJsonLd(
+export function buildOfficialJournalsListJsonLd(
   locale: string,
   list: {
     name: string;
@@ -896,10 +896,12 @@ export function buildInternalJournalsListJsonLd(
 }
 
 /**
- * BlogPosting + breadcrumb for a public internal platform journal entry (`/journals/{slug}`).
- * Credits A11STUDIO (`ORGANIZATION_ID`) as both editorial author and publisher.
+ * BlogPosting + breadcrumb for a public official platform journal entry (`/journals/{slug}`).
+ * Credits the real author as `Person` (linked via `personRef` only when `is_share_ready === true`,
+ * so crawlers are never pointed at an incomplete `noindex` profile) and A11STUDIO (`ORGANIZATION_ID`)
+ * as `publisher`.
  */
-export function buildInternalJournalJsonLd(
+export function buildOfficialJournalJsonLd(
   journal: FullJournal,
   locale: string,
   listName: string,
@@ -918,6 +920,14 @@ export function buildInternalJournalJsonLd(
     .map((c) => c.name)
     .filter(Boolean)
     .join(", ");
+  const authorName = artistDisplayName(journal.author);
+  const author: Node =
+    journal.author.is_share_ready === true
+      ? personRef(
+          { username: journal.author.username, name: authorName },
+          locale,
+        )
+      : { "@type": "Person", name: authorName };
 
   return graph([
     {
@@ -932,12 +942,7 @@ export function buildInternalJournalJsonLd(
       image: journal.cover_image
         ? { "@type": "ImageObject", contentUrl: journal.cover_image }
         : undefined,
-      author: {
-        "@type": "Organization",
-        "@id": ORGANIZATION_ID(),
-        name: SITE_NAME,
-        url: localizedUrl("en", "/"),
-      },
+      author,
       publisher: { "@id": ORGANIZATION_ID() },
       datePublished,
       dateModified,

@@ -54,7 +54,7 @@ export const createJournalSchema = (t: Translator) =>
       )
       .optional(),
     is_active: z.boolean().optional(),
-    is_internal: z.boolean().optional(),
+    is_official: z.boolean().optional(),
   });
 
 export type CreateJournalSchemaType = z.infer<
@@ -92,7 +92,7 @@ export const updateJournalSchema = (t: Translator) =>
       )
       .optional(),
     is_active: z.boolean().optional(),
-    is_internal: z.boolean().optional(),
+    is_official: z.boolean().optional(),
   });
 
 export type UpdateJournalSchemaType = z.infer<

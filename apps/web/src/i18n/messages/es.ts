@@ -1155,6 +1155,7 @@ const messages = {
         ART_STYLE: "Estilos de arte",
         TECHNIQUE: "Técnicas",
         TAGS: "Etiquetas",
+        JOURNAL: "Diario",
       },
       empty: {
         pending: "",
@@ -2395,6 +2396,7 @@ const messages = {
     strike: "Tachado",
     highlight: "Resaltado",
     quote: "Cita",
+    horizontalRule: "Línea horizontal",
     highlightAria: "Resaltado: {color}",
     noHighlight: "Sin resaltado",
     none: "Ninguno",
@@ -3601,7 +3603,7 @@ const messages = {
         "No pudimos cargar tus entradas del diario. Inténtalo de nuevo.",
       statusPublished: "Publicado",
       statusDraft: "Borrador",
-      badgeInternal: "Interno",
+      badgeOfficial: "Oficial",
       toastCreated: "Entrada del diario creada correctamente",
       toastUpdated: "Entrada del diario actualizada correctamente",
       validation: {
@@ -3645,8 +3647,8 @@ const messages = {
         publishLabel: "Publicar entrada",
         publishInfo:
           "Las entradas publicadas son visibles para los visitantes. Desactívalo para mantenerla como borrador privado.",
-        internalLabel: "Diario interno del estudio",
-        internalInfo:
+        officialLabel: "Diario oficial del estudio",
+        officialInfo:
           "Marca esta entrada como una publicación editorial oficial de A11STUDIO en lugar de un diario personal.",
         backToList: "Volver al Diario",
       },

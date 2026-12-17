@@ -1575,4 +1575,60 @@ describe('AlterBuilder', () => {
       await expect(Alter.table('media').createIndex('a', { where: 'x' })).rejects.toBeInstanceOf(AlterBuilderException);
     });
   });
+
+  describe('renameCol', () => {
+    it('renames the column when source exists and target does not exist', async () => {
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [{ exists: true }] })
+        .mockResolvedValueOnce({ rows: [{ exists: false }] })
+        .mockResolvedValueOnce({ rows: [] });
+
+      const builder = Alter.table('journals');
+      const renamed = await builder.renameCol('is_internal', 'is_official');
+
+      expect(renamed).toBe(true);
+      expect(builder.getQuery()).toBe('ALTER TABLE journals RENAME COLUMN is_internal TO is_official;');
+      expect(mockClient.query.mock.calls).toEqual([
+        ["SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name = 'journals' AND column_name = 'is_internal')"],
+        ["SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name = 'journals' AND column_name = 'is_official')"],
+        ['ALTER TABLE journals RENAME COLUMN is_internal TO is_official;'],
+      ]);
+    });
+
+    it('is a no-op when source column does not exist (idempotent re-run)', async () => {
+      mockClient.query.mockResolvedValueOnce({ rows: [{ exists: false }] });
+
+      const renamed = await Alter.table('journals').renameCol('is_internal', 'is_official');
+
+      expect(renamed).toBe(false);
+      expect(mockClient.query).toHaveBeenCalledTimes(1);
+    });
+
+    it('is a no-op when target column already exists', async () => {
+      mockClient.query
+        .mockResolvedValueOnce({ rows: [{ exists: true }] })
+        .mockResolvedValueOnce({ rows: [{ exists: true }] });
+
+      const renamed = await Alter.table('journals').renameCol('is_internal', 'is_official');
+
+      expect(renamed).toBe(false);
+      expect(mockClient.query).toHaveBeenCalledTimes(2);
+    });
+
+    it('throws when ALTER actions are still queued and preserves the queue', async () => {
+      const b = Alter.table('journals').dropColumn('x');
+      await expect(b.renameCol('is_internal', 'is_official')).rejects.toBeInstanceOf(AlterBuilderException);
+      expect(mockClient.query).not.toHaveBeenCalled();
+      expect(b.toSQL()).toBe('ALTER TABLE journals DROP COLUMN x;');
+    });
+
+    it('rejects invalid identifiers and renaming a column to itself', async () => {
+      const b = Alter.table('journals');
+      await expect(b.renameCol('a; DROP TABLE users', 'b')).rejects.toBeInstanceOf(AlterBuilderException);
+      await expect(b.renameCol('a', 'b c')).rejects.toBeInstanceOf(AlterBuilderException);
+      await expect(b.renameCol('', 'b')).rejects.toBeInstanceOf(AlterBuilderException);
+      await expect(b.renameCol('is_official', 'is_official')).rejects.toBeInstanceOf(AlterBuilderException);
+      expect(mockClient.query).not.toHaveBeenCalled();
+    });
+  });
 });
