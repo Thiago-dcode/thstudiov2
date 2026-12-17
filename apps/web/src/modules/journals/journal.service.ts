@@ -17,7 +17,7 @@ class JournalService extends BaseService {
   }
 
   /**
-   * Lists published internal platform journals (`is_internal = true`, `is_active = true`),
+   * Lists published official platform journals (`is_official = true`, `is_active = true`),
    * sorted by publish date descending.
    */
   async findAllPublic(
@@ -29,8 +29,8 @@ class JournalService extends BaseService {
   }
 
   /**
-   * Fetches a single internal platform journal by slug. When `withNeighbours` is true,
-   * includes the previous and next published internal journals.
+   * Fetches a single official platform journal by slug. When `withNeighbours` is true,
+   * includes the previous and next published official journals.
    */
   async findPublicBySlug(
     slug: string,
@@ -52,7 +52,7 @@ class JournalService extends BaseService {
 
   /**
    * Lists all journals owned by the signed-in session user (both active and drafts,
-   * and both `is_internal = false` and `is_internal = true` for admins).
+   * and both `is_official = false` and `is_official = true` for admins).
    */
   async findAllForOwner(
     request?: JournalIndexRequest,
@@ -65,11 +65,11 @@ class JournalService extends BaseService {
 
   /**
    * Fetches a single journal owned by the signed-in session user (including drafts
-   * and `is_internal` posts for admins).
+   * and `is_official` posts for admins).
    */
   async findOneForOwner(
     slug: string,
-    options?: { is_internal?: boolean },
+    options?: { is_official?: boolean },
   ): Promise<ApiResponse<FullJournal>> {
     const base = `/mine/${encodeURIComponent(slug)}`;
     return await this.fetchApi.get({

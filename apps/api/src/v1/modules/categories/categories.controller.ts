@@ -10,7 +10,7 @@ export class CategoriesController {
   @Public()
   @Get('active')
   findAllActive() {
-    return this.categoriesService.findAllActive();
+    return this.categoriesService.findAllActiveForViewer();
   }
 
   @Public()

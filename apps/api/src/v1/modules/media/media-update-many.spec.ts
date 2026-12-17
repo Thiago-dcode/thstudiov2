@@ -1,5 +1,7 @@
 import { BadRequestException, NotFoundException, UnauthorizedException, UnprocessableEntityException } from '@nestjs/common';
 import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT } from '@repo/common-lib/constants/events';
+import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
+import { Query } from '@repo/database/facades';
 import { RequestService } from 'src/common/services/request.service';
 import { consoleLogger } from 'src/common/testing/console-logger';
 import { MediaRepository } from './media.repository';
@@ -496,5 +498,33 @@ describe('MediaRepository.updateFieldsByIds', () => {
     await instance.updateFieldsByIds(ids, USER_ID, fields);
 
     expect(factory).not.toHaveBeenCalled();
+  });
+});
+
+describe('MediaRepository.selectableCategoryIds (AC-6)', () => {
+  it('AC-6: enforces is_internal_only = false and drops TAGS and JOURNAL categories while keeping caller order', async () => {
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      whereIn: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      get: vi.fn().mockResolvedValue([
+        { id: 1, type: 'DISCIPLINE' },
+        { id: 2, type: 'ART_STYLE' },
+        { id: 3, type: 'TECHNIQUE' },
+        { id: 10, type: 'TAGS' },
+        { id: 20, type: 'JOURNAL' },
+      ]),
+    };
+    const tableSpy = vi.spyOn(Query, 'table').mockReturnValue(query as never);
+    const instance = new MediaRepository({ pagination: null } as unknown as RequestService);
+
+    const result = await instance.selectableCategoryIds([20, 3, 10, 1, 99, 2]);
+
+    expect(tableSpy).toHaveBeenCalledWith(TABLES_ENUM.CATEGORIES);
+    expect(query.whereIn).toHaveBeenCalledWith('id', [20, 3, 10, 1, 99, 2]);
+    expect(query.where).toHaveBeenCalledWith('is_active', '=', true);
+    expect(query.where).toHaveBeenCalledWith('is_internal_only', '=', false);
+    // 20 (JOURNAL), 10 (TAGS), and 99 (filtered out by DB as is_internal_only/inactive) are dropped
+    expect(result).toEqual([3, 1, 2]);
   });
 });

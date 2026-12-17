@@ -157,8 +157,8 @@ describe('JournalsController (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
     await controller.findAllForOwner({ page: 1, per_page: 20 } as never);
     expect(service.findAllForOwner).toHaveBeenCalledWith({ page: 1, per_page: 20 });
 
-    await controller.findOneForOwner('my-draft', { is_internal: true });
-    expect(service.findOneForOwner).toHaveBeenCalledWith('my-draft', { is_internal: true });
+    await controller.findOneForOwner('my-draft', { is_official: true });
+    expect(service.findOneForOwner).toHaveBeenCalledWith('my-draft', { is_official: true });
 
     const createBody = { title: 'T', content: { type: 'doc', content: [] } } as never;
     await controller.create(createBody, fakeFile);
@@ -236,7 +236,7 @@ describe('JournalsController (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
         content: JSON.stringify({ type: 'doc', content: [{ type: 'paragraph' }] }),
         category_ids: '[1, 2]',
         is_active: 'true',
-        is_internal: 'false',
+        is_official: 'false',
         seo_title: '   ',
         seo_description: '',
       });
@@ -245,7 +245,7 @@ describe('JournalsController (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       expect(fromMultipart.content).toEqual({ type: 'doc', content: [{ type: 'paragraph' }] });
       expect(fromMultipart.category_ids).toEqual([1, 2]);
       expect(fromMultipart.is_active).toBe(true);
-      expect(fromMultipart.is_internal).toBe(false);
+      expect(fromMultipart.is_official).toBe(false);
       expect(fromMultipart.seo_title).toBeNull();
       expect(fromMultipart.seo_description).toBeNull();
 
@@ -291,7 +291,7 @@ describe('JournalsController (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
         content: JSON.stringify({ type: 'doc', content: [{ type: 'paragraph' }] }),
         category_ids: '[]',
         is_active: 'false',
-        is_internal: 'true',
+        is_official: 'true',
         seo_title: '',
         seo_description: '  Clean SEO  ',
         remove_cover_image: 'true',
@@ -301,28 +301,28 @@ describe('JournalsController (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       expect(fromMultipart.content).toEqual({ type: 'doc', content: [{ type: 'paragraph' }] });
       expect(fromMultipart.category_ids).toEqual([]);
       expect(fromMultipart.is_active).toBe(false);
-      expect(fromMultipart.is_internal).toBe(true);
+      expect(fromMultipart.is_official).toBe(true);
       expect(fromMultipart.seo_title).toBeNull();
       expect(fromMultipart.seo_description).toBe('Clean SEO');
       expect(fromMultipart.remove_cover_image).toBe(true);
     });
 
-    it('AC-2/AC-5: FindOwnerJournalRequest and IndexJournalRequest transform optional is_internal query param', async () => {
-      const ownerTrue = plainToInstance(FindOwnerJournalRequest, { is_internal: 'true' });
+    it('AC-2/AC-5: FindOwnerJournalRequest and IndexJournalRequest transform optional is_official query param', async () => {
+      const ownerTrue = plainToInstance(FindOwnerJournalRequest, { is_official: 'true' });
       expect(await validate(ownerTrue)).toHaveLength(0);
-      expect(ownerTrue.is_internal).toBe(true);
+      expect(ownerTrue.is_official).toBe(true);
 
-      const ownerFalse = plainToInstance(FindOwnerJournalRequest, { is_internal: 'false' });
+      const ownerFalse = plainToInstance(FindOwnerJournalRequest, { is_official: 'false' });
       expect(await validate(ownerFalse)).toHaveLength(0);
-      expect(ownerFalse.is_internal).toBe(false);
+      expect(ownerFalse.is_official).toBe(false);
 
       const ownerOmitted = plainToInstance(FindOwnerJournalRequest, {});
       expect(await validate(ownerOmitted)).toHaveLength(0);
-      expect(ownerOmitted.is_internal).toBeUndefined();
+      expect(ownerOmitted.is_official).toBeUndefined();
 
       const indexOmitted = plainToInstance(IndexJournalRequest, { page: '1', per_page: '10' });
       expect(await validate(indexOmitted)).toHaveLength(0);
-      expect(indexOmitted.is_internal).toBeUndefined();
+      expect(indexOmitted.is_official).toBeUndefined();
     });
 
     it('AC-2: GET /journals/:slug forwards withNeighbours from NeighboursRequest query param', async () => {

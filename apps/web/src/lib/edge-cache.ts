@@ -63,7 +63,7 @@ const STATIC_PATHS: ReadonlySet<string> = new Set([
 ]);
 
 const DISCIPLINE_PATH = /^\/for\/([^/.]+)$/;
-const INTERNAL_JOURNAL_PATH = /^\/journals\/[^/.]+$/;
+const OFFICIAL_JOURNAL_PATH = /^\/journals\/[^/.]+$/;
 /** Segments after the username (slugs, media ids): non-empty and dot-free, so file-like paths never qualify. */
 const ARTIST_SUB_SEGMENT = /^[^/.]+$/;
 
@@ -93,7 +93,7 @@ const isArtistPath = (pathname: string): boolean => {
 export const isEdgeCacheablePath = (pathname: string): boolean => {
   const unprefixed = pathname.replace(LOCALE_PREFIX, "") || "/";
   if (STATIC_PATHS.has(unprefixed)) return true;
-  if (INTERNAL_JOURNAL_PATH.test(unprefixed)) return true;
+  if (OFFICIAL_JOURNAL_PATH.test(unprefixed)) return true;
   if (isArtistPath(unprefixed)) return true;
   const discipline = DISCIPLINE_PATH.exec(unprefixed)?.[1];
   return discipline !== undefined && isDisciplineLandingKey(discipline);

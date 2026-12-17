@@ -160,18 +160,18 @@ export class AiService {
       const techniqueFixed = selectedCategories.some((c) => c.type === 'TECHNIQUE');
       // Only what the model may still choose is shown to it: offering a kind it must not choose
       // would only invite it to.
-      // `ai_selectable: false` categories (how a shot was made, which pixels cannot prove) are never
-      // offered, so they can only ever come from the artist — and a reply naming one is rejected
-      // below, because validity is judged against this same list.
+      // `ai_selectable: false` categories (how a shot was made, which pixels cannot prove),
+      // `is_internal_only: true` categories (admin-only), and non-media types like `JOURNAL` are
+      // never offered — and a reply naming one is rejected below, because validity is judged
+      // against this same list.
       const candidateCategories = categories
-        .filter((c) => c.ai_selectable !== false)
-        .filter((c) =>
-          c.type === 'TAGS'
-            ? true
-            : c.type === 'TECHNIQUE'
-              ? !techniqueFixed
-              : !classificationFixed,
-        );
+        .filter((c) => c.ai_selectable !== false && c.is_internal_only !== true)
+        .filter((c) => {
+          if (c.type === 'TAGS') return true;
+          if (c.type === 'TECHNIQUE') return !techniqueFixed;
+          if (c.type === 'DISCIPLINE' || c.type === 'ART_STYLE') return !classificationFixed;
+          return false;
+        });
 
       const categoriesForPrompt = candidateCategories.map((c) => ({
         id: c.id,
@@ -277,7 +277,7 @@ ${categoryLines.join(', AND\n')}.
           .slice(0, MAX_TECHNIQUES_MEDIA);
         const classificationIds = validCategoryIds.filter((id) => {
           const type = typeById.get(id);
-          return type !== 'TAGS' && type !== 'TECHNIQUE';
+          return type === 'DISCIPLINE' || type === 'ART_STYLE';
         });
         // The artist's categories lead: the caller replaces the whole pivot with this list, so
         // leaving them out would delete them. Only reached after a parse, so a malformed reply

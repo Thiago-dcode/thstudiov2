@@ -42,6 +42,10 @@ export class UpdateCategoryRequest {
   is_active?: boolean;
 
   @IsOptional()
+  @ToBoolean()
+  is_internal_only?: boolean;
+
+  @IsOptional()
   @IsAvailableEnum('CATEGORY_TYPE')
   type?: EnumType<'CATEGORY_TYPE'>;
 

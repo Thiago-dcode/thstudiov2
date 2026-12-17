@@ -1,5 +1,6 @@
 import type { JournalListItem } from "@repo/common-lib/types/journal";
 import {
+  EDITORIAL_LABEL_CLASS,
   EDITORIAL_STANDFIRST_CLASS,
   EditorialLabel,
   editorialHeadlineClass,
@@ -7,6 +8,7 @@ import {
 import { cn } from "@repo/ui/lib/utils";
 import NextImage from "next/image";
 import { Link } from "@/i18n/navigation";
+import { artistDisplayName } from "@/lib/seo/json-ld";
 
 function formatEditorialDate(
   value: Date | string | null | undefined,
@@ -30,38 +32,41 @@ function formatEditorialDate(
  * - `feature`: the next two stories, side by side, with an excerpt.
  * - `standard`: the quieter entries that follow.
  */
-export type InternalJournalEntryVariant = "lead" | "feature" | "standard";
+export type OfficialJournalEntryVariant = "lead" | "feature" | "standard";
 
-const IMAGE_CLASS: Record<InternalJournalEntryVariant, string> = {
+const IMAGE_CLASS: Record<OfficialJournalEntryVariant, string> = {
   lead: "aspect-[16/9]",
   feature: "aspect-[4/3]",
   standard: "aspect-[3/2]",
 };
 
-const IMAGE_SIZES: Record<InternalJournalEntryVariant, string> = {
+const IMAGE_SIZES: Record<OfficialJournalEntryVariant, string> = {
   lead: "(min-width: 1280px) 1152px, 100vw",
   feature: "(min-width: 768px) 50vw, 100vw",
   standard: "(min-width: 1280px) 360px, (min-width: 768px) 33vw, 100vw",
 };
 
-export type InternalJournalEntryProps = {
+export type OfficialJournalEntryProps = {
   journal: JournalListItem;
   locale: string;
-  variant?: InternalJournalEntryVariant;
+  bylineLabel: string;
+  variant?: OfficialJournalEntryVariant;
   /** Marks an above-the-fold cover image as LCP priority. */
   priority?: boolean;
 };
 
 /**
  * One story in the platform journal index (`/journals`). Typographic first: image, then a
- * `DATE / CATEGORY` label, then the headline. No card chrome, badges or radius.
+ * `DATE / CATEGORY` label, headline, optional excerpt, and quiet author byline. No card chrome,
+ * badges or radius.
  */
-export function InternalJournalEntry({
+export function OfficialJournalEntry({
   journal,
   locale,
+  bylineLabel,
   variant = "standard",
   priority = false,
-}: InternalJournalEntryProps) {
+}: OfficialJournalEntryProps) {
   const date = formatEditorialDate(
     journal.published_at ?? journal.created_at,
     locale,
@@ -71,6 +76,7 @@ export function InternalJournalEntry({
     .filter(Boolean)
     .slice(0, 2)
     .join(" · ");
+  const authorName = artistDisplayName(journal.author);
   const coverImage = journal.cover_image?.trim() || null;
   const excerpt = journal.seo_description?.trim() || null;
   const isLead = variant === "lead";
@@ -138,6 +144,11 @@ export function InternalJournalEntry({
               {excerpt}
             </p>
           ) : null}
+
+          <p className={EDITORIAL_LABEL_CLASS}>
+            <span>{bylineLabel} </span>
+            <span className="text-text">{authorName}</span>
+          </p>
         </div>
       </Link>
     </article>

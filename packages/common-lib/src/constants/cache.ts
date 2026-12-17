@@ -19,8 +19,17 @@ export const CACHE_KEY_PROFILE_STATUS = (userId: number | string) =>
 
 // Categories
 export const CACHE_KEY_USER_CATEGORIES = (userId: number | string) => `user_categories_${userId}` as const;
-/** All active categories as CategoryBase without thumbnail (canonical English names). */
-export const CACHE_KEY_ACTIVE_CATEGORIES = 'active_categories' as const;
+/**
+ * All active public categories (`is_internal_only = false`) as CategoryBase without thumbnail
+ * (canonical English names). `v2`: payload gained `is_internal_only` (2026-12-16); a versioned key
+ * retires old entries immediately so stale shapes never mix with admin or public reads.
+ */
+export const CACHE_KEY_ACTIVE_CATEGORIES = 'active_categories_v2' as const;
+/**
+ * All active categories including `is_internal_only = true` (admin-only). Kept under a separate key
+ * so internal-only categories can never leak into `CACHE_KEY_ACTIVE_CATEGORIES`.
+ */
+export const CACHE_KEY_ACTIVE_CATEGORIES_ADMIN = 'active_categories_admin_v2' as const;
 
 /** Per-entity SEO metadata cache (language is appended per request via `append_language`). */
 // `v2`: the payload gained `title`/`description` and a share-ready-aware `noindex` (2026-09-27).

@@ -22,9 +22,9 @@ class CategoryService extends BaseService {
   }
 
   /**
-   * Public catalog of active categories (no thumbnails). Admin-curated and language-independent,
-   * so this is cached rather than re-fetched on every render. `isPublic` keeps the Next data-cache
-   * key stable (no per-visitor session/UA/IP headers).
+   * Public catalog of active categories (no thumbnails), localized by the request's
+   * `[LANGUAGE_HEADER]` (which Next includes in its fetch Data Cache key). `isPublic` keeps the
+   * cache key free of per-visitor session/UA/IP headers.
    */
   async getAllActive(): Promise<
     ApiResponse<Omit<CategoryBase, "thumbnail">[]>
@@ -37,6 +37,22 @@ class CategoryService extends BaseService {
           revalidate: 60 * 60 * 24,
           tags: [CACHE_KEY_ACTIVE_CATEGORIES],
         },
+      },
+    });
+  }
+
+  /**
+   * Authenticated admin fetch of active categories (including `is_internal_only` entries).
+   * Never uses `isPublic` or the shared Next Data Cache so admin-only categories cannot leak
+   * into public/anonymous caches.
+   */
+  async getAllActiveForAdmin(): Promise<
+    ApiResponse<Omit<CategoryBase, "thumbnail">[]>
+  > {
+    return await this.fetchApi.get({
+      resource: "/active",
+      cacheOptions: {
+        cache: "no-store",
       },
     });
   }

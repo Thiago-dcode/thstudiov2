@@ -102,6 +102,7 @@ const build = (opts: { featured: boolean; deleteRejects?: boolean; statusWrite?:
     layoutService as never,
     {} as never,
     { recordFirstPortfolioPublished: vi.fn().mockResolvedValue(false) } as never,
+    { assertCategoriesAllowedForUser: vi.fn().mockResolvedValue([]) } as never,
   );
   return { service, repository, helpers, emitter, lines, order, layoutService };
 };

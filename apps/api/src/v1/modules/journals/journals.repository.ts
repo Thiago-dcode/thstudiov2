@@ -23,7 +23,7 @@ export type CreateJournalRowData = {
   slug: string;
   content: TiptapContent;
   cover_image: string | null;
-  is_internal: boolean;
+  is_official: boolean;
   is_active: boolean;
   published_at: Date | null;
   seo_title: string | null;
@@ -34,7 +34,7 @@ export type UpdateJournalRowData = Partial<{
   title: string;
   content: TiptapContent;
   cover_image: string | null;
-  is_internal: boolean;
+  is_official: boolean;
   is_active: boolean;
   published_at: Date | null;
   seo_title: string | null;
@@ -43,7 +43,7 @@ export type UpdateJournalRowData = Partial<{
 
 export type JournalPageFilter = {
   lang: string;
-  isInternal?: boolean;
+  isOfficial?: boolean;
   userId?: number;
   includeInactive?: boolean;
   visibleAccountsOnly?: boolean;
@@ -57,7 +57,7 @@ type JournalListRow = {
   title: string;
   slug: string;
   cover_image: string | null;
-  is_internal: boolean;
+  is_official: boolean;
   is_active: boolean;
   published_at: Date | null;
   seo_title: string | null;
@@ -70,6 +70,7 @@ type JournalListRow = {
   surname: string | null;
   avatar: string | null;
   profession: string | null;
+  u_is_share_ready?: boolean;
 };
 
 type FullJournalRow = JournalListRow & {
@@ -81,6 +82,7 @@ type JournalCategoryJoinRow = {
   id: number;
   name: string;
   slug: string;
+  type: EnumType<'CATEGORY_TYPE'>;
 };
 
 function normalizeLanguageCode(lang?: string | null): EnumType<'LANGUAGE_CODE'> {
@@ -91,7 +93,10 @@ function normalizeLanguageCode(lang?: string | null): EnumType<'LANGUAGE_CODE'> 
 }
 
 function formatAuthor(
-  row: Pick<JournalListRow, 'u_id' | 'username' | 'name' | 'surname' | 'avatar' | 'profession'>,
+  row: Pick<
+    JournalListRow,
+    'u_id' | 'username' | 'name' | 'surname' | 'avatar' | 'profession' | 'u_is_share_ready'
+  >,
 ): JournalAuthor {
   return {
     id: row.u_id,
@@ -100,6 +105,7 @@ function formatAuthor(
     surname: row.surname ?? null,
     avatar: row.avatar,
     profession: row.profession ?? null,
+    is_share_ready: Boolean(row.u_is_share_ready),
   };
 }
 
@@ -110,7 +116,7 @@ function formatListItem(row: JournalListRow, categories: JournalCategoryItem[]):
     title: row.title,
     slug: row.slug,
     cover_image: row.cover_image,
-    is_internal: row.is_internal,
+    is_official: row.is_official,
     is_active: row.is_active,
     published_at: row.published_at,
     seo_title: row.seo_title,
@@ -132,43 +138,32 @@ function formatFullJournal(row: FullJournalRow, categories: JournalCategoryItem[
 @Injectable()
 export class JournalsRepository extends GeneratedJournalsRepository {
   /**
-   * What `/{u}/journals` lists (alias `j`): active, non-internal journals.
+   * What `/{u}/journals` lists (alias `j`): active, non-official artist journals.
    * Shared by profile counts, public neighbours, and the sitemap.
    */
-  static readonly LISTED_JOURNAL_PREDICATE = 'j.is_active = true AND j.is_internal = false';
+  static readonly LISTED_JOURNAL_PREDICATE = 'j.is_active = true AND j.is_official = false';
 
   /**
-   * What `/journals` lists (alias `j`): active, internal platform journals.
-   * Shared by public internal neighbours and the sitemap.
+   * What `/journals` lists (alias `j`): active, official platform journals.
+   * Shared by public official neighbours and the sitemap.
    */
-  static readonly LISTED_INTERNAL_JOURNAL_PREDICATE = 'j.is_active = true AND j.is_internal = true';
+  static readonly LISTED_OFFICIAL_JOURNAL_PREDICATE = 'j.is_active = true AND j.is_official = true';
 
   constructor() {
     super();
   }
 
-  /** Checks uniqueness against the matching partial unique index (`is_internal` vs per-user). */
-  async slugExists(slug: string, options: { isInternal: boolean; userId: number }): Promise<boolean> {
+  /** Checks uniqueness against the matching partial unique index (`is_official` vs per-user). */
+  async slugExists(slug: string, options: { isOfficial: boolean; userId: number }): Promise<boolean> {
     const query = this.query()
       .where('slug', '=', slug)
-      .where('is_internal', '=', options.isInternal);
+      .where('is_official', '=', options.isOfficial);
 
-    if (!options.isInternal) {
+    if (!options.isOfficial) {
       query.where('user_id', '=', options.userId);
     }
 
     return await query.exists();
-  }
-
-  /** Returns the subset of `categoryIds` that actually exist in `categories`. */
-  async findExistingCategoryIds(categoryIds: number[]): Promise<number[]> {
-    if (!categoryIds.length) return [];
-    const result = await Query.raw(
-      `SELECT id FROM ${TABLES_ENUM.CATEGORIES} WHERE id = ANY($1::int[])`,
-      [categoryIds],
-    );
-    const rows: Array<{ id: number }> = result.rows ?? [];
-    return rows.map((r) => r.id);
   }
 
   /** Inserts a journal row, serializing `content` JSONB with `JSON.stringify`. */
@@ -180,7 +175,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
         'slug',
         'content',
         'cover_image',
-        'is_internal',
+        'is_official',
         'is_active',
         'published_at',
         'seo_title',
@@ -192,7 +187,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
         data.slug,
         JSON.stringify(data.content),
         data.cover_image,
-        data.is_internal,
+        data.is_official,
         data.is_active,
         data.published_at,
         data.seo_title,
@@ -239,7 +234,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
     if (data.title !== undefined) push('title', data.title);
     if (data.content !== undefined) push('content', JSON.stringify(data.content));
     if (data.cover_image !== undefined) push('cover_image', data.cover_image);
-    if (data.is_internal !== undefined) push('is_internal', data.is_internal);
+    if (data.is_official !== undefined) push('is_official', data.is_official);
     if (data.is_active !== undefined) push('is_active', data.is_active);
     if (data.published_at !== undefined) push('published_at', data.published_at);
     if (data.seo_title !== undefined) push('seo_title', data.seo_title);
@@ -293,7 +288,8 @@ export class JournalsRepository extends GeneratedJournalsRepository {
          jc.journal_id,
          c.id,
          COALESCE(ct.name, c.name) AS name,
-         c.slug
+         c.slug,
+         c.type
        FROM ${TABLES_ENUM.JOURNAL_CATEGORIES} jc
        INNER JOIN ${TABLES_ENUM.CATEGORIES} c ON c.id = jc.category_id
        LEFT JOIN ${TABLES_ENUM.CATEGORY_TRANSLATIONS} ct
@@ -306,7 +302,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
     const rows: JournalCategoryJoinRow[] = result.rows ?? [];
     for (const row of rows) {
       const list = map.get(row.journal_id) ?? [];
-      list.push({ id: row.id, name: row.name, slug: row.slug });
+      list.push({ id: row.id, name: row.name, slug: row.slug, type: row.type });
       map.set(row.journal_id, list);
     }
     return map;
@@ -323,7 +319,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
          j.slug,
          COALESCE(jt.content, j.content) AS content,
          j.cover_image,
-         j.is_internal,
+         j.is_official,
          j.is_active,
          j.published_at,
          COALESCE(jt.seo_title, j.seo_title) AS seo_title,
@@ -335,7 +331,8 @@ export class JournalsRepository extends GeneratedJournalsRepository {
          u.name,
          u.surname,
          u.avatar,
-         u.profession
+         u.profession,
+         ${artistShareReadySql('u.id')} AS u_is_share_ready
        FROM ${TABLES_ENUM.JOURNALS} j
        INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id
        LEFT JOIN ${TABLES_ENUM.JOURNAL_TRANSLATIONS} jt
@@ -364,7 +361,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
           'COALESCE(journal_translations.title, journals.title) AS title',
           'journals.slug',
           'journals.cover_image',
-          'journals.is_internal',
+          'journals.is_official',
           'journals.is_active',
           'journals.published_at',
           'COALESCE(journal_translations.seo_title, journals.seo_title) AS seo_title',
@@ -377,6 +374,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
           'users.surname',
           'users.avatar',
           'users.profession',
+          `${artistShareReadySql('users.id')} AS u_is_share_ready`,
         ].join(', '),
       )
       .join('user_id', TABLES_ENUM.USERS, 'id', 'INNER')
@@ -394,8 +392,8 @@ export class JournalsRepository extends GeneratedJournalsRepository {
         .where('journal_categories.category_id', '=', filter.categoryId);
     }
 
-    if (filter.isInternal !== undefined) {
-      query.where('journals.is_internal', '=', filter.isInternal);
+    if (filter.isOfficial !== undefined) {
+      query.where('journals.is_official', '=', filter.isOfficial);
     }
 
     if (filter.userId !== undefined) {
@@ -428,7 +426,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
   }
 
   /**
-   * Public read for an internal platform journal (`GET /api/v1/journals/:slug`).
+   * Public read for an official platform journal (`GET /api/v1/journals/:slug`).
    * Enforces account visibility (`is_active`, not `banned`, not pending deletion).
    */
   async findPublicBySlug(
@@ -447,7 +445,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
          j.slug,
          COALESCE(jt.content, j.content) AS content,
          j.cover_image,
-         j.is_internal,
+         j.is_official,
          j.is_active,
          j.published_at,
          COALESCE(jt.seo_title, j.seo_title) AS seo_title,
@@ -459,13 +457,14 @@ export class JournalsRepository extends GeneratedJournalsRepository {
          u.name,
          u.surname,
          u.avatar,
-         u.profession
+         u.profession,
+         ${artistShareReadySql('u.id')} AS u_is_share_ready
        FROM ${TABLES_ENUM.JOURNALS} j
        INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id
        LEFT JOIN ${TABLES_ENUM.JOURNAL_TRANSLATIONS} jt
          ON jt.journal_id = j.id AND jt.language_code = $2
        WHERE j.slug = $1
-         AND j.is_internal = true
+         AND j.is_official = true
          ${activeClause}
          AND u.is_active = true
          AND u.banned = false
@@ -503,7 +502,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
          j.slug,
          COALESCE(jt.content, j.content) AS content,
          j.cover_image,
-         j.is_internal,
+         j.is_official,
          j.is_active,
          j.published_at,
          COALESCE(jt.seo_title, j.seo_title) AS seo_title,
@@ -515,14 +514,15 @@ export class JournalsRepository extends GeneratedJournalsRepository {
          u.name,
          u.surname,
          u.avatar,
-         u.profession
+         u.profession,
+         ${artistShareReadySql('u.id')} AS u_is_share_ready
        FROM ${TABLES_ENUM.JOURNALS} j
        INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id
        LEFT JOIN ${TABLES_ENUM.JOURNAL_TRANSLATIONS} jt
          ON jt.journal_id = j.id AND jt.language_code = $3
        WHERE lower(u.username) = lower($1)
          AND j.slug = $2
-         AND j.is_internal = false
+         AND j.is_official = false
          ${activeClause}
        LIMIT 1`,
       [username.trim(), slug, languageCode],
@@ -537,20 +537,20 @@ export class JournalsRepository extends GeneratedJournalsRepository {
 
   /**
    * Owner-scoped read (`GET /api/v1/journals/mine/:slug`).
-   * Returns any journal owned by `userId` (active or draft, internal or non-internal).
+   * Returns any journal owned by `userId` (active or draft, official or non-official).
    */
   async findByOwnerAndSlug(
     userId: number,
     slug: string,
     lang: string,
-    options?: { isInternal?: boolean },
+    options?: { isOfficial?: boolean },
   ): Promise<FullJournal | null> {
     const languageCode = normalizeLanguageCode(lang);
     const params: Array<string | number | boolean> = [userId, slug, languageCode];
-    let internalClause = '';
-    if (options?.isInternal !== undefined) {
-      params.push(options.isInternal);
-      internalClause = `AND j.is_internal = $${params.length}`;
+    let officialClause = '';
+    if (options?.isOfficial !== undefined) {
+      params.push(options.isOfficial);
+      officialClause = `AND j.is_official = $${params.length}`;
     }
 
     const result = await Query.raw(
@@ -561,7 +561,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
          j.slug,
          COALESCE(jt.content, j.content) AS content,
          j.cover_image,
-         j.is_internal,
+         j.is_official,
          j.is_active,
          j.published_at,
          COALESCE(jt.seo_title, j.seo_title) AS seo_title,
@@ -573,15 +573,16 @@ export class JournalsRepository extends GeneratedJournalsRepository {
          u.name,
          u.surname,
          u.avatar,
-         u.profession
+         u.profession,
+         ${artistShareReadySql('u.id')} AS u_is_share_ready
        FROM ${TABLES_ENUM.JOURNALS} j
        INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id
        LEFT JOIN ${TABLES_ENUM.JOURNAL_TRANSLATIONS} jt
          ON jt.journal_id = j.id AND jt.language_code = $3
        WHERE j.user_id = $1
          AND j.slug = $2
-         ${internalClause}
-       ORDER BY j.is_internal ASC, j.id DESC
+         ${officialClause}
+       ORDER BY j.is_official ASC, j.id DESC
        LIMIT 1`,
       params,
     );
@@ -598,7 +599,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
    * `current` in the artist's list (`COALESCE(published_at, created_at) DESC, created_at DESC, id DESC`).
    * Compares against `cur` directly in Postgres so microsecond timestamp precision is never lost
    * through JS `Date` serialization, and explicitly excludes `j.id = cur.id`.
-   * Only links to `LISTED_JOURNAL_PREDICATE` rows so cached HTML never leaks drafts or internal posts.
+   * Only links to `LISTED_JOURNAL_PREDICATE` rows so cached HTML never leaks drafts or official posts.
    */
   async getNeighbours(
     current: Pick<JournalSchema, 'id' | 'user_id' | 'published_at' | 'created_at'>,
@@ -639,14 +640,14 @@ export class JournalsRepository extends GeneratedJournalsRepository {
   }
 
   /**
-   * The public internal platform journals immediately before (`prev`, newer) and after (`next`, older)
+   * The public official platform journals immediately before (`prev`, newer) and after (`next`, older)
    * `current` in the `/journals` list (`COALESCE(published_at, created_at) DESC, created_at DESC, id DESC`).
    * Compares against `cur` directly in Postgres so microsecond timestamp precision is never lost
    * through JS `Date` serialization, and explicitly excludes `j.id = cur.id`.
-   * Only links to `LISTED_INTERNAL_JOURNAL_PREDICATE` rows of visible accounts so cached HTML never
+   * Only links to `LISTED_OFFICIAL_JOURNAL_PREDICATE` rows of visible accounts so cached HTML never
    * leaks drafts, artist journals, or hidden accounts.
    */
-  async getInternalNeighbours(
+  async getOfficialNeighbours(
     current: Pick<JournalSchema, 'id' | 'published_at' | 'created_at'>,
     lang: string,
   ): Promise<JournalNeighbours> {
@@ -669,7 +670,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
          LEFT JOIN ${TABLES_ENUM.JOURNAL_TRANSLATIONS} jt
            ON jt.journal_id = j.id AND jt.language_code = $2
          WHERE j.id <> cur.id
-           AND ${JournalsRepository.LISTED_INTERNAL_JOURNAL_PREDICATE}
+           AND ${JournalsRepository.LISTED_OFFICIAL_JOURNAL_PREDICATE}
            AND ${visibleAccountSql('u')}
            AND (COALESCE(j.published_at, j.created_at), j.created_at, j.id) ${op} (COALESCE(cur.published_at, cur.created_at), cur.created_at, cur.id)
          ORDER BY COALESCE(j.published_at, j.created_at) ${dir}, j.created_at ${dir}, j.id ${dir}
@@ -685,7 +686,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
     return { next, prev };
   }
 
-  /** Sitemap enumeration: active non-internal journals of visible, share-ready artists. */
+  /** Sitemap enumeration: active non-official journals of visible, share-ready artists. */
   async getSitemapJournals(
     limit: number,
     offset: number,
@@ -726,8 +727,8 @@ export class JournalsRepository extends GeneratedJournalsRepository {
     return Number((Array.isArray(rows) ? rows : [])[0]?.count ?? 0);
   }
 
-  /** Sitemap enumeration: active internal platform journals of visible accounts. */
-  async getSitemapInternalJournals(
+  /** Sitemap enumeration: active official platform journals of visible accounts. */
+  async getSitemapOfficialJournals(
     limit: number,
     offset: number,
   ): Promise<{ slug: string; updated_at: string; cover_image: string | null }[]> {
@@ -735,7 +736,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
       `SELECT j.slug, j.updated_at, j.cover_image
        FROM ${TABLES_ENUM.JOURNALS} j
        INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id
-       WHERE ${JournalsRepository.LISTED_INTERNAL_JOURNAL_PREDICATE}
+       WHERE ${JournalsRepository.LISTED_OFFICIAL_JOURNAL_PREDICATE}
          AND ${visibleAccountSql('u')}
        ORDER BY j.id ASC
        LIMIT $1 OFFSET $2`,
@@ -751,13 +752,13 @@ export class JournalsRepository extends GeneratedJournalsRepository {
     );
   }
 
-  /** Count for `getSitemapInternalJournals` (same predicate). */
-  async countSitemapInternalJournals(): Promise<number> {
+  /** Count for `getSitemapOfficialJournals` (same predicate). */
+  async countSitemapOfficialJournals(): Promise<number> {
     const result = await Query.raw(
       `SELECT COUNT(*)::int AS count
        FROM ${TABLES_ENUM.JOURNALS} j
        INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id
-       WHERE ${JournalsRepository.LISTED_INTERNAL_JOURNAL_PREDICATE}
+       WHERE ${JournalsRepository.LISTED_OFFICIAL_JOURNAL_PREDICATE}
          AND ${visibleAccountSql('u')}`,
     );
     const rows = Array.isArray(result) ? result[0] : result?.rows ?? [];

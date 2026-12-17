@@ -3,8 +3,8 @@ import {
   SitemapArtistItem,
   SitemapCounts,
   SitemapEntityItem,
-  SitemapInternalJournalItem,
   SitemapMediaItem,
+  SitemapOfficialJournalItem,
 } from '@repo/common-lib/types/sitemap';
 import { Helpers } from 'src/common/services/helpers.service';
 import { UserRepository } from '../users/users.repository';
@@ -43,7 +43,7 @@ export class SitemapService {
   }
 
   async counts(): Promise<SitemapCounts> {
-    const [artists, portfolios, collections, services, media, journals, internal_journals] =
+    const [artists, portfolios, collections, services, media, journals, official_journals] =
       await Promise.all([
         this.userRepository.countSitemapArtists(),
         this.portfolioRepository.countSitemapPortfolios(),
@@ -51,9 +51,9 @@ export class SitemapService {
         this.serviceRepository.countSitemapServices(),
         this.mediaRepository.countSitemapMedia(),
         this.journalsRepository.countSitemapJournals(),
-        this.journalsRepository.countSitemapInternalJournals(),
+        this.journalsRepository.countSitemapOfficialJournals(),
       ]);
-    return { artists, portfolios, collections, services, media, journals, internal_journals };
+    return { artists, portfolios, collections, services, media, journals, official_journals };
   }
 
   async artists(page?: number, perPage?: number): Promise<SitemapArtistItem[]> {
@@ -157,9 +157,9 @@ export class SitemapService {
     );
   }
 
-  async internalJournals(page?: number, perPage?: number): Promise<SitemapInternalJournalItem[]> {
+  async officialJournals(page?: number, perPage?: number): Promise<SitemapOfficialJournalItem[]> {
     const { limit, offset } = this.normalize(page, perPage);
-    const rows = await this.journalsRepository.getSitemapInternalJournals(limit, offset);
+    const rows = await this.journalsRepository.getSitemapOfficialJournals(limit, offset);
     return Promise.all(
       rows.map(async (row) => ({
         slug: row.slug,

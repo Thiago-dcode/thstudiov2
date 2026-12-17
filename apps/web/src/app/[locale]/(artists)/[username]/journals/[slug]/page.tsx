@@ -8,7 +8,8 @@ import { normalizeUsername } from "@repo/common-lib/utils/username";
 import {
   EDITORIAL_LABEL_CLASS,
   EDITORIAL_LINK_CLASS,
-  EditorialHeader,
+  EDITORIAL_STANDFIRST_CLASS,
+  editorialHeadlineClass,
 } from "@repo/ui/components/custom/editorial";
 import { cn } from "@repo/ui/lib/utils";
 import { Pencil } from "lucide-react";
@@ -81,7 +82,7 @@ export async function generateMetadata({
 
   if (isMissingResponse(response)) notFound();
   const journal = response.data;
-  if (!journal || journal.is_internal) notFound();
+  if (!journal || journal.is_official) notFound();
 
   const noindex = !profile?.is_share_ready || !journal.is_active;
   const authorName = artistDisplayName(journal.author);
@@ -128,7 +129,7 @@ export default async function Page({ params, searchParams }: Props) {
 
   if (isMissingResponse(response)) notFound();
   const journal = response.data;
-  if (!journal || journal.is_internal) notFound();
+  if (!journal || journal.is_official) notFound();
 
   const canEdit = userAuth?.id === journal.user_id;
   if (!journal.is_active && !canEdit && userAuth?.role?.name !== "ADMIN") {
@@ -155,10 +156,9 @@ export default async function Page({ params, searchParams }: Props) {
     Boolean(updatedIso && updatedFormatted) &&
     utcDayKey(publishedRaw) !== utcDayKey(journal.updated_at);
 
-  const categoryLabel = journal.categories
-    .map((c) => c.name)
-    .filter(Boolean)
-    .join(" · ");
+  const categoryNames = journal.categories
+    .map((c) => c.name?.trim())
+    .filter((name): name is string => Boolean(name));
 
   return (
     <Artist.Container>
@@ -185,15 +185,55 @@ export default async function Page({ params, searchParams }: Props) {
       />
 
       <article className="mx-auto w-full max-w-6xl">
-        <EditorialHeader
-          as="h1"
-          size="page"
-          label={t("pageTitle")}
-          qualifier={categoryLabel || undefined}
-          title={journal.title}
-          standfirst={journal.seo_description?.trim() || undefined}
-        >
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-border pt-5">
+        <header className="flex w-full flex-col gap-5">
+          {categoryNames.length > 0 || canEdit ? (
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              {categoryNames.length > 0 ? (
+                <p className={EDITORIAL_LABEL_CLASS}>
+                  {categoryNames.map((name, idx) => (
+                    <span key={name}>
+                      {idx > 0 ? (
+                        <span
+                          aria-hidden="true"
+                          className="mx-2 text-text-muted/50"
+                        >
+                          /
+                        </span>
+                      ) : null}
+                      {name}
+                    </span>
+                  ))}
+                </p>
+              ) : (
+                <span />
+              )}
+
+              {canEdit ? (
+                <Link
+                  href={`/atelier/journal/edit/${journal.slug}`}
+                  className={cn(
+                    EDITORIAL_LINK_CLASS,
+                    "inline-flex min-h-11 items-center gap-1.5 text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-em",
+                  )}
+                >
+                  <Pencil className="size-3" aria-hidden="true" />
+                  {tEdit("editJournal")}
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
+
+          <h1 className={cn(editorialHeadlineClass("page"), "w-full")}>
+            {journal.title}
+          </h1>
+
+          {journal.seo_description?.trim() ? (
+            <p className={cn(EDITORIAL_STANDFIRST_CLASS, "max-w-3xl")}>
+              {journal.seo_description.trim()}
+            </p>
+          ) : null}
+
+          <div className="mt-2 flex flex-col gap-4 border-t border-border pt-5 tablet:flex-row tablet:items-center tablet:justify-between">
             {/* Writer byline */}
             <div className="flex min-w-0 items-center gap-3">
               <Link
@@ -231,41 +271,26 @@ export default async function Page({ params, searchParams }: Props) {
               </Link>
             </div>
 
-            {/* Publication dates & owner edit link */}
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              {publishedIso && publishedFormatted ? (
-                <p className={EDITORIAL_LABEL_CLASS}>
+            {/* Publication dates — right-aligned on the same row as the writer byline */}
+            {publishedIso && publishedFormatted ? (
+              <div className="flex flex-col items-start gap-1 text-left tablet:items-end tablet:text-right">
+                <p className="font-sans! text-xs! font-normal! leading-snug! tracking-wide! text-text-muted tabular-nums">
                   <span>{t("publishedLabel")} </span>
-                  <time dateTime={publishedIso} className="tabular-nums">
+                  <time dateTime={publishedIso} className="text-text">
                     {publishedFormatted}
                   </time>
                 </p>
-              ) : null}
 
-              {showUpdated && updatedIso && updatedFormatted ? (
-                <p className={EDITORIAL_LABEL_CLASS}>
-                  <span>{t("updatedLabel")} </span>
-                  <time dateTime={updatedIso} className="tabular-nums">
-                    {updatedFormatted}
-                  </time>
-                </p>
-              ) : null}
-
-              {canEdit ? (
-                <Link
-                  href={`/atelier/journal/edit/${journal.slug}`}
-                  className={cn(
-                    EDITORIAL_LINK_CLASS,
-                    "inline-flex min-h-11 items-center gap-1.5 text-text-muted",
-                  )}
-                >
-                  <Pencil className="size-3" aria-hidden="true" />
-                  {tEdit("editJournal")}
-                </Link>
-              ) : null}
-            </div>
+                {showUpdated && updatedIso && updatedFormatted ? (
+                  <p className="font-sans! text-xs! font-normal! leading-snug! tracking-wide! text-text-muted/80 tabular-nums">
+                    <span>{t("updatedLabel")} </span>
+                    <time dateTime={updatedIso}>{updatedFormatted}</time>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
           </div>
-        </EditorialHeader>
+        </header>
 
         {journal.cover_image ? (
           <figure className="mt-10 tablet:mt-14">
@@ -282,7 +307,7 @@ export default async function Page({ params, searchParams }: Props) {
           </figure>
         ) : null}
 
-        <div className="mx-auto mt-12 w-full max-w-[42rem] tablet:mt-16">
+        <div className="mt-12 w-full tablet:mt-16">
           <JournalContent content={journal.content} />
         </div>
       </article>
