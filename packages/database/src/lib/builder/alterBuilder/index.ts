@@ -171,6 +171,30 @@ class AlterBuilder extends BaseBuilder {
   }
 
   /**
+   * `ALTER TABLE table RENAME COLUMN from TO to;`. Runs immediately (like `createIndex`/`dropIndex`):
+   * Postgres cannot combine `RENAME COLUMN` with other `ALTER TABLE` actions in one statement, so it
+   * throws if actions are still queued (`run()` them first).
+   *
+   * Safe and idempotent: checks `columnExist(from)` and `!columnExist(to)` before renaming, returning
+   * `true` when the rename ran and `false` when skipped (already renamed or source missing).
+   */
+  public async renameCol(from: string, to: string): Promise<boolean> {
+    this.throwIfActionsQueued('renameCol');
+    const [fromCol] = this.identifiers(from, 'Source column');
+    const [toCol] = this.identifiers(to, 'Target column');
+    if (fromCol === toCol) {
+      throw new AlterBuilderException(`Cannot rename column "${fromCol}" to itself`);
+    }
+    if ((await this.columnExist(fromCol)) && !(await this.columnExist(toCol))) {
+      const sql = `ALTER TABLE ${this.tableName} RENAME COLUMN ${fromCol} TO ${toCol};`;
+      this.query = sql;
+      await this.getDb().query(sql);
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * The statement `run()` would send. No DB call, and the queue is kept.
    * @throws {AlterBuilderNoActionsException} When no action was chained
    */

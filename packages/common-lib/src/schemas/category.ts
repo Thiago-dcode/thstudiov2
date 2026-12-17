@@ -16,6 +16,11 @@ export type CategorySchema = {
    * shows). Absent / true = the AI may choose it too. See the `add-ai-selectable` migration.
    */
   ai_selectable?: boolean;
+  /**
+   * True when the category is restricted to platform administrators (hidden from public listings,
+   * sitemaps, LLM prompts, and non-admin pickers; rejected on attach for non-admins).
+   */
+  is_internal_only?: boolean;
   created_at: Date;
   updated_at: Date;
 };

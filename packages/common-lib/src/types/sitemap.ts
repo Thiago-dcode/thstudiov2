@@ -14,7 +14,7 @@ export interface SitemapCounts {
   services: number;
   media: number;
   journals: number;
-  internal_journals: number;
+  official_journals: number;
 }
 
 /** Artist profile URL data. `is_paid` drives ordering (paid users into the earliest shards). */
@@ -35,8 +35,8 @@ export interface SitemapEntityItem {
   images: string[];
 }
 
-/** An internal platform journal URL (`/journals/{slug}`), with no artist username prefix. */
-export interface SitemapInternalJournalItem {
+/** An official platform journal URL (`/journals/{slug}`), with no artist username prefix. */
+export interface SitemapOfficialJournalItem {
   slug: string;
   updated_at: string;
   /** Cover image for the image-sitemap extension. */

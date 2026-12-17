@@ -74,7 +74,12 @@ const Breadcrumbs = async ({
   ];
 
   return (
-    <Breadcrumb className={cn("mb-8 md:mb-12 flex gap-4 w-full", className)}>
+    <Breadcrumb
+      className={cn(
+        "mb-12 flex w-full gap-4 tablet:mb-16 laptop:mb-20",
+        className,
+      )}
+    >
       <BreadcrumbList className="gap-2 tracking-wider text-text-muted">
         {backUrl && (
           <BreadcrumbItem>

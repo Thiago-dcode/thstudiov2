@@ -24,6 +24,7 @@ import { PublicViewerService } from 'src/common/services/public-viewer.service';
 import { RequestService, type ApiLogger } from 'src/common/services/request.service';
 import { descriptiveFilename, versionedAssetPath } from 'src/common/utils/asset-path.util';
 import { insertWithUniqueSlug, resolveEntitySlug } from 'src/common/utils/slug.util';
+import { CategoriesService } from '../categories/categories.service';
 import { UserRepository } from '../users/users.repository';
 import { JournalsRepository, type UpdateJournalRowData } from './journals.repository';
 import { FindOwnerJournalRequest, IndexJournalRequest } from './requests/index-journal.request';
@@ -45,6 +46,7 @@ export class JournalsService {
     private readonly publicViewer: PublicViewerService,
     private readonly helpers: Helpers,
     private readonly aiModerationService: AiModerationService,
+    private readonly categoriesService: CategoriesService,
   ) {
     this.createLog = this.requestService.log('journals', { operation: 'journal-create' });
     this.updateLog = this.requestService.log('journals', { operation: 'journal-update' });
@@ -143,17 +145,6 @@ export class JournalsService {
     return storedPath;
   }
 
-  private async validateCategoryIds(categoryIds: number[]): Promise<number[]> {
-    const uniqueIds = [...new Set(categoryIds)];
-    if (!uniqueIds.length) return [];
-
-    const existingIds = await this.journalsRepository.findExistingCategoryIds(uniqueIds);
-    if (existingIds.length !== uniqueIds.length) {
-      throw new BadRequestException('One or more category_ids do not exist.');
-    }
-    return uniqueIds;
-  }
-
   async create(
     input: CreateJournalInput,
     coverImageFile?: Express.Multer.File,
@@ -163,9 +154,9 @@ export class JournalsService {
       throw new UnauthorizedException('Not authorized');
     }
 
-    const isInternal = input.is_internal === true;
-    if (isInternal && !this.publicViewer.isAdmin(user)) {
-      throw new ForbiddenException('Only administrators can create internal journals.');
+    const isOfficial = input.is_official === true;
+    if (isOfficial && !this.publicViewer.isAdmin(user)) {
+      throw new ForbiddenException('Not authorized');
     }
 
     if (coverImageFile) {
@@ -173,12 +164,16 @@ export class JournalsService {
     }
 
     const categoryIds = input.category_ids?.length
-      ? await this.validateCategoryIds(input.category_ids)
+      ? await this.categoriesService.assertCategoriesAllowedForUser(
+          input.category_ids,
+          user,
+          { requireAllExist: true, allowedTypes: ['JOURNAL'] },
+        )
       : [];
 
     this.createLog.info('Journal create started', {
       user_id: user.id,
-      is_internal: isInternal,
+      is_official: isOfficial,
     });
 
     let step: 'slug' | 'cover_image' | 'insert' | 'categories' = 'slug';
@@ -190,7 +185,7 @@ export class JournalsService {
           fallbackPrefix: 'journal',
           exists: (candidate) =>
             this.journalsRepository.slugExists(candidate, {
-              isInternal,
+              isOfficial,
               userId: user.id,
             }),
         });
@@ -213,7 +208,7 @@ export class JournalsService {
           slug,
           content: input.content,
           cover_image: uploadedCoverPath ?? input.cover_image ?? null,
-          is_internal: isInternal,
+          is_official: isOfficial,
           is_active: isActive,
           published_at: publishedAt,
           seo_title: input.seo_title ?? null,
@@ -235,7 +230,7 @@ export class JournalsService {
         user_id: user.id,
         journal_id: created.id,
         slug: created.slug,
-        is_internal: isInternal,
+        is_official: isOfficial,
         category_count: categoryIds.length,
       });
 
@@ -274,11 +269,11 @@ export class JournalsService {
     }
 
     if (
-      input.is_internal !== undefined &&
-      input.is_internal !== existing.is_internal &&
+      input.is_official !== undefined &&
+      input.is_official !== existing.is_official &&
       !this.publicViewer.isAdmin(user)
     ) {
-      throw new ForbiddenException('Only administrators can change internal journal visibility.');
+      throw new ForbiddenException('Only administrators can change official journal visibility.');
     }
 
     if (coverImageFile) {
@@ -287,7 +282,11 @@ export class JournalsService {
 
     const categoryIds =
       input.category_ids !== undefined
-        ? await this.validateCategoryIds(input.category_ids)
+        ? await this.categoriesService.assertCategoriesAllowedForUser(
+            input.category_ids,
+            user,
+            { requireAllExist: true, allowedTypes: ['JOURNAL'] },
+          )
         : undefined;
 
     this.updateLog.info('Journal update started', {
@@ -303,7 +302,7 @@ export class JournalsService {
 
       if (input.title !== undefined) updateData.title = input.title;
       if (input.content !== undefined) updateData.content = input.content;
-      if (input.is_internal !== undefined) updateData.is_internal = input.is_internal;
+      if (input.is_official !== undefined) updateData.is_official = input.is_official;
       if (input.seo_title !== undefined) updateData.seo_title = input.seo_title;
       if (input.seo_description !== undefined) updateData.seo_description = input.seo_description;
 
@@ -439,7 +438,7 @@ export class JournalsService {
     }
   }
 
-  /** Owner-scoped Atelier listing (`GET /api/v1/journals/mine`): internal + non-internal, active + drafts. */
+  /** Owner-scoped Atelier listing (`GET /api/v1/journals/mine`): official + non-official, active + drafts. */
   async findAllForOwner(query: IndexJournalRequest): Promise<JournalListItem[]> {
     const user = this.requestService.user;
     if (!user) {
@@ -448,7 +447,7 @@ export class JournalsService {
 
     const { rows, pagination } = await this.journalsRepository.findPage({
       lang: this.resolveLanguage(),
-      isInternal: query.is_internal,
+      isOfficial: query.is_official,
       userId: user.id,
       includeInactive: true,
       visibleAccountsOnly: false,
@@ -464,7 +463,7 @@ export class JournalsService {
     return await this.resolveJournalListAssets(rows);
   }
 
-  /** Owner-scoped Atelier single read (`GET /api/v1/journals/mine/:slug`): internal + non-internal, active + drafts. */
+  /** Owner-scoped Atelier single read (`GET /api/v1/journals/mine/:slug`): official + non-official, active + drafts. */
   async findOneForOwner(slug: string, query?: FindOwnerJournalRequest): Promise<FullJournal> {
     const user = this.requestService.user;
     if (!user) {
@@ -475,7 +474,7 @@ export class JournalsService {
       user.id,
       slug,
       this.resolveLanguage(),
-      { isInternal: query?.is_internal },
+      { isOfficial: query?.is_official },
     );
 
     if (!journal) {
@@ -485,11 +484,11 @@ export class JournalsService {
     return await this.resolveJournalAssets(journal);
   }
 
-  /** Public listing of active internal platform journals (`GET /api/v1/journals`). */
+  /** Public listing of active official platform journals (`GET /api/v1/journals`). */
   async findAllPublic(query: IndexJournalRequest): Promise<JournalListItem[]> {
     const { rows, pagination } = await this.journalsRepository.findPage({
       lang: this.resolveLanguage(),
-      isInternal: true,
+      isOfficial: true,
       includeInactive: false,
       visibleAccountsOnly: true,
       categoryId: query.category_id,
@@ -504,7 +503,7 @@ export class JournalsService {
     return await this.resolveJournalListAssets(rows);
   }
 
-  /** Public read of an internal platform journal by slug (`GET /api/v1/journals/:slug`). */
+  /** Public read of an official platform journal by slug (`GET /api/v1/journals/:slug`). */
   async findPublicBySlug(
     slug: string,
     options?: { withNeighbours?: boolean },
@@ -532,7 +531,7 @@ export class JournalsService {
       return resolved;
     }
 
-    const neighbours = await this.journalsRepository.getInternalNeighbours(journal, lang);
+    const neighbours = await this.journalsRepository.getOfficialNeighbours(journal, lang);
     const [next, prev] = await Promise.all([
       this.resolveNeighbourAsset(neighbours.next),
       this.resolveNeighbourAsset(neighbours.prev),
@@ -554,7 +553,7 @@ export class JournalsService {
     const canSeeHidden = await this.publicViewer.canSeeHidden(user.id);
     const { rows, pagination } = await this.journalsRepository.findPage({
       lang: this.resolveLanguage(),
-      isInternal: false,
+      isOfficial: false,
       userId: user.id,
       includeInactive: canSeeHidden && query.is_active !== true,
       visibleAccountsOnly: false,

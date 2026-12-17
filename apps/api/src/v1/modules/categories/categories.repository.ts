@@ -12,8 +12,18 @@ import {
   CreateCategoryInput,
   UpdateCategoryInput,
 } from '@repo/common-lib/types/category';
-import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
+import { EnumType, TABLES_ENUM } from '@repo/common-lib/constants/enums';
 import { QueryBuilder } from '@repo/database/queryBuilder';
+
+export type CategoryFlagRow = {
+  id: number;
+  is_internal_only: boolean;
+  type: EnumType<'CATEGORY_TYPE'>;
+};
+
+export type CategoryVisibilityOptions = {
+  includeInternalOnly?: boolean;
+};
 
 @Injectable()
 export class CategoriesRepository extends BaseRepository {
@@ -27,6 +37,7 @@ export class CategoriesRepository extends BaseRepository {
     'categories.parent_id',
     'categories.is_featured',
     'categories.is_active',
+    'categories.is_internal_only',
     'categories.type',
     'categories.tags',
     'categories.thumbnail',
@@ -41,6 +52,7 @@ export class CategoriesRepository extends BaseRepository {
     'thumbnail',
     'is_featured',
     'is_active',
+    'is_internal_only',
     'type',
     'parent_id',
     'created_at',
@@ -54,15 +66,34 @@ export class CategoriesRepository extends BaseRepository {
     'tags',
     'is_featured',
     'is_active',
+    'is_internal_only',
     'type',
     'parent_id',
     'ai_selectable',
   ];
 
-  async findAll(filters: CategoryIndexRequest) {
+  private readonly ACTIVE_LOCALIZED_COLUMNS: string[] = [
+    'categories.id',
+    'categories.name',
+    'categories.slug',
+    'categories.tags',
+    'categories.is_featured',
+    'categories.is_active',
+    'categories.is_internal_only',
+    'categories.type',
+    'categories.parent_id',
+    'categories.ai_selectable',
+    'category_translations.name as tr_name',
+  ];
+
+  async findAll(
+    filters: CategoryIndexRequest,
+    options?: CategoryVisibilityOptions,
+  ) {
     const query = await this.applyFilters(
       filters,
-      this.query().select(this.BASE_COLUMNS)
+      this.query().select(this.BASE_COLUMNS),
+      options,
     );
     return this.formatCategories(
       await query.get<CategoryWithTranslationsSchema[]>(),
@@ -71,15 +102,53 @@ export class CategoriesRepository extends BaseRepository {
 
   /**
    * All active categories (including TAGS) as {@link CategoryBase} without `thumbnail`.
-   * Canonical English `name` — no translation join — so ids/names stay language-independent.
+   * When `options?.localized` is true, joins `category_translations` for the current request
+   * language and falls back to the canonical English `name`. Without `localized` (e.g. AI jobs),
+   * returns canonical English `name` with no translation join.
+   * Excludes `is_internal_only = true` unless `options?.includeInternalOnly` is true.
    */
-  async findAllActive(): Promise<Omit<CategoryBase, 'thumbnail'>[]> {
-    const rows = await this.query()
-      .select(this.ACTIVE_COLUMNS)
-      .where('is_active', '=', true)
-      .get<Omit<CategorySchema, 'created_at' | 'updated_at' | 'thumbnail'>[]>();
+  async findAllActive(
+    options?: CategoryVisibilityOptions & { localized?: boolean },
+  ): Promise<Omit<CategoryBase, 'thumbnail'>[]> {
+    const localized = options?.localized === true;
+    const query = this.query();
+
+    if (localized) {
+      query.select(this.ACTIVE_LOCALIZED_COLUMNS);
+      this.joinCategoryTranslationForRequestLanguage(query);
+      query.where('categories.is_active', '=', true);
+      if (!options?.includeInternalOnly) {
+        query.where('categories.is_internal_only', '=', false);
+      }
+    } else {
+      query.select(this.ACTIVE_COLUMNS).where('is_active', '=', true);
+      if (!options?.includeInternalOnly) {
+        query.where('is_internal_only', '=', false);
+      }
+    }
+
+    const rows = await query.get<
+      (Omit<CategorySchema, 'created_at' | 'updated_at' | 'thumbnail'> & {
+        tr_name?: string | null;
+      })[]
+    >();
 
     return rows.map((row) => this.formatActiveCategory(row));
+  }
+
+  /** Minimal lookup for server-side attach guards (existence, `is_internal_only`, and `type`). */
+  async findByIdsWithFlags(ids: number[]): Promise<CategoryFlagRow[]> {
+    if (!ids.length) return [];
+    const rows = await this.query()
+      .select(['id', 'is_internal_only', 'type'])
+      .whereIn('id', ids)
+      .get<CategoryFlagRow[]>();
+
+    return rows.map((row) => ({
+      id: row.id,
+      is_internal_only: Boolean(row.is_internal_only),
+      type: row.type,
+    }));
   }
 
   async slugExists(slug: string, excludeId?: number): Promise<boolean> {
@@ -111,9 +180,29 @@ export class CategoriesRepository extends BaseRepository {
   async create(
     input: Omit<CreateCategoryInput, 'translations'>,
   ): Promise<CategorySchema> {
-    const { name, slug, tags, thumbnail, is_featured, is_active, type, parent_id } = input;
+    const {
+      name,
+      slug,
+      tags,
+      thumbnail,
+      is_featured,
+      is_active,
+      is_internal_only,
+      type,
+      parent_id,
+    } = input;
 
-    const cols = ['name', 'slug', 'tags', 'thumbnail', 'is_featured', 'is_active', 'type', 'parent_id'];
+    const cols = [
+      'name',
+      'slug',
+      'tags',
+      'thumbnail',
+      'is_featured',
+      'is_active',
+      'is_internal_only',
+      'type',
+      'parent_id',
+    ];
     const values = [
       name,
       slug,
@@ -121,6 +210,7 @@ export class CategoriesRepository extends BaseRepository {
       thumbnail,
       is_featured,
       is_active,
+      is_internal_only ?? false,
       type,
       parent_id,
     ] as const;
@@ -151,16 +241,23 @@ export class CategoriesRepository extends BaseRepository {
   }
 
   private formatActiveCategory(
-    row: Omit<CategorySchema, 'created_at' | 'updated_at' | 'thumbnail'>,
+    row: Omit<CategorySchema, 'created_at' | 'updated_at' | 'thumbnail'> & {
+      tr_name?: string | null;
+    },
   ): Omit<CategoryBase, 'thumbnail'> {
+    const displayName =
+      row.tr_name != null && String(row.tr_name).trim() !== ''
+        ? row.tr_name
+        : row.name;
     return {
       id: row.id,
-      name: row.name,
+      name: displayName,
       slug: row.slug,
       tags: row.tags ? row.tags.split(',') : [],
       parent_id: row.parent_id,
       is_featured: row.is_featured,
       is_active: row.is_active,
+      is_internal_only: Boolean(row.is_internal_only),
       type: row.type,
       ai_selectable: row.ai_selectable,
     };
@@ -178,6 +275,7 @@ export class CategoriesRepository extends BaseRepository {
       thumbnail,
       is_featured,
       is_active,
+      is_internal_only,
       type,
       tr_name,
     } = row;
@@ -192,6 +290,7 @@ export class CategoriesRepository extends BaseRepository {
       thumbnail,
       is_featured,
       is_active,
+      is_internal_only: Boolean(is_internal_only),
       type,
     };
   }
@@ -226,8 +325,13 @@ export class CategoriesRepository extends BaseRepository {
   async applyFilters(
     filters: CategoryIndexRequest,
     query: QueryBuilder,
+    options?: CategoryVisibilityOptions,
   ): Promise<QueryBuilder> {
     this.joinCategoryTranslationForRequestLanguage(query);
+
+    if (!options?.includeInternalOnly) {
+      query.where('categories.is_internal_only', '=', false);
+    }
 
     if (filters.user_id) {
       query
@@ -252,11 +356,13 @@ export class CategoriesRepository extends BaseRepository {
     if (filters.type) {
       query.where('categories.type', '=', filters.type);
     } else {
-      // TAGS are LLM-only (media content tagging) and TECHNIQUEs only ever describe a single media
-      // (angle, framing…) — neither belongs in the user-facing category index (portfolio / profile
-      // pickers, search filters, landing). Explicitly querying the type still works.
+      // TAGS are LLM-only (media content tagging), TECHNIQUEs only describe a single media
+      // (angle, framing…), and JOURNAL categories are editorial journal taxonomy — none belong
+      // in untyped directory / profile / portfolio category queries. Explicitly querying the type
+      // still works.
       query.where('categories.type', '!=', 'TAGS');
       query.where('categories.type', '!=', 'TECHNIQUE');
+      query.where('categories.type', '!=', 'JOURNAL');
     }
 
     if (filters.exclude_parents) {

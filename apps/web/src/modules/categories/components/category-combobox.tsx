@@ -52,6 +52,7 @@ const CategoryCombobox = ({
     ART_STYLE: t("types.ART_STYLE"),
     TECHNIQUE: t("types.TECHNIQUE"),
     TAGS: t("types.TAGS"),
+    JOURNAL: t("types.JOURNAL"),
   };
   // Only the kinds this picker actually offers: a chip for a kind with nothing in the list would
   // filter it down to nothing. Tags are an internal search aid and are never in `types`.
@@ -121,35 +122,37 @@ const CategoryCombobox = ({
           positionerClassName={positionerClassName}
           className="min-w-(--anchor-width) w-(--anchor-width) max-w-(--anchor-width)"
         >
-          <div
-            role="group"
-            aria-label={t("typeFilterLabel")}
-            className="flex flex-wrap items-center gap-1.5 border-b border-fg-2 p-1.5"
-          >
-            {filterableTypes.map((type) => {
-              const active = type === currentFilters.type;
-              return (
-                <Button
-                  key={`category-filter-type-${type}`}
-                  type="button"
-                  size="sm"
-                  aria-pressed={active}
-                  variant={active ? "primary" : "outline"}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleOnChange({
-                      ...currentFilters,
-                      type: active ? undefined : type,
-                    });
-                  }}
-                  className="h-7 flex-nowrap gap-1 px-2.5 py-1 text-[11px] font-medium shadow-none"
-                >
-                  {typeLabels[type]}
-                  {active && <X className="size-3 opacity-70" aria-hidden />}
-                </Button>
-              );
-            })}
-          </div>
+          {filterableTypes.length > 1 ? (
+            <div
+              role="group"
+              aria-label={t("typeFilterLabel")}
+              className="flex flex-wrap items-center gap-1.5 border-b border-fg-2 p-1.5"
+            >
+              {filterableTypes.map((type) => {
+                const active = type === currentFilters.type;
+                return (
+                  <Button
+                    key={`category-filter-type-${type}`}
+                    type="button"
+                    size="sm"
+                    aria-pressed={active}
+                    variant={active ? "primary" : "outline"}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleOnChange({
+                        ...currentFilters,
+                        type: active ? undefined : type,
+                      });
+                    }}
+                    className="h-7 flex-nowrap gap-1 px-2.5 py-1 text-[11px] font-medium shadow-none"
+                  >
+                    {typeLabels[type]}
+                    {active && <X className="size-3 opacity-70" aria-hidden />}
+                  </Button>
+                );
+              })}
+            </div>
+          ) : null}
 
           {hasReachedMax && (
             <p
@@ -200,7 +203,7 @@ const CategoryCombobox = ({
                   <span className="min-w-0 flex-1 truncate text-left">
                     {categoryLabel(cat)}
                   </span>
-                  {!currentFilters.type && (
+                  {!currentFilters.type && filterableTypes.length > 1 && (
                     <span className="shrink-0 text-[10px] uppercase tracking-wide text-text-muted">
                       {typeLabels[cat.type]}
                     </span>

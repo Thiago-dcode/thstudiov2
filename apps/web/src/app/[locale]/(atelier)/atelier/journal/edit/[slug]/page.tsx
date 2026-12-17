@@ -37,7 +37,7 @@ export default async function JournalEditPage({ params }: Props) {
   }
 
   const journal = journalResponse.data;
-  const publicHref = journal.is_internal
+  const publicHref = journal.is_official
     ? `/journals/${encodeURIComponent(journal.slug)}`
     : userAuth.username
       ? artistJournalPath(userAuth.username, journal.slug)

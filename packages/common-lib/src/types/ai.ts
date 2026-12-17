@@ -26,6 +26,8 @@ export type MediaMetadataPromptCategory = {
     type: EnumType<'CATEGORY_TYPE'>;
     /** False = only the artist may choose it; the model is never offered it. Absent = true. */
     ai_selectable?: boolean;
+    /** True = admin-only category; never offered to the LLM. */
+    is_internal_only?: boolean;
 }
 
 /**

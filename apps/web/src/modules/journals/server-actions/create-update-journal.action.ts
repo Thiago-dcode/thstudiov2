@@ -31,7 +31,7 @@ export type JournalActionErrorFields = {
   seo_description?: string;
   category_ids?: string;
   is_active?: string;
-  is_internal?: string;
+  is_official?: string;
 };
 
 function parseOptionalBoolean(
@@ -135,9 +135,8 @@ export const createOrUpdateJournalAction = async (
             : undefined,
         category_ids: parseJsonField(formData.get("category_ids")),
         is_active: parseOptionalBoolean(formData.get("is_active")),
-        is_internal: parseOptionalBoolean(formData.get("is_internal")),
+        is_official: parseOptionalBoolean(formData.get("is_official")),
       };
-      console.log(formData.get("content"));
 
       const schema = isUpdate ? updateJournalSchema(t) : createJournalSchema(t);
       const validated = schema.safeParse(parsedPayload);
@@ -175,8 +174,8 @@ export const createOrUpdateJournalAction = async (
       if (data.is_active !== undefined) {
         apiFormData.append("is_active", String(data.is_active));
       }
-      if (data.is_internal !== undefined) {
-        apiFormData.append("is_internal", String(data.is_internal));
+      if (data.is_official !== undefined) {
+        apiFormData.append("is_official", String(data.is_official));
       }
       if (coverImageFile) {
         apiFormData.append("cover_image", coverImageFile);

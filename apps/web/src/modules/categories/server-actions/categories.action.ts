@@ -6,6 +6,7 @@ import type {
 } from "@repo/common-lib/types/category";
 import type { ActionReturn, Pagination } from "@repo/common-lib/types/response";
 import { getFriendlyApiErrors } from "@/modules/auth/helpers";
+import { userSession } from "@/modules/auth/server-actions/user-session.action";
 import categoriesService from "../categories.service";
 
 export const getAllCategoriesAction = async (
@@ -31,10 +32,15 @@ export const getAllCategoriesAction = async (
   };
 };
 
-export const getActiveCategoriesAction = async (): Promise<
-  ActionReturn<Omit<CategoryBase, "thumbnail">[], undefined>
-> => {
-  const result = await categoriesService.getAllActive();
+export const getActiveCategoriesAction = async (options?: {
+  includeInternalOnly?: boolean;
+}): Promise<ActionReturn<Omit<CategoryBase, "thumbnail">[], undefined>> => {
+  const isAdminRequest =
+    Boolean(options?.includeInternalOnly) &&
+    (await userSession())?.role?.name === "ADMIN";
+  const result = isAdminRequest
+    ? await categoriesService.getAllActiveForAdmin()
+    : await categoriesService.getAllActive();
 
   if (result.data) {
     return {

@@ -102,3 +102,34 @@
 .tiptap mark[data-color="var(--color-text)"] {
   color: var(--color-bg);
 }
+
+/* Horizontal rule node: generous clickable hit area with a crisp editorial hairline. */
+.tiptap hr {
+  border: 0;
+  padding: 0.75rem 0;
+  margin: 1.25rem 0;
+  cursor: pointer;
+  background-color: transparent;
+}
+
+.tiptap hr::after {
+  content: "";
+  display: block;
+  height: 1px;
+  width: 100%;
+  background-color: var(--color-border-em);
+  transition: background-color 150ms ease;
+}
+
+.tiptap hr:hover::after {
+  background-color: var(--color-text-muted);
+}
+
+.tiptap hr.ProseMirror-selectednode {
+  outline: 1px solid var(--color-border-em);
+  outline-offset: -4px;
+}
+
+.tiptap hr.ProseMirror-selectednode::after {
+  background-color: var(--color-text);
+}

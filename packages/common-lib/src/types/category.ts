@@ -50,6 +50,7 @@ export type CreateCategoryInput = {
     thumbnail: string | null;
     is_featured: boolean;
     is_active: boolean;
+    is_internal_only?: boolean;
     type: EnumType<'CATEGORY_TYPE'>;
     parent_id: number | null;
     translations: CreateCategoryTranslationRow[];
@@ -62,6 +63,7 @@ export type UpdateCategoryInput = Partial<{
     thumbnail: string | null;
     is_featured: boolean;
     is_active: boolean;
+    is_internal_only: boolean;
     type: EnumType<'CATEGORY_TYPE'>;
     parent_id: number | null;
 }>

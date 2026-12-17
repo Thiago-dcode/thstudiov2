@@ -1,3 +1,4 @@
+import type { EnumType } from '../constants/enums';
 import type { JournalSchema } from '../schemas/journal';
 import type { OffsetPaginationRequest } from './request';
 
@@ -27,12 +28,14 @@ export type JournalAuthor = {
   surname: string | null;
   avatar: string | null;
   profession?: string | null;
+  is_share_ready?: boolean;
 };
 
 export type JournalCategoryItem = {
   id: number;
   name: string;
   slug: string;
+  type?: EnumType<'CATEGORY_TYPE'>;
 };
 
 export type Journal = Omit<JournalSchema, 'content'> & {
@@ -70,7 +73,7 @@ export type CreateJournalInput = {
   seo_title?: string | null;
   seo_description?: string | null;
   category_ids?: number[];
-  is_internal?: boolean;
+  is_official?: boolean;
   is_active?: boolean;
 };
 
@@ -78,6 +81,6 @@ export type UpdateJournalInput = Partial<CreateJournalInput>;
 
 export type JournalIndexRequest = OffsetPaginationRequest & {
   category_id?: number;
-  is_internal?: boolean;
+  is_official?: boolean;
   is_active?: boolean;
 };

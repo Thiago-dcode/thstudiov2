@@ -41,6 +41,7 @@ import {
 import { ENTITY_CREATE_LOCK_TTL_MS, withUserLock } from "src/common/utils/user-lock";
 import { descriptiveFilename, versionedAssetPath } from "src/common/utils/asset-path.util";
 import { PublicViewerService } from "src/common/services/public-viewer.service";
+import { CategoriesService } from "../categories/categories.service";
 import { UserMilestonesService } from "../user-milestones/user-milestones.service";
 import { PUBLIC_ENTITY_FILTERS } from "src/common/utils/public-entity";
 import type { ApiLogger } from 'src/common/services/request.service';
@@ -79,6 +80,7 @@ export class PortfolioService {
     private readonly layoutService: LayoutService,
     private readonly publicViewer: PublicViewerService,
     private readonly userMilestonesService: UserMilestonesService,
+    private readonly categoriesService: CategoriesService,
   ) {
     this.logger = this.requestService.log('portfolios');
     this.reorderLog = this.requestService.log('portfolios', { operation: 'portfolio-reorder' });
@@ -259,6 +261,12 @@ export class PortfolioService {
     // before any upload or limit accounting happens.
     await this.assertTitleIsFree(request.title, request.user_id);
     await this.assertOwnsItems(request, request.user_id);
+    if (request.categories?.length) {
+      await this.categoriesService.assertCategoriesAllowedForUser(
+        request.categories,
+        this.requestService.user,
+      );
+    }
     const slug = await this.resolveSlug(request.title, request.user_id);
 
     await this.enforceHighlightLimit(request.user_id, request.is_highlight);
@@ -386,6 +394,12 @@ export class PortfolioService {
       request.media?.map((media) => media.id) ?? [],
     );
     await this.assertOwnsItems(request, portfolio.user_id);
+    if (request.categories?.length) {
+      await this.categoriesService.assertCategoriesAllowedForUser(
+        request.categories,
+        this.requestService.user,
+      );
+    }
 
     // The slug is frozen at creation and never re-derived here, so only the title needs checking.
     // `id` is excluded so re-saving an unchanged title is not rejected as a self-collision.

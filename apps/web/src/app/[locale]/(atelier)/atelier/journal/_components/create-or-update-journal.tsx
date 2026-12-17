@@ -1,5 +1,6 @@
 "use client";
 
+import type { EnumType } from "@repo/common-lib/constants/enums";
 import {
   ALLOWED_IMAGE_FILE_TYPES,
   MAX_IMAGE_UPLOAD_BYTES,
@@ -41,6 +42,10 @@ import {
   JOURNAL_MAX_CATEGORIES,
   JOURNAL_TITLE_MAX_CHARS,
 } from "@/modules/journals/schemas/journal-schemas";
+
+const JOURNAL_PICKABLE_TYPES = [
+  "JOURNAL",
+] as const satisfies readonly EnumType<"CATEGORY_TYPE">[];
 
 const CoverImageInput = () => {
   const t = useTranslations("atelier.journal.form");
@@ -221,6 +226,8 @@ const JournalBodyEditor = ({
               <MenuBar.Divider />
               <MenuBar.Lists />
               <MenuBar.Alignment />
+              <MenuBar.Divider />
+              <MenuBar.HorizontalRule />
             </MenuBar>
           </fieldset>
         ) : (
@@ -357,6 +364,8 @@ export const CreateOrUpdateJournal = ({
               syncSelected={journalInput.categories}
               maxSelections={JOURNAL_MAX_CATEGORIES}
               leavesOnly
+              types={JOURNAL_PICKABLE_TYPES}
+              includeInternalOnly={isAdmin}
             >
               <CategoryCombobox
                 selectCategory={setCategorySelected}
@@ -410,26 +419,26 @@ export const CreateOrUpdateJournal = ({
               <div className="flex items-center justify-between gap-4 border-t border-border pt-4">
                 <div className="flex flex-col gap-0.5">
                   <Label
-                    htmlFor="journal-is-internal"
+                    htmlFor="journal-is-official"
                     className="text-sm font-medium text-text cursor-pointer"
                   >
-                    {t("internalLabel")}
+                    {t("officialLabel")}
                   </Label>
                   <p
-                    id="journal-is-internal-hint"
+                    id="journal-is-official-hint"
                     className="text-xs! text-text-muted"
                   >
-                    {t("internalInfo")}
+                    {t("officialInfo")}
                   </p>
                 </div>
                 <Switch
-                  id="journal-is-internal"
-                  checked={journalInput.is_internal}
+                  id="journal-is-official"
+                  checked={journalInput.is_official}
                   disabled={isPending}
-                  aria-describedby="journal-is-internal-hint"
+                  aria-describedby="journal-is-official-hint"
                   onCheckedChange={(checked) => {
-                    deleteInputErrorProperty("is_internal");
-                    handleSetFormData("is_internal", checked);
+                    deleteInputErrorProperty("is_official");
+                    handleSetFormData("is_official", checked);
                   }}
                 />
               </div>

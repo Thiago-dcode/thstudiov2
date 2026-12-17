@@ -1159,6 +1159,7 @@ const messages = {
         ART_STYLE: "Art styles",
         TECHNIQUE: "Techniques",
         TAGS: "Tags",
+        JOURNAL: "Journal",
       },
       empty: {
         pending: "",
@@ -2391,6 +2392,7 @@ const messages = {
     strike: "Strikethrough",
     highlight: "Highlight",
     quote: "Quote",
+    horizontalRule: "Horizontal rule",
     highlightAria: "Highlight: {color}",
     noHighlight: "No highlight",
     none: "None",
@@ -3580,7 +3582,7 @@ const messages = {
       loadError: "We couldn't load your journal entries. Please try again.",
       statusPublished: "Published",
       statusDraft: "Draft",
-      badgeInternal: "Internal",
+      badgeOfficial: "Official",
       toastCreated: "Journal entry created successfully",
       toastUpdated: "Journal entry updated successfully",
       validation: {
@@ -3622,8 +3624,8 @@ const messages = {
         publishLabel: "Publish entry",
         publishInfo:
           "Published entries are visible to visitors. Turn off to keep this entry as a private draft.",
-        internalLabel: "Internal studio journal",
-        internalInfo:
+        officialLabel: "Official studio journal",
+        officialInfo:
           "Marks this entry as an official A11STUDIO editorial post rather than a personal artist journal.",
         backToList: "Back to Journal",
       },

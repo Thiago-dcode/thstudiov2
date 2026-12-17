@@ -40,10 +40,10 @@ const TITLE_CLASS = cn(
 );
 
 /**
- * Quiet two-column hairline prev/next navigation closing an internal platform journal entry.
+ * Quiet two-column hairline prev/next navigation closing an official platform journal entry.
  * Mirrors `ArtistNeighboursNav` for `/journals/{slug}`. Renders nothing when both sides are absent.
  */
-export function InternalJournalNeighbours({ prev, next, labels }: Props) {
+export function OfficialJournalNeighbours({ prev, next, labels }: Props) {
   if (!prev && !next) return null;
 
   return (

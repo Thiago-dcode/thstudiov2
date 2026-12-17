@@ -12,7 +12,7 @@ export class IndexJournalRequest extends OffsetPaginationRequest {
 
   @IsOptional()
   @ToBoolean()
-  is_internal?: boolean;
+  is_official?: boolean;
 
   @IsOptional()
   @ToBoolean()
@@ -22,5 +22,5 @@ export class IndexJournalRequest extends OffsetPaginationRequest {
 export class FindOwnerJournalRequest {
   @IsOptional()
   @ToBoolean()
-  is_internal?: boolean;
+  is_official?: boolean;
 }

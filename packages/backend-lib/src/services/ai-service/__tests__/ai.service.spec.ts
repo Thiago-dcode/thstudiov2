@@ -173,6 +173,39 @@ describe('AiService.generateMediaMetadata categories', () => {
 
     expect(result.category_ids).toEqual([]);
   });
+
+  it('AC-7: excludes is_internal_only categories from the LLM prompt and rejects their IDs if returned', async () => {
+    const withInternalOnly: MediaMetadataPromptCategory[] = [
+      ...CATEGORIES,
+      { id: 40, name: 'A11STUDIO', type: 'JOURNAL', is_internal_only: true, ai_selectable: true },
+      { id: 41, name: 'Internal Discipline', type: 'DISCIPLINE', is_internal_only: true, ai_selectable: true },
+    ];
+    const { service, promptOf } = setup([40, 41, 1, 10]);
+
+    const result = await service.generateMediaMetadata('https://img/1.webp', withInternalOnly, META);
+
+    expect(result.category_ids).toEqual([1, 10]);
+    const prompt = promptOf();
+    expect(prompt).not.toContain('A11STUDIO');
+    expect(prompt).not.toContain('Internal Discipline');
+  });
+
+  it('AC-7: excludes type JOURNAL categories from the LLM prompt and rejects their IDs even when ai_selectable is true', async () => {
+    const withJournal: MediaMetadataPromptCategory[] = [
+      ...CATEGORIES,
+      { id: 50, name: 'Tutorial', type: 'JOURNAL', is_internal_only: false, ai_selectable: true },
+      { id: 51, name: 'Case Study', type: 'JOURNAL', is_internal_only: false, ai_selectable: false },
+    ];
+    const { service, promptOf } = setup([50, 51, 3, 20]);
+
+    const result = await service.generateMediaMetadata('https://img/1.webp', withJournal, META);
+
+    expect(result.category_ids).toEqual([3, 20]);
+    const prompt = promptOf();
+    expect(prompt).not.toContain('Tutorial');
+    expect(prompt).not.toContain('Case Study');
+    expect(offeredTypes(prompt)).not.toContain('journal');
+  });
 });
 
 describe('AiService structured outputs', () => {

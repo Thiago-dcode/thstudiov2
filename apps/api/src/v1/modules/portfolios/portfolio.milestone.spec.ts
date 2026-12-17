@@ -52,6 +52,7 @@ const build = (opts: { created?: Record<string, unknown>; current?: Record<strin
     } as never,
     {} as never,
     recorder as never,
+    { assertCategoriesAllowedForUser: vi.fn().mockResolvedValue([]) } as never,
   );
   return { service, repository, recorder };
 };

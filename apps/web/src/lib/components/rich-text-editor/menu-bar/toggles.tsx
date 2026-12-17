@@ -2,7 +2,7 @@
 // <mark>, unlike the journal's colour picker `MenuBar.Highlight`) and a quote.
 import { Button } from "@repo/ui/components/shadcn/button";
 import { type Editor, useEditorState } from "@tiptap/react";
-import { Highlighter, TextQuote } from "lucide-react";
+import { Highlighter, Minus, TextQuote } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { useMenuBarEditor } from "./context";
@@ -56,3 +56,26 @@ const ToggleButton = ({ toggle }: { toggle: ToggleKey }) => {
 export const HighlightToggle = () => <ToggleButton toggle="highlight" />;
 /** Toggles a blockquote around the current block. */
 export const QuoteButton = () => <ToggleButton toggle="quote" />;
+
+/** Inserts a horizontal rule (`<hr />`) at the current selection. */
+export const HorizontalRuleButton = () => {
+  const editor = useMenuBarEditor();
+  const t = useTranslations("richTextEditor");
+  const canInsert = useEditorState({
+    editor,
+    selector: ({ editor: instance }) => instance.can().setHorizontalRule(),
+  });
+
+  return (
+    <Button
+      type="button"
+      size="icon"
+      variant="ghost"
+      aria-label={t("horizontalRule")}
+      disabled={!canInsert}
+      onClick={() => editor.chain().focus().setHorizontalRule().run()}
+    >
+      <Minus />
+    </Button>
+  );
+};

@@ -474,9 +474,10 @@ export class MediaRepository extends BaseMediaRepository {
   }
 
   /**
-   * The subset of `ids` an artist may put on a media: active categories that are not TAGS. Anything
-   * else — unknown ids, deactivated categories, tags (the AI's) — is dropped, so a hand-built
-   * request cannot attach what the picker would never offer.
+   * The subset of `ids` an artist may put on a media: active, non-internal-only categories that
+   * are neither TAGS nor JOURNAL. Anything else — unknown ids, deactivated categories, admin-only
+   * categories, journal taxonomy, or tags (the AI's) — is dropped, so a hand-built request cannot
+   * attach what the picker would never offer.
    */
   async selectableCategoryIds(ids: number[]): Promise<number[]> {
     if (!ids.length) return [];
@@ -484,8 +485,13 @@ export class MediaRepository extends BaseMediaRepository {
       .select(['id', 'type'])
       .whereIn('id', ids)
       .where('is_active', '=', true)
+      .where('is_internal_only', '=', false)
       .get<{ id: number; type: string }[]>();
-    const selectable = new Set(rows.filter((row) => row.type !== 'TAGS').map((row) => row.id));
+    const selectable = new Set(
+      rows
+        .filter((row) => row.type !== 'TAGS' && row.type !== 'JOURNAL')
+        .map((row) => row.id),
+    );
     // Keeps the caller's order, which is the order they were picked in.
     return ids.filter((id) => selectable.has(id));
   }

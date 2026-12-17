@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,11 +9,13 @@ import { CategoriesRepository } from './categories.repository';
 import { Helpers } from 'src/common/services/helpers.service';
 import {
   CACHE_KEY_ACTIVE_CATEGORIES,
+  CACHE_KEY_ACTIVE_CATEGORIES_ADMIN,
   CACHE_KEY_USER_CATEGORIES,
 } from '@repo/common-lib/constants/cache';
 import { CreateCategoryRequest } from './requests/create-category.request';
 import { UpdateCategoryRequest } from './requests/update-category.request';
-import { RequestService } from 'src/common/services/request.service';
+import { RequestService, type ApiLogger } from 'src/common/services/request.service';
+import { PublicViewerService } from 'src/common/services/public-viewer.service';
 import {
   generateValidSlug,
   isAValidSlugFormat,
@@ -28,21 +31,33 @@ import {
   CreateCategoryTranslationRow,
   UpdateCategoryInput,
 } from '@repo/common-lib/types/category';
+import type { UserAuth } from '@repo/common-lib/types/auth';
 import { EnumType } from '@repo/common-lib/constants/enums';
 import { CategoryTranslationsService } from './category-translations.service';
 import { versionedAssetPath } from 'src/common/utils/asset-path.util';
 
 @Injectable()
 export class CategoriesService {
+  private readonly attachLog: ApiLogger;
+
   constructor(
     private readonly categoryRepository: CategoriesRepository,
     private readonly categoryTranslationsService: CategoryTranslationsService,
     private readonly helpers: Helpers,
     private readonly requestService: RequestService,
-  ) { }
+    private readonly publicViewer: PublicViewerService,
+  ) {
+    this.attachLog = this.requestService.log('categories', {
+      operation: 'category-attach',
+    });
+  }
 
   async findAll(indexCategoriesRequest: IndexCategoriesRequest) {
-    let result = await this.categoryRepository.findAll(indexCategoriesRequest);
+    const viewer = await this.publicViewer.get();
+    const includeInternalOnly = this.publicViewer.isAdmin(viewer);
+    let result = await this.categoryRepository.findAll(indexCategoriesRequest, {
+      includeInternalOnly,
+    });
 
     if (indexCategoriesRequest.with_thumbnail) {
 
@@ -61,15 +76,96 @@ export class CategoriesService {
   }
 
   /**
-   * All active categories as {@link CategoryBase} without `thumbnail`. Canonical English names
-   * (ids/names stay language-independent). Cached for 1 day.
+   * All active categories as {@link CategoryBase} without `thumbnail`.
+   * Without `localized` (internal callers like AI jobs), returns canonical English names cached
+   * under the un-suffixed key. With `localized: true` (HTTP callers via {@link findAllActiveForViewer}),
+   * translates names for `requestService.language` and caches per language (`append_language: true`).
+   * Public and admin lists always use separate keys so `is_internal_only = true` entries never leak.
    */
-  async findAllActive(): Promise<Omit<CategoryBase, 'thumbnail'>[]> {
+  async findAllActive(options?: {
+    includeInternalOnly?: boolean;
+    localized?: boolean;
+  }): Promise<Omit<CategoryBase, 'thumbnail'>[]> {
+    const includeInternalOnly = options?.includeInternalOnly === true;
+    const localized = options?.localized === true;
+    const cacheKey = includeInternalOnly
+      ? CACHE_KEY_ACTIVE_CATEGORIES_ADMIN
+      : CACHE_KEY_ACTIVE_CATEGORIES;
+
     return this.helpers.cacheRemember(
-      CACHE_KEY_ACTIVE_CATEGORIES,
-      this.categoryRepository.findAllActive(),
-      { ttl: 1000 * 60 * 60 * 24 },
+      cacheKey,
+      () =>
+        this.categoryRepository.findAllActive({
+          includeInternalOnly,
+          localized,
+        }),
+      {
+        append_language: localized,
+        ttl: 1000 * 60 * 60 * 24,
+      },
     );
+  }
+
+  /** Viewer-aware, localized variant of {@link findAllActive} for `GET /v1/categories/active`. */
+  async findAllActiveForViewer(): Promise<Omit<CategoryBase, 'thumbnail'>[]> {
+    const viewer = await this.publicViewer.get();
+    return this.findAllActive({
+      includeInternalOnly: this.publicViewer.isAdmin(viewer),
+      localized: true,
+    });
+  }
+
+  /**
+   * Validates that `user` is allowed to attach every category in `categoryIds`:
+   * - If `options.requireAllExist` is true, throws `400 Bad Request` when any id is missing.
+   * - If `user` is not an admin and any category has `is_internal_only = true`, logs a `warn`
+   *   with `user_id` and `restricted_category_ids` and throws `403 Forbidden`.
+   * - If `options.allowedTypes` is given, throws `400 Bad Request` when any category's `type`
+   *   is outside `allowedTypes`.
+   */
+  async assertCategoriesAllowedForUser(
+    categoryIds: number[],
+    user: UserAuth | null | undefined,
+    options?: {
+      requireAllExist?: boolean;
+      allowedTypes?: EnumType<'CATEGORY_TYPE'>[];
+    },
+  ): Promise<number[]> {
+    const uniqueIds = [...new Set(categoryIds)];
+    if (!uniqueIds.length) return [];
+
+    const rows = await this.categoryRepository.findByIdsWithFlags(uniqueIds);
+
+    if (options?.requireAllExist && rows.length !== uniqueIds.length) {
+      throw new BadRequestException('One or more category_ids do not exist.');
+    }
+
+    if (!this.publicViewer.isAdmin(user ?? null)) {
+      const restrictedIds = rows
+        .filter((row) => row.is_internal_only)
+        .map((row) => row.id);
+      if (restrictedIds.length > 0) {
+        this.attachLog.warn('Restricted category assignment rejected', {
+          user_id: user?.id,
+          restricted_category_ids: restrictedIds,
+        });
+        throw new ForbiddenException(
+          'You do not have permission to assign one or more selected categories.',
+        );
+      }
+    }
+
+    if (options?.allowedTypes?.length) {
+      const allowed = new Set(options.allowedTypes);
+      const hasDisallowed = rows.some((row) => !allowed.has(row.type));
+      if (hasDisallowed) {
+        throw new BadRequestException(
+          `Categories must be of type: ${options.allowedTypes.join(', ')}.`,
+        );
+      }
+    }
+
+    return uniqueIds;
   }
 
   async findAllUserCategories(userId: number) {
@@ -116,6 +212,7 @@ export class CategoriesService {
       thumbnail: thumbnailPath,
       is_featured: request.is_featured ?? false,
       is_active: request.is_active ?? true,
+      is_internal_only: request.is_internal_only ?? false,
       type: request.type ?? 'DISCIPLINE',
       parent_id: request.parent_id ?? null,
       translations: translationRows,
@@ -125,6 +222,7 @@ export class CategoriesService {
     const category = await this.categoryRepository.create(categoryOnly);
 
     await this.upsertCategoryTranslations(category.id, translations);
+    await this.invalidateActiveCategoriesCache();
 
     return this.loadCategoryBaseResponse(category.id);
   }
@@ -163,6 +261,9 @@ export class CategoriesService {
     if (request.is_active !== undefined) {
       patch.is_active = request.is_active;
     }
+    if (request.is_internal_only !== undefined) {
+      patch.is_internal_only = request.is_internal_only;
+    }
     if (request.type !== undefined) {
       patch.type = request.type;
     }
@@ -192,7 +293,24 @@ export class CategoriesService {
       await this.upsertCategoryTranslations(id, rows);
     }
 
+    await this.invalidateActiveCategoriesCache();
+
     return this.loadCategoryBaseResponse(id);
+  }
+
+  private async invalidateActiveCategoriesCache(): Promise<void> {
+    await Promise.all([
+      this.helpers.deleteManyCached([
+        CACHE_KEY_ACTIVE_CATEGORIES,
+        CACHE_KEY_ACTIVE_CATEGORIES_ADMIN,
+      ]),
+      this.helpers.deleteCached(CACHE_KEY_ACTIVE_CATEGORIES, {
+        appended_language: true,
+      }),
+      this.helpers.deleteCached(CACHE_KEY_ACTIVE_CATEGORIES_ADMIN, {
+        appended_language: true,
+      }),
+    ]);
   }
 
   private async loadCategoryBaseResponse(id: number): Promise<CategoryBase> {

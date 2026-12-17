@@ -35,13 +35,13 @@ export class JournalsController {
     return await this.journalsService.findAllPublic(query);
   }
 
-  /** Atelier list: all journals owned by the session user (internal + non-internal, active + drafts). */
+  /** Atelier list: all journals owned by the session user (official + non-official, active + drafts). */
   @Get('mine')
   async findAllForOwner(@Query() query: IndexJournalRequest): Promise<JournalListItem[]> {
     return await this.journalsService.findAllForOwner(query);
   }
 
-  /** Atelier single read: owned journal by slug (internal + non-internal, active + drafts). */
+  /** Atelier single read: owned journal by slug (official + non-official, active + drafts). */
   @Get('mine/:slug')
   async findOneForOwner(
     @Param('slug') slug: string,

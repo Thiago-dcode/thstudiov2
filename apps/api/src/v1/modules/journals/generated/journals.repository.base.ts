@@ -21,7 +21,7 @@ export const JOURNAL_COLUMNS = [
   'journals.slug',
   'journals.content',
   'journals.cover_image',
-  'journals.is_internal',
+  'journals.is_official',
   'journals.is_active',
   'journals.published_at',
   'journals.seo_title',
@@ -36,14 +36,14 @@ export const JOURNAL_COLUMNS_NO_TIMESTAMPS = [
   'journals.slug',
   'journals.content',
   'journals.cover_image',
-  'journals.is_internal',
+  'journals.is_official',
   'journals.is_active',
   'journals.published_at',
   'journals.seo_title',
   'journals.seo_description',
 ] as const satisfies readonly TableColumn<typeof tablesJournal, JournalSchemaWithoutTimestamps>[];
 /** Columns an insert must set (no default, not nullable), plus the ones it may set. */
-export type JournalInsert = Pick<JournalSchema, 'user_id' | 'title' | 'slug' | 'content'> & Partial<Pick<JournalSchema, 'cover_image' | 'is_internal' | 'is_active' | 'published_at' | 'seo_title' | 'seo_description'>>;
+export type JournalInsert = Pick<JournalSchema, 'user_id' | 'title' | 'slug' | 'content'> & Partial<Pick<JournalSchema, 'cover_image' | 'is_official' | 'is_active' | 'published_at' | 'seo_title' | 'seo_description'>>;
 export type JournalUpdate = Partial<JournalInsert>;
 
 export const JOURNAL_TRANSLATION_COLUMNS = [

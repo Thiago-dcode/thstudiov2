@@ -81,7 +81,7 @@ function toCategoryBase(item: JournalCategoryItem): CategoryBase {
     thumbnail: null,
     is_featured: false,
     is_active: true,
-    type: "DISCIPLINE",
+    type: item.type ?? "JOURNAL",
     parent_id: null,
   };
 }
@@ -105,7 +105,7 @@ export type JournalDraftInput = {
   removeCoverImage: boolean;
   categories: CategoryBase[];
   is_active: boolean;
-  is_internal: boolean;
+  is_official: boolean;
 };
 
 function buildJournalInput(journal?: FullJournal): JournalDraftInput {
@@ -117,7 +117,7 @@ function buildJournalInput(journal?: FullJournal): JournalDraftInput {
       removeCoverImage: false,
       categories: [],
       is_active: false,
-      is_internal: false,
+      is_official: false,
     };
   }
 
@@ -128,7 +128,7 @@ function buildJournalInput(journal?: FullJournal): JournalDraftInput {
     removeCoverImage: false,
     categories: (journal.categories ?? []).map(toCategoryBase),
     is_active: journal.is_active,
-    is_internal: journal.is_internal,
+    is_official: journal.is_official,
   };
 }
 
@@ -263,8 +263,8 @@ export const CreateUpdateJournalProvider = ({
         if (draft.is_active !== initial.is_active) {
           formData.append("is_active", String(draft.is_active));
         }
-        if (isAdmin && draft.is_internal !== initial.is_internal) {
-          formData.append("is_internal", String(draft.is_internal));
+        if (isAdmin && draft.is_official !== initial.is_official) {
+          formData.append("is_official", String(draft.is_official));
         }
         if (draft.coverImageFile) {
           formData.append("cover_image", draft.coverImageFile);
@@ -280,7 +280,7 @@ export const CreateUpdateJournalProvider = ({
         );
         formData.append("is_active", String(draft.is_active));
         if (isAdmin) {
-          formData.append("is_internal", String(draft.is_internal));
+          formData.append("is_official", String(draft.is_official));
         }
         if (draft.coverImageFile) {
           formData.append("cover_image", draft.coverImageFile);
@@ -440,7 +440,7 @@ export const CreateUpdateJournalProvider = ({
       return true;
     }
     if (journalInput.is_active !== initial.is_active) return true;
-    if (isAdmin && journalInput.is_internal !== initial.is_internal) {
+    if (isAdmin && journalInput.is_official !== initial.is_official) {
       return true;
     }
 
@@ -456,7 +456,7 @@ export const CreateUpdateJournalProvider = ({
         journalInput.coverImageFile ||
         journalInput.categories.length > 0 ||
         journalInput.is_active ||
-        (isAdmin && journalInput.is_internal),
+        (isAdmin && journalInput.is_official),
     );
   }, [isPending, currentJournal, hasFormChanged, journalInput, isAdmin]);
 

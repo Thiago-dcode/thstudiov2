@@ -4,7 +4,6 @@ import type { EnumType } from "@repo/common-lib/constants/enums";
 import { MAX_CATEGORIES_USER } from "@repo/common-lib/constants/limits";
 import type { CategoryBase } from "@repo/common-lib/types/category";
 import type { Pagination } from "@repo/common-lib/types/response";
-import { Search } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -72,6 +71,11 @@ type GetCategoriesProviderProps = {
    * profiles or onboarding. Only the media picker opts into techniques; TAGS are never pickable.
    */
   types?: readonly EnumType<"CATEGORY_TYPE">[];
+  /**
+   * When true, requests admin-restricted (`is_internal_only`) categories from the server action
+   * (verified server-side against the session's `ADMIN` role). Defaults to false.
+   */
+  includeInternalOnly?: boolean;
 };
 
 const DEFAULT_PICKABLE_TYPES = [
@@ -86,6 +90,7 @@ export const GetCategoriesProvider = ({
   syncSelected,
   leavesOnly = false,
   types = DEFAULT_PICKABLE_TYPES,
+  includeInternalOnly = false,
 }: GetCategoriesProviderProps) => {
   const filterMemo = useRef<OnchangeFilter>({});
   const loadedCategories = useRef<CategoryBase[]>([]);
@@ -112,7 +117,7 @@ export const GetCategoriesProvider = ({
     result: categoriesResult,
     isPending: isLoading,
   } = useHandleAction<{ pagination?: Pagination }, CategoryBase[]>({
-    action: async () => getActiveCategoriesAction(),
+    action: async () => getActiveCategoriesAction({ includeInternalOnly }),
     afterAction: async (result) => {
       if (result.data !== null && result.errors === null) {
         // Computed over the whole list: a parent is a parent whatever its children's type.
@@ -121,7 +126,9 @@ export const GetCategoriesProvider = ({
         );
         loadedCategories.current = result.data.filter(
           (cat) =>
-            types.includes(cat.type) && !(leavesOnly && parentIds.has(cat.id)),
+            types.includes(cat.type) &&
+            !(leavesOnly && parentIds.has(cat.id)) &&
+            !(!includeInternalOnly && cat.is_internal_only),
         );
         handleOnChange();
       }
@@ -166,25 +173,18 @@ export const GetCategoriesProvider = ({
     filterMemo.current = _filter;
     const { searchQuery, type } = _filter;
     const search = !searchQuery ? "" : searchQuery.toLocaleLowerCase().trim();
-    const categoriesFiltered =
-      !Search && !type
-        ? loadedCategories.current
-        : loadedCategories.current.filter(
-            ({ id, name, slug, tags, type: _type }, _i) => {
-              let searchFilter = true;
-              if (search) {
-                searchFilter =
-                  name.includes(search) ||
-                  slug.includes(search) ||
-                  tags.includes(search);
-              }
-              let typeFilter = true;
-              if (type) {
-                typeFilter = type === _type;
-              }
-              return searchFilter && typeFilter && !categoriesSelected.has(id);
-            },
-          );
+    const categoriesFiltered = loadedCategories.current.filter(
+      ({ id, name, slug, tags, type: _type }) => {
+        if (categoriesSelected.has(id)) return false;
+        if (type && type !== _type) return false;
+        if (!search) return true;
+        return (
+          name.toLocaleLowerCase().includes(search) ||
+          slug.toLocaleLowerCase().includes(search) ||
+          tags.some((tag) => tag.toLocaleLowerCase().includes(search))
+        );
+      },
+    );
 
     setCategoriesToDisplay(categoriesFiltered);
   };

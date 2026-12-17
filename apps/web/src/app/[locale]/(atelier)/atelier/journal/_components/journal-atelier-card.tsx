@@ -15,7 +15,7 @@ export type AtelierJournalItem = {
   slug: string;
   title: string;
   is_active: boolean;
-  is_internal: boolean;
+  is_official: boolean;
   media: ReactNode;
 };
 
@@ -65,7 +65,7 @@ export function JournalAtelierCard({ item, username }: Props) {
   };
 
   const editHref = `/atelier/journal/edit/${item.slug}`;
-  const viewHref = item.is_internal
+  const viewHref = item.is_official
     ? `/journals/${encodeURIComponent(item.slug)}`
     : artistJournalPath(username, item.slug);
   const isViewDisabled = !isActive;
@@ -81,8 +81,8 @@ export function JournalAtelierCard({ item, username }: Props) {
           <ModuleCard.Badge>
             {isActive ? t("statusPublished") : t("statusDraft")}
           </ModuleCard.Badge>
-          {item.is_internal ? (
-            <ModuleCard.Badge>{t("badgeInternal")}</ModuleCard.Badge>
+          {item.is_official ? (
+            <ModuleCard.Badge>{t("badgeOfficial")}</ModuleCard.Badge>
           ) : null}
         </>
       }
