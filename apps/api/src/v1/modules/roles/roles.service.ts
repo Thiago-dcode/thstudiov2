@@ -25,6 +25,10 @@ export class RoleService {
     );
   }
 
+  async getById(id: number): Promise<Role | null> {
+    return await this.roleRepository.findById(id);
+  }
+
   async getByName(name: EnumType<'USER_ROLE'>): Promise<Role> {
     return await this.helpers.cacheRemember(
       CACHE_KEY_ROLE_BY_NAME(name),

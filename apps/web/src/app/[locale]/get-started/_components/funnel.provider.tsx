@@ -160,6 +160,7 @@ export const FunnelProvider = ({
       }
     },
     afterAction: async (result) => {
+      console.log("ACTION RESULT",result);
       if (result?.data) {
         await setUserSession({
           ...result.data,
