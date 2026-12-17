@@ -19,15 +19,15 @@ export const useHandleAction = <K, T>({
   settings,
 }: {
   action:
-  | ((formData: FormData) => Promise<ActionReturn<T, K> | null>)
-  | (() => Promise<ActionReturn<T, K>>);
+    | ((formData: FormData) => Promise<ActionReturn<T, K> | null>)
+    | (() => Promise<ActionReturn<T, K>>);
   beforeAction?:
-  | ((
-    formData: FormData,
-    prevResult?: ActionReturn<T, K> | null,
-  ) => Promise<void>)
-  | ((prevResult?: ActionReturn<T, K> | null) => Promise<void>)
-  | (() => Promise<void>);
+    | ((
+        formData: FormData,
+        prevResult?: ActionReturn<T, K> | null,
+      ) => Promise<void>)
+    | ((prevResult?: ActionReturn<T, K> | null) => Promise<void>)
+    | (() => Promise<void>);
   afterAction?: (result: ActionReturn<T, K>) => Promise<void>;
   settings?: {
     rateLimit?: number;
@@ -130,8 +130,8 @@ export const useHandleAction = <K, T>({
         const actionResult =
           formData !== undefined
             ? await (
-              action as (formData: FormData) => Promise<ActionReturn<T, K>>
-            )(formData)
+                action as (formData: FormData) => Promise<ActionReturn<T, K>>
+              )(formData)
             : await (action as () => Promise<ActionReturn<T, K>>)();
 
         const afterAction = afterActionRef.current;
