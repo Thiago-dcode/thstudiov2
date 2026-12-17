@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  CONTACT_MESSAGE_MAX_LENGTH,
+  CONTACT_NAME_MAX_LENGTH,
+} from "@repo/common-lib/constants/validation";
 import { Errors } from "@repo/ui/components/custom/errors";
 import { Label } from "@repo/ui/components/shadcn/label";
 import { Select } from "@repo/ui/components/shadcn/select";
@@ -72,6 +76,7 @@ export function SupportForm({
           name="name"
           id="support-name"
           placeholder={t("formContainer.namePlaceholder")}
+          maxChars={CONTACT_NAME_MAX_LENGTH}
           required
           defaultValue={defaultName}
           error={inputErrors?.name}
@@ -120,6 +125,7 @@ export function SupportForm({
           name="message"
           id="support-message"
           placeholder={t("formContainer.messagePlaceholder")}
+          maxChars={CONTACT_MESSAGE_MAX_LENGTH}
           required
           rows={6}
           error={inputErrors?.message}

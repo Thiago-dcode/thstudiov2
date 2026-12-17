@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  NAME_MAX_LENGTH,
   PROFESSION_MAX_LENGTH,
   SHORT_BIOGRAPHY_MAX_LENGTH,
+  SURNAME_MAX_LENGTH,
 } from "@repo/common-lib/constants/validation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
@@ -41,6 +43,7 @@ export default function Step2() {
         type="text"
         id="name"
         name="name"
+        maxChars={NAME_MAX_LENGTH}
         defaultValue={
           inputs?.name || (user as { name?: string })?.name || undefined
         }
@@ -59,6 +62,7 @@ export default function Step2() {
         type="text"
         id="surname"
         name="surname"
+        maxChars={SURNAME_MAX_LENGTH}
         defaultValue={
           inputs?.surname ||
           (user as { surname?: string })?.surname ||
@@ -79,7 +83,6 @@ export default function Step2() {
         id="profession"
         name="profession"
         maxChars={PROFESSION_MAX_LENGTH}
-        max={100}
         defaultValue={
           inputs?.profession || (user as any)?.profession || undefined
         }

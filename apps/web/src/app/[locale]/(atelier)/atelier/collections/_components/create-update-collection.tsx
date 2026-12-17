@@ -1,7 +1,10 @@
 "use client";
 
 import { COLLECTION_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
-import { DESCRIPTION_MAX_CHARS } from "@repo/common-lib/constants/validation";
+import {
+  DESCRIPTION_MAX_CHARS,
+  ENTITY_TITLE_MAX_LENGTH,
+} from "@repo/common-lib/constants/validation";
 import type { FullCollection } from "@repo/common-lib/types/collection";
 import type { Media } from "@repo/common-lib/types/media";
 import type { PortfolioItem } from "@repo/common-lib/types/portfolio";
@@ -159,6 +162,7 @@ export const CreateOrUpdateCollection = ({
               name="title"
               id="title"
               type="text"
+              maxChars={ENTITY_TITLE_MAX_LENGTH}
               placeholder={t("form.titlePlaceholder")}
               extraInfo={
                 defaultCollection?.slug ? (

@@ -13,6 +13,10 @@ import {
   MinLength,
 } from 'class-validator';
 import { ENUMS, type EnumType } from '@repo/common-lib/constants/enums';
+import {
+  NAME_MAX_LENGTH,
+  SURNAME_MAX_LENGTH,
+} from '@repo/common-lib/constants/validation';
 import { AdminCreateUserInput } from '@repo/common-lib/types/user';
 import { normalizeUsername } from '@repo/common-lib/utils/username';
 import { ModelExist } from 'src/common/validators/model-exist.validtor';
@@ -57,12 +61,12 @@ export class AdminCreateUserRequest implements AdminCreateUserInput {
 
   @IsOptional()
   @IsString()
-  @MaxLength(80)
+  @MaxLength(NAME_MAX_LENGTH)
   name?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(120)
+  @MaxLength(SURNAME_MAX_LENGTH)
   surname?: string;
 
   @IsOptional()

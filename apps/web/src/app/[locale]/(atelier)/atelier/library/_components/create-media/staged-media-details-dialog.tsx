@@ -1,6 +1,7 @@
 "use client";
 
 import { DEFAULT_COMPRESSION_LVL } from "@repo/common-lib/constants/enums";
+import { MEDIA_DESCRIPTION_MAX_LENGTH } from "@repo/common-lib/constants/validation";
 import { bytesToMB } from "@repo/common-lib/utils/bytes";
 import { MediaHelper } from "@repo/common-lib/utils/media";
 import { VideoCoverPicker } from "@repo/ui/components/custom/video-cover-picker";
@@ -193,6 +194,7 @@ export function StagedMediaDetailsDialog({
                   value={media?.input.description ?? ""}
                   onChange={(e) => patchInput({ description: e.target.value })}
                   placeholder={t("descriptionPlaceholder")}
+                  maxChars={MEDIA_DESCRIPTION_MAX_LENGTH}
                   rows={4}
                 />
                 {uploadFolder && (

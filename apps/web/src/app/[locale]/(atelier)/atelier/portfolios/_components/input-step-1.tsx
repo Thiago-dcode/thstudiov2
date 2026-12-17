@@ -6,7 +6,10 @@ import {
   MAX_IMAGE_UPLOAD_BYTES,
 } from "@repo/common-lib/constants/limits";
 import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
-import { DESCRIPTION_MAX_CHARS } from "@repo/common-lib/constants/validation";
+import {
+  DESCRIPTION_MAX_CHARS,
+  ENTITY_TITLE_MAX_LENGTH,
+} from "@repo/common-lib/constants/validation";
 import { artistPortfolioPath } from "@repo/common-lib/utils/artist-path";
 import { FileInput } from "@repo/ui/components/custom/file-input";
 import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
@@ -172,6 +175,7 @@ const FirstStepInputs = () => {
               name="title"
               id="title"
               type="text"
+              maxChars={ENTITY_TITLE_MAX_LENGTH}
               placeholder={t("titlePlaceholder")}
               extraInfo={
                 currentPortfolio?.slug ? (

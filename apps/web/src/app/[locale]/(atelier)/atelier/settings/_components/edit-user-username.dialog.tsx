@@ -4,6 +4,7 @@ import {
   MAX_USERNAME_RESET,
   USERNAME_RESERVATION_DAYS,
 } from "@repo/common-lib/constants/limits";
+import { USERNAME_MAX_LENGTH } from "@repo/common-lib/constants/validation";
 import type { User } from "@repo/common-lib/types/user";
 import { normalizeUsername } from "@repo/common-lib/utils/username";
 import { Errors } from "@repo/ui/components/custom/errors";
@@ -145,6 +146,8 @@ export const EditUserUsernameDialog = ({ user }: Props) => {
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
+                minLength={3}
+                maxLength={USERNAME_MAX_LENGTH}
                 autoFocus
                 required
                 defaultValue={user.username ?? ""}

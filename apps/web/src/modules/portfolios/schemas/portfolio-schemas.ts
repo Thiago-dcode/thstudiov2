@@ -1,10 +1,18 @@
 import { MAX_CATEGORIES_PORTFOLIO } from "@repo/common-lib/constants/limits";
+import { ENTITY_TITLE_MAX_LENGTH } from "@repo/common-lib/constants/validation";
 import * as z from "zod";
-import { requiredString, type Translator } from "@/lib/validation/zod-helpers";
+import {
+  requiredString,
+  type Translator,
+  tooLongMessage,
+} from "@/lib/validation/zod-helpers";
 
 export const createPortfolioSchema = (t: Translator) =>
   z.object({
-    title: requiredString(t, t("fields.title")),
+    title: requiredString(t, t("fields.title")).max(
+      ENTITY_TITLE_MAX_LENGTH,
+      tooLongMessage(t, t("fields.title")),
+    ),
     description: z.string().optional(),
     user_id: z.number(),
     is_highlight: z.boolean().optional(),
@@ -27,7 +35,9 @@ export type CreatePortfolioSchemaType = z.infer<
 
 export const updatePortfolioSchema = (t: Translator) =>
   z.object({
-    title: requiredString(t, t("fields.title")).optional(),
+    title: requiredString(t, t("fields.title"))
+      .max(ENTITY_TITLE_MAX_LENGTH, tooLongMessage(t, t("fields.title")))
+      .optional(),
     description: z.string().optional(),
     is_highlight: z.boolean().optional(),
     is_active: z.boolean().optional(),

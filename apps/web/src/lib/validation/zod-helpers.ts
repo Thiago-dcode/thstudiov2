@@ -166,7 +166,7 @@ export const websiteUrlField = (t: Translator) =>
     tooLongMessage(t, t("fields.websiteLink")),
   );
 
-/** A person's given/family name field: required, capped length, no digits. */
+/** A user or studio name field: required, capped length (digits allowed for studio/brand names). */
 export const personNameField = (
   t: Translator,
   maxLength: number,
@@ -175,8 +175,7 @@ export const personNameField = (
   z
     .string()
     .min(1, t("validation.required", { field: fieldLabel }))
-    .max(maxLength, tooLongMessage(t, fieldLabel))
-    .regex(/^[^\d]*$/, t("validation.invalid", { field: fieldLabel }));
+    .max(maxLength, tooLongMessage(t, fieldLabel));
 
 /**
  * Username: 3 to `max` alphanumeric characters, not a reserved word (`atelier`, `youtube`: it would

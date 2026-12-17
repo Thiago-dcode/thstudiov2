@@ -181,15 +181,15 @@ const ArtistHomePage = async ({ params, searchParams }: Props) => {
       {/* Profile identity */}
       <section className="mx-auto flex w-full max-w-3xl flex-col items-center gap-5 px-5 pt-20 pb-8 text-center phone-lg:gap-7 phone-lg:pt-24 phone-lg:pb-10 tablet:pt-28">
         {/* Editorial order: metadata label (profession), the name large, then quiet details. */}
-        <div className="flex flex-col items-center gap-3 phone-lg:gap-5">
+        <div className="flex w-full min-w-0 flex-col items-center gap-3 phone-lg:gap-5">
           {profession && (
-            <EditorialLabel className="text-[0.625rem]! tracking-[0.2em]! phone-lg:text-xs! phone-lg:tracking-[0.24em]!">
+            <EditorialLabel className="max-w-full wrap-anywhere text-[0.625rem]! tracking-[0.2em]! phone-lg:text-xs! phone-lg:tracking-[0.24em]!">
               {profession}
             </EditorialLabel>
           )}
           <h1
             className={cn(
-              "text-balance",
+              "max-w-full wrap-anywhere text-balance",
               editorialHeadlineClass("page"),
               "text-3xl! phone-lg:text-4xl! tablet:text-5xl! laptop:text-6xl!",
             )}
@@ -199,12 +199,14 @@ const ArtistHomePage = async ({ params, searchParams }: Props) => {
         </div>
 
         {profile.address?.formated_address && (
-          <p className="flex items-center gap-1.5 text-xs! text-text-muted phone-lg:text-sm!">
+          <p className="flex max-w-full items-center gap-1.5 text-xs! text-text-muted phone-lg:text-sm!">
             <MapPin
               className="size-3 shrink-0 phone-lg:size-3.5"
               aria-hidden="true"
             />
-            <span>{profile.address.formated_address}</span>
+            <span className="min-w-0 wrap-anywhere">
+              {profile.address.formated_address}
+            </span>
           </p>
         )}
 
@@ -305,9 +307,9 @@ const ArtistHomePage = async ({ params, searchParams }: Props) => {
           className="mx-auto w-full max-w-(--breakpoint-desktop-lg) px-4 pb-10 phone-lg:px-6 phone-lg:pb-20 tablet:px-10 laptop:px-12"
           aria-label={t("bioRegion")}
         >
-          <div className="relative flex flex-col items-center gap-5 phone-lg:gap-6 phone-lg:pb-8">
+          <div className="relative flex w-full min-w-0 flex-col items-center gap-5 phone-lg:gap-6 phone-lg:pb-8">
             <EditorialRule />
-            <blockquote className="mx-auto w-full max-w-2xl text-center font-serif! text-lg! italic leading-relaxed text-text-muted phone-lg:text-xl! tablet:text-2xl!">
+            <blockquote className="mx-auto w-full max-w-2xl wrap-anywhere text-center font-serif! text-lg! italic leading-relaxed text-text-muted phone-lg:text-xl! tablet:text-2xl!">
               &ldquo;{profile.short_biography}&rdquo;
             </blockquote>
           </div>
