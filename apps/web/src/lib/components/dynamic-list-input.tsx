@@ -12,6 +12,7 @@ type DynamicListInputProps = {
   label: string;
   placeholder?: string;
   error?: string;
+  maxLength?: number;
 };
 
 export const DynamicListInput = ({
@@ -20,6 +21,7 @@ export const DynamicListInput = ({
   label,
   placeholder,
   error,
+  maxLength,
 }: DynamicListInputProps) => {
   const t = useTranslations("atelier.common");
   const items = value.length > 0 ? value : [""];
@@ -54,6 +56,7 @@ export const DynamicListInput = ({
               value={item}
               onChange={(e) => updateItem(index, e.target.value)}
               placeholder={placeholder}
+              maxLength={maxLength}
             />
             {items.length > 1 && (
               <Button

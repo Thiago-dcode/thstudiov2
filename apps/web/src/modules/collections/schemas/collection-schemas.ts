@@ -1,6 +1,11 @@
 import { MAX_COLLECTION_ITEMS } from "@repo/common-lib/constants/limits";
+import { ENTITY_TITLE_MAX_LENGTH } from "@repo/common-lib/constants/validation";
 import * as z from "zod";
-import { requiredString, type Translator } from "@/lib/validation/zod-helpers";
+import {
+  requiredString,
+  type Translator,
+  tooLongMessage,
+} from "@/lib/validation/zod-helpers";
 
 const collectionMediaItemSchema = z.object({
   id: z.number(),
@@ -9,7 +14,10 @@ const collectionMediaItemSchema = z.object({
 
 export const createCollectionSchema = (t: Translator) =>
   z.object({
-    title: requiredString(t, t("fields.title")),
+    title: requiredString(t, t("fields.title")).max(
+      ENTITY_TITLE_MAX_LENGTH,
+      tooLongMessage(t, t("fields.title")),
+    ),
     description: z.string().optional(),
     user_id: z.number(),
     is_highlight: z.boolean().optional(),
@@ -30,7 +38,9 @@ export type CreateCollectionSchemaType = z.infer<
 
 export const updateCollectionSchema = (t: Translator) =>
   z.object({
-    title: requiredString(t, t("fields.title")).optional(),
+    title: requiredString(t, t("fields.title"))
+      .max(ENTITY_TITLE_MAX_LENGTH, tooLongMessage(t, t("fields.title")))
+      .optional(),
     description: z.string().optional(),
     is_highlight: z.boolean().optional(),
     is_active: z.boolean().optional(),

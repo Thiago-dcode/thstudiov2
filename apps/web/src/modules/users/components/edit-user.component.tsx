@@ -5,8 +5,12 @@ import {
   MAX_IMAGE_UPLOAD_BYTES,
 } from "@repo/common-lib/constants/limits";
 import {
+  LINK_MAX_LENGTH,
+  NAME_MAX_LENGTH,
+  PHONE_MAX_LENGTH,
   PROFESSION_MAX_LENGTH,
   SHORT_BIOGRAPHY_MAX_LENGTH,
+  SURNAME_MAX_LENGTH,
 } from "@repo/common-lib/constants/validation";
 import type { CategoryBase } from "@repo/common-lib/types/category";
 import { Errors } from "@repo/ui/components/custom/errors";
@@ -246,22 +250,21 @@ export default function EditUserComponent() {
           </DialogContent>
         </Dialog>
         {/* User info */}
-        <section className="py-2 flex items-start justify-between">
-          <div className="flex flex-col items-start justify-start">
-            {" "}
-            <h3 className="text-lg font-bold">
+        <section className="py-2 flex min-w-0 items-start justify-between">
+          <div className="flex w-full min-w-0 flex-col items-start justify-start">
+            <h3 className="w-full wrap-anywhere text-lg font-bold">
               {user.name} {user.surname}
             </h3>
-            <p className=" text-text-muted">
+            <p className="w-full wrap-anywhere text-text-muted">
               {user.profession || t("profile.professionFallback")}
             </p>
-            <p className="pt-2">
+            <p className="w-full wrap-anywhere pt-2">
               {user.short_biography || t("profile.biographyFallback")}
             </p>
           </div>
         </section>
         <section className="flex items-start justify-start gap-2 min-w-0">
-          <p className=" wrap-break-word text-text-muted">
+          <p className="min-w-0 flex-1 wrap-anywhere text-text-muted">
             {address?.formated_address || t("address.noAddress")}
           </p>
           <Dialog
@@ -539,6 +542,7 @@ export const EditProfile = ({
         type="text"
         id="name"
         name="name"
+        maxChars={NAME_MAX_LENGTH}
         defaultValue={user?.name || undefined}
         placeholder={t("profile.firstName.placeholder")}
         autoComplete="given-name"
@@ -553,6 +557,7 @@ export const EditProfile = ({
         type="text"
         id="surname"
         name="surname"
+        maxChars={SURNAME_MAX_LENGTH}
         defaultValue={user?.surname || undefined}
         placeholder={t("profile.lastName.placeholder")}
         autoComplete="family-name"
@@ -694,6 +699,7 @@ export const EditContactLinks = ({ user }: { user: ContactLinksUser }) => {
         inputMode="tel"
         id="phone_number"
         name="phone_number"
+        maxLength={PHONE_MAX_LENGTH}
         defaultValue={user?.phone_number || undefined}
         placeholder={t("contact.phone.placeholder")}
         autoComplete="tel"
@@ -708,6 +714,7 @@ export const EditContactLinks = ({ user }: { user: ContactLinksUser }) => {
         inputMode="text"
         id="instagram_link"
         name="instagram_link"
+        maxLength={LINK_MAX_LENGTH}
         defaultValue={user?.instagram_link || undefined}
         placeholder={t("contact.instagram.placeholder")}
         autoComplete="off"
@@ -722,6 +729,7 @@ export const EditContactLinks = ({ user }: { user: ContactLinksUser }) => {
         inputMode="text"
         id="facebook_link"
         name="facebook_link"
+        maxLength={LINK_MAX_LENGTH}
         defaultValue={user?.facebook_link || undefined}
         placeholder={t("contact.facebook.placeholder")}
         autoComplete="off"
@@ -736,6 +744,7 @@ export const EditContactLinks = ({ user }: { user: ContactLinksUser }) => {
         inputMode="text"
         id="youtube_link"
         name="youtube_link"
+        maxLength={LINK_MAX_LENGTH}
         defaultValue={user?.youtube_link || undefined}
         placeholder={t("contact.youtube.placeholder")}
         autoComplete="off"
@@ -750,6 +759,7 @@ export const EditContactLinks = ({ user }: { user: ContactLinksUser }) => {
         inputMode="url"
         id="website_link"
         name="website_link"
+        maxLength={LINK_MAX_LENGTH}
         defaultValue={user?.website_link || undefined}
         placeholder={t("contact.website.placeholder")}
         autoComplete="url"

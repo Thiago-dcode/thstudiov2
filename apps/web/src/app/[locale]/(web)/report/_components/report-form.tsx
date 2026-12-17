@@ -1,6 +1,7 @@
 "use client";
 
 import { ENUMS } from "@repo/common-lib/constants/enums";
+import { REPORT_URL_MAX_LENGTH } from "@repo/common-lib/constants/validation";
 import { Errors } from "@repo/ui/components/custom/errors";
 import { Label } from "@repo/ui/components/shadcn/label";
 import { Select } from "@repo/ui/components/shadcn/select";
@@ -61,6 +62,7 @@ export function ReportForm({ initialUrl }: { initialUrl?: string }) {
           name="reported_url"
           id="report-url"
           type="url"
+          maxLength={REPORT_URL_MAX_LENGTH}
           placeholder="https://a11studio.com/…"
           required
           defaultValue={initialUrl}

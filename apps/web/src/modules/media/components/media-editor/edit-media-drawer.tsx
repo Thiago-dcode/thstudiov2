@@ -1,6 +1,7 @@
 "use client";
 
 import { MAX_CATEGORIES_MEDIA } from "@repo/common-lib/constants/limits";
+import { MEDIA_DESCRIPTION_MAX_LENGTH } from "@repo/common-lib/constants/validation";
 import type { Media } from "@repo/common-lib/types/media";
 import { bytesToMB } from "@repo/common-lib/utils/bytes";
 import { MediaHelper } from "@repo/common-lib/utils/media";
@@ -41,6 +42,10 @@ import { LocationAutocomplete } from "@/modules/locations/components/location-au
 import { featureToLocationInput } from "@/modules/locations/location-input";
 import { ChangeVideoCoverDialog } from "@/modules/media/components/change-video-cover-dialog";
 import { MediaCategoriesPicker } from "@/modules/media/components/media-categories-picker";
+import {
+  MEDIA_SEO_MAX,
+  MEDIA_TITLE_MAX,
+} from "@/modules/media/schemas/media-shemas";
 import { useSubscribeToUserNotification } from "@/modules/user-notifications/hooks/useSubscribeToUserNotification";
 import { useEditMedia } from "./edit-media.provider";
 import { MediaDrawerFooter, MediaTab, type MediaTabs } from "./media-tab";
@@ -159,6 +164,7 @@ function EditMediaDrawerContent() {
               value={getFieldValue("title")}
               onChange={(e) => handleInputChange("title", e.target.value)}
               placeholder={t("titlePlaceholder")}
+              maxChars={MEDIA_TITLE_MAX}
               labelClassName="text-sm font-medium text-text"
               error={inputErrors?.title}
               disabled={isPending}
@@ -170,6 +176,7 @@ function EditMediaDrawerContent() {
               value={getFieldValue("description")}
               onChange={(e) => handleInputChange("description", e.target.value)}
               placeholder={t("descriptionPlaceholder")}
+              maxChars={MEDIA_DESCRIPTION_MAX_LENGTH}
               rows={6}
               labelClassName="text-sm font-medium text-text"
               error={inputErrors?.description}
@@ -273,6 +280,7 @@ function EditMediaDrawerContent() {
               value={getFieldValue("seo_title")}
               onChange={(e) => handleInputChange("seo_title", e.target.value)}
               placeholder={t("seoTitlePlaceholder")}
+              maxChars={MEDIA_SEO_MAX}
               labelClassName="text-sm font-medium text-text"
               extraInfo={t("seoTitleInfo")}
               error={inputErrors?.seo_title}
@@ -287,6 +295,7 @@ function EditMediaDrawerContent() {
                 handleInputChange("seo_description", e.target.value)
               }
               placeholder={t("seoDescriptionPlaceholder")}
+              maxChars={MEDIA_SEO_MAX}
               rows={5}
               labelClassName="text-sm font-medium text-text"
               extraInfo={t("seoDescriptionInfo")}
@@ -300,6 +309,7 @@ function EditMediaDrawerContent() {
               value={getFieldValue("seo_alt")}
               onChange={(e) => handleInputChange("seo_alt", e.target.value)}
               placeholder={t("altTextPlaceholder")}
+              maxChars={MEDIA_SEO_MAX}
               labelClassName="text-sm font-medium text-text"
               extraInfo={t("altTextInfo")}
               error={inputErrors?.seo_alt}

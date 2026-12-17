@@ -3,6 +3,10 @@ import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { QueryBuilder } from '@repo/database/queryBuilder';
+import {
+  NAME_MAX_LENGTH,
+  SURNAME_MAX_LENGTH,
+} from '@repo/common-lib/constants/validation';
 import { AdminCreateUserRequest } from './admin-create-user.request';
 
 vi.mock('@repo/database/queryBuilder', () => ({
@@ -184,12 +188,12 @@ describe('AdminCreateUserRequest (AC-2)', () => {
     }
   });
 
-  it('AC-2: validates optional name (max 80), surname (max 120), and language (EN | ES | PT)', async () => {
+  it('AC-2: validates optional name, surname, and language (EN | ES | PT)', async () => {
     // Valid boundary values
     const ok = plainToInstance(AdminCreateUserRequest, {
       ...validPayload(),
-      name: 'n'.repeat(80),
-      surname: 's'.repeat(120),
+      name: 'n'.repeat(NAME_MAX_LENGTH),
+      surname: 's'.repeat(SURNAME_MAX_LENGTH),
       language: 'PT',
     });
     expect(await validate(ok)).toHaveLength(0);
@@ -197,14 +201,14 @@ describe('AdminCreateUserRequest (AC-2)', () => {
     // Too long name
     const longName = plainToInstance(AdminCreateUserRequest, {
       ...validPayload(),
-      name: 'n'.repeat(81),
+      name: 'n'.repeat(NAME_MAX_LENGTH + 1),
     });
     expect((await validate(longName)).some((e) => e.property === 'name')).toBe(true);
 
     // Too long surname
     const longSurname = plainToInstance(AdminCreateUserRequest, {
       ...validPayload(),
-      surname: 's'.repeat(121),
+      surname: 's'.repeat(SURNAME_MAX_LENGTH + 1),
     });
     expect((await validate(longSurname)).some((e) => e.property === 'surname')).toBe(true);
 

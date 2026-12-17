@@ -6,6 +6,7 @@ import {
   MAX_MEDIA_UPLOAD_FILES,
   MAX_VIDEO_DURATION_SECONDS,
 } from "@repo/common-lib/constants/limits";
+import { MEDIA_DESCRIPTION_MAX_LENGTH } from "@repo/common-lib/constants/validation";
 import * as z from "zod";
 import {
   formDataBoolean,
@@ -16,7 +17,8 @@ import { locationInputSchema } from "@/modules/locations/schemas/location-input.
 
 /** Mirrors the `media.title` VARCHAR(255) column; inputs use it as `maxLength` too. */
 export const MEDIA_TITLE_MAX = 255;
-const SEO_MAX = 255;
+export const MEDIA_SEO_MAX = 255;
+const SEO_MAX = MEDIA_SEO_MAX;
 
 /** Ids of the disciplines / art styles the artist picked. Empty on an update clears them. */
 const categoryIdsSchema = z
@@ -44,7 +46,14 @@ const thumbnailTimeSecondsSchema = z
 export const createMediaSchema = (t: Translator) =>
   z.object({
     title: mediaTitleSchema(t).nullable().optional(),
-    description: z.string().nullable().optional(),
+    description: z
+      .string()
+      .max(
+        MEDIA_DESCRIPTION_MAX_LENGTH,
+        tooLongMessage(t, t("fields.description")),
+      )
+      .nullable()
+      .optional(),
     location: locationInputSchema.nullable().optional(),
     category_ids: categoryIdsSchema,
     compression_level: z

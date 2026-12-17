@@ -21,7 +21,12 @@ import {
   normalizeFacebookLink,
   normalizeInstagramLink,
   normalizePhone,
-  normalizeYoutubeLink, PROFESSION_MAX_LENGTH, SHORT_BIOGRAPHY_MAX_LENGTH } from '@repo/common-lib/constants/validation';
+  normalizeYoutubeLink,
+  NAME_MAX_LENGTH,
+  SURNAME_MAX_LENGTH,
+  PROFESSION_MAX_LENGTH,
+  SHORT_BIOGRAPHY_MAX_LENGTH,
+} from '@repo/common-lib/constants/validation';
 import { normalizeUsername } from '@repo/common-lib/utils/username';
 import { ToBoolean } from 'src/common/decorators/to-boolean.decorator';
 import { ToInt } from 'src/common/decorators/to-int.decorator';
@@ -64,12 +69,12 @@ const normalizeYoutubeOrNull = ({ value }: { value: unknown }) => {
 export class UpdateUserRequest {
   @IsOptional()
   @IsString()
-  @MaxLength(80)
+  @MaxLength(NAME_MAX_LENGTH)
   name?: string;
 
   @IsOptional()
   @IsString()
-  @MaxLength(120)
+  @MaxLength(SURNAME_MAX_LENGTH)
   surname?: string;
 
   @IsOptional()

@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  CONTACT_MESSAGE_MAX_LENGTH,
+  CONTACT_NAME_MAX_LENGTH,
+  CONTACT_SUBJECT_MAX_LENGTH,
+} from "@repo/common-lib/constants/validation";
 import { Button } from "@repo/ui/components/shadcn/button";
 import {
   Dialog,
@@ -143,6 +148,7 @@ export const ArtistContactDialog = ({
                 id="contact-name"
                 name="name"
                 placeholder={t("form.namePlaceholder")}
+                maxChars={CONTACT_NAME_MAX_LENGTH}
                 required
                 error={inputErrors?.name}
               />
@@ -162,6 +168,7 @@ export const ArtistContactDialog = ({
                 id="contact-subject"
                 name="subject"
                 placeholder={t("form.subjectPlaceholder")}
+                maxChars={CONTACT_SUBJECT_MAX_LENGTH}
                 defaultValue={defaultSubject}
                 required
                 error={inputErrors?.subject}
@@ -172,6 +179,7 @@ export const ArtistContactDialog = ({
                 id="contact-message"
                 name="message"
                 placeholder={t("form.messagePlaceholder")}
+                maxChars={CONTACT_MESSAGE_MAX_LENGTH}
                 rows={4}
                 defaultValue={defaultMessage}
                 required

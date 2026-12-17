@@ -1,6 +1,8 @@
 import {
+  NAME_MAX_LENGTH,
   PROFESSION_MAX_LENGTH,
   SHORT_BIOGRAPHY_MAX_LENGTH,
+  SURNAME_MAX_LENGTH,
 } from "@repo/common-lib/constants/validation";
 import * as z from "zod";
 import {
@@ -30,8 +32,12 @@ export const loginRequestSchema = (t: Translator) =>
 
 export const createUserSchema = (t: Translator) =>
   z.object({
-    name: personNameField(t, 80, t("fields.name")).nullable().optional(),
-    surname: personNameField(t, 100, t("fields.surname")).nullable().optional(),
+    name: personNameField(t, NAME_MAX_LENGTH, t("fields.name"))
+      .nullable()
+      .optional(),
+    surname: personNameField(t, SURNAME_MAX_LENGTH, t("fields.surname"))
+      .nullable()
+      .optional(),
     username: usernameField(t, { max: 50 }),
     password: z
       .string()
@@ -66,8 +72,12 @@ export const createUserSchema = (t: Translator) =>
 export const updateUserSchema = (t: Translator) =>
   z
     .object({
-      name: personNameField(t, 80, t("fields.name")).optional(),
-      surname: personNameField(t, 100, t("fields.surname")).optional(),
+      name: personNameField(t, NAME_MAX_LENGTH, t("fields.name")).optional(),
+      surname: personNameField(
+        t,
+        SURNAME_MAX_LENGTH,
+        t("fields.surname"),
+      ).optional(),
       profession: z
         .string()
         .max(PROFESSION_MAX_LENGTH, tooLongMessage(t, t("fields.profession")))

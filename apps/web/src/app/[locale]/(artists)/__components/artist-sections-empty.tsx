@@ -12,7 +12,7 @@ export const ArtistSectionsEmpty = async ({
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-5 px-6 text-center">
-      <p className="font-serif! text-xl! italic text-text-muted">
+      <p className="max-w-full wrap-anywhere font-serif! text-xl! italic text-text-muted">
         {t("title", { name: displayName })}
       </p>
       <p className="text-sm text-text-muted/70">{t("subtitle")}</p>

@@ -6,7 +6,11 @@ import {
   MAX_SERVICE_PRICE,
 } from "@repo/common-lib/constants/limits";
 import { SERVICE_DESCRIPTION_ALLOWED_TAGS } from "@repo/common-lib/constants/rich-text";
-import { DESCRIPTION_MAX_CHARS } from "@repo/common-lib/constants/validation";
+import {
+  DESCRIPTION_MAX_CHARS,
+  ENTITY_TITLE_MAX_LENGTH,
+  SERVICE_LIST_ITEM_MAX_LENGTH,
+} from "@repo/common-lib/constants/validation";
 import type { Portfolio } from "@repo/common-lib/types/portfolio";
 import type { FullService } from "@repo/common-lib/types/service";
 import { artistServicePath } from "@repo/common-lib/utils/artist-path";
@@ -142,6 +146,7 @@ export const CreateOrUpdateService = ({
                 name="title"
                 id="title"
                 type="text"
+                maxChars={ENTITY_TITLE_MAX_LENGTH}
                 placeholder={t("titlePlaceholder")}
                 extraInfo={
                   currentService?.slug ? (
@@ -286,6 +291,7 @@ export const CreateOrUpdateService = ({
               }}
               label={t("featuresLabel")}
               placeholder={t("featuresPlaceholder")}
+              maxLength={SERVICE_LIST_ITEM_MAX_LENGTH}
             />
 
             <DynamicListInput
@@ -296,6 +302,7 @@ export const CreateOrUpdateService = ({
               }}
               label={t("termsLabel")}
               placeholder={t("termsPlaceholder")}
+              maxLength={SERVICE_LIST_ITEM_MAX_LENGTH}
             />
           </div>
 

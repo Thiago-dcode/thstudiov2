@@ -107,7 +107,7 @@ export async function ArtistProfileCard({
           <h4 className="truncate font-sans text-base font-medium leading-snug text-text tablet:text-lg">
             {name}
           </h4>
-          <p className="line-clamp-2 text-sm leading-relaxed text-text-muted tablet:text-base">
+          <p className="line-clamp-2 wrap-anywhere text-sm leading-relaxed text-text-muted tablet:text-base">
             {artistBioLine(artist)}
           </p>
         </div>

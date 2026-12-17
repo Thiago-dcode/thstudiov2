@@ -21,11 +21,41 @@ export const PHONE_MAX_LENGTH = 20;
 /** Max stored length for any social / website link. */
 export const LINK_MAX_LENGTH = 255;
 
-/** Max length of a user's profession (users.profession is varchar(150)). */
-export const PROFESSION_MAX_LENGTH = 150;
+/** Max length of a user's username. */
+export const USERNAME_MAX_LENGTH = 20;
+
+/** Max length of a user's first name. */
+export const NAME_MAX_LENGTH = 64;
+
+/** Max length of a user's surname. */
+export const SURNAME_MAX_LENGTH = 100;
+
+/** Max length of a user's profession (users.profession is varchar(100)). */
+export const PROFESSION_MAX_LENGTH = 80;
 
 /** Max length of a user's short biography. */
-export const SHORT_BIOGRAPHY_MAX_LENGTH = 120;
+export const SHORT_BIOGRAPHY_MAX_LENGTH = 250;
+
+/** Max length of a portfolio, collection or service title. */
+export const ENTITY_TITLE_MAX_LENGTH = 120;
+
+/** Max length of a service feature or term bullet item. */
+export const SERVICE_LIST_ITEM_MAX_LENGTH = 160;
+
+/** Max length of a media item's description. */
+export const MEDIA_DESCRIPTION_MAX_LENGTH = 1000;
+
+/** Max length of the sender name in artist contact / support forms. */
+export const CONTACT_NAME_MAX_LENGTH = 100;
+
+/** Max length of the subject in artist contact forms. */
+export const CONTACT_SUBJECT_MAX_LENGTH = 150;
+
+/** Max length of the message body in artist contact / support forms. */
+export const CONTACT_MESSAGE_MAX_LENGTH = 2000;
+
+/** Max length of a reported URL (matches CreateContentReportRequest). */
+export const REPORT_URL_MAX_LENGTH = 2048;
 
 /** Max visible characters of a portfolio / collection / service description (rich text). */
 export const DESCRIPTION_MAX_CHARS = 500;
