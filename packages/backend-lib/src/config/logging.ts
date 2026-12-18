@@ -6,6 +6,7 @@ import type {
   ApiLogContext,
   AppBaseLogEntry,
   DbcliLogContext,
+  IntelligenceLogContext,
   JobLogContext,
   LogChannel,
   LogLevelLabel,
@@ -150,6 +151,7 @@ export const logService = {
   worker: factory<JobLogContext>('worker'),
   dbcli: factory<DbcliLogContext>('dbcli'),
   web: factory<WebLogContext>('web'),
+  intelligence: factory<IntelligenceLogContext>('intelligence'),
   lib: (overrides: Omit<LogOverrides, 'globalContext'> = {}): LogService<RequestContext, LogEntry> =>
     factory<RequestContext>(() => getLogProcessService() ?? 'unknown')(overrides),
 };

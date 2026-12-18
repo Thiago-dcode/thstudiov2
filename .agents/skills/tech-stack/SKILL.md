@@ -9,6 +9,7 @@ description: High-level tech stack, project structure, and core principles. Use 
 
 - `apps/api` → NestJS backend
 - `apps/web` → Next.js frontend
+- `apps/intelligence` → Hono service (ESM)
 - `packages/ui` → Reusable UI components (design system)
 - `packages/database` → Custom ORM & database entry point
 - `packages/common-lib` → Shared cross-platform utilities

@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const SERVICES = ['api', 'worker', 'dbcli', 'web'] as const;
+const SERVICES = ['api', 'worker', 'dbcli', 'web', 'intelligence'] as const;
 
 // One file, one process-service global: `lib` tests are ordered (unknown first, then set-once).
 describe('AC-29: logService factories', () => {

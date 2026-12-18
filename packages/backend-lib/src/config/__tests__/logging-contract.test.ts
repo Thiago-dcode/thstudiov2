@@ -2,11 +2,11 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 // A source scan, like apps/api/src/common/logging-contract.spec.ts, over everything that is not the
-// api: backend-lib, the worker, the web app and the database package (dbcli). It pins the final
+// api: backend-lib, the worker, the intelligence app, the web app and the database package (dbcli). It pins the final
 // log contract: no removed API is back, and each service builds its logger in exactly one place.
 
 const ROOT = join(__dirname, '..', '..', '..', '..', '..');
-const PACKAGES = ['packages/backend-lib/src', 'apps/worker/src', 'apps/web/src', 'packages/database/src'];
+const PACKAGES = ['packages/backend-lib/src', 'apps/worker/src', 'apps/intelligence/src', 'apps/web/src', 'packages/database/src'];
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.next', 'coverage', '.turbo']);
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -78,6 +78,7 @@ describe('logging contract outside the api (source scan)', () => {
     expect(source.map(rel)).toEqual(expect.arrayContaining([
       'packages/backend-lib/src/config/logging.ts',
       'apps/worker/src/core/logging/worker-logger.ts',
+      'apps/intelligence/src/lib/logging.ts',
       'apps/web/src/lib/logging/logger.ts',
       'packages/database/src/bin/dbcli-audit.ts',
     ]));
@@ -166,6 +167,12 @@ describe('logging contract outside the api (source scan)', () => {
       expect(files.filter((f) => !f.startsWith('packages/backend-lib/src/'))).toEqual(['apps/worker/src/core/logging/worker-logger.ts']);
     });
 
+    it('logService.intelligence( appears only in apps/intelligence/src/lib/logging.ts', () => {
+      expect([...new Set(callsOf('intelligence'))].filter((f) => !f.startsWith('packages/backend-lib/src/'))).toEqual([
+        'apps/intelligence/src/lib/logging.ts',
+      ]);
+    });
+
     it('logService.web( appears only in apps/web/src/lib/logging/logger.ts', () => {
       expect([...new Set(callsOf('web'))].filter((f) => !f.startsWith('packages/backend-lib/src/'))).toEqual([
         'apps/web/src/lib/logging/logger.ts',
@@ -184,7 +191,7 @@ describe('logging contract outside the api (source scan)', () => {
 
     it('no factory call has a top-level channel or name (they are defaultOptions)', () => {
       const offenders: string[] = [];
-      const callRe = /\blogService\s*\.\s*(?:api|worker|dbcli|web|lib)\s*\(/g;
+      const callRe = /\blogService\s*\.\s*(?:api|worker|dbcli|web|intelligence|lib)\s*\(/g;
       for (const file of source) {
         const text = read(file);
         let m: RegExpExecArray | null;

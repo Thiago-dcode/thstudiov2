@@ -10,6 +10,10 @@ description: Strict architecture boundaries, package responsibilities, and impor
 - **NO imports from**: `apps/web`, `packages/frontend-lib`, `packages/ui`
 - **Can import**: `packages/database`, `packages/common-lib`, `packages/backend-lib`
 
+## apps/intelligence
+
+- Same rules as `apps/api`: **no imports from** `apps/*`, `packages/frontend-lib`, `packages/ui`; **can import** `packages/database`, `packages/common-lib`, `packages/backend-lib`.
+
 ## apps/web
 
 - **NO imports from**: `apps/api`
