@@ -9,7 +9,7 @@ vi.mock('src/common/utils/owned-ids.util', () => ({
   classifyOwnedIds: vi.fn().mockResolvedValue({ missing: [], foreign: [] }),
 }));
 // `media.service` imports `users.service`, which builds a Stripe client at import time.
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));

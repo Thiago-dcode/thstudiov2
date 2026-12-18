@@ -1,7 +1,7 @@
 const mockEmailLog = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
-vi.mock('@repo/backend-lib/config/logging', async () => {
+vi.mock('@repo/logging/config/logging', async () => {
   // Patch the real factories so backend-lib's internal loggers see the mock too.
-  const actual = (await vi.importActual<any>('@repo/backend-lib/config/logging'));
+  const actual = (await vi.importActual<any>('@repo/logging/config/logging'));
   const create = () => mockEmailLog;
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
     (create as (buffer: unknown, cfg: any) => unknown)(undefined, { service, ...overrides });

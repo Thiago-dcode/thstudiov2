@@ -6,8 +6,8 @@ import {
   USER_AGENT_HEADER,
   USER_ID_HEADER,
 } from '@repo/common-lib/constants/headers';
-import { maskEmailAddresses, redactRoutePath } from '@repo/backend-lib/services/log-service';
-import { API_ERROR_CHANNEL } from '@repo/backend-lib/config/logging';
+import { maskEmailAddresses, redactRoutePath } from '@repo/logging/services/log-service';
+import { API_ERROR_CHANNEL } from '@repo/logging/config/logging';
 import { format } from 'date-fns/format';
 import { VALIDATION_ERROR_STATUS } from '../utils/constants';
 import { Error as ApiError, ErrorResponse } from '@repo/common-lib/types/response';

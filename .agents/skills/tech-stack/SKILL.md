@@ -14,6 +14,10 @@ description: High-level tech stack, project structure, and core principles. Use 
 - `packages/database` → Custom ORM & database entry point
 - `packages/common-lib` → Shared cross-platform utilities
 - `packages/backend-lib` → Server-side-only shared logic (api, worker, and web server code — never the browser)
+- `packages/logging` → `@repo/logging`: LogService, log buffer, per-service logger factories (server-only)
+- `packages/messaging` → `@repo/messaging`: message service ports and adapters (BullMQ), job trace helpers
+- `packages/media-compute` → `@repo/media-compute`: image/video compression (sharp, ffmpeg) and the local media compute
+- `packages/payments` → `@repo/payments`: Stripe and PayPal payment services
 - `packages/frontend-lib` → Frontend-only shared logic
 
 ## Environments (since 2026-11-26)

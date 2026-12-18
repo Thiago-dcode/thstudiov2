@@ -34,6 +34,10 @@
   "dependencies": {
     "@repo/backend-lib": "workspace:*",
     "@repo/common-lib": "workspace:*",
+    "@repo/logging": "workspace:*",
+    "@repo/media-compute": "workspace:*",
+    "@repo/messaging": "workspace:*",
+    "@repo/payments": "workspace:*",
     "bcrypt": "^6.0.0",
     "commander": "^15.1.0",
     "dotenv": "^18.0.10",

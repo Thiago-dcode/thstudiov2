@@ -1,4 +1,4 @@
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
 
 import { BadRequestException } from '@nestjs/common';
 import { writeFile } from 'node:fs/promises';

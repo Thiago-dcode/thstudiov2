@@ -1,8 +1,8 @@
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
-vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/payments/services/payment-service/paypal', () => ({ paypal: {} }));
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { RequestService } from 'src/common/services/request.service';

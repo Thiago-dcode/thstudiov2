@@ -1,17 +1,17 @@
 import type { Mock } from 'vitest';
 const paypalCancel = vi.fn();
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: {
     subscriptions: { cancel: vi.fn() },
     customers: { del: vi.fn() },
   },
   stripeWebhookSecret: '',
 }));
-vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({
+vi.mock('@repo/payments/services/payment-service/paypal', () => ({
   paypal: Promise.resolve({ subscription: { cancel: (...args: unknown[]) => paypalCancel(...args) } }),
 }));
 
-import { stripe } from '@repo/backend-lib/services/payment-service/stripe';
+import { stripe } from '@repo/payments/services/payment-service/stripe';
 import { PlanSubscriptionsService } from './plan-subscriptions.service';
 
 describe('PlanSubscriptionsService.cancelPayments', () => {

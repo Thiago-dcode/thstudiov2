@@ -4,7 +4,7 @@
  * in-memory adapter (no BullMQ).
  */
 const messaging = vi.hoisted(() => ({ service: undefined as any }));
-vi.mock('@repo/backend-lib/config/messaging', async () => (await import('../../../__tests__/memory-messaging')).memoryMessagingModule(messaging));
+vi.mock('@repo/messaging/config/messaging', async () => (await import('../../../__tests__/memory-messaging')).memoryMessagingModule(messaging));
 const mockHandle = vi.hoisted(() => (vi.fn()));
 vi.mock('../../../processors/media.processor', async () => ({
   ...(await vi.importActual<any>('../../../processors/media.processor')),
@@ -16,9 +16,9 @@ vi.mock('@repo/database/repositories/media', () => ({
 }));
 vi.mock('../../../processors/backup.processor', () => ({ BackupProcessor: { handle: vi.fn().mockResolvedValue({ status: 'done' }) } }));
 
-import { logBuffer, type LogEntry } from '@repo/backend-lib/config/logging';
-import { jobProducer } from '@repo/backend-lib/config/messaging';
-import { enqueueJob, logPermanentJobFailure, readJobTrace } from '@repo/backend-lib/utils';
+import { logBuffer, type LogEntry } from '@repo/logging/config/logging';
+import { jobProducer } from '@repo/messaging/config/messaging';
+import { enqueueJob, logPermanentJobFailure, readJobTrace } from '@repo/messaging/utils';
 import { JOB_FLUSH_LOGS, JOB_PROCESS_MEDIA, LOG_QUEUE, MEDIA_QUEUE } from '@repo/common-lib/constants/queues';
 import { createMemoryMessaging, eventually, storedJob } from '../../../__tests__/memory-messaging';
 import { messageJob, type QueuedJobFake } from '../../../__tests__/message-job';

@@ -1,6 +1,6 @@
 // The processor imports UserService, which loads the payment clients.
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/payments/services/payment-service/paypal', () => ({ paypal: {} }));
 
 import { consoleRequestService } from 'src/common/testing/console-logger';
 import {

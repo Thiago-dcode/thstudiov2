@@ -1,7 +1,7 @@
 import { MEDIA_THUMBNAIL_QUEUE } from '@repo/common-lib/constants/queues';
 import type { MediaThumbnailJobs } from '@repo/common-lib/types/media';
 // The handle only: `define-queue` loads no driver, so importing this opens nothing.
-import { defineQueue } from '../services/message-service/define-queue';
+import { defineQueue } from '@repo/messaging/services/message-service';
 
 /**
  * The media thumbnail queue (cover re-extraction, thumbnail regeneration, delayed deletes of

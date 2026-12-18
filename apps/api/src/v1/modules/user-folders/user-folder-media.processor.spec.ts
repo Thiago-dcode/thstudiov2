@@ -2,7 +2,7 @@ import { QueueHelper } from '@repo/backend-lib/utils';
 import { MAX_MEDIA_FOLDER_UPDATE } from '@repo/common-lib/constants/limits';
 import { JOB_UPDATE_FOLDER_MEDIA, MEDIA_FOLDER_UPDATE_QUEUE } from '@repo/common-lib/constants/queues';
 import type { MockInstance } from 'vitest';
-import { logService } from '@repo/backend-lib/config/logging';
+import { logService } from '@repo/logging/config/logging';
 import { consoleLogger, consoleRequestService } from 'src/common/testing/console-logger';
 import { BatchMediaUpdatesService } from '../batch-media-updates/batch-media-updates.service';
 import { MediaService } from '../media/media.service';

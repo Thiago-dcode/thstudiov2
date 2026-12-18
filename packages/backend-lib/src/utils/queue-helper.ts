@@ -87,8 +87,8 @@ import {
 } from '@repo/common-lib/types/media';
 import { JobsOptions, Queue, QueueEvents } from "bullmq";
 import { randomUUID } from 'node:crypto';
-import { enqueueJob, type LogTraceCarrier } from './job-trace';
-import { jobProducer } from '../config/messaging';
+import { enqueueJob, type LogTraceCarrier } from '@repo/messaging/utils/job-trace';
+import { jobProducer } from '@repo/messaging/config/messaging';
 import { mediaThumbnailQueue } from './media-thumbnail-queue';
 
 /**

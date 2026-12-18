@@ -8,7 +8,7 @@ const producer = vi.hoisted(() => ({
   enqueueBulk: vi.fn(async () => []),
   close: vi.fn(async () => undefined),
 }));
-vi.mock('../../config/messaging', () => ({
+vi.mock('@repo/messaging/config/messaging', () => ({
   jobProducer: () => producer,
   jobConsumer: vi.fn(),
   closeMessaging: vi.fn(),
@@ -35,7 +35,7 @@ import {
 } from '@repo/common-lib/constants/queues';
 import { QueueHelper } from '../queue-helper';
 import { mediaThumbnailQueue } from '../media-thumbnail-queue';
-import type { LogTraceCarrier } from '../job-trace';
+import type { LogTraceCarrier } from '@repo/messaging/utils/job-trace';
 
 const carrier: LogTraceCarrier = { service: 'api', id: 'REQ-1' };
 

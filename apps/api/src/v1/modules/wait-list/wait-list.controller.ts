@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
-import { maskEmail } from '@repo/backend-lib/services/log-service';
+import { maskEmail } from '@repo/logging/services/log-service';
 import { RequestService } from 'src/common/services/request.service';
 import type { ApiLogger } from 'src/common/services/request.service';
 import { Public } from 'src/common/decorators/public.decorator';

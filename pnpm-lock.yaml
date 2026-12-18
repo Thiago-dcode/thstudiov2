@@ -269,6 +269,18 @@ importers:
       '@repo/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@repo/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
+      '@repo/media-compute':
+        specifier: workspace:*
+        version: link:../../packages/media-compute
+      '@repo/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
+      '@repo/payments':
+        specifier: workspace:*
+        version: link:../../packages/payments
       '@socket.io/redis-adapter':
         specifier: ^8.3.0
         version: 8.3.0(socket.io-adapter@2.5.8(supports-color@8.1.1))(supports-color@8.1.1)
@@ -390,6 +402,9 @@ importers:
       '@repo/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@repo/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
       ai:
         specifier: ^7.1.8
         version: 7.1.8(zod@4.6.7)
@@ -451,6 +466,9 @@ importers:
       '@repo/frontend-lib':
         specifier: workspace:*
         version: link:../../packages/frontend-lib
+      '@repo/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
       '@repo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -557,6 +575,15 @@ importers:
       '@repo/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@repo/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
+      '@repo/media-compute':
+        specifier: workspace:*
+        version: link:../../packages/media-compute
+      '@repo/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
     devDependencies:
       '@repo/typescript-config':
         specifier: workspace:*
@@ -585,12 +612,18 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: 3.1189.0
         version: 3.1189.0
-      '@paypal/paypal-server-sdk':
-        specifier: ^2.5.0
-        version: 2.5.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       '@repo/common-lib':
         specifier: workspace:*
         version: link:../common-lib
+      '@repo/logging':
+        specifier: workspace:*
+        version: link:../logging
+      '@repo/media-compute':
+        specifier: workspace:*
+        version: link:../media-compute
+      '@repo/messaging':
+        specifier: workspace:*
+        version: link:../messaging
       '@types/ejs':
         specifier: ^3.1.5
         version: 3.1.5
@@ -603,36 +636,18 @@ importers:
       bullmq:
         specifier: ^6.7.13
         version: 6.7.13(ioredis@5.11.1(supports-color@8.1.1))(pg@8.23.1)(redis@6.4.0)
-      date-fns:
-        specifier: ^4.4.0
-        version: 4.4.0
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10
       ejs:
         specifier: ^7.0.2
         version: 7.0.2
-      ffmpeg-static:
-        specifier: ^5.3.0
-        version: 5.3.0(supports-color@8.1.1)
-      ffprobe-static:
-        specifier: ^3.1.0
-        version: 3.1.0
-      fluent-ffmpeg:
-        specifier: ^2.1.3
-        version: 2.1.3
       googleapis:
         specifier: ^190.0.0
         version: 190.0.0(supports-color@8.1.1)
-      image-size:
-        specifier: ^2.3.0
-        version: 2.3.0
       install:
         specifier: ^0.13.0
         version: 0.13.0
-      ioredis:
-        specifier: ^5.11.1
-        version: 5.11.1(supports-color@8.1.1)
       nodemailer:
         specifier: ^10.6.6
         version: 10.6.6
@@ -651,12 +666,6 @@ importers:
       resend:
         specifier: ^6.43.2
         version: 6.43.2
-      sharp:
-        specifier: 0.35.6
-        version: 0.35.6(@types/node@26.6.12)
-      stripe:
-        specifier: ^22.6.2
-        version: 22.6.2(@types/node@26.6.12)
       uuid:
         specifier: ^14.0.3
         version: 14.0.3
@@ -676,12 +685,6 @@ importers:
       '@swc/core':
         specifier: ^1.16.30
         version: 1.16.30(@swc/helpers@0.5.24)
-      '@types/ffprobe-static':
-        specifier: ^2.0.3
-        version: 2.0.3
-      '@types/fluent-ffmpeg':
-        specifier: ^2.1.28
-        version: 2.1.28
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -755,6 +758,18 @@ importers:
       '@repo/common-lib':
         specifier: workspace:*
         version: link:../common-lib
+      '@repo/logging':
+        specifier: workspace:*
+        version: link:../logging
+      '@repo/media-compute':
+        specifier: workspace:*
+        version: link:../media-compute
+      '@repo/messaging':
+        specifier: workspace:*
+        version: link:../messaging
+      '@repo/payments':
+        specifier: workspace:*
+        version: link:../payments
       bcrypt:
         specifier: ^6.0.0
         version: 6.0.0
@@ -859,6 +874,145 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+
+  packages/logging:
+    dependencies:
+      '@repo/common-lib':
+        specifier: workspace:*
+        version: link:../common-lib
+      date-fns:
+        specifier: ^4.4.0
+        version: 4.4.0
+      ioredis:
+        specifier: ^5.11.1
+        version: 5.11.1(supports-color@8.1.1)
+      picocolors:
+        specifier: ^1.1.1
+        version: 1.1.1
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@repo/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.0))
+
+  packages/media-compute:
+    dependencies:
+      '@repo/common-lib':
+        specifier: workspace:*
+        version: link:../common-lib
+      '@types/multer':
+        specifier: ^2.3.0
+        version: 2.3.0
+      ffmpeg-static:
+        specifier: ^5.3.0
+        version: 5.3.0(supports-color@8.1.1)
+      ffprobe-static:
+        specifier: ^3.1.0
+        version: 3.1.0
+      fluent-ffmpeg:
+        specifier: ^2.1.3
+        version: 2.1.3
+      image-size:
+        specifier: ^2.3.0
+        version: 2.3.0
+      sharp:
+        specifier: 0.35.6
+        version: 0.35.6(@types/node@26.6.12)
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@repo/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      '@types/ffprobe-static':
+        specifier: ^2.0.3
+        version: 2.0.3
+      '@types/fluent-ffmpeg':
+        specifier: ^2.1.28
+        version: 2.1.28
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.0))
+
+  packages/messaging:
+    dependencies:
+      '@repo/common-lib':
+        specifier: workspace:*
+        version: link:../common-lib
+      '@repo/logging':
+        specifier: workspace:*
+        version: link:../logging
+      bullmq:
+        specifier: ^6.7.13
+        version: 6.7.13(ioredis@5.11.1(supports-color@8.1.1))(pg@8.23.1)(redis@6.4.0)
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@repo/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      ioredis:
+        specifier: ^5.11.1
+        version: 5.11.1(supports-color@8.1.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.0))
+
+  packages/payments:
+    dependencies:
+      '@paypal/paypal-server-sdk':
+        specifier: ^2.5.0
+        version: 2.5.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      '@repo/common-lib':
+        specifier: workspace:*
+        version: link:../common-lib
+      '@repo/logging':
+        specifier: workspace:*
+        version: link:../logging
+      stripe:
+        specifier: ^22.6.2
+        version: 22.6.2(@types/node@26.6.12)
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@repo/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.0))
 
   packages/typescript-config: {}
 

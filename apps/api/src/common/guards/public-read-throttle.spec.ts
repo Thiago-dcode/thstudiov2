@@ -3,7 +3,7 @@
 // "Neither apiKey nor config.authenticator provided" wherever STRIPE_SECRET_KEY is unset - CI
 // has no such key, so the suite failed to load there while passing locally. Same mock as
 // `auth.service.spec.ts`, for the same reason.
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));

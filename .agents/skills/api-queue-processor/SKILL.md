@@ -34,7 +34,7 @@ Job payload type in `packages/common-lib/src/types/<entity>.ts` only if the work
 
 ## QueueHelper method
 
-Add a static method on `QueueHelper` that takes a trailing `carrier?: LogTraceCarrier` and forwards it to `enqueueJob(queue, name, data, opts, carrier)`, so the job carries the caller's trace id and context. Default options unless `queue-helper.ts` documents a special case:
+Add a static method on `QueueHelper` that takes a trailing `carrier?: LogTraceCarrier` (`@repo/messaging/utils`) and forwards it to `enqueueJob(queue, name, data, opts, carrier)`, so the job carries the caller's trace id and context. Default options unless `queue-helper.ts` documents a special case:
 
 ```ts
 {
@@ -80,7 +80,7 @@ Service: `@InjectQueue(<ENTITY>_QUEUE)`, call the helper, return immediately.
 await QueueHelper.createWaitListEntryJob({ email, language }, this.requestService.traceCarrier());
 ```
 
-Processor: `@Processor(<ENTITY>_QUEUE)`, extend `GlobalProcessor`, `switch (job.name)`, rethrow so BullMQ retries. Unknown job names throw. Never flush logs (no `finally` for it): `GlobalProcessor` runs the job in its own trace (the enqueuer's id) with start/completed lines, and the worker writes the lines. For a final-attempt check use `isFinalAttempt(job)`.
+Processor: `@Processor(<ENTITY>_QUEUE)`, extend `GlobalProcessor`, `switch (job.name)`, rethrow so BullMQ retries. Unknown job names throw. Never flush logs (no `finally` for it): `GlobalProcessor` runs the job in its own trace (the enqueuer's id) with start/completed lines, and the worker writes the lines. For a final-attempt check use `isFinalAttempt(job)` (`@repo/messaging/utils`).
 
 ```ts
 @Processor(WAIT_LIST_QUEUE)

@@ -22,7 +22,7 @@ vi.mock('@repo/database', () => ({
   killClient: vi.fn(),
   getClient: vi.fn(),
 }));
-vi.mock('@repo/backend-lib/config/messaging', () => ({
+vi.mock('@repo/messaging/config/messaging', () => ({
   closeMessaging: vi.fn(),
   jobScheduler: () => 'scheduler',
   queueAdmin: () => ({

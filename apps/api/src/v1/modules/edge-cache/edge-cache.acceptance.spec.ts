@@ -1,6 +1,6 @@
 import type { MockInstance } from 'vitest';
 // `media.processor` imports `media.service` -> `users.service`, which builds a Stripe client at import time.
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));

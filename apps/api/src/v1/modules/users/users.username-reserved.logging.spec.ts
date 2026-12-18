@@ -1,5 +1,5 @@
 // `users.service` builds a Stripe client at import time; CI has no key to build it with.
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
@@ -14,7 +14,7 @@ vi.mock('src/common/utils/user-lock', () => ({
   withUserLock: vi.fn(async (_key: string, _ttl: number, fn: () => Promise<unknown>) => fn()),
 }));
 
-import { buildLogEntry } from '@repo/backend-lib/config/logging';
+import { buildLogEntry } from '@repo/logging/config/logging';
 import { API_ERRORS } from '@repo/common-lib/constants/api-errors';
 import { ResponseExceptionFilter } from 'src/common/filters/response-exception.filter';
 import type { RequestService } from 'src/common/services/request.service';

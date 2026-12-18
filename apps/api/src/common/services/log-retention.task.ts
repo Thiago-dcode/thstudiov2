@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { pruneDailyLogFiles, resolveDefaultLogFolder } from '@repo/backend-lib/services/log-service';
-import { getLogRetentionDays } from '@repo/backend-lib/config/logging';
+import { pruneDailyLogFiles, resolveDefaultLogFolder } from '@repo/logging/services/log-service';
+import { getLogRetentionDays } from '@repo/logging/config/logging';
 import { CRON_LOCK_TTL, runCronExclusive } from '../utils/cron-lock';
 import { apiLogger } from 'src/common/services/request.service';
 

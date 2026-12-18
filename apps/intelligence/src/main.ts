@@ -1,9 +1,11 @@
-import { setLogProcessService } from '@repo/backend-lib/config/logging';
+import { setLogProcessService } from '@repo/logging/config/logging';
+import { installCriticalAlertMail } from '@repo/backend-lib/utils/critical-alert-mail';
 import { bootstrap, settleLogs } from './core/bootstrap.js';
 import { errorDetails, intelligenceLogger } from './lib/logging.js';
 
 // Before anything logs: backend-lib's own lines in this process go under `intelligence/` too.
 setLogProcessService('intelligence');
+installCriticalAlertMail();
 
 const log = intelligenceLogger('intelligence');
 

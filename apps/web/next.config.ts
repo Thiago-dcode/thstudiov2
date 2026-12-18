@@ -36,8 +36,9 @@ const nextConfig: NextConfig = {
   // loading.tsx (a streamed notFound can only inject noindex into a 200).
   htmlLimitedBots: /.*/,
   // npm packages NOT copied into the server bundle. Wherever server code imports one (here: bullmq,
-  // imported by backend-lib's queue-helper for the web logger's critical alert mail, and ioredis,
-  // the client of the Redis log buffer every web log line is pushed to), the import stays a plain
+  // still imported by backend-lib's queue-helper through the critical alert sink the web logger
+  // installs, and ioredis, the client of @repo/logging's Redis buffer every web log line is pushed
+  // to), the import stays a plain
   // `require` and Node loads the package from node_modules at runtime; `next build` copies it into
   // .next/standalone/node_modules. Both are Node-only (Redis sockets, child_process/worker_threads),
   // so there is nothing to gain from bundling them.

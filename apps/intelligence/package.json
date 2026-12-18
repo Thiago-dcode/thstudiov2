@@ -17,6 +17,7 @@
     "@repo/backend-lib": "workspace:*",
     "@repo/common-lib": "workspace:*",
     "@repo/database": "workspace:*",
+    "@repo/logging": "workspace:*",
     "ai": "^7.1.8",
     "dotenv": "^18.0.10",
     "hono": "^5.0.3",

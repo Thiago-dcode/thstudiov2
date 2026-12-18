@@ -1,7 +1,7 @@
 import type { Server } from 'node:http';
-import { logBuffer } from '@repo/backend-lib/config/logging';
-import { closeMessaging } from '@repo/backend-lib/config/messaging';
-import type { ConsumerHandle } from '@repo/backend-lib/services/message-service';
+import { logBuffer } from '@repo/logging/config/logging';
+import { closeMessaging } from '@repo/messaging/config/messaging';
+import type { ConsumerHandle } from '@repo/messaging/services/message-service';
 import { withTimeout } from '@repo/backend-lib/utils';
 import { killClient } from '@repo/database';
 

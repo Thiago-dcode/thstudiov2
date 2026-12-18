@@ -1,5 +1,5 @@
 import { getClient } from '@repo/database';
-import { logBuffer } from '@repo/backend-lib/config/logging';
+import { logBuffer } from '@repo/logging/config/logging';
 import { runHealthChecks } from '../health.js';
 import { getRedis } from '../redis.js';
 

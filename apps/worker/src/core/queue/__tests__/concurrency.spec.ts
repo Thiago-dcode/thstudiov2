@@ -1,5 +1,5 @@
 import { BACKUP_QUEUE, LOG_QUEUE, MEDIA_QUEUE, MEDIA_THUMBNAIL_QUEUE, MEDIA_VIDEO_QUEUE } from '@repo/common-lib/constants/queues';
-import { defineQueue } from '@repo/backend-lib/services/message-service';
+import { defineQueue } from '@repo/messaging/services/message-service';
 import { applyGlobalConcurrency, MEDIA_JOB_LOCK_MS, queueConcurrency, queueGlobalConcurrency } from '../concurrency';
 
 describe('queueConcurrency (per process)', () => {

@@ -14,7 +14,10 @@
   "dependencies": {
     "@repo/backend-lib": "workspace:*",
     "@repo/common-lib": "workspace:*",
-    "@repo/database": "workspace:*"
+    "@repo/database": "workspace:*",
+    "@repo/logging": "workspace:*",
+    "@repo/media-compute": "workspace:*",
+    "@repo/messaging": "workspace:*"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

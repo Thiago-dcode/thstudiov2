@@ -1,5 +1,5 @@
 import { serve, type ServerType } from '@hono/node-server';
-import { logBuffer } from '@repo/backend-lib/config/logging';
+import { logBuffer } from '@repo/logging/config/logging';
 import { withTimeout } from '@repo/backend-lib/utils';
 import { config } from '@repo/common-lib/config';
 import type { DatabaseConfig } from '@repo/common-lib/types/database';

@@ -19,7 +19,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { FactoryCompressService } from '@repo/backend-lib/services/compress-service';
+import { FactoryCompressService } from '@repo/media-compute/services/compress-service';
 import { FactoryStorageService } from '@repo/backend-lib/services/storage-service';
 import type { S3StorageConfig } from '@repo/backend-lib/services/storage-service';
 import Logger from '@repo/backend-lib/utils/console';

@@ -7,7 +7,7 @@ import {
     THUMBNAIL_MAX_EDGE_PX,
     THUMBNAIL_QUALITY,
     THUMBNAIL_TARGET_BYTES,
-} from '@repo/backend-lib/services/compress-service';
+} from '@repo/media-compute/services/compress-service';
 import { fakeMediaCompute } from './fake-media-compute';
 
 /**

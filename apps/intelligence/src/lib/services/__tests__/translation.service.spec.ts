@@ -1,4 +1,4 @@
-import { logBuffer, type LogEntry } from '@repo/backend-lib/config/logging';
+import { logBuffer, type LogEntry } from '@repo/logging/config/logging';
 import { MockLanguageModelV4 } from 'ai/test';
 import { z } from 'zod';
 import { getAiModel } from '../../config/ai.config.js';

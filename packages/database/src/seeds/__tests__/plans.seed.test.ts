@@ -93,7 +93,7 @@ const mockStripeState: {
   seq: number;
 } = { calls: [], missingProducts: new Set(), failArchive: new Set(), archivedPrices: new Set(), taxBehavior: new Map(), seq: 0 };
 
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripeWebhookSecret: '',
   stripe: {
     products: {

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { stripe } from '@repo/backend-lib/services/payment-service/stripe';
+import { stripe } from '@repo/payments/services/payment-service/stripe';
 import { ENUMS } from '@repo/common-lib/constants/enums';
 import { StripeError } from '@repo/common-lib/types/stripe';
 import { currentRequestId } from './request-storage';

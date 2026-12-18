@@ -1,5 +1,5 @@
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/payments/services/payment-service/paypal', () => ({ paypal: {} }));
 
 import { consoleLogger, consoleRequestService } from 'src/common/testing/console-logger';
 import { JOB_DELETE_USER_ACCOUNT, JOB_SEND_ACCOUNT_DELETION_WARNING } from '@repo/common-lib/constants/queues';

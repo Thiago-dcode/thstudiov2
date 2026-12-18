@@ -18,13 +18,17 @@ description: Backend rules for NestJS, Database, Queues (BullMQ), Security, and 
 - **Naming**: Must match across DB, Schema, and Types.
 - **Repositories**: Centralize DB access in `apps/api/src/v1/modules/**`. Services should prefer repositories over raw queries.
 
+## Services (packages)
+
+- Logging → `@repo/logging` (`config/logging`, `services/log-service`); messaging and job tracing → `@repo/messaging` (`config/messaging`, `services/message-service`, `utils`); media compression and compute → `@repo/media-compute`; Stripe and PayPal → `@repo/payments`. Storage, mail, view, AI and the legacy `QueueHelper` stay in `@repo/backend-lib`.
+
 ## Events & Queues (BullMQ)
 
 - **Pattern**: Event → Queue → Processor.
 - **Services emit events** (via `EventEmitter2`), heavy work happens in processors.
 - **Processors**: Handle persistence, retries, and side effects (e.g., `AiProcessor`).
-- **Message service (ports and adapters)**: new queue code declares its contract once with `defineQueue<Jobs>(name)` (`@repo/backend-lib/services/message-service`) and uses the ports from `@repo/backend-lib/config/messaging`: `jobProducer()`, `jobConsumer()`, `jobScheduler()`, `queueAdmin()`. Handlers get a driver-neutral `MessageJob` (`payload`, `attempt`, `isFinalAttempt`, `traceId`), return the job result, throw `UnrecoverableJobError` to skip retries and `DeferJobError(ms)` to run later without consuming an attempt.
-- **BullMQ lives only in `packages/backend-lib/src/services/message-service/adapters/bullmq/`**. Nothing else imports `bullmq` for new code; adding an adapter follows the checklist in that folder's `README.md` and must pass the conformance suite.
+- **Message service (ports and adapters)**: new queue code declares its contract once with `defineQueue<Jobs>(name)` (`@repo/messaging/services/message-service`) and uses the ports from `@repo/messaging/config/messaging`: `jobProducer()`, `jobConsumer()`, `jobScheduler()`, `queueAdmin()`. Handlers get a driver-neutral `MessageJob` (`payload`, `attempt`, `isFinalAttempt`, `traceId`), return the job result, throw `UnrecoverableJobError` to skip retries and `DeferJobError(ms)` to run later without consuming an attempt.
+- **BullMQ lives only in `packages/messaging/src/services/message-service/adapters/bullmq/`**. Nothing else imports `bullmq` for new code; adding an adapter follows the checklist in the message service's `README.md` and must pass the conformance suite. Legacy exception, until migrated: backend-lib's `QueueHelper` (`utils/queue-helper.ts`) and mail-service still import `bullmq` directly.
 - **The worker runs every queue through `jobConsumer()`** (`apps/worker/src/jobs/message-consumers.ts`, handlers in `jobs/job-registry.ts`, schedules in `jobs/schedules.ts`); it never imports `bullmq` (guarded by `apps/worker/src/__tests__/ports-and-adapters.spec.ts`).
 - **Legacy, until migrated**: the api's `QueueHelper` producers and its `@nestjs/bullmq` processors still use BullMQ directly. Keep their queue names, job names, payloads and `opts.telemetry` carrier unchanged; the consumer exposes that carrier as `MessageJob.traceId`.
 

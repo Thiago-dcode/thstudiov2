@@ -13,8 +13,8 @@ const mockHandle = vi.hoisted(() => vi.fn());
 vi.mock('../../processors/media.processor', () => ({ MediaProcessor: { handle: (job: unknown) => mockHandle(job) } }));
 vi.mock('../../processors/backup.processor', () => ({ BackupProcessor: { handle: vi.fn() } }));
 
-import { logBuffer, type LogEntry } from '@repo/backend-lib/config/logging';
-import { DeferJobError } from '@repo/backend-lib/services/message-service';
+import { logBuffer, type LogEntry } from '@repo/logging/config/logging';
+import { DeferJobError } from '@repo/messaging/services/message-service';
 import { AdvisoryLockBusyError } from '@repo/database/exceptions';
 import {
   JOB_DELETE_REPLACED_MEDIA_OBJECT,

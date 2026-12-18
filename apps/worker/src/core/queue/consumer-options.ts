@@ -1,5 +1,5 @@
 import { LOG_QUEUE } from '@repo/common-lib/constants/queues';
-import type { ConsumerOptions } from '@repo/backend-lib/services/message-service';
+import type { ConsumerOptions } from '@repo/messaging/services/message-service';
 import { workerTraceCarrier } from '../logging/worker-logger';
 import { MEDIA_JOB_LOCK_MS, queueConcurrency } from './concurrency';
 

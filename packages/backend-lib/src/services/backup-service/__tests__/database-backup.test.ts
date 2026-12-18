@@ -11,8 +11,8 @@ const mockLibConfigs: Record<string, any>[] = vi.hoisted(() => []);
 
 const execFileMock = vi.hoisted(() => (vi.fn()));
 
-vi.mock('../../../config/logging', async () => {
-  const actual = (await vi.importActual<any>('../../../config/logging'));
+vi.mock('@repo/logging/config/logging', async () => {
+  const actual = (await vi.importActual<any>('@repo/logging/config/logging'));
   // Every factory hands its service and overrides to one mock, as the real ones build one config.
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) => {
     if (service === null) mockLibConfigs.push(overrides);

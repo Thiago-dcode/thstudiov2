@@ -53,7 +53,7 @@ import { RoleService } from '../roles/roles.service';
 import { InvitationLinkService } from '../invitation-links/invitation-link.service';
 import { UserBenefitService } from '../user-benefit/user-benefit.service';
 import { WaitListService } from '../wait-list/wait-list.service';
-import { maskEmailAddresses } from '@repo/backend-lib/services/log-service';
+import { maskEmailAddresses } from '@repo/logging/services/log-service';
 import { InvitationLink } from '@repo/common-lib/types/invitation-link';
 import { WaitList } from '@repo/common-lib/types/wait-list';
 import { TWOFA_LOCK_TTL_MS, TWOFA_LOCK_WAIT_MS, withUserLock } from 'src/common/utils/user-lock';

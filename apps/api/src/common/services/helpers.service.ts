@@ -6,7 +6,7 @@ import { ENUMS, EnumType } from '@repo/common-lib/constants/enums';
 import { addMonths, addYears } from 'date-fns';
 import { StorageService } from '@repo/backend-lib/services/storage-service';
 import { s3StorageConfig } from '@repo/backend-lib/config/storage';
-import { CompressService } from '@repo/backend-lib/services/compress-service';
+import { CompressService } from '@repo/media-compute/services/compress-service';
 
 /**
  * `cacheRemember` misses currently being filled, by cache key. Module-level so it is shared across

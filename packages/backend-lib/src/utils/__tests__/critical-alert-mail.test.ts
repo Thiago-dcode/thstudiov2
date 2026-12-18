@@ -10,8 +10,8 @@ vi.mock('@repo/common-lib/config', () => ({
 vi.mock('../queue-helper', () => ({ QueueHelper: { createMailJob } }));
 
 import { JOB_ERROR_500_MAIL } from '@repo/common-lib/constants/queues';
-import type { LogEntry } from '../../config/logging';
-import { CRITICAL_ALERT_MAX_PER_WINDOW, criticalAlertMail, resetCriticalAlertThrottle } from '../critical-alert-mail';
+import { getCriticalAlertSink, type LogEntry } from '@repo/logging/config/logging';
+import { CRITICAL_ALERT_MAX_PER_WINDOW, criticalAlertMail, installCriticalAlertMail, resetCriticalAlertThrottle } from '../critical-alert-mail';
 
 const entry = (over: Partial<LogEntry> = {}): LogEntry => ({
   timestamp: '2026-11-14T12:00:00.000Z',
@@ -253,4 +253,54 @@ describe('criticalAlertMail', () => {
     await criticalAlertMail(entry());
     expect(createMailJob).toHaveBeenCalledTimes(2);
   });
+});
+
+describe('installCriticalAlertMail', () => {
+  it('AC-10: makes criticalAlertMail the critical-alert sink', () => {
+    installCriticalAlertMail();
+    expect(getCriticalAlertSink()).toBe(criticalAlertMail);
+  });
+});
+
+describe('critical line through the installed sink (AC-12)', () => {
+  beforeEach(() => {
+    createMailJob.mockReset().mockResolvedValue(undefined);
+    resetCriticalAlertThrottle();
+    appConfig.sendErrorEmails = true;
+    appConfig.errorEmailThrottleMinutes = 15;
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([15, 0])(
+    'AC-12: one api critical line (throttle %i min) writes one line and enqueues one JOB_ERROR_500_MAIL job carrying the line id',
+    async (throttle) => {
+      appConfig.errorEmailThrottleMinutes = throttle;
+      const consoleCalls = (['log', 'warn', 'error', 'info'] as const).map((m) =>
+        vi.spyOn(console, m).mockImplementation(() => undefined),
+      );
+      const { logService, logBuffer, buildLogEntry } = await import('@repo/logging/config/logging');
+      installCriticalAlertMail();
+      const add = vi.spyOn(logBuffer, 'add');
+
+      logService.api({ id: `req-ac12-${throttle}` }).critical('db exploded', { channel: 'api.error', status_code: 500 });
+      await logBuffer.settle();
+
+      // Exactly one written line, with the shape buildLogEntry gives (no new field).
+      expect(add).toHaveBeenCalledTimes(1);
+      const [ctx, line] = add.mock.calls[0] as [Parameters<typeof buildLogEntry>[0], LogEntry];
+      expect(Object.keys(line).sort()).toEqual(Object.keys(buildLogEntry(ctx)).sort());
+      expect(line).toMatchObject({ id: `req-ac12-${throttle}`, level: 'CRITICAL', channel: 'api.error', service: 'api' });
+
+      // Exactly one mail job, trace carrier id = the line id.
+      expect(createMailJob).toHaveBeenCalledTimes(1);
+      const [job, , carrier] = createMailJob.mock.calls[0];
+      expect(job.name).toBe(JOB_ERROR_500_MAIL);
+      expect(carrier).toEqual({ id: line.id });
+
+      // No extra console output on the happy path (no no-sink warning, no callback failure).
+      for (const spy of consoleCalls) expect(spy).not.toHaveBeenCalled();
+    },
+  );
 });

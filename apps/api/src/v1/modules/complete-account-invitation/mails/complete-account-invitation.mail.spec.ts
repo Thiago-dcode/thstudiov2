@@ -1,5 +1,5 @@
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/payments/services/payment-service/paypal', () => ({ paypal: {} }));
 vi.mock('@repo/common-lib/config/utils', () => ({
   getConfigValue: () => ({ url: 'https://a11studio.test', address: 'Street 1', social: {} }),
 }));

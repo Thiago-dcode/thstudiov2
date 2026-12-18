@@ -1,7 +1,7 @@
 import { QueueHelper } from '@repo/backend-lib/utils';
 import { openAiLLMConfig } from '@repo/backend-lib/config/llm';
 import type { EnumType } from '@repo/common-lib/constants/enums';
-import type { LogTraceCarrier } from '../utils/job-trace';
+import type { LogTraceCarrier } from '@repo/messaging/utils/job-trace';
 
 /** Records the tokens one LLM call used (skipped when the provider reported none). */
 export const emitLlmUsage = async (params: {

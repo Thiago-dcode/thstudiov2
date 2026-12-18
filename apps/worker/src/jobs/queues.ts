@@ -8,7 +8,7 @@ import {
     MEDIA_VIDEO_QUEUE,
 } from '@repo/common-lib/constants/queues';
 import type { MediaJobDto } from '@repo/common-lib/types/media';
-import { defineQueue } from '@repo/backend-lib/services/message-service';
+import { defineQueue } from '@repo/messaging/services/message-service';
 
 /**
  * The contract of every queue this worker consumes: its name and the payload of each job. Queue and

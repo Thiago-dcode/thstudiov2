@@ -1,5 +1,5 @@
 import { MEDIA_QUEUE, MEDIA_THUMBNAIL_QUEUE, MEDIA_VIDEO_QUEUE } from '@repo/common-lib/constants/queues';
-import type { JobMap, QueueAdmin, QueueDefinition } from '@repo/backend-lib/services/message-service';
+import type { JobMap, QueueAdmin, QueueDefinition } from '@repo/messaging/services/message-service';
 
 /**
  * The two concurrency limits a queue can have. They are different things, so both can be set:

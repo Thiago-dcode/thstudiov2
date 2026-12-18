@@ -1,9 +1,9 @@
 const retrieve = vi.hoisted(() => (vi.fn()));
 const list = vi.hoisted(() => (vi.fn().mockResolvedValue({ data: [] })));
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: { subscriptions: { retrieve, list, cancel: vi.fn() } },
 }));
-vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/payments/services/payment-service/paypal', () => ({ paypal: {} }));
 
 import type { Queue } from 'bullmq';
 import { WebhookProcessor } from './webhooks-processor.service';

@@ -8,8 +8,8 @@ import {
 import {
   stripe,
   stripeWebhookSecret,
-} from '@repo/backend-lib/services/payment-service/stripe';
-import { enqueueJob } from '@repo/backend-lib/utils';
+} from '@repo/payments/services/payment-service/stripe';
+import { enqueueJob } from '@repo/messaging/utils';
 import type Stripe from 'stripe';
 import { StripeService } from 'src/common/services/stripe.service';
 import { stripeEventRefs } from './stripe-event-refs';

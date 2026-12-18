@@ -1,5 +1,5 @@
 import type { Mock } from 'vitest';
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: { customers: { create: vi.fn() } },
   stripeWebhookSecret: '',
 }));
@@ -8,7 +8,7 @@ import { INestApplication } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { logService } from '@repo/backend-lib/config/logging';
+import { logService } from '@repo/logging/config/logging';
 import request from 'supertest';
 import { TURNSTILE_ACTION_KEY } from 'src/common/decorators/require-turnstile.decorator';
 import { TurnstileGuard } from 'src/common/guards/turnstile.guard';

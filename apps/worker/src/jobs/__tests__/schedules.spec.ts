@@ -1,7 +1,7 @@
 /**
  * Plan AC-54 (and AC-10 of the base plan): the worker's schedules, with the exact ids, repeat and
  * options, through the `JobScheduler` port. The adapter's `upsertJobScheduler` mapping (deep-equal
- * to the former direct calls) is proven in backend-lib `bull-mq-ports.test.ts`.
+ * to the former direct calls) is proven in @repo/messaging `bull-mq-ports.test.ts`.
  */
 vi.mock('@repo/common-lib/config', () => ({ config: () => ({ backup: { cron: '0 3 * * *' } }) }));
 

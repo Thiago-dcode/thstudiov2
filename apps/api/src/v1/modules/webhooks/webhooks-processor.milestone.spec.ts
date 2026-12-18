@@ -1,10 +1,10 @@
 const retrieve = vi.hoisted(() => (vi.fn()));
 const list = vi.hoisted(() => (vi.fn()));
 const cancel = vi.hoisted(() => (vi.fn()));
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: { subscriptions: { retrieve, list, cancel } },
 }));
-vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/payments/services/payment-service/paypal', () => ({ paypal: {} }));
 
 import type { Queue } from 'bullmq';
 import { consoleRequestService } from 'src/common/testing/console-logger';

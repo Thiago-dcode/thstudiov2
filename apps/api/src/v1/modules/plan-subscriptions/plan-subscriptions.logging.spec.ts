@@ -4,17 +4,17 @@ const mockStripe = vi.hoisted(() => ({
   paymentMethods: { list: vi.fn() },
   billingPortal: { sessions: { create: vi.fn() } },
 }));
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: mockStripe,
   stripeWebhookSecret: '',
 }));
-vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/payments/services/payment-service/paypal', () => ({ paypal: {} }));
 vi.mock('@repo/common-lib/config/utils', async () => {
   const actual = (await vi.importActual<any>('@repo/common-lib/config/utils'));
   return { ...actual, getConfigValue: (key: string) => (key === 'app' ? { url: 'https://app.test' } : actual.getConfigValue(key)) };
 });
 
-import { LogService } from '@repo/backend-lib/services/log-service';
+import { LogService } from '@repo/logging/services/log-service';
 import { runWithTraceId } from 'src/common/services/request-storage';
 import { consoleLogger } from 'src/common/testing/console-logger';
 import { PlanSubscriptionsService } from './plan-subscriptions.service';

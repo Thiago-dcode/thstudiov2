@@ -1,5 +1,5 @@
 import { HTTPException } from 'hono/http-exception';
-import { logBuffer, type LogEntry } from '@repo/backend-lib/config/logging';
+import { logBuffer, type LogEntry } from '@repo/logging/config/logging';
 import { createApp } from '../app.js';
 import { runHealthChecks } from '../../lib/health.js';
 import { authHeaders, TEST_JWT_SECRET } from '../../__tests__/auth-token.js';

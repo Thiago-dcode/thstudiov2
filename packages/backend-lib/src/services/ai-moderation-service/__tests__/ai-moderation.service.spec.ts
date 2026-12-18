@@ -2,8 +2,8 @@ import { fakeLlm } from '../../__tests__/fake-llm';
 import { AiModerationService } from '../ai-moderation.service';
 import { QueueHelper } from '@repo/backend-lib/utils';
 
-vi.mock('../../../config/logging', async () => {
-  const actual = (await vi.importActual<any>('../../../config/logging'));
+vi.mock('@repo/logging/config/logging', async () => {
+  const actual = (await vi.importActual<any>('@repo/logging/config/logging'));
   const logger: Record<string, unknown> = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
   return { ...actual, logService: { api: () => logger, worker: () => logger, dbcli: () => logger, web: () => logger, lib: () => logger } };
 });

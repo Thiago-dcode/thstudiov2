@@ -1,6 +1,6 @@
 import { config } from '@repo/common-lib/config';
 import { JOB_DATABASE_BACKUP, JOB_FLUSH_LOGS } from '@repo/common-lib/constants/queues';
-import type { JobScheduler } from '@repo/backend-lib/services/message-service';
+import type { JobScheduler } from '@repo/messaging/services/message-service';
 import { backupQueue, logQueue } from './queues';
 
 /** How often the worker writes the shared log buffer (`logs:pending`) to `storage/logs/<service>/`. */

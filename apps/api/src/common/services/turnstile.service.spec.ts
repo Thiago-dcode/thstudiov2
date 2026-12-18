@@ -1,7 +1,7 @@
 import type { Mock } from 'vitest';
 import { HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { logService } from '@repo/backend-lib/config/logging';
+import { logService } from '@repo/logging/config/logging';
 import { API_ERRORS } from '@repo/common-lib/constants/api-errors';
 import {
   TURNSTILE_ACTIONS,

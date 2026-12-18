@@ -2,7 +2,7 @@ import { LLMService, LLMCompletionRequest, LLMCompletionResponse, LLMMessage } f
 import { OpenAILLMConfig } from './types';
 import OpenAI from 'openai';
 import type { ResponseInputItem, ResponseInputMessageContentList } from 'openai/resources/responses/responses';
-import { logService } from '../../config/logging';
+import { logService } from '@repo/logging/config/logging';
 
 /** One line per OpenAI call. Never prompts, images or output text: model, timing, tokens, ids. */
 const llmLog = logService.lib({ defaultOptions: { channel: 'ai', operation: 'llm-call' } });

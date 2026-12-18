@@ -1,5 +1,5 @@
 import { QueueHelper } from '@repo/backend-lib/utils';
-import { logService } from '@repo/backend-lib/config/logging';
+import { logService } from '@repo/logging/config/logging';
 import { JOB_DELETE_USER_FOLDER, USER_FOLDERS_QUEUE } from '@repo/common-lib/constants/queues';
 import type { MockInstance } from 'vitest';
 import { consoleLogger, consoleRequestService } from 'src/common/testing/console-logger';

@@ -5,7 +5,7 @@ import {
     THUMBNAIL_MAX_EDGE_PX,
     THUMBNAIL_QUALITY,
     THUMBNAIL_TARGET_BYTES,
-} from '@repo/backend-lib/services/compress-service';
+} from '@repo/media-compute/services/compress-service';
 import { UserLimits } from '@repo/common-lib/utils/user-limits';
 import { MediaProcessor } from '../media.processor';
 import { fakeMediaCompute, type FakeMediaComputeOptions } from './fake-media-compute';

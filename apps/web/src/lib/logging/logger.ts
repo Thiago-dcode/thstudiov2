@@ -2,12 +2,13 @@ import "server-only";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
+import { installCriticalAlertMail } from "@repo/backend-lib/utils/critical-alert-mail";
+import type { WebLogContext } from "@repo/common-lib/types/log";
 import {
   logService,
   setLogProcessService,
   type WebLogger,
-} from "@repo/backend-lib/config/logging";
-import type { WebLogContext } from "@repo/common-lib/types/log";
+} from "@repo/logging/config/logging";
 
 /**
  * The web app's logger: channel `web`, same JSON lines as the api. The only entry point web code
@@ -23,6 +24,7 @@ import type { WebLogContext } from "@repo/common-lib/types/log";
  * process service live on `globalThis`, so every copy shares them.
  */
 setLogProcessService("web");
+installCriticalAlertMail();
 
 /**
  * The current `withLogTrace` run's trace id and context. Module-local, next to the logger that

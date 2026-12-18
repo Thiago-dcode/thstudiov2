@@ -1,6 +1,6 @@
 import { withTimeout } from '@repo/backend-lib/utils';
 import { getClient } from '@repo/database';
-import type { ConsumerHandle } from '@repo/backend-lib/services/message-service';
+import type { ConsumerHandle } from '@repo/messaging/services/message-service';
 
 /** Upper bound for each dependency probe, so a hung connection fails the check instead of stalling it. */
 const HEALTH_CHECK_TIMEOUT_MS = 3000;

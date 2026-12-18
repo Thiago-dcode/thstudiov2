@@ -3,7 +3,7 @@
  * `jobConsumer().consume`, in order, with the planned options; `jobs/` adds only `unknownJobs`.
  */
 const consume = vi.hoisted(() => vi.fn(() => ({ queue: 'q', isRunning: () => true, close: async () => undefined, ping: async () => undefined })));
-vi.mock('@repo/backend-lib/config/messaging', () => ({
+vi.mock('@repo/messaging/config/messaging', () => ({
   jobConsumer: () => ({ consume }),
   closeMessaging: vi.fn(),
 }));

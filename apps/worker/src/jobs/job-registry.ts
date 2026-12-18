@@ -7,8 +7,8 @@ import {
     JOB_SET_VIDEO_THUMBNAIL,
 } from '@repo/common-lib/constants/queues';
 import type { MediaThumbnailJobs } from '@repo/common-lib/types/media';
-import { logBuffer } from '@repo/backend-lib/config/logging';
-import type { JobHandlers, MessageJob } from '@repo/backend-lib/services/message-service';
+import { logBuffer } from '@repo/logging/config/logging';
+import type { JobHandlers, MessageJob } from '@repo/messaging/services/message-service';
 import { BackupProcessor } from '../processors/backup.processor';
 import { MediaProcessor } from '../processors/media.processor';
 import { lockedPerMedia } from './locked-per-media';

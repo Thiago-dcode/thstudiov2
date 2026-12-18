@@ -1,5 +1,5 @@
-import type { stripe as stripeClient } from '@repo/backend-lib/services/payment-service/stripe';
-import { maskEmailAddresses } from '@repo/backend-lib/services/log-service';
+import type { stripe as stripeClient } from '@repo/payments/services/payment-service/stripe';
+import { maskEmailAddresses } from '@repo/logging/services/log-service';
 import { EnumType } from '@repo/common-lib/constants/enums';
 import { toMinorUnits } from '@repo/common-lib/utils/calculatePrice';
 import type { DbcliLogger } from '../../bin/dbcli-audit';

@@ -1,6 +1,6 @@
 vi.mock('@repo/common-lib/config', () => ({ config: () => ({ redis: { url: 'redis://stub' } }) }));
 
-import type { LogEntry } from '@repo/backend-lib/config/logging';
+import type { LogEntry } from '@repo/logging/config/logging';
 
 // AC-26: the dbcli's `request` is `{ command }` only while a command runs. A line logged before
 // any run (a carrier built at import, a script's enqueue) has no `request` and an empty id.
@@ -9,17 +9,17 @@ import type { LogEntry } from '@repo/backend-lib/config/logging';
 type Loaded = {
   audited: typeof import('../dbcli-audit').audited;
   dbcliTraceCarrier: typeof import('../dbcli-audit').dbcliTraceCarrier;
-  enqueueJob: typeof import('@repo/backend-lib/utils').enqueueJob;
-  readJobTrace: typeof import('@repo/backend-lib/utils').readJobTrace;
-  logBuffer: typeof import('@repo/backend-lib/config/logging').logBuffer;
+  enqueueJob: typeof import('@repo/messaging/utils').enqueueJob;
+  readJobTrace: typeof import('@repo/messaging/utils').readJobTrace;
+  logBuffer: typeof import('@repo/logging/config/logging').logBuffer;
 };
 
 const load = async (): Promise<Loaded> => {
   // Fresh module graph per call, so each load sees its own logBuffer and audit state.
   vi.resetModules();
   const audit = await import('../dbcli-audit');
-  const utils = await import('@repo/backend-lib/utils');
-  const logging = await import('@repo/backend-lib/config/logging');
+  const utils = await import('@repo/messaging/utils');
+  const logging = await import('@repo/logging/config/logging');
   return {
     audited: audit.audited,
     dbcliTraceCarrier: audit.dbcliTraceCarrier,

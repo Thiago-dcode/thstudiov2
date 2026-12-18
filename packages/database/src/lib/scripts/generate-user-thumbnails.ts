@@ -1,6 +1,6 @@
 import Logger from '@repo/backend-lib/utils/console';
 import { QueueHelper } from '@repo/backend-lib/utils';
-import { closeMessaging } from '@repo/backend-lib/config/messaging';
+import { closeMessaging } from '@repo/messaging/config/messaging';
 import { dbcliTraceCarrier } from '../../bin/dbcli-audit';
 import { killClient } from '../client';
 import { Query } from '../facades';

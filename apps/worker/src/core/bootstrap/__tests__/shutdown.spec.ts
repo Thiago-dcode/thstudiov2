@@ -9,12 +9,12 @@ import type { MockInstance } from 'vitest';
 const order: string[] = vi.hoisted(() => []);
 const closeMessaging = vi.hoisted(() => vi.fn());
 
-vi.mock('@repo/backend-lib/config/messaging', () => ({ closeMessaging: () => closeMessaging() }));
+vi.mock('@repo/messaging/config/messaging', () => ({ closeMessaging: () => closeMessaging() }));
 vi.mock('@repo/database', () => ({
   killClient: vi.fn(async () => void order.push('killClient')),
 }));
 
-import { logBuffer } from '@repo/backend-lib/config/logging';
+import { logBuffer } from '@repo/logging/config/logging';
 import { killClient } from '@repo/database';
 import {
   CONSUMERS_CLOSE_TIMEOUT_MS,

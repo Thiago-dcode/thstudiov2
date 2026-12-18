@@ -1,5 +1,6 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "concurrency":"13",
   "cacheMaxSize": "5GB",
   "globalDependencies": ["**/.env.*local", "**/.env", ".env", "tsconfig.json"],
   "tasks": {

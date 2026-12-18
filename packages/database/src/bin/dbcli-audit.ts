@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { LogTraceCarrier } from '@repo/backend-lib/utils';
-import { logBuffer, logService } from '@repo/backend-lib/config/logging';
+import type { LogTraceCarrier } from '@repo/messaging/utils';
+import { logBuffer, logService } from '@repo/logging/config/logging';
 import type { LogChannel } from '@repo/common-lib/types/log';
 
 /**

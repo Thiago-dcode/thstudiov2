@@ -4,7 +4,7 @@ import {
   type Server,
   type Socket,
 } from 'node:net';
-import { logBuffer } from '@repo/backend-lib/config/logging';
+import { logBuffer } from '@repo/logging/config/logging';
 import { closeRedis, getRedis, initRedis } from '../redis.js';
 
 /** A TCP server in Redis's place; `answer` gets each raw command and may reply. */

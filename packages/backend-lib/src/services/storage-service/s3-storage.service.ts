@@ -11,7 +11,7 @@ import {
     S3Client,
 } from '@aws-sdk/client-s3';
 import { S3StorageConfig, StorageWriteInput } from "./types";
-import { logService } from '../../config/logging';
+import { logService } from '@repo/logging/config/logging';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { Readable } from 'node:stream';

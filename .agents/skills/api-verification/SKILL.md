@@ -2,8 +2,9 @@
 name: api-verification
 description: >-
   Run test, lint, and build gates for TH Studio API changes. Use after a middle
-  change in apps/api, packages/database, packages/common-lib, or
-  packages/backend-lib — skip only for typo-only or comment-only edits.
+  change in apps/api, packages/database, packages/common-lib,
+  packages/backend-lib, packages/logging, packages/messaging, packages/media-compute or
+  packages/payments — skip only for typo-only or comment-only edits.
 ---
 
 # API Recipe: Verification
@@ -23,7 +24,7 @@ pnpm --filter api build
 
 Skip database tests if no migration changed. Prefer targeted specs when they exist.
 
-Also run `test` / `lint` / `build` on other touched packages (`@repo/common-lib`, `@repo/backend-lib`, `@repo/database`) when those packages expose the script. Fix failures before reporting done.
+Also run `test` / `lint` / `build` on other touched packages (`@repo/common-lib`, `@repo/backend-lib`, `@repo/logging`, `@repo/messaging`, `@repo/media-compute`, `@repo/payments`, `@repo/database`) when those packages expose the script (the split-out packages have `build` and `test`, no `lint`). If `packages/common-lib` or one of the split-out packages changed, build it before its dependants. The bullmq conformance suite runs in `@repo/messaging` with `MESSAGE_SERVICE_CONTRACT_REDIS_URL=redis://localhost:6379`. Fix failures before reporting done.
 
 ## Done criteria
 

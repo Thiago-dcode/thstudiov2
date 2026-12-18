@@ -1,8 +1,8 @@
 import { config } from '@repo/common-lib/config';
 import { DatabaseConfig } from '@repo/common-lib/types/database';
 import { init } from '@repo/database';
-import { jobScheduler, queueAdmin } from '@repo/backend-lib/config/messaging';
-import type { ConsumerHandle, JobMap, JobScheduler, QueueDefinition } from '@repo/backend-lib/services/message-service';
+import { jobScheduler, queueAdmin } from '@repo/messaging/config/messaging';
+import type { ConsumerHandle, JobMap, JobScheduler, QueueDefinition } from '@repo/messaging/services/message-service';
 import { startHealthServer } from '../health/health-server';
 import { applyGlobalConcurrency } from '../queue/concurrency';
 import { createShutdown, onShutdownSignals } from './shutdown';
@@ -16,7 +16,7 @@ export type WorkerSchedule = (scheduler: JobScheduler) => Promise<void>;
 /**
  * Starts the worker, in order: database, global queue limits, schedules, the consumers, the health
  * server, then the shutdown handlers. Core knows no processor: the consumers and schedules come from
- * the app (`main.ts`), and every port from `@repo/backend-lib/config/messaging`.
+ * the app (`main.ts`), and every port from `@repo/messaging/config/messaging`.
  */
 export async function bootstrap({
     consumers,

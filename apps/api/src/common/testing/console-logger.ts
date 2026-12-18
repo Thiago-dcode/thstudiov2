@@ -1,5 +1,5 @@
-import { LogBuffer, LogContext, LogDriver, LogOverrides, LogService } from '@repo/backend-lib/services/log-service';
-import { buildLogEntry, emailCritical, LogEntry } from '@repo/backend-lib/config/logging';
+import { LogBuffer, LogContext, LogDriver, LogOverrides, LogService } from '@repo/logging/services/log-service';
+import { buildLogEntry, emailCritical, LogEntry } from '@repo/logging/config/logging';
 import type { ApiLogContext } from '@repo/common-lib/types/log';
 import { RequestService, type ApiLogger } from 'src/common/services/request.service';
 import {

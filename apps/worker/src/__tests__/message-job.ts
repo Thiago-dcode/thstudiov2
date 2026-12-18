@@ -4,8 +4,8 @@
  * the message-service consumers: `attempt = attemptsMade + 1`, `maxAttempts = opts.attempts ?? 1`,
  * the trace id read from `opts.telemetry`.
  */
-import type { MessageJob } from '@repo/backend-lib/services/message-service';
-import { jobTraceId } from '@repo/backend-lib/utils';
+import type { MessageJob } from '@repo/messaging/services/message-service';
+import { jobTraceId } from '@repo/messaging/utils';
 
 export type QueuedJobFake = {
     id?: string;

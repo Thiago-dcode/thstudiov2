@@ -1,5 +1,5 @@
 import type { Cache } from '@nestjs/cache-manager';
-import type { CompressService } from '@repo/backend-lib/services/compress-service';
+import type { CompressService } from '@repo/media-compute/services/compress-service';
 import type { StorageService } from '@repo/backend-lib/services/storage-service';
 import { Helpers } from './helpers.service';
 import type { RequestService } from './request.service';

@@ -1,6 +1,7 @@
 #!/usr/bin/env ts-node
 
-import { setLogProcessService, logBuffer } from '@repo/backend-lib/config/logging';
+import { setLogProcessService, logBuffer } from '@repo/logging/config/logging';
+import { installCriticalAlertMail } from '@repo/backend-lib/utils/critical-alert-mail';
 import { audited } from './dbcli-audit';
 import { Command } from 'commander';
 import { migrate } from '../lib/scripts/migrate';
@@ -46,6 +47,7 @@ import {
 
 // First: every line of this process, backend-lib's own included, goes to `dbcli/<date>.log`.
 setLogProcessService('dbcli');
+installCriticalAlertMail();
 
 const program = new Command();
 

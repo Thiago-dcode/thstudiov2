@@ -4,9 +4,9 @@ const mockSet = vi.fn();
 let lockClient: { set: Mock } | null;
 let appConfig: { env: string; url: string };
 
-vi.mock('@repo/backend-lib/config/logging', async () => {
+vi.mock('@repo/logging/config/logging', async () => {
   // Patch the real factories so backend-lib's internal loggers see the mock too.
-  const actual = (await vi.importActual<any>('@repo/backend-lib/config/logging'));
+  const actual = (await vi.importActual<any>('@repo/logging/config/logging'));
   const create = () => mockLog;
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
     (create as (buffer: unknown, cfg: any) => unknown)(undefined, { service, ...overrides });
@@ -22,7 +22,7 @@ vi.mock('@repo/backend-lib/config/logging', async () => {
 vi.mock('@repo/common-lib/config/utils', () => ({ getConfigValue: () => appConfig }));
 vi.mock('../utils/cron-lock', () => ({ getLockClient: async () => lockClient }));
 
-import { logBuffer } from '@repo/backend-lib/config/logging';
+import { logBuffer } from '@repo/logging/config/logging';
 import {
   ConsumerWatchdog,
   WATCHDOG_BOOT_GRACE_MS,

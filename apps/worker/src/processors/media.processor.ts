@@ -26,9 +26,9 @@ import {
     VIDEO_SAMPLE_FRAME_MAX_EDGE_PX,
     VIDEO_SAMPLE_FRAME_QUALITY,
     VIDEO_SAMPLE_FRAME_TARGET_BYTES,
-} from '@repo/backend-lib/services/compress-service';
+} from '@repo/media-compute/services/compress-service';
 import { ContentModerationFields } from '@repo/common-lib/types/ai';
-import { FactoryCompressService } from '@repo/backend-lib/services/compress-service';
+import { FactoryCompressService } from '@repo/media-compute/services/compress-service';
 import {
     ImageAsset,
     LocalMediaComputeService,
@@ -36,7 +36,7 @@ import {
     OptimizedVideo,
     ThumbnailSource,
     VideoSource,
-} from '@repo/backend-lib/services/media-compute-service';
+} from '@repo/media-compute/services/media-compute-service';
 import {
     DeleteReplacedMediaObjectJobInput,
     Media,
@@ -51,7 +51,8 @@ import { PlansRepository } from "@repo/database/repositories/plans";
 import { UserMilestonesRepository } from "@repo/database/repositories/user-milestones";
 import { milestoneKey } from "@repo/common-lib/constants/milestones";
 import type { MilestoneMediaType, MilestoneParams } from "@repo/common-lib/types/user-milestone";
-import { QueueHelper, type LogTraceCarrier } from "@repo/backend-lib/utils";
+import { QueueHelper } from "@repo/backend-lib/utils";
+import type { LogTraceCarrier } from "@repo/messaging/utils";
 import { bytesToMB, mbToBytes } from "@repo/common-lib/utils/bytes";
 import { DEFAULT_COMPRESSION_LVL } from "@repo/common-lib/constants/enums";
 import {

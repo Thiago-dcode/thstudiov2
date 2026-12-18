@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { maskEmail } from '@repo/backend-lib/services/log-service';
+import { maskEmail } from '@repo/logging/services/log-service';
 import { QueueHelper } from '@repo/backend-lib/utils';
 import { DEFAULT_LANGUAGE } from '@repo/common-lib/constants/language';
 import type {

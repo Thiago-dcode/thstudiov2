@@ -1,5 +1,5 @@
 import { Query } from '../lib/facades';
-import { stripe } from '@repo/backend-lib/services/payment-service/stripe';
+import { stripe } from '@repo/payments/services/payment-service/stripe';
 import Logger from '@repo/backend-lib/utils/console';
 import { PlanSchema, PlanTranslationSchema } from '@repo/common-lib/schemas/plan';
 import { PlanPriceSchema } from '@repo/common-lib/schemas/plan-price';

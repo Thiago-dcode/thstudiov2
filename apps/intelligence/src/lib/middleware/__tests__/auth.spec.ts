@@ -1,4 +1,4 @@
-import { logBuffer, type LogEntry } from '@repo/backend-lib/config/logging';
+import { logBuffer, type LogEntry } from '@repo/logging/config/logging';
 import {
   nowInSeconds,
   signToken,

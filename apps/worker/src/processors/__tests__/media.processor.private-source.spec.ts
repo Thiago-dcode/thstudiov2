@@ -4,7 +4,7 @@ import {
     FactoryCompressService,
     MediaInputError,
     MODERATION_SAMPLE_MAX_EDGE_PX,
-} from '@repo/backend-lib/services/compress-service';
+} from '@repo/media-compute/services/compress-service';
 import { UserLimits } from '@repo/common-lib/utils/user-limits';
 import { MediaHelper } from '@repo/common-lib/utils/media';
 import { MediaProcessor } from '../media.processor';

@@ -1,12 +1,12 @@
 /**
- * Test helper (not a spec): the in-memory message service behind `@repo/backend-lib/config/messaging`,
+ * Test helper (not a spec): the in-memory message service behind `@repo/messaging/config/messaging`,
  * so worker specs run their real consumers, handlers and lifecycle lines without BullMQ or Redis.
  *
  *   const messaging = vi.hoisted(() => ({ service: undefined as any }));
- *   vi.mock('@repo/backend-lib/config/messaging', () => memoryMessagingModule(messaging));
+ *   vi.mock('@repo/messaging/config/messaging', () => memoryMessagingModule(messaging));
  *   beforeEach(() => { messaging.service = createMemoryMessaging(); });
  */
-import { FactoryMessageService, type MessageService } from '@repo/backend-lib/services/message-service';
+import { FactoryMessageService, type MessageService } from '@repo/messaging/services/message-service';
 
 export const createMemoryMessaging = (): MessageService => FactoryMessageService.create({ driver: 'memory' });
 

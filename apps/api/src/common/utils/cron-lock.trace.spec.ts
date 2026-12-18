@@ -13,9 +13,9 @@ vi.mock('redis', () => ({
   }),
 }));
 vi.mock('@repo/common-lib/config/utils', () => ({ getConfigValue: () => ({ url: 'redis://test' }) }));
-vi.mock('@repo/backend-lib/config/logging', async () => {
+vi.mock('@repo/logging/config/logging', async () => {
   // Patch the real factories so backend-lib's internal loggers see the mock too.
-  const actual = (await vi.importActual<any>('@repo/backend-lib/config/logging'));
+  const actual = (await vi.importActual<any>('@repo/logging/config/logging'));
   const create = () => mockCronLog;
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
     (create as (buffer: unknown, cfg: any) => unknown)(undefined, { service, ...overrides });
@@ -29,8 +29,8 @@ vi.mock('@repo/backend-lib/config/logging', async () => {
   return actual;
 });
 
-import { logBuffer } from '@repo/backend-lib/config/logging';
-import { withJobTrace } from '@repo/backend-lib/utils';
+import { logBuffer } from '@repo/logging/config/logging';
+import { withJobTrace } from '@repo/messaging/utils';
 import { currentRequestId } from 'src/common/services/request-storage';
 import { apiTraceCarrier } from 'src/common/services/request.service';
 import { CRON_LOCK_TTL, runCronExclusive } from './cron-lock';

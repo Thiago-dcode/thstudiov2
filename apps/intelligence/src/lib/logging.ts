@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { logService } from '@repo/backend-lib/config/logging';
-import { maskEmailAddresses } from '@repo/backend-lib/services/log-service';
+import { logService } from '@repo/logging/config/logging';
+import { maskEmailAddresses } from '@repo/logging/services/log-service';
 import type {
   IntelligenceLogContext,
   LogChannel,

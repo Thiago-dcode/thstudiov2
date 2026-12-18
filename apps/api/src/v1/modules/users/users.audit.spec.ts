@@ -1,4 +1,4 @@
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
 vi.mock('@repo/backend-lib/utils', async () => ({
   ...(await vi.importActual<any>('@repo/backend-lib/utils')),
   QueueHelper: {

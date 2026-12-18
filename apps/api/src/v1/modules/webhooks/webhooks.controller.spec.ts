@@ -1,12 +1,12 @@
 import type { MockInstance } from 'vitest';
 const constructEvent = vi.hoisted(() => (vi.fn()));
 
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: { webhooks: { constructEvent } },
   stripeWebhookSecret: 'whsec_SECRETWEBHOOK',
 }));
 
-import { logService } from '@repo/backend-lib/config/logging';
+import { logService } from '@repo/logging/config/logging';
 import { BadRequestException } from '@nestjs/common';
 import { runWithTraceId } from 'src/common/services/request-storage';
 import { consoleLogger } from 'src/common/testing/console-logger';

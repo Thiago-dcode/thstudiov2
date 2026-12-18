@@ -4,11 +4,11 @@ const mockStripe = vi.hoisted(() => ({
   paymentMethods: { list: vi.fn() },
   billingPortal: { sessions: { create: vi.fn() } },
 }));
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: mockStripe,
   stripeWebhookSecret: '',
 }));
-vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/payments/services/payment-service/paypal', () => ({ paypal: {} }));
 vi.mock('@repo/common-lib/config/utils', async () => {
   const actual = (await vi.importActual<any>('@repo/common-lib/config/utils'));
   return { ...actual, getConfigValue: (key: string) => (key === 'app' ? { url: 'https://app.test' } : actual.getConfigValue(key)) };

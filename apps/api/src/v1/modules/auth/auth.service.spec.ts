@@ -1,5 +1,5 @@
 import type { Mock } from 'vitest';
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: { customers: { create: vi.fn() } },
   stripeWebhookSecret: '',
 }));

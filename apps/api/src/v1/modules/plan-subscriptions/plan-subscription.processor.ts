@@ -1,7 +1,7 @@
 import { Processor } from '@nestjs/bullmq';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Job } from 'bullmq';
-import { isFinalAttempt } from '@repo/backend-lib/utils';
+import { isFinalAttempt } from '@repo/messaging/utils';
 import { MailService } from '@repo/backend-lib/services/mail-service';
 import {
   JOB_ON_SUBSCRIPTION_CHANGES,

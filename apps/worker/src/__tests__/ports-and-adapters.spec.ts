@@ -1,6 +1,6 @@
 /**
  * Plan AC-48 and AC-61: the worker runs every queue through the message-service ports and never
- * touches a driver. A source scan, in the style of backend-lib `logging-contract.test.ts`.
+ * touches a driver. A source scan, in the style of @repo/logging `logging-contract.test.ts`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,7 +36,7 @@ const BANNED = [
 
 /** Every `import … from '…message-service'` statement, with what it names. */
 const messageServiceImports = (source: string) =>
-  [...source.matchAll(/import\s+(type\s+)?\{([^}]*)\}\s*from\s*'@repo\/backend-lib\/services\/message-service'/g)].map((match) => ({
+  [...source.matchAll(/import\s+(type\s+)?\{([^}]*)\}\s*from\s*'@repo\/messaging\/services\/message-service'/g)].map((match) => ({
     typeOnly: !!match[1],
     names: match[2]!
       .split(',')
@@ -66,7 +66,7 @@ describe('worker ports and adapters (AC-48, AC-61)', () => {
     const offenders: string[] = [];
     for (const file of sources) {
       const source = read(file);
-      if (/from\s*'@repo\/backend-lib\/services\/message-service\//.test(source)) offenders.push(`${rel(file)}: deep import`);
+      if (/from\s*'@repo\/messaging\/services\/message-service\//.test(source)) offenders.push(`${rel(file)}: deep import`);
       for (const { typeOnly, names } of messageServiceImports(source)) {
         if (typeOnly) continue;
         for (const name of names) {
@@ -78,10 +78,10 @@ describe('worker ports and adapters (AC-48, AC-61)', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('AC-48: the ports come only from @repo/backend-lib/config/messaging', () => {
+  it('AC-48: the ports come only from @repo/messaging/config/messaging', () => {
     const users = sources.filter((file) => /\b(jobProducer|jobConsumer|jobScheduler|queueAdmin)\(\)/.test(read(file)));
     expect(users.length).toBeGreaterThan(0);
-    for (const file of users) expect(read(file)).toMatch(/from '@repo\/backend-lib\/config\/messaging'/);
+    for (const file of users) expect(read(file)).toMatch(/from '@repo\/messaging\/config\/messaging'/);
   });
 
   it('AC-61: core/** imports nothing from jobs/ or processors/', () => {

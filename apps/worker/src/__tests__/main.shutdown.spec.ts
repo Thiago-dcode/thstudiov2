@@ -41,7 +41,7 @@ vi.mock('../jobs/message-consumers', () => ({
     },
   },
 }));
-vi.mock('@repo/backend-lib/config/messaging', () => ({
+vi.mock('@repo/messaging/config/messaging', () => ({
   closeMessaging: async () => void order.push('closeMessaging'),
   jobScheduler: () => 'the-scheduler',
   queueAdmin: () => ({
@@ -50,7 +50,7 @@ vi.mock('@repo/backend-lib/config/messaging', () => ({
   }),
 }));
 
-import { logBuffer } from '@repo/backend-lib/config/logging';
+import { logBuffer } from '@repo/logging/config/logging';
 
 describe('worker main', () => {
   let handlers: Record<string, () => Promise<void>>;

@@ -2,7 +2,7 @@ import { s3PrivateStorageConfig } from '../../config/storage';
 import { StorageService } from '../storage-service/storage.service';
 import { FactoryStorageService } from '../storage-service/factory-storage.service';
 import Logger from '../../utils/console';
-import { logService, type LibLogger } from '../../config/logging';
+import { logService, type LibLogger } from '@repo/logging/config/logging';
 import { config } from '@repo/common-lib/config';
 import { INDEXNOW_CANONICAL_HOST } from '@repo/common-lib/utils/indexnow';
 import { execFile } from 'node:child_process';

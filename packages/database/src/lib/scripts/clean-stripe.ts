@@ -1,4 +1,4 @@
-import { stripe } from '@repo/backend-lib/services/payment-service/stripe';
+import { stripe } from '@repo/payments/services/payment-service/stripe';
 import Logger from '@repo/backend-lib/utils/console';
 import { connectDb } from './utils';
 import { Query } from '../facades';

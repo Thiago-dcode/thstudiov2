@@ -20,7 +20,7 @@ vi.mock('../critical-alert-mail', () => ({ criticalAlertMail: vi.fn().mockResolv
 import fs from 'node:fs';
 import path from 'node:path';
 import { QueueHelper } from '../queue-helper';
-import type { LogTraceCarrier } from '../job-trace';
+import type { LogTraceCarrier } from '@repo/messaging/utils/job-trace';
 
 const carriedId = (opts: any): string | null => {
   const raw = opts?.telemetry?.metadata;

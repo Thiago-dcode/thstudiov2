@@ -1,7 +1,7 @@
 import { messageJob } from '../../__tests__/message-job';
 import type { Mock } from 'vitest';
 import { QueueHelper } from '@repo/backend-lib/utils';
-import { logBuffer, type LogEntry } from '@repo/backend-lib/config/logging';
+import { logBuffer, type LogEntry } from '@repo/logging/config/logging';
 import { MediaHelper } from '@repo/common-lib/utils/media';
 import { workerLogger } from '../../core/logging/worker-logger';
 import { MediaProcessor } from '../media.processor';

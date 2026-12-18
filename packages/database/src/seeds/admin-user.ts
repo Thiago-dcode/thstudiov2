@@ -19,7 +19,7 @@
 
 import { hash } from '@repo/common-lib/utils/hash';
 import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
-import { stripe } from '@repo/backend-lib/services/payment-service/stripe';
+import { stripe } from '@repo/payments/services/payment-service/stripe';
 import Logger from '@repo/backend-lib/utils/console';
 import { randomUUID } from 'node:crypto';
 import { requireEnv } from '@repo/common-lib/utils/require-env';

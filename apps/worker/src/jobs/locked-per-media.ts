@@ -1,4 +1,4 @@
-import { DeferJobError, type MessageJob } from '@repo/backend-lib/services/message-service';
+import { DeferJobError, type MessageJob } from '@repo/messaging/services/message-service';
 import { ADVISORY_LOCK_NAMESPACE } from '@repo/database';
 import { AdvisoryLockBusyError } from '@repo/database/exceptions';
 import { MediaRepository } from '@repo/database/repositories/media';

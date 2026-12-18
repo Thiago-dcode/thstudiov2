@@ -4,7 +4,7 @@
  * lifecycle lines, trace id and context as before.
  */
 const messaging = vi.hoisted(() => ({ service: undefined as any }));
-vi.mock('@repo/backend-lib/config/messaging', async () => (await import('../../__tests__/memory-messaging')).memoryMessagingModule(messaging));
+vi.mock('@repo/messaging/config/messaging', async () => (await import('../../__tests__/memory-messaging')).memoryMessagingModule(messaging));
 const mockHandle = vi.hoisted(() => vi.fn());
 vi.mock('../../processors/media.processor', () => ({ MediaProcessor: { handle: (job: unknown) => mockHandle(job) } }));
 // process-media runs under the media's Postgres lock (`lockedPerMedia`); here the lock is always free.
@@ -14,8 +14,8 @@ vi.mock('@repo/database/repositories/media', () => ({
 const backup = vi.hoisted(() => vi.fn());
 vi.mock('../../processors/backup.processor', () => ({ BackupProcessor: { handle: () => backup() } }));
 
-import { logBuffer, type LogEntry } from '@repo/backend-lib/config/logging';
-import { jobProducer } from '@repo/backend-lib/config/messaging';
+import { logBuffer, type LogEntry } from '@repo/logging/config/logging';
+import { jobProducer } from '@repo/messaging/config/messaging';
 import { JOB_DATABASE_BACKUP, JOB_FLUSH_LOGS, JOB_PROCESS_MEDIA, LOG_QUEUE, MEDIA_QUEUE } from '@repo/common-lib/constants/queues';
 import { createMemoryMessaging, eventually, storedJob } from '../../__tests__/memory-messaging';
 import { backupHandlers, logHandlers, mediaHandlers, thumbnailHandlers } from '../job-registry';

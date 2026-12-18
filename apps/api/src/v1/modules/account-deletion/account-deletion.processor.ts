@@ -1,6 +1,6 @@
 import { Processor } from '@nestjs/bullmq';
 import { MailService } from '@repo/backend-lib/services/mail-service';
-import { isFinalAttempt } from '@repo/backend-lib/utils';
+import { isFinalAttempt } from '@repo/messaging/utils';
 import { getConfigValue } from '@repo/common-lib/config/utils';
 import {
   ACCOUNT_DELETION_GRACE_DAYS,

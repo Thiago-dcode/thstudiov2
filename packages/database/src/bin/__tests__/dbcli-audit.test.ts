@@ -3,8 +3,8 @@ vi.mock('@repo/common-lib/config', () => ({ config: () => ({ redis: { url: 'redi
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { logBuffer } from '@repo/backend-lib/config/logging';
-import type { LogEntry } from '@repo/backend-lib/config/logging';
+import { logBuffer } from '@repo/logging/config/logging';
+import type { LogEntry } from '@repo/logging/config/logging';
 import { audited, dbcliTraceCarrier } from '../dbcli-audit';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

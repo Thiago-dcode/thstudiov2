@@ -1,7 +1,7 @@
-import { logService } from '@repo/backend-lib/config/logging';
-import { type LogTraceCarrier, jobLogContext, jobTraceId } from '@repo/backend-lib/utils';
-import { withJobTrace } from '@repo/backend-lib/utils/job-trace';
-import type { MessageJob } from '@repo/backend-lib/services/message-service';
+import { logService } from '@repo/logging/config/logging';
+import { type LogTraceCarrier, jobLogContext, jobTraceId } from '@repo/messaging/utils';
+import { withJobTrace } from '@repo/messaging/utils/job-trace';
+import type { MessageJob } from '@repo/messaging/services/message-service';
 import type { LogChannel } from '@repo/common-lib/types/log';
 
 /** The worker's logger: `request` is the job's context (`JobLogContext`), `service` is `worker`. */

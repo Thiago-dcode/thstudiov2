@@ -4,7 +4,7 @@
  * No AI moderation, no storage-request events.
  *
  * Config: `getConfigValue('storage')` → S3 driver (see `packages/backend-lib/src/config/storage.ts`).
- * Compression: {@link FactoryCompressService} with `driver: 'sharp'` (implementation: `packages/backend-lib/.../sharp-compress.service.ts`).
+ * Compression: {@link FactoryCompressService} with `driver: 'sharp'` (implementation: `packages/media-compute/src/services/compress-service/sharp-compress.service.ts`).
  *
  * CLI:
  *   pnpm dbcli db:seed -n media
@@ -20,8 +20,8 @@ import {
   compressionLevelToQuality,
   THUMBNAIL_MAX_EDGE_PX,
   THUMBNAIL_TARGET_BYTES,
-} from '@repo/backend-lib/services/compress-service';
-import { FactoryCompressService } from '@repo/backend-lib/services/compress-service';
+} from '@repo/media-compute/services/compress-service';
+import { FactoryCompressService } from '@repo/media-compute/services/compress-service';
 import { FactoryStorageService } from '@repo/backend-lib/services/storage-service';
 import type { S3StorageConfig } from '@repo/backend-lib/services/storage-service';
 import Logger from '@repo/backend-lib/utils/console';

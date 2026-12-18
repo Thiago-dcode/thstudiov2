@@ -1,8 +1,8 @@
 import { messageJob } from '../../__tests__/message-job';
 import type { Mock } from 'vitest';
 import { QueueHelper } from '@repo/backend-lib/utils';
-import { logBuffer, type LogEntry } from '@repo/backend-lib/config/logging';
-import { FactoryCompressService } from '@repo/backend-lib/services/compress-service';
+import { logBuffer, type LogEntry } from '@repo/logging/config/logging';
+import { FactoryCompressService } from '@repo/media-compute/services/compress-service';
 import { UserLimits } from '@repo/common-lib/utils/user-limits';
 import { MediaProcessor } from '../media.processor';
 import { fakeMediaCompute } from './fake-media-compute';

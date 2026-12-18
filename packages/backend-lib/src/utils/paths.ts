@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { resolveMonorepoRoot } from './monorepo-root';
+import { resolveMonorepoRoot } from '@repo/logging/utils/monorepo-root';
 
 export { resolveMonorepoRoot };
 

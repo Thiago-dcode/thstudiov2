@@ -1,4 +1,4 @@
-import { jobConsumer } from '@repo/backend-lib/config/messaging';
+import { jobConsumer } from '@repo/messaging/config/messaging';
 import type { MessageConsumers } from '../core/bootstrap/bootstrap';
 import { workerConsumerOptions } from '../core/queue/consumer-options';
 import { backupHandlers, logHandlers, mediaHandlers, thumbnailHandlers } from './job-registry';

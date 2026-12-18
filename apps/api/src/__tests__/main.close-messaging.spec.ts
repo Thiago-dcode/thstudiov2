@@ -21,7 +21,7 @@ const signalHandler = (source: string) => {
 describe('AC-33: closeMessaging in the shutdown paths', () => {
   it('AC-33: the api SIGTERM/SIGINT handler runs disconnectFromRedis -> closeMessaging -> logBuffer.settle -> process.exit, inside the existing .catch', () => {
     const main = read('apps/api/src/main.ts');
-    expect(main).toMatch(/import \{ closeMessaging \} from '@repo\/backend-lib\/config\/messaging'/);
+    expect(main).toMatch(/import \{ closeMessaging \} from '@repo\/messaging\/config\/messaging'/);
     const handler = signalHandler(main);
     const order = ['disconnectFromRedis()', 'closeMessaging()', 'logBuffer.settle()', '.catch(', 'process.exit(0)'].map((token) =>
       handler.indexOf(token),
