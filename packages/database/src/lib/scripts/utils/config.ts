@@ -1,6 +1,6 @@
 import { DEFAULT_DATABASE_SETTINGS } from '@repo/common-lib/constants/database';
 import { DatabaseSettings } from '@repo/common-lib/types/database';
-import { distMigrationsDirectory, distSeedsDirectory } from '@repo/backend-lib/utils/paths';
+import { distMigrationsDirectory } from '../../paths';
 
 // Database client config, allow migrations and seeds have more control over the database
 let databaseCliConfig: DatabaseSettings = {
@@ -9,12 +9,12 @@ let databaseCliConfig: DatabaseSettings = {
   allowDrop: true,
   allowUpdateWithoutWhere: true,
   allowDeleteWithoutWhere: true,
-  // These are *execution* directories: `migrate`, `rollback` and `db:seed` only
-  // ever load compiled `.js`. Scaffolding uses the `source*` paths instead — see
-  // `./paths`. The defaults in `DEFAULT_DATABASE_SETTINGS` point at `src` and are
-  // deliberately overridden here so the CLI can never run TypeScript.
+  // An *execution* directory: `migrate` and `rollback` only ever load compiled
+  // `.js`. Scaffolding uses the `source*` paths instead — see `../../paths`. The
+  // default in `DEFAULT_DATABASE_SETTINGS` points at `src` and is deliberately
+  // overridden here so the CLI can never run TypeScript. `seedDirectory` keeps
+  // its default: seeds live in `@repo/ops`, which resolves its own paths.
   migrationsDirectory: distMigrationsDirectory,
-  seedDirectory: distSeedsDirectory,
 };
 
 const setDatabaseCliConfig = (config: DatabaseSettings) => {

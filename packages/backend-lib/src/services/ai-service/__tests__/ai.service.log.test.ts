@@ -18,8 +18,6 @@ vi.mock('@repo/backend-lib/utils', () => ({
     createMediaModerationJob: (...args: unknown[]) => createMediaModerationJob(...args),
   },
 }));
-vi.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn() }));
-
 import { AiService } from '../ai.service';
 import type { LLMService } from '@repo/backend-lib/services/llm-service';
 

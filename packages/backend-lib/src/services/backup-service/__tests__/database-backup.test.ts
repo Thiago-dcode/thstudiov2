@@ -23,7 +23,7 @@ vi.mock('@repo/logging/config/logging', async () => {
     logService: { api: factory('api'), worker: factory('worker'), dbcli: factory('dbcli'), web: factory('web'), lib: factory(null) },
   };
 });
-vi.mock('../../../utils/console', () => ({
+vi.mock('@repo/logging/utils/console', () => ({
   __esModule: true,
   default: { info: vi.fn(), success: vi.fn(), error: vi.fn(), warn: vi.fn() },
 }));

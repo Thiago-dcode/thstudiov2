@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { LogTraceCarrier } from '@repo/messaging/utils';
 import { logBuffer, logService } from '@repo/logging/config/logging';
-import type { LogChannel } from '@repo/common-lib/types/log';
 
 /**
  * The running command: its trace id (the line's `id`) and name (the line's `request`), set once
@@ -12,15 +10,6 @@ let run: { id: string; command: string } | null = null;
 
 const runContext = () => (run ? { command: run.command } : undefined);
 
-/**
- * The dbcli trace carrier, read when a line is written (the run starts after this is built).
- * Pass it to every `QueueHelper` call, so the jobs a command enqueues (`db:backup`,
- * `seo:requeue-user`) carry the run id into the worker.
- */
-export function dbcliTraceCarrier(): LogTraceCarrier {
-    return { service: 'dbcli', id: () => run?.id ?? null, globalContext: runContext };
-}
-
 /** Audit trail for state-changing dbcli commands in `dbcli/<date>.log` (written by the worker). */
 const dbcliLog = logService.dbcli({
     id: () => run?.id ?? null,
@@ -28,35 +17,8 @@ const dbcliLog = logService.dbcli({
     defaultOptions: { channel: 'system' },
 });
 
-export type DbcliLogger = ReturnType<typeof logService.dbcli>;
-
-/**
- * A logger for a command's own flow (a seed, a script), on its module's channel. It shares the
- * current run's trace id, so its lines follow `dbcli command started` in the same trace. Build it
- * once per run, inside the command.
- */
-export function dbcliLogger(channel: LogChannel, operation: string): DbcliLogger {
-    return logService.dbcli({
-        id: () => run?.id ?? null,
-        globalContext: runContext,
-        defaultOptions: { channel, operation },
-    });
-}
-
 /** Only these arguments are logged (snake_case). Never passwords or connection strings. */
-const LOGGED_ARGS = new Set([
-    'steps',
-    'all',
-    'name',
-    'date',
-    'allow_production',
-    'apply',
-    'delete_old',
-    'dry_run',
-    'user',
-    'media_id',
-    'username',
-]);
+const LOGGED_ARGS = new Set(['steps', 'all']);
 
 const toSnake = (key: string) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 

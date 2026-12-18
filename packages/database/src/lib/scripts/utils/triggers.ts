@@ -4,7 +4,7 @@ import {
   TRIGGER_UPDATE_UPDATED_AT_FUNCTION_NAME,
 } from '@repo/common-lib/constants/database';
 import { TableName } from '@repo/common-lib/types/database';
-import Logger from '@repo/backend-lib/utils/console';
+import Logger from '@repo/logging/utils/console';
 
 const createUpdatedAtTrigger = async (tableName: TableName) => {
   try {

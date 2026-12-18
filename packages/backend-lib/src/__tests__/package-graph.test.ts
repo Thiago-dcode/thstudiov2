@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-// Guardrails for the backend-lib split (plan: .claude/work/backend-lib-split/plan.md). It reads
+// Guardrails for the backend-lib split and ops-cli (plans: .claude/work/backend-lib-split/plan.md,
+// .claude/work/ops-cli/plan.md). It reads
 // manifests and sources from disk; nothing is imported from the packages under test except where
 // a runtime surface is the thing being checked.
 
@@ -200,7 +201,8 @@ describe('manifests match imports (AC-8)', () => {
     '@repo/media-compute': ['@repo/common-lib'],
     '@repo/payments': ['@repo/common-lib', '@repo/logging'],
     '@repo/backend-lib': ['@repo/common-lib', '@repo/logging', '@repo/media-compute', '@repo/messaging'],
-    '@repo/database': ['@repo/backend-lib', '@repo/common-lib', '@repo/logging', '@repo/media-compute', '@repo/messaging', '@repo/payments'],
+    '@repo/database': ['@repo/common-lib', '@repo/logging'],
+    '@repo/ops': ['@repo/backend-lib', '@repo/common-lib', '@repo/database', '@repo/logging', '@repo/media-compute', '@repo/messaging', '@repo/payments'],
     '@repo/api': ['@repo/backend-lib', '@repo/common-lib', '@repo/database', '@repo/logging', '@repo/media-compute', '@repo/messaging', '@repo/payments'],
     '@repo/worker': ['@repo/backend-lib', '@repo/common-lib', '@repo/database', '@repo/logging', '@repo/media-compute', '@repo/messaging'],
     '@repo/intelligence': ['@repo/backend-lib', '@repo/common-lib', '@repo/database', '@repo/logging'],
@@ -389,6 +391,9 @@ describe('no moved specifier is used anywhere (AC-9)', () => {
     '@repo/backend-lib/utils/job-trace',
     '@repo/backend-lib/utils/temp-dir',
     '@repo/backend-lib/utils/monorepo-root',
+    // ops-cli: console moved to @repo/logging, paths to @repo/database (and @repo/ops has its own)
+    '@repo/backend-lib/utils/console',
+    '@repo/backend-lib/utils/paths',
   ];
   const isBanned = (spec: string) => BANNED.some((b) => spec === b || spec.startsWith(`${b}/`));
 
@@ -403,7 +408,7 @@ describe('no moved specifier is used anywhere (AC-9)', () => {
 
   it('AC-9: the scan covers the apps, the packages and the web next config', () => {
     const files = SCANNED.map(rel);
-    for (const prefix of ['apps/api/src/', 'apps/worker/src/', 'apps/web/src/', 'apps/intelligence/src/', 'packages/database/src/', 'packages/logging/src/']) {
+    for (const prefix of ['apps/api/src/', 'apps/worker/src/', 'apps/web/src/', 'apps/intelligence/src/', 'packages/database/src/', 'packages/ops/src/', 'packages/logging/src/']) {
       expect(files.some((f) => f.startsWith(prefix)), prefix).toBe(true);
     }
     expect(files).toContain('apps/web/next.config.ts');
@@ -516,9 +521,12 @@ describe('critical-alert sink is installed by every entrypoint (AC-11)', () => {
     'apps/api/src/main.ts',
     'apps/worker/src/main.ts',
     'apps/intelligence/src/main.ts',
-    'packages/database/src/bin/cli.ts',
+    'packages/ops/src/bin/cli.ts',
     'apps/web/src/lib/logging/logger.ts',
   ];
+  // ops-cli D5: dbcli sets its service but cannot install the mail without importing backend-lib,
+  // which @repo/database must not depend on. It logs nothing at `critical`.
+  const SINK_EXEMPT = ['packages/database/src/bin/cli.ts'];
   const allSource = ['apps', 'packages']
     .flatMap((group) =>
       readdirSync(join(ROOT, group), { withFileTypes: true })
@@ -527,12 +535,18 @@ describe('critical-alert sink is installed by every entrypoint (AC-11)', () => {
     )
     .filter((f) => !isTest(f));
 
-  it('AC-11: the non-test callers of setLogProcessService( are exactly the five entrypoints', () => {
+  it('AC-11: the non-test callers of setLogProcessService( are exactly the five entrypoints plus the exempt dbcli', () => {
     const callers = allSource
       .filter((f) => /(^|[^\w.])setLogProcessService\s*\(\s*['"`]/m.test(read(f)))
       .map(rel)
       .sort();
-    expect(callers).toEqual([...ENTRYPOINTS].sort());
+    expect(callers).toEqual([...ENTRYPOINTS, ...SINK_EXEMPT].sort());
+  });
+
+  it.each(SINK_EXEMPT)('AC-11: %s (exempt) neither imports @repo/backend-lib nor installs the mail', (file) => {
+    const text = read(join(ROOT, file));
+    expect(specifiersOf(text).filter((s) => s.startsWith('@repo/backend-lib'))).toEqual([]);
+    expect(text).not.toMatch(/^installCriticalAlertMail\s*\(/m);
   });
 
   it.each(ENTRYPOINTS)('AC-11: %s calls installCriticalAlertMail() at module load, after setLogProcessService(...)', (file) => {
@@ -569,6 +583,47 @@ describe('Symbol.for registry keys are unchanged (AC-13)', () => {
   });
 });
 
+describe('@repo/database is db-only (ops-cli)', () => {
+  const database = manifestOf('@repo/database');
+  const DB_BANNED = ['@repo/backend-lib', '@repo/payments', '@repo/media-compute', '@repo/messaging'];
+
+  it('AC-5: @repo/database lists exactly @repo/common-lib and @repo/logging among its @repo prod dependencies', () => {
+    expect(repoDeps(database, ['dependencies'])).toEqual(['@repo/common-lib', '@repo/logging']);
+  });
+
+  it('AC-5: @repo/database lists no heavy or ops-only dependency (deps or devDeps)', () => {
+    const all = Object.keys({ ...database.dependencies, ...database.devDependencies });
+    for (const dep of [...DB_BANNED, '@faker-js/faker', 'stripe', 'sharp', 'bullmq']) expect(all, dep).not.toContain(dep);
+  });
+
+  it('AC-5: the transitive @repo prod closure of @repo/database is database, common-lib and logging', () => {
+    const seen = new Set<string>();
+    const queue = ['@repo/database'];
+    while (queue.length) {
+      const n = queue.shift()!;
+      if (seen.has(n)) continue;
+      seen.add(n);
+      queue.push(...repoDeps(manifestOf(n), ['dependencies']).filter((d) => byName.has(d)));
+    }
+    expect([...seen].sort()).toEqual(['@repo/common-lib', '@repo/database', '@repo/logging']);
+  });
+
+  it('AC-5: no file under packages/database/src (tests included) imports, mocks or dynamically imports a banned @repo package', () => {
+    const imported = importedRepoPackages('packages/database');
+    // `@repo/database` itself appears in gen-repo.test.ts (generated repository imports)
+    const allowed = new Set(['@repo/common-lib', '@repo/logging', '@repo/database']);
+    const offenders = [...imported.entries()]
+      .filter(([name]) => !allowed.has(name))
+      .map(([name, files]) => `${name} in ${[...new Set(files)].join(', ')}`);
+    expect(offenders).toEqual([]);
+    for (const pkg of DB_BANNED) expect(imported.has(pkg), pkg).toBe(false);
+  });
+
+  it('AC-1: no workspace package depends on @repo/ops (it is a leaf)', () => {
+    expect(manifests.filter((m) => repoDeps(m).includes('@repo/ops')).map((m) => m.name)).toEqual([]);
+  });
+});
+
 describe('prod images install and ship the new packages (AC-14)', () => {
   /** Transitive `@repo/*` prod-dependency closure of `name` (what the runner needs at runtime). */
   function prodClosure(name: string): string[] {
@@ -583,17 +638,31 @@ describe('prod images install and ship the new packages (AC-14)', () => {
     return [...seen];
   }
 
-  it.each(['api', 'worker'])('AC-14: apps/%s/Dockerfile copies manifests before the prod install and dist after it, for every runtime @repo package', (app) => {
-    const docker = read(join(ROOT, 'apps', app, 'Dockerfile'));
+  const DOCKERFILES: [string, string][] = [
+    ['apps/api/Dockerfile', '@repo/api'],
+    ['apps/worker/Dockerfile', '@repo/worker'],
+    ['packages/ops/Dockerfile', '@repo/ops'],
+  ];
+  const runnerOf = (dockerfile: string) => {
+    const docker = read(join(ROOT, dockerfile));
     const runner = docker.slice(docker.search(/^FROM\s+\S+\s+AS\s+runner/im));
     expect(runner.length).toBeLessThan(docker.length);
+    return runner;
+  };
+
+  it.each(DOCKERFILES)('AC-14: the %s runner copies no packages/* or apps/* manifest outside the %s closure', (dockerfile, app) => {
+    const required = new Set(prodClosure(app).map((n) => manifestOf(n).dir));
+    const copied = [...runnerOf(dockerfile).matchAll(/\/workspace\/((?:apps|packages)\/[^/\s]+)\/package\.json\b/g)].map((m) => m[1]);
+    expect(copied.length).toBeGreaterThan(0);
+    expect(copied.filter((dir) => !required.has(dir))).toEqual([]);
+  });
+
+  it.each(DOCKERFILES)('AC-14: %s copies manifests before the prod install and dist after it, for every runtime @repo package of %s', (dockerfile, app) => {
+    const runner = runnerOf(dockerfile);
     const installAt = runner.search(/pnpm install --frozen-lockfile --prod\b/);
     expect(installAt).toBeGreaterThan(0);
 
-    const required = prodClosure(`@repo/${app}`).map((n) => manifestOf(n).dir);
-    for (const pkg of NEW_PACKAGES) {
-      if (app === 'worker' || app === 'api') expect(required, `closure of ${app}`).toContain(`packages/${pkg}`);
-    }
+    const required = prodClosure(app).map((n) => manifestOf(n).dir);
     for (const dir of required) {
       const manifestCopy = runner.indexOf(`/workspace/${dir}/package.json ./${dir}/package.json`);
       const distCopy = runner.indexOf(`/workspace/${dir}/dist ./${dir}/dist`);
@@ -601,5 +670,74 @@ describe('prod images install and ship the new packages (AC-14)', () => {
       expect(manifestCopy, `${dir}/package.json COPY before install`).toBeLessThan(installAt);
       expect(distCopy, `${dir}/dist COPY`).toBeGreaterThan(installAt);
     }
+  });
+});
+
+// ops-cli test-writer additions (plan AC-5, AC-7, AC-8, AC-9): written from the plan, not the build.
+describe('ops-cli: moved files and the @repo/database surface ops may use (AC-7, AC-8)', () => {
+  const DB = 'packages/database/src';
+  const OPS = 'packages/ops/src';
+  const MOVED = [
+    'lib/scripts/backup.ts',
+    'lib/scripts/restore.ts',
+    'lib/scripts/clean-s3.ts',
+    'lib/scripts/clean-stripe.ts',
+    'lib/scripts/create-stripe-customers.ts',
+    'lib/scripts/fix-image-keys.ts',
+    'lib/scripts/requeue-user-seo.ts',
+    'lib/scripts/generate-user-thumbnails.ts',
+    'lib/scripts/generate-media-thumbnail.ts',
+    'lib/scripts/seed.ts',
+    'lib/scripts/create-seed.ts',
+    'lib/scripts/utils/seed_template.ts',
+    'seeds/main.ts',
+  ];
+
+  it.each(MOVED)('AC-7: %s is gone from packages/database/src and exists under packages/ops/src', (p) => {
+    expect(existsSync(join(ROOT, DB, p)), `${DB}/${p}`).toBe(false);
+    expect(existsSync(join(ROOT, OPS, p)), `${OPS}/${p}`).toBe(true);
+  });
+
+  it('AC-7: packages/database/src/seeds holds no file, and dbcli-audit.context.test.ts moved to ops as opscli-audit.context.test.ts', () => {
+    expect(filesUnder(join(ROOT, DB, 'seeds'))).toEqual([]);
+    expect(existsSync(join(ROOT, DB, 'bin/__tests__/dbcli-audit.context.test.ts'))).toBe(false);
+    expect(existsSync(join(ROOT, OPS, 'bin/__tests__/opscli-audit.context.test.ts'))).toBe(true);
+  });
+
+  it('AC-7: packages/ops/src reaches @repo/database only through ".", "/facades", "/repositories/*" and "/cli" (no relative or dist path)', () => {
+    const ALLOWED = /^@repo\/database(\/facades|\/cli|\/repositories\/[^/]+)?$/;
+    const offenders: string[] = [];
+    for (const file of walk(join(ROOT, OPS))) {
+      for (const spec of specifiersOf(read(file))) {
+        if (spec.startsWith('@repo/database') && !ALLOWED.test(spec)) offenders.push(`${rel(file)}: ${spec}`);
+        if (/(^|\/)packages\/database\b|(\.\.\/)+database\//.test(spec)) offenders.push(`${rel(file)}: ${spec}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('AC-8: backend-lib utils/console.ts, utils/paths.ts and its test are gone; their new homes exist', () => {
+    for (const gone of ['src/utils/console.ts', 'src/utils/paths.ts', 'src/utils/__tests__/paths.test.ts']) {
+      expect(existsSync(join(ROOT, 'packages/backend-lib', gone)), gone).toBe(false);
+    }
+    for (const home of ['packages/logging/src/utils/console.ts', 'packages/database/src/lib/paths.ts', 'packages/ops/src/paths.ts']) {
+      expect(existsSync(join(ROOT, home)), home).toBe(true);
+    }
+  });
+
+  it('AC-8: backend-lib lists picocolors only if something left in it imports it', () => {
+    const bl = manifestOf('@repo/backend-lib');
+    const listed = 'picocolors' in { ...bl.dependencies, ...bl.devDependencies };
+    const imported = walk(join(ROOT, 'packages/backend-lib/src')).some((f) => specifiersOf(read(f)).includes('picocolors'));
+    expect(listed).toBe(imported);
+  });
+});
+
+describe('ops-cli: opscli installs the sink on the very next line (AC-9)', () => {
+  it("AC-9: packages/ops/src/bin/cli.ts has setLogProcessService('opscli'); immediately followed by installCriticalAlertMail(); at top level", () => {
+    const lines = read(join(ROOT, 'packages/ops/src/bin/cli.ts')).split(/\r?\n/);
+    const at = lines.findIndex((l) => /^setLogProcessService\('opscli'\);\s*$/.test(l));
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(lines[at + 1]).toMatch(/^installCriticalAlertMail\(\);\s*$/);
   });
 });

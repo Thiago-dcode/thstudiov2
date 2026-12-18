@@ -61,7 +61,7 @@ export function jobTraceId(job: Pick<Job, 'opts'> | undefined | null): string | 
  * `logPermanentJobFailure` so the job's lines and the next jobs carry its service, trace id and
  * request context. Only these three are read: a carrier can never inject `defaultOptions`,
  * `format` or a `callback`. The api builds it with `requestService.traceCarrier()`, the worker
- * with `workerTraceCarrier(job)`, the dbcli with `dbcliTraceCarrier()`.
+ * with `workerTraceCarrier(job)`, opscli with `opscliTraceCarrier()`.
  */
 export type LogTraceCarrier = {
     service?: Resolvable<string>;

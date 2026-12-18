@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
-import Logger from '@repo/backend-lib/utils/console';
-import { sourceMigrationsDirectory } from '@repo/backend-lib/utils/paths';
+import Logger from '@repo/logging/utils/console';
+import { sourceMigrationsDirectory } from '../paths';
 import { utilsPath } from './utils';
 import { assertSafeEntity } from '../gen/core/naming';
 

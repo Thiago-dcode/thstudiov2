@@ -38,9 +38,8 @@ const nextConfig: NextConfig = {
   // npm packages NOT copied into the server bundle. Wherever server code imports one (here: bullmq,
   // still imported by backend-lib's queue-helper through the critical alert sink the web logger
   // installs, and ioredis, the client of @repo/logging's Redis buffer every web log line is pushed
-  // to), the import stays a plain
-  // `require` and Node loads the package from node_modules at runtime; `next build` copies it into
-  // .next/standalone/node_modules. Both are Node-only (Redis sockets, child_process/worker_threads),
+  // to), the import stays a plain `require` and Node loads the package from node_modules at
+  // runtime; `next build` copies it into .next/standalone/node_modules. Both are Node-only (Redis sockets, child_process/worker_threads),
   // so there is nothing to gain from bundling them.
   //
   // Workspace packages can't be listed here: Turbopack bundles @repo/* regardless.

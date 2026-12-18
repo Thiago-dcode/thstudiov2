@@ -19,7 +19,7 @@ describe('AC-24: stale thumbnail-queue comments', () => {
   });
 
   it('AC-24: generate-user-thumbnails.ts no longer says "one job at a time"', () => {
-    const source = read('packages/database/src/lib/scripts/generate-user-thumbnails.ts');
+    const source = read('packages/ops/src/lib/scripts/generate-user-thumbnails.ts');
     expect(source).not.toMatch(/one (job )?at a time/i);
   });
 

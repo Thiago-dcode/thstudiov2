@@ -5,6 +5,10 @@ Run by a human admin. Sources: `infrastructure/scripts/ai-debug.sh` and
 
 The user has no `docker` group and no general `sudo`: either one is equivalent to root.
 
+Note: `ai-debug.sh` is not in the repo at the moment; the installed copy is `/usr/local/sbin/ai-debug`.
+Its `applog` must accept `opscli` (the `storage/logs/opscli/` folder) next to `api`, `web`, `worker`
+and `dbcli`. The admin updates the server copy by hand.
+
 ## 1. Key (laptop, PowerShell)
 
 ```powershell

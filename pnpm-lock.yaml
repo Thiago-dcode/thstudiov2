@@ -654,9 +654,6 @@ importers:
       openai:
         specifier: ^7.72.0
         version: 7.72.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(google-auth-library@11.3.4(supports-color@8.1.1))(ws@8.21.3)(zod@4.6.7)
-      picocolors:
-        specifier: ^1.1.1
-        version: 1.1.1
       pug:
         specifier: ^3.0.4
         version: 3.0.4
@@ -752,24 +749,12 @@ importers:
 
   packages/database:
     dependencies:
-      '@repo/backend-lib':
-        specifier: workspace:*
-        version: link:../backend-lib
       '@repo/common-lib':
         specifier: workspace:*
         version: link:../common-lib
       '@repo/logging':
         specifier: workspace:*
         version: link:../logging
-      '@repo/media-compute':
-        specifier: workspace:*
-        version: link:../media-compute
-      '@repo/messaging':
-        specifier: workspace:*
-        version: link:../messaging
-      '@repo/payments':
-        specifier: workspace:*
-        version: link:../payments
       bcrypt:
         specifier: ^6.0.0
         version: 6.0.0
@@ -789,9 +774,6 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
     devDependencies:
-      '@faker-js/faker':
-        specifier: ^10.6.0
-        version: 10.6.0
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
@@ -976,6 +958,52 @@ importers:
       ioredis:
         specifier: ^5.11.1
         version: 5.11.1(supports-color@8.1.1)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.0))
+
+  packages/ops:
+    dependencies:
+      '@repo/backend-lib':
+        specifier: workspace:*
+        version: link:../backend-lib
+      '@repo/common-lib':
+        specifier: workspace:*
+        version: link:../common-lib
+      '@repo/database':
+        specifier: workspace:*
+        version: link:../database
+      '@repo/logging':
+        specifier: workspace:*
+        version: link:../logging
+      '@repo/media-compute':
+        specifier: workspace:*
+        version: link:../media-compute
+      '@repo/messaging':
+        specifier: workspace:*
+        version: link:../messaging
+      '@repo/payments':
+        specifier: workspace:*
+        version: link:../payments
+      commander:
+        specifier: ^15.1.0
+        version: 15.1.0
+    devDependencies:
+      '@faker-js/faker':
+        specifier: ^10.6.0
+        version: 10.6.0
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@repo/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

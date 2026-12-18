@@ -117,12 +117,12 @@ describe('grep checks (AC-1, 3, 4, 14, 15, 16, 19, 26, 28)', () => {
     expect(grep(pattern, allSource())).toEqual([]);
   });
 
-  it('AC-19: every QueueHelper call in apps/api passes a request trace carrier, in apps/worker workerTraceCarrier(job), in packages/database dbcliTraceCarrier()', () => {
+  it('AC-19: every QueueHelper call in apps/api passes a request trace carrier, in apps/worker workerTraceCarrier(job), in packages/ops opscliTraceCarrier()', () => {
     const expectations: [string, RegExp][] = [
       ['apps/api/src', /(apiTraceCarrier|traceCarrier)\(/],
       // media.processor builds the per-job carrier once in traceLog() (asserted below)
       ['apps/worker/src', /workerTraceCarrier\(|this\.traceLog\(\)/],
-      ['packages/database/src', /dbcliTraceCarrier\(\)/],
+      ['packages/ops/src', /opscliTraceCarrier\(\)/],
     ];
     const missing: string[] = [];
     let total = 0;
@@ -180,6 +180,7 @@ describe('grep checks (AC-1, 3, 4, 14, 15, 16, 19, 26, 28)', () => {
     expect(read(path.join(ROOT, 'apps/api/src/main.ts'))).toContain("setLogProcessService('api')");
     expect(read(path.join(ROOT, 'apps/worker/src/main.ts'))).toContain("setLogProcessService('worker')");
     expect(read(path.join(ROOT, 'packages/database/src/bin/cli.ts'))).toContain("setLogProcessService('dbcli')");
+    expect(read(path.join(ROOT, 'packages/ops/src/bin/cli.ts'))).toContain("setLogProcessService('opscli')");
     expect(read(path.join(ROOT, 'apps/web/src/lib/logging/logger.ts'))).toContain('setLogProcessService("web")');
   });
 
@@ -188,12 +189,19 @@ describe('grep checks (AC-1, 3, 4, 14, 15, 16, 19, 26, 28)', () => {
       'apps/api/src/main.ts',
       'apps/worker/src/main.ts',
       'apps/intelligence/src/main.ts',
-      'packages/database/src/bin/cli.ts',
+      'packages/ops/src/bin/cli.ts',
       'apps/web/src/lib/logging/logger.ts',
     ];
+    // ops-cli D5: dbcli sets its service but cannot install the mail (that lives in backend-lib,
+    // which @repo/database must not depend on). It is the only exempt entrypoint.
+    const sinkExempt = 'packages/database/src/bin/cli.ts';
     // a call statement, not the definition or a comment naming it
     const callers = grep(/^\s*setLogProcessService\(/m, allSource((f) => /\.(ts|tsx)$/.test(f) && !isTestFile(f)));
-    expect(callers.sort()).toEqual([...entrypoints].sort());
+    expect(callers.sort()).toEqual([...entrypoints, sinkExempt].sort());
+    const exempt = read(path.join(ROOT, sinkExempt));
+    expect(exempt).toContain("setLogProcessService('dbcli')");
+    expect(exempt).not.toMatch(/['"]@repo\/backend-lib[/'"]/);
+    expect(exempt).not.toMatch(/installCriticalAlertMail\(/);
     for (const file of entrypoints) {
       const text = read(path.join(ROOT, file));
       // a top-level statement on the line right after setLogProcessService(...)

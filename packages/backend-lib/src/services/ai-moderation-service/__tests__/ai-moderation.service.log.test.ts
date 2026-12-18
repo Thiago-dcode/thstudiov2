@@ -18,8 +18,6 @@ vi.mock('@repo/backend-lib/utils', () => ({
     createMediaModerationJob: (...args: unknown[]) => createMediaModerationJob(...args),
   },
 }));
-vi.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn() }));
-
 import { AiModerationService } from '../ai-moderation.service';
 
 const LOG = { id: 'TRACE-1' };

@@ -1,5 +1,5 @@
 /**
- * Plan AC-33: the api signal handler and the dbcli thumbnail scripts close the shared message
+ * Plan AC-33: the api signal handler and the opscli thumbnail scripts close the shared message
  * producer. Booting the Nest app or running the scripts needs Redis and Postgres, so (like the
  * existing log-buffer acceptance spec does for the settle step) this reads the source order.
  */
@@ -34,9 +34,9 @@ describe('AC-33: closeMessaging in the shutdown paths', () => {
   });
 
   it.each(['generate-user-thumbnails.ts', 'generate-media-thumbnail.ts'])(
-    'AC-33: dbcli %s awaits closeMessaging() after enqueueing and before the success exit',
+    'AC-33: opscli %s awaits closeMessaging() after enqueueing and before the success exit',
     (file) => {
-      const source = read(`packages/database/src/lib/scripts/${file}`);
+      const source = read(`packages/ops/src/lib/scripts/${file}`);
       const enqueue = source.search(/await QueueHelper\.createRegenerateMediaThumbnailJobs?\(/);
       const close = source.indexOf('await closeMessaging()');
       expect(enqueue).toBeGreaterThan(-1);

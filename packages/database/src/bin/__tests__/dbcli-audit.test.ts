@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { logBuffer } from '@repo/logging/config/logging';
 import type { LogEntry } from '@repo/logging/config/logging';
-import { audited, dbcliTraceCarrier } from '../dbcli-audit';
+import { audited } from '../dbcli-audit';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -41,16 +41,12 @@ describe('audited (dbcli)', () => {
     expect(flush).not.toHaveBeenCalled();
   });
 
-  it('AC-22: every line of one run shares one fresh UUID, written under service dbcli, and dbcliTraceCarrier() reads it', async () => {
-    let seenByCarrier: unknown;
-    await audited('demo', async () => {
-      seenByCarrier = (dbcliTraceCarrier().id as () => unknown)();
-    })();
+  it('AC-22: every line of one run shares one fresh UUID, written under service dbcli', async () => {
+    await audited('demo', async () => undefined)();
     const ids = added.map((e) => e.id);
     expect(ids).toHaveLength(2);
     expect(ids[0]).toMatch(UUID);
     expect(new Set(ids).size).toBe(1);
-    expect(seenByCarrier).toBe(ids[0]);
     for (const e of added) expect(e).toMatchObject({ service: 'dbcli' });
   });
 
@@ -65,23 +61,6 @@ describe('audited (dbcli)', () => {
       expect(e).toMatchObject({ service: 'dbcli', channel: 'system', operation: 'db:x', request: { command: 'db:x' } });
       expect(e.extraInfo ?? {}).not.toHaveProperty('operation');
     }
-  });
-
-  it('AC-26: dbcliTraceCarrier() has exactly service, id and globalContext, read when a line is written', async () => {
-    const carrier = dbcliTraceCarrier();
-    expect(Object.keys(carrier).sort()).toEqual(['globalContext', 'id', 'service']);
-    expect(carrier.service).toBe('dbcli');
-    const read = () => ({
-      id: (carrier.id as () => string | null)(),
-      context: carrier.globalContext?.({} as never),
-    });
-    let inside: ReturnType<typeof read> | undefined;
-    await audited('db:x', async () => {
-      inside = read();
-    })();
-    expect(inside?.id).toMatch(UUID);
-    expect(inside?.context).toEqual({ command: 'db:x' });
-    expect(inside?.id).toBe(added[0].id);
   });
 
   it('AC-22: a second run gets a different id', async () => {
@@ -104,7 +83,7 @@ describe('audited (dbcli)', () => {
     expect(flush).not.toHaveBeenCalled();
   });
 
-  it('AC-22: no ambient log context file, cli.ts uses parseAsync + settle + exit, seeds do not flush', () => {
+  it('AC-22: no ambient log context file, cli.ts uses parseAsync + settle + exit', () => {
     const bin = path.join(__dirname, '..');
     expect(fs.existsSync(path.join(bin, 'log-process.ts'))).toBe(false);
     const cli = fs.readFileSync(path.join(bin, 'cli.ts'), 'utf8');
@@ -113,9 +92,5 @@ describe('audited (dbcli)', () => {
     expect(cli).toMatch(/logBuffer\.settle\(\)/);
     expect(cli).toMatch(/process\.exit\(1\)/);
     expect(cli).toContain("setLogProcessService('dbcli')");
-    const seeds = path.join(bin, '..', 'seeds');
-    for (const f of fs.readdirSync(seeds).filter((n) => n.endsWith('.ts'))) {
-      expect(fs.readFileSync(path.join(seeds, f), 'utf8')).not.toMatch(/\.flush\(/);
-    }
   });
 });

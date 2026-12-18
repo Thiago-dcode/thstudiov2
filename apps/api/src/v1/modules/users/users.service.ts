@@ -1296,7 +1296,7 @@ export class UserService {
         // Stripe rejects some addresses with "Invalid email address: <value>".
         error_message: maskEmailAddresses(error instanceof Error ? error.message : 'Unknown error'),
       };
-      // Until someone runs `dbcli create:stripe-customers`, this account cannot subscribe.
+      // Until someone runs `opscli stripe:create-customers`, this account cannot subscribe.
       if (step === 'stripe-customer' || step === 'store-customer') {
         this.logService.critical('Stripe customer creation failed for new user', { user_id: event.user.id, ...failure, ...fields });
       } else {

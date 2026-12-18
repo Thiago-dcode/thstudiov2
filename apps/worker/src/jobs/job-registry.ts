@@ -40,7 +40,7 @@ export const thumbnailHandlers: JobHandlers<MediaThumbnailJobs> = {
     [JOB_DELETE_REPLACED_MEDIA_OBJECT]: thumbnailJob,
 };
 
-/** Returns the backup's result as the job result, so `dbcli db:backup` can report it. */
+/** Returns the backup's result as the job result, so `opscli db:backup` can report it. */
 export const backupHandlers: JobHandlers<BackupJobs> = {
     [JOB_DATABASE_BACKUP]: () => BackupProcessor.handle(),
 };

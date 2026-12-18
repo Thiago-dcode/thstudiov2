@@ -33,6 +33,11 @@ description: Strict architecture boundaries, package responsibilities, and impor
 
 - **Single source of truth** for database access.
 - All DB logic lives here. `apps/api` must **not** bypass this layer.
+- Depends only on `@repo/common-lib` and `@repo/logging`: **never** on `@repo/backend-lib`, `@repo/payments`, `@repo/media-compute` or `@repo/messaging` (package.json or source). Its CLI, `dbcli`, is migrations and `gen:*` only. It exports `./cli` (`connectDb`, `migrate`, `rollback`, `migrateRefresh`, the prompts, `MOVED_TO_OPSCLI`) for CLIs.
+
+## packages/ops
+
+- `@repo/ops`: the `opscli` operations CLI (backup and restore, Stripe and S3 maintenance, media thumbnails, SEO requeue, seeds), shipped in its own on-demand image. A leaf: **nothing imports it**. It may import `@repo/database` (only through `@repo/database`, `/facades`, `/repositories/*` and `/cli`, never a relative or `dist` path, which would load a second DB client), `@repo/backend-lib`, `@repo/logging`, `@repo/messaging`, `@repo/media-compute`, `@repo/payments` and `@repo/common-lib`.
 
 ## packages/common-lib
 
@@ -57,4 +62,4 @@ Each is server-side only and **never imports `@repo/backend-lib`** (package.json
 - **`packages/media-compute` (`@repo/media-compute`)**: compress service (sharp, ffmpeg), the local media compute (talks to storage only through its own `MediaObjectStore` port) and `utils/temp-dir`. Can import `@repo/common-lib` only.
 - **`packages/payments` (`@repo/payments`)**: Stripe and PayPal payment services. Can import `@repo/common-lib`, `@repo/logging`.
 
-Graph (`A ← B`: B depends on A): `common-lib ← logging ← messaging`, `logging ← payments`, `common-lib ← media-compute`; `logging, messaging, media-compute ← backend-lib`; `backend-lib, payments ← database ← api, worker, intelligence`; `backend-lib, logging ← web`. It is test-enforced (no cycle, the allowed `@repo` imports per package, every imported `@repo` package declared in package.json and every declared one used): `packages/backend-lib/src/__tests__/package-graph.test.ts`.
+Graph (`A ← B`: B depends on A): `common-lib ← logging ← messaging`, `logging ← payments`, `common-lib ← media-compute`; `logging, messaging, media-compute ← backend-lib`; `common-lib, logging ← database ← api, worker, intelligence, ops`; `backend-lib, payments, media-compute, messaging ← ops` (api and worker also import them directly); `backend-lib, logging ← web`. It is test-enforced (no cycle, the allowed `@repo` imports per package, every imported `@repo` package declared in package.json and every declared one used): `packages/backend-lib/src/__tests__/package-graph.test.ts`.

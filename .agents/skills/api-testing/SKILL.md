@@ -182,7 +182,7 @@ End each test run with:
 ## Security notes
 
 - Credentials come from `ADMIN_EMAIL` / `ADMIN_PASSWORD` in your local `.env` — they are
-  **never hardcoded here**. `packages/database/src/seeds/admin-user.ts` throws if they are
+  **never hardcoded here**. `packages/ops/src/seeds/admin-user.ts` throws if they are
   unset, so there is no default to fall back to. Never paste real values into PRs/logs.
 - Do not run destructive SQL via MCP; the query tool is read-only.
 - Do not expose production URLs or secrets in skill edits.

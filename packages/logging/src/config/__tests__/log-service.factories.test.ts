@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const SERVICES = ['api', 'worker', 'dbcli', 'web', 'intelligence'] as const;
+const SERVICES = ['api', 'worker', 'dbcli', 'opscli', 'web', 'intelligence'] as const;
 
 // One file, one process-service global: `lib` tests are ordered (unknown first, then set-once).
 describe('AC-29: logService factories', () => {
@@ -79,6 +79,11 @@ describe('AC-29: logService factories', () => {
     expect(() => logService.worker({ globalContext: () => ({ queue: 'q', job_name: 'n', job_id: '1', attempt: 1, max_attempts: 3 }) })).not.toThrow();
     expect(() => logService.web({ globalContext: () => ({ kind: 'action' }) })).not.toThrow();
     expect(() => logService.dbcli({ globalContext: () => ({ command: 'db:x' }) })).not.toThrow();
+  });
+
+  it('logService.opscli writes service opscli with its { command } request', () => {
+    logService.opscli({ globalContext: () => ({ command: 'x' }) }).info('x');
+    expect(added[0]).toMatchObject({ service: 'opscli', request: { command: 'x' } });
   });
 
   it('AC-29: the critical-mail callback is the factory default for every service: it mails critical lines only', async () => {

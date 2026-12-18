@@ -28,6 +28,7 @@ Read on demand:
 | web | `webLogger` + `withLogTrace` (`apps/web/src/lib/logging/logger.ts` only) | the server action or route pattern |
 | intelligence | `intelligenceLogger(channel, { operation })` (`apps/intelligence/src/lib/logging.ts`) | the HTTP request, read per line: `method`, `route` pattern, `user_id` |
 | dbcli | `audited(command, action)` (`packages/database/src/bin/dbcli-audit.ts`) | `{ command }` |
+| opscli | `audited(command, action)` (`packages/ops/src/bin/opscli-audit.ts`); a command's own flow: `opscliLogger(channel, operation)`; jobs: `opscliTraceCarrier()` | `{ command }` |
 | lib | `logService.lib({ defaultOptions: { channel } })` (shared packages only) | none; takes the entrypoint's `setLogProcessService` service |
 
 - The **channel** is a default option, not a LogService concept: `defaultOptions: { channel }`. No channel means `system`. Loggers are immutable, so one shared logger is safe across concurrent requests and jobs.
@@ -86,7 +87,7 @@ Only when **the cause isn't the user** and one of these holds:
 
 Not for bad input, expired links, wrong passwords, declined cards, expected 4xx or retries. Ask: "should someone wake up for this?"
 
-Delivery: `@repo/logging` hands a `critical` line to the installed critical-alert sink. Every entrypoint calls `installCriticalAlertMail()` (`@repo/backend-lib/utils/critical-alert-mail`) on the line right after `setLogProcessService(...)`, at module load; a new entrypoint must do both. With no sink, the line is written but not mailed, and the process warns once on the console.
+Delivery: `@repo/logging` hands a `critical` line to the installed critical-alert sink. Every entrypoint calls `installCriticalAlertMail()` (`@repo/backend-lib/utils/critical-alert-mail`) on the line right after `setLogProcessService(...)`, at module load; a new entrypoint must do both. The one exception is dbcli (`packages/database/src/bin/cli.ts`): `@repo/database` must not depend on backend-lib, so it sets its service but installs no sink, and it must never log at `critical` (the AC-11 guards pin this). With no sink, the line is written but not mailed, and the process warns once on the console.
 
 ## Never log
 

@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
 # =============================================================================
-# dbcli-prod.sh — run the @repo/database CLI against the PRODUCTION database
+# dbcli-prod.sh — run the @repo/database CLI (migrations) against the PRODUCTION database
 #
 # Usage (on the prod droplet):
 #   ./infrastructure/scripts/dbcli-prod.sh migrate
 #   ./infrastructure/scripts/dbcli-prod.sh rollback --all
-#   ./infrastructure/scripts/dbcli-prod.sh db:seed
-#   ./infrastructure/scripts/dbcli-prod.sh generate-user-thumbnails --user=123 --dry-run
-#   ./infrastructure/scripts/dbcli-prod.sh generate-media-thumbnail --media-id=456 --dry-run
-#   ./infrastructure/scripts/dbcli-prod.sh db:backup    # dump to S3 now (runs in the worker), waits for it
-#   ./infrastructure/scripts/dbcli-prod.sh restore 2026-10-22 --allow-production   # runs in the worker container
-#   ./infrastructure/scripts/dbcli-prod.sh restore latest --allow-production       # most recent backup
+#   ./infrastructure/scripts/dbcli-prod.sh migrate:refresh
 #   ./infrastructure/scripts/dbcli-prod.sh shell        # interactive shell in a running api container
+#
+# Operational commands (backup and restore, seeds, Stripe, S3, thumbnails, SEO requeue) are in
+# opscli: ./infrastructure/scripts/opscli-prod.sh <command>.
 #
 # Differs from dbcli-dev.sh in three ways that matter on prod:
 #   1. compose.prod.yaml, not compose.dev.yaml.
@@ -52,11 +50,8 @@ if [[ $# -eq 0 || "${1:-}" == "shell" ]]; then
 fi
 
 # ── Confirmation for destructive subcommands ─────────────────────────────────
-# `db:seed` is included deliberately: the seeds create the ADMIN and SUPPORT
-# accounts from ADMIN_* / SUPPORT_* in .env, and running it against a database
-# that already has them is rarely what you meant.
 case "${1:-}" in
-  rollback | db:seed | db:wipe | migrate:fresh | migrate:reset)
+  rollback | db:wipe | migrate:fresh | migrate:reset)
     if [[ "${DBCLI_YES:-0}" != "1" ]]; then
       warn "About to run '$*' against PRODUCTION ($(grep '^DB_NAME=' .env | cut -d= -f2))."
       read -r -p "Type 'continue' to proceed: " reply
@@ -65,20 +60,11 @@ case "${1:-}" in
     ;;
 esac
 
-# -it is required for migrate:refresh / db:fresh / clean:* password + confirm prompts.
+# -it is required for the migrate:refresh password + confirm prompts.
 # Skip -t when stdin is not a TTY (CI / pipes) so docker does not fail.
 TTY_FLAGS=()
 if [[ -t 0 ]]; then
   TTY_FLAGS+=(-it)
-fi
-
-# `restore` shells out to pg_restore, which only the worker image ships. The worker is a single
-# container (fixed container_name), so `exec` is unambiguous there, and it already has the
-# compose-network DB_HOST/DB_PORT.
-if [[ "${1:-}" == "restore" ]]; then
-  info "Running: $* (in the worker container)"
-  exec "${COMPOSE[@]}" exec "${TTY_FLAGS[@]}" worker sh -c \
-    'cd /workspace/packages/database && node dist/src/bin/cli.js "$@"' _ "$@"
 fi
 
 info "Running: $*"

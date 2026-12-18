@@ -1,7 +1,7 @@
 import type { LogServiceType } from "@repo/common-lib/types/log";
 
 /**
- * The running app's service (api, worker, web, dbcli, intelligence), for lines whose logger config names none
+ * The running app's service (api, worker, web, dbcli, opscli, intelligence), for lines whose logger config names none
  * (the shared packages' own loggers). Lives on `globalThis` under a registry symbol, like the process
  * log buffer, so every bundle copy of this package sees the value the entrypoint set.
  */

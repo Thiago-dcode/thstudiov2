@@ -2,12 +2,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 // A source scan, like apps/api/src/common/logging-contract.spec.ts, over everything that is not the
-// api: the shared packages (logging, messaging, media-compute, payments, backend-lib), the worker, the intelligence app, the web app and the database package (dbcli). It pins the final
+// api: the shared packages (logging, messaging, media-compute, payments, backend-lib), the worker, the intelligence app, the web app, the database package (dbcli) and the ops package (opscli). It pins the final
 // log contract: no removed API is back, and each service builds its logger in exactly one place.
 
 const ROOT = join(__dirname, '..', '..', '..', '..', '..');
 const SHARED_PACKAGES = ['packages/logging/src', 'packages/messaging/src', 'packages/media-compute/src', 'packages/payments/src', 'packages/backend-lib/src'];
-const PACKAGES = [...SHARED_PACKAGES, 'apps/worker/src', 'apps/intelligence/src', 'apps/web/src', 'packages/database/src'];
+const PACKAGES = [...SHARED_PACKAGES, 'apps/worker/src', 'apps/intelligence/src', 'apps/web/src', 'packages/database/src', 'packages/ops/src'];
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.next', 'coverage', '.turbo']);
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -84,6 +84,7 @@ describe('logging contract outside the api (source scan)', () => {
       'apps/intelligence/src/lib/logging.ts',
       'apps/web/src/lib/logging/logger.ts',
       'packages/database/src/bin/dbcli-audit.ts',
+      'packages/ops/src/bin/opscli-audit.ts',
     ]));
   });
 
@@ -188,13 +189,19 @@ describe('logging contract outside the api (source scan)', () => {
       ]);
     });
 
+    it('logService.opscli( appears only in packages/ops/src/bin/opscli-audit.ts', () => {
+      expect([...new Set(callsOf('opscli'))].filter((f) => !inShared(f))).toEqual([
+        'packages/ops/src/bin/opscli-audit.ts',
+      ]);
+    });
+
     it('no logService.api( outside the api (the api builds its own through RequestService)', () => {
       expect(callsOf('api').filter((f) => !inShared(f))).toEqual([]);
     });
 
     it('no factory call has a top-level channel or name (they are defaultOptions)', () => {
       const offenders: string[] = [];
-      const callRe = /\blogService\s*\.\s*(?:api|worker|dbcli|web|intelligence|lib)\s*\(/g;
+      const callRe = /\blogService\s*\.\s*(?:api|worker|dbcli|opscli|web|intelligence|lib)\s*\(/g;
       for (const file of source) {
         const text = read(file);
         let m: RegExpExecArray | null;
@@ -324,10 +331,10 @@ describe('logging contract outside the api (source scan)', () => {
     });
   });
 
-  describe('dbcli and worker (AC-19, AC-26)', () => {
-    it('the dbcli scripts that enqueue pass dbcliTraceCarrier()', () => {
+  describe('opscli and worker (AC-19, AC-26)', () => {
+    it('the opscli scripts that enqueue pass opscliTraceCarrier()', () => {
       for (const file of ['backup.ts', 'generate-media-thumbnail.ts', 'generate-user-thumbnails.ts']) {
-        expect(read(join(ROOT, 'packages/database/src/lib/scripts', file))).toContain('dbcliTraceCarrier()');
+        expect(read(join(ROOT, 'packages/ops/src/lib/scripts', file))).toContain('opscliTraceCarrier()');
       }
     });
 

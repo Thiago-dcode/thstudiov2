@@ -10,6 +10,7 @@ import type {
   JobLogContext,
   LogChannel,
   LogLevelLabel,
+  OpscliLogContext,
   RequestContext,
   WebLogContext,
 } from '@repo/common-lib/types/log';
@@ -164,6 +165,7 @@ export const logService = {
   api: factory<ApiLogContext>('api'),
   worker: factory<JobLogContext>('worker'),
   dbcli: factory<DbcliLogContext>('dbcli'),
+  opscli: factory<OpscliLogContext>('opscli'),
   web: factory<WebLogContext>('web'),
   intelligence: factory<IntelligenceLogContext>('intelligence'),
   lib: (overrides: Omit<LogOverrides, 'globalContext'> = {}): LogService<RequestContext, LogEntry> =>

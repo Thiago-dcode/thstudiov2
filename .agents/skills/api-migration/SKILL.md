@@ -12,6 +12,8 @@ Use when adding or altering a table or column. Do **not** add a controller, serv
 
 Create and run migrations only through `dbcli`. Never hand-author files in `packages/database/src/migrations/`, and never run a `.ts` migration directly.
 
+`dbcli` is migrations and `gen:*` only. Seeds and operational commands are in `opscli` (`@repo/ops`): `pnpm opscli db:seed`, `pnpm opscli db:seed -n <name>`.
+
 From repo root:
 
 ```bash

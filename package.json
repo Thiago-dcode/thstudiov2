@@ -14,6 +14,7 @@
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "dbcli": "pnpm --filter=@repo/database dbcli",
+    "opscli": "pnpm --filter=@repo/ops opscli",
     "clean": "rimraf --glob \"apps/*/dist\" \"apps/*/.next\" \"packages/*/dist\"",
     "redis:flush": "docker exec a11studio_redis redis-cli FLUSHALL",
     "sync:asset": "bash scripts/sync-seed-assets.sh",

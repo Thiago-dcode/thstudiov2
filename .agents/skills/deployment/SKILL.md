@@ -103,7 +103,7 @@ If they named `main` and HEAD is a different branch, **stop and ask** — do not
 Workflows (one per environment):
 
 - `.github/workflows/dev.yml` (`CI / Dev`): only its **`pull_request`** (any base) → `test` job still matters. Its `develop` push → deploy path targets the retired dev environment; ignore it.
-- `.github/workflows/prod.yml` (`CI / Prod`): `push` to **`main`** → `test`, then Docker build/push, then SSH deploy, then the Cloudflare cache purge.
+- `.github/workflows/prod.yml` (`CI / Prod`): `push` to **`main`** → `test`, then Docker build/push of the api, worker, web and ops images (ops: `packages/ops/Dockerfile`), then SSH deploy, then the Cloudflare cache purge.
 - Push to any other branch **does not** run either workflow unless a PR exists.
 
 Identify the run (prefer the SHA just pushed). Use the workflow for the branch you pushed:
