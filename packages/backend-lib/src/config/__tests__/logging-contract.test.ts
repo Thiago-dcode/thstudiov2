@@ -77,7 +77,7 @@ describe('logging contract outside the api (source scan)', () => {
     expect(source.length).toBeGreaterThan(150);
     expect(source.map(rel)).toEqual(expect.arrayContaining([
       'packages/backend-lib/src/config/logging.ts',
-      'apps/worker/src/logging.ts',
+      'apps/worker/src/core/logging/worker-logger.ts',
       'apps/web/src/lib/logging/logger.ts',
       'packages/database/src/bin/dbcli-audit.ts',
     ]));
@@ -161,9 +161,9 @@ describe('logging contract outside the api (source scan)', () => {
       expect(files.filter((f) => !f.startsWith('packages/backend-lib/src/'))).toEqual([]);
     });
 
-    it('logService.worker( appears only in apps/worker/src/logging.ts (and backend-lib)', () => {
+    it('logService.worker( appears only in apps/worker/src/core/logging/worker-logger.ts (and backend-lib)', () => {
       const files = [...new Set(callsOf('worker'))];
-      expect(files.filter((f) => !f.startsWith('packages/backend-lib/src/'))).toEqual(['apps/worker/src/logging.ts']);
+      expect(files.filter((f) => !f.startsWith('packages/backend-lib/src/'))).toEqual(['apps/worker/src/core/logging/worker-logger.ts']);
     });
 
     it('logService.web( appears only in apps/web/src/lib/logging/logger.ts', () => {
@@ -322,7 +322,7 @@ describe('logging contract outside the api (source scan)', () => {
     });
 
     it('the worker has no logger of its own outside src/logging.ts', () => {
-      const workerFiles = source.filter((f) => rel(f).startsWith('apps/worker/src/') && rel(f) !== 'apps/worker/src/logging.ts');
+      const workerFiles = source.filter((f) => rel(f).startsWith('apps/worker/src/') && rel(f) !== 'apps/worker/src/core/logging/worker-logger.ts');
       expect(scan(workerFiles, /logService\b|new LogService\b|from\s+['"]@repo\/backend-lib\/services\/log-service/)).toEqual([]);
     });
   });

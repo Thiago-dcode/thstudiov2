@@ -6,6 +6,7 @@ import { init } from '@repo/database';
 import { useContainer } from 'class-validator';
 import { spawn } from 'child_process';
 import { API_ERROR_CHANNEL, logBuffer, setLogProcessService } from '@repo/backend-lib/config/logging';
+import { closeMessaging } from '@repo/backend-lib/config/messaging';
 import { RedisIoAdapter } from './common/adapters/redis-io.adapter';
 import { ApiHealthService } from './common/health/api-health.service';
 import { apiLogger } from './common/services/request.service';
@@ -106,6 +107,8 @@ async function bootstrap() {
       process.once(signal, () => {
         void redisIoAdapter
           .disconnectFromRedis()
+          // The shared message producer (cover-change jobs) holds its own Redis connections.
+          .then(() => closeMessaging())
           // Never a flush: the worker writes the lines. Settle so in-flight pushes and the
           // critical mail land before exit.
           .then(() => withTimeout(logBuffer.settle(), SETTLE_LOGS_TIMEOUT_MS, 'settle logs'))

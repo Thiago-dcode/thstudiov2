@@ -24,7 +24,7 @@ Read on demand:
 | Service | Build it with | `globalContext` (the line's `request`) |
 |---|---|---|
 | api | `RequestService.log(channel, { operation, traceId })` (DI) or `apiLogger(channel, options)` (`main.ts`, cron, module consts) | the HTTP request, read per line (`ApiLogContext`) |
-| worker | `workerLogger(channel, job, { operation })` (`apps/worker/src/logging.ts`) | the BullMQ job: `queue`, `job_name`, `job_id`, `attempt`, `max_attempts` |
+| worker | `workerLogger(channel, job, { operation })` (`apps/worker/src/core/logging/worker-logger.ts`) | the job (`MessageJob`): `queue`, `job_name`, `job_id`, `attempt`, `max_attempts` |
 | web | `webLogger` + `withLogTrace` (`apps/web/src/lib/logging/logger.ts` only) | the server action or route pattern |
 | dbcli | `audited(command, action)` (`packages/database/src/bin/dbcli-audit.ts`) | `{ command }` |
 | lib | `logService.lib({ defaultOptions: { channel } })` (backend-lib only) | none; takes the entrypoint's `setLogProcessService` service |

@@ -90,13 +90,13 @@ describe('grep checks (AC-1, 3, 4, 14, 15, 16, 19, 26, 28)', () => {
     expect(grep(pattern, [...allSource(), ...skillFiles()])).toEqual([]);
   });
 
-  it('AC-4: in non-test source `.flush(` occurs only in the buffers and the worker job-runner', () => {
+  it('AC-4: in non-test source `.flush(` occurs only in the buffers and the worker job registry', () => {
     const files = allSource((f) => /\.(ts|tsx)$/.test(f) && !isTestFile(f));
     const offenders = grep(/\.flush\(/, files).filter(
-      (f) => !/^packages\/backend-lib\/src\/services\/log-service\/buffers\/[^/]+\.ts$/.test(f) && f !== 'apps/worker/src/job-runner.ts',
+      (f) => !/^packages\/backend-lib\/src\/services\/log-service\/buffers\/[^/]+\.ts$/.test(f) && f !== 'apps/worker/src/jobs/job-registry.ts',
     );
     expect(offenders).toEqual([]);
-    expect(read(path.join(ROOT, 'apps/worker/src/job-runner.ts'))).toMatch(/\[JOB_FLUSH_LOGS\]:\s*\(\)\s*=>\s*logBuffer\.flush\(\)/);
+    expect(read(path.join(ROOT, 'apps/worker/src/jobs/job-registry.ts'))).toMatch(/\[JOB_FLUSH_LOGS\]:\s*\(\)\s*=>\s*logBuffer\.flush\(\)/);
   });
 
   it('AC-14: LogProcessor and FlushLogsInterceptor are deleted and referenced nowhere; interceptors register only ResponseInterceptor', () => {
@@ -155,10 +155,10 @@ describe('grep checks (AC-1, 3, 4, 14, 15, 16, 19, 26, 28)', () => {
     expect(read(path.join(ROOT, 'apps/web/src/lib/logging/logger.ts'))).toContain('logService.web(');
     expect(read(path.join(ROOT, 'apps/api/src/common/services/request.service.ts'))).toContain('logService.api(');
     // the worker's project layer builds every worker logger from the job's trace id
-    expect(read(path.join(ROOT, 'apps/worker/src/logging.ts'))).toMatch(/logService\.worker\(\{[^}]*jobTraceId\(/);
+    expect(read(path.join(ROOT, 'apps/worker/src/core/logging/worker-logger.ts'))).toMatch(/logService\.worker\(\{[^}]*jobTraceId\(/);
     // and no worker logger is built anywhere else, so none can be missing the job id
     const stray = grep(/logService\.worker\(/, allSource((f) => /\.(ts|tsx)$/.test(f) && !isTestFile(f) && f.includes(`${path.sep}worker${path.sep}`)))
-      .filter((hit) => !hit.startsWith('apps/worker/src/logging.ts'));
+      .filter((hit) => !hit.startsWith('apps/worker/src/core/logging/worker-logger.ts'));
     expect(stray).toEqual([]);
   });
 

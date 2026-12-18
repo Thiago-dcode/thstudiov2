@@ -371,6 +371,31 @@ export class MediaRepository extends BaseMediaRepository {
   }
 
   /**
+   * Takes the next video cover sequence number for the user's finished, idle video in one
+   * conditional statement, and returns it (the job carries it as `seq`). `null` when the row is
+   * busy, failed, unfinished, not a video, tombstoned or not theirs, so nothing should be enqueued.
+   */
+  async claimCoverRequest(id: number, userId: number): Promise<number | null> {
+    const busy = ENUMS.MEDIA_STATUS.filter((status) => MediaHelper.isLoading({ status }));
+    const excluded = [...busy, 'FAILED'];
+    const placeholders = excluded.map((_, index) => `$${index + 3}`).join(', ');
+    const result = await Query.raw(
+      `UPDATE ${TABLES_ENUM.MEDIA}
+       SET cover_requested_seq = cover_requested_seq + 1
+       WHERE id = $1
+         AND user_id = $2
+         AND requested_to_delete_at IS NULL
+         AND media_type = 'VIDEO'
+         AND completed_at IS NOT NULL
+         AND status NOT IN (${placeholders})
+       RETURNING cover_requested_seq`,
+      [id, userId, ...excluded],
+    );
+    const row = rawRows<{ cover_requested_seq: number | string }>(result)[0];
+    return row ? Number(row.cover_requested_seq) : null;
+  }
+
+  /**
    * Moves the user's media among `mediaIds` into `folderId`. Ids that aren't the user's are
    * skipped, not an error, so a stale selection can't touch someone else's media.
    * @returns how many rows moved.

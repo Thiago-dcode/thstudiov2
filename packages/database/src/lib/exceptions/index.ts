@@ -41,6 +41,20 @@ export class DbTransactionAbortedException extends DbException {
   }
 }
 
+/**
+ * {@link PostgresClient.withAdvisoryLock} could not take its lock because another session holds it.
+ * The callback did not run. Callers decide whether to wait, defer or give up.
+ */
+export class AdvisoryLockBusyError extends DbException {
+  constructor(
+    public readonly namespace: number,
+    public readonly key: number,
+  ) {
+    super(`Advisory lock ${namespace}:${key} is held by another session`, 409);
+    this.name = 'AdvisoryLockBusyError';
+  }
+}
+
 /** PostgreSQL `unique_violation`. */
 export const PG_UNIQUE_VIOLATION = '23505';
 

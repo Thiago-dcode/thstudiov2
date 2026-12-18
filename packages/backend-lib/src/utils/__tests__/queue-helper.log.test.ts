@@ -4,12 +4,16 @@ const close = vi.hoisted(() => (vi.fn()));
 
 vi.mock('bullmq', () => ({
   Queue: vi.fn().mockImplementation(function (name: string) {
-    return { add, addBulk, close, name };
+    return { add, addBulk, close, name, on: vi.fn() };
   }),
   QueueEvents: vi.fn(),
 }));
 vi.mock('@repo/common-lib/config', () => ({
   config: () => ({ redis: { url: 'redis://stub' } }),
+}));
+// The thumbnail methods enqueue through the shared message producer; give it a Redis URL.
+vi.mock('@repo/common-lib/config/utils', () => ({
+  getConfigValue: () => ({ url: 'redis://stub' }),
 }));
 vi.mock('../critical-alert-mail', () => ({ criticalAlertMail: vi.fn().mockResolvedValue(undefined) }));
 
@@ -60,7 +64,7 @@ describe('AC-19: QueueHelper forwards the trailing log config', () => {
     expect(add.mock.calls.map((c) => carriedId(c[2]))).toEqual(['A', 'B', 'C']);
   });
 
-  it('AC-19: the bulk method forwards it to every job', async () => {
+  it('AC-19: the bulk method (through the message producer) forwards it to every job', async () => {
     addBulk.mockResolvedValue([{ id: '1' }, { id: '2' }]);
     await QueueHelper.createRegenerateMediaThumbnailJobs([{ media_id: 1 }, { media_id: 2 }] as any, { id: 'BULK' });
     const jobs = addBulk.mock.calls[0][0] as { opts: unknown }[];

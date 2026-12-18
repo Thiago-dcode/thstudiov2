@@ -203,6 +203,16 @@ export class QueryBuilder extends BaseBuilder {
   }
 
   /**
+   * Run `fn` while holding the session-level advisory lock `(namespace, key)`; throws
+   * `AdvisoryLockBusyError` without running `fn` when another session holds it. `fn` is not in a
+   * transaction. Namespaces come from `ADVISORY_LOCK_NAMESPACE`. See
+   * {@link PostgresClient.withAdvisoryLock} for the connection and nesting rules.
+   */
+  public static async withAdvisoryLock<R>(namespace: number, key: number, fn: () => Promise<R>): Promise<R> {
+    return await getClient().withAdvisoryLock(namespace, key, fn);
+  }
+
+  /**
    * Execute an INSERT query
    * @param columns - Array of column names to insert into
    * @param values - Array of values to insert (must match columns length)

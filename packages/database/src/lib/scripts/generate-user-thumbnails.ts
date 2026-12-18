@@ -1,5 +1,6 @@
 import Logger from '@repo/backend-lib/utils/console';
 import { QueueHelper } from '@repo/backend-lib/utils';
+import { closeMessaging } from '@repo/backend-lib/config/messaging';
 import { dbcliTraceCarrier } from '../../bin/dbcli-audit';
 import { killClient } from '../client';
 import { Query } from '../facades';
@@ -7,7 +8,7 @@ import { connectDb } from './utils';
 
 /**
  * Queues one thumbnail regeneration job per image/GIF of a user; the worker does the encoding,
- * one job at a time (see `MediaProcessor.regenerateThumbnail`). For a single media, use
+ * a few at a time, each under its media's lock (see `MediaProcessor.regenerateThumbnail`). For a single media, use
  * `generate-media-thumbnail`.
  *
  * Jobs are deduped per media (`jobId`), so running this twice while the first batch is still
@@ -64,9 +65,9 @@ const generateUserThumbnails = async ({ userId, dryRun }: GenerateUserThumbnails
     }
 
     await QueueHelper.createRegenerateMediaThumbnailJobs(rows.map((row) => ({ media_id: row.id })), dbcliTraceCarrier());
-    Logger.success(
-      `✅ Queued ${rows.length} job(s). The worker processes them one at a time in the background.`,
-    );
+    // The shared message producer holds Redis connections; close them before exiting.
+    await closeMessaging();
+    Logger.success(`✅ Queued ${rows.length} job(s). The worker processes them in the background.`);
     process.exit(0);
   } catch (error) {
     Logger.error('❌ generate-user-thumbnails failed:', error);

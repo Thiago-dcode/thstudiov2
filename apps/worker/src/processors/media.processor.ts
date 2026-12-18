@@ -6,14 +6,13 @@ import {
     JOB_SET_VIDEO_THUMBNAIL,
 } from "@repo/common-lib/constants/queues";
 import { SEO_METADATA_CACHE_TTL } from "@repo/common-lib/constants/cache";
-import { Job } from "bullmq";
 import { StorageService } from '@repo/backend-lib/services/storage-service';
 import { FactoryStorageService } from '@repo/backend-lib/services/storage-service';
 import { compressConfig, s3PrivateStorageConfig, s3StorageConfig } from "@repo/backend-lib/config/storage";
 import { AiModerationService } from "@repo/backend-lib/services/ai-moderation-service";
 import { FactoryLLMService } from "@repo/backend-lib/services/llm-service";
 import { openAiLLMConfig } from "@repo/backend-lib/config/llm";
-import { workerLogger, workerTraceCarrier, type WorkerLogger } from "../logging";
+import { workerLogger, workerTraceCarrier, type WorkerJob, type WorkerLogger } from "../core/logging/worker-logger";
 import {
     compressionLevelToQuality,
     CompressService,
@@ -127,13 +126,22 @@ type ProcessedMedia = {
     billedObjects: { path: string; bytes: number }[];
 };
 
+/** The job a processor runs: the message service's driver-neutral job (`payload`, `attempt`, ...). */
+export type MediaProcessorJob = WorkerJob;
+
+/** The cover sequence a set-video-thumbnail payload carries, or `null` for jobs queued before it existed. */
+const coverSeqOf = (payload: Partial<SetVideoThumbnailJobInput> | undefined): number | null => {
+    const seq = payload?.seq;
+    return typeof seq === 'number' && Number.isInteger(seq) && seq > 0 ? seq : null;
+};
+
 type MediaOutcome =
     | { status: 'rejected'; reason: string }
     | { status: 'processed'; result: ProcessedMedia };
 
 export class MediaProcessor {
     constructor(
-        private readonly job: Job,
+        private readonly job: MediaProcessorJob,
         private readonly storageService: StorageService,
         private readonly compressService: CompressService,
         private readonly aiModerationService: AiModerationService,
@@ -151,7 +159,7 @@ export class MediaProcessor {
         private readonly privateStorage: () => StorageService,
     ) { }
 
-    static async handle(job: Job): Promise<void> {
+    static async handle(job: MediaProcessorJob): Promise<void> {
         const storageService = FactoryStorageService.create(s3StorageConfig);
         const compressService = FactoryCompressService.create(compressConfig);
         let privateStorage: StorageService | undefined;
@@ -768,7 +776,7 @@ export class MediaProcessor {
      */
     async regenerateThumbnail() {
         const log = this.logFor('regenerate-thumbnail');
-        const { media_id }: RegenerateMediaThumbnailJobInput = this.job.data;
+        const { media_id } = this.job.payload as RegenerateMediaThumbnailJobInput;
 
         const media = await this.mediaRepository.findOneByColumn('id', media_id);
         if (!media) {
@@ -886,6 +894,19 @@ export class MediaProcessor {
      * stays correct without a second code path. Like {@link regenerateThumbnail} it writes a NEW
      * versioned key and deletes the old object only once the row points elsewhere.
      *
+     * Last pick wins, whatever order jobs run or retry in. The payload's `seq` is the
+     * `cover_requested_seq` the api claimed for this pick: a job whose seq is no longer the
+     * requested one is superseded and stays silent (the newer job answers the editor), and the
+     * commit is one conditional UPDATE that only lands while the seq, the thumbnail it rebased on
+     * and an idle row all still hold. A seq already applied (a retry after the commit) only
+     * re-sends the idempotent side effects. Jobs queued before the sequence existed carry no seq
+     * and are applied unguarded. The jobs layer runs every media job under the media's lock, so
+     * nothing else of this media's runs meanwhile; the api and SEO renames can still write, which
+     * is why the row is re-read before the commit and the commit is conditional.
+     *
+     * If the thumbnail moved while encoding (an SEO rename), the cover is applied on top of the
+     * moved keys rather than dropped.
+     *
      * The frame is moderated on its own before it is used. The samples judged at upload are ten
      * points in the clip, not every frame of it, so a cover picked between them has never been
      * seen by the model. A rejected frame leaves the old cover in place; the verdict is recorded
@@ -893,33 +914,72 @@ export class MediaProcessor {
      */
     async setVideoThumbnail() {
         const log = this.logFor('set-video-thumbnail');
+        const payload = this.job.payload as Partial<SetVideoThumbnailJobInput> | undefined;
+        const seq = coverSeqOf(payload);
         try {
-            await this.applyVideoThumbnail(log);
+            await this.applyVideoThumbnail(log, seq);
         } catch (error) {
-            const attempt = (this.job.attemptsMade ?? 0) + 1;
-            const isFinalAttempt = attempt >= (this.job.opts?.attempts ?? 1);
-            if (!isPermanentMediaError(error) && !isFinalAttempt) throw error;
+            if (!isPermanentMediaError(error) && !this.job.isFinalAttempt) throw error;
 
-            // Settled: nothing changed, and the editor is still waiting to hear so. The row is
-            // untouched on every failure path, so the notification carries the old cover.
+            // Settled: nothing changed, and the editor is still waiting to hear so, unless a newer
+            // pick will answer it. The row is untouched on every failure path, so the notification
+            // carries the old cover.
+            const mediaId = payload?.media_id;
+            const media = await this.mediaRepository.findOneByColumn('id', mediaId);
+            const notified = !!media && (await this.isLatestCoverPick(media.id, seq));
             log.error('Cover change failed; keeping the previous cover', {
-                media_id: this.job.data?.media_id,
-                attempt,
+                media_id: mediaId,
+                seq,
+                attempt: this.job.attempt,
+                notified,
                 reason: error instanceof Error ? error.message : String(error),
             });
-            const media = await this.mediaRepository.findOneByColumn('id', this.job.data?.media_id);
-            if (media) await this.notifyMediaUpdate(media);
+            if (media && notified) await this.notifyMediaUpdate(media);
         }
     }
 
-    private async applyVideoThumbnail(log: WorkerLogger) {
-        const { media_id, thumbnail_time_seconds }: SetVideoThumbnailJobInput = this.job.data;
+    /** Whether `seq` is still the artist's latest cover pick. Unguarded (legacy) jobs always are. */
+    private async isLatestCoverPick(mediaId: number, seq: number | null): Promise<boolean> {
+        if (seq === null) return true;
+        return (await this.mediaRepository.findCoverSeq(mediaId))?.requested === seq;
+    }
+
+    private async applyVideoThumbnail(log: WorkerLogger, seq: number | null) {
+        const { media_id, thumbnail_time_seconds } = this.job.payload as SetVideoThumbnailJobInput;
+        const guarded = seq !== null;
+        if (!guarded) {
+            log.info('Cover change without a sequence; applying unguarded', { media_id, step: 'legacy-payload' });
+        }
 
         const media = await this.mediaRepository.findOneByColumn('id', media_id);
         if (!media) {
             log.info('Skipping cover change: media no longer exists', { media_id });
             return;
         }
+
+        if (guarded) {
+            const seqs = await this.mediaRepository.findCoverSeq(media_id);
+            if (!seqs) {
+                log.info('Skipping cover change: media no longer exists', { media_id });
+                return;
+            }
+            if (seqs.requested !== seq) {
+                // A newer pick exists; its job answers the editor.
+                log.info('Cover change superseded', {
+                    media_id,
+                    seq,
+                    requested_seq: seqs.requested,
+                    step: 'before-extract',
+                });
+                return;
+            }
+            if (seqs.applied === seq) {
+                // A retry after the commit: the cover is in place, only its follow-ups may be missing.
+                await this.resendCoverSideEffects(media, seq, log);
+                return;
+            }
+        }
+
         if (
             media.media_type !== 'VIDEO' ||
             !media.completed_at ||
@@ -940,9 +1000,8 @@ export class MediaProcessor {
         }
 
         // UPDATING / GENERATING_METADATA: the first SEO generation renames every key this job is
-        // about to touch, and the re-read before the commit cannot close a move that is still in
-        // flight. Thrown so BullMQ backs off and retries once the row is released, rather than
-        // dropping the artist's pick.
+        // about to touch. Thrown so BullMQ backs off and retries once the row is released, rather
+        // than dropping the artist's pick.
         if (MediaHelper.isLoading(media)) {
             throw new Error(`Media [${media_id}] is busy (${media.status}); retrying the cover change`);
         }
@@ -952,9 +1011,8 @@ export class MediaProcessor {
             return;
         }
 
-        const previousKey = media.thumbnail;
         const newKey = MediaHelper.versionedThumbnailPath(
-            previousKey,
+            media.thumbnail,
             randomBytes(4).toString('hex'),
         );
         // The stored MP4 is fetched to disk, never into memory; the frame is extracted there and
@@ -966,6 +1024,8 @@ export class MediaProcessor {
             }),
         );
 
+        let previousKey: string;
+        let committed: Media;
         try {
             const { moderation } = await this.aiModerationService.moderateContent(
                 await this.storageService.getUrl(newKey),
@@ -974,8 +1034,27 @@ export class MediaProcessor {
             );
             if (!moderation.is_allowed) {
                 await this.storageService.delete(newKey);
+                if (guarded) {
+                    const seqs = await this.mediaRepository.findCoverSeq(media_id);
+                    // Row gone while moderating: same line as the before-commit check; nobody to notify.
+                    if (!seqs) {
+                        log.info('Skipping cover change: media no longer exists', { media_id, step: 'after-moderation' });
+                        return;
+                    }
+                    if (seqs.requested !== seq) {
+                        log.info('Cover change rejected but superseded', {
+                            media_id,
+                            seq,
+                            requested_seq: seqs.requested,
+                            severity: moderation.severity,
+                            step: 'after-moderation',
+                        });
+                        return;
+                    }
+                }
                 log.warn('Cover change rejected by moderation; keeping the previous cover', {
                     media_id,
+                    seq,
                     seek_seconds: cover.seekSeconds,
                     severity: moderation.severity,
                     reason: moderation.reason,
@@ -985,40 +1064,77 @@ export class MediaProcessor {
                 return;
             }
 
-            // An SEO rename may have moved `previews[0]` while this job was encoding (one that
-            // STARTED meanwhile — a busy row never gets this far). Pointing the row at our key
-            // would undo it, so back off.
+            // Re-read before the commit: the api or an SEO rename may have changed the row while
+            // this job was encoding and waiting on moderation.
             const latest = await this.mediaRepository.findOneByColumn('id', media.id);
-            if (latest && MediaHelper.isLoading(latest)) {
+            const seqs = guarded ? await this.mediaRepository.findCoverSeq(media.id) : null;
+            if (!latest || (guarded && !seqs)) {
+                await this.storageService.delete(newKey);
+                log.info('Skipping cover change: media no longer exists', { media_id, step: 'before-commit' });
+                return;
+            }
+            if (guarded && seqs!.requested !== seq) {
+                await this.storageService.delete(newKey);
+                log.info('Cover change superseded', {
+                    media_id,
+                    seq,
+                    requested_seq: seqs!.requested,
+                    step: 'before-commit',
+                });
+                return;
+            }
+            if (MediaHelper.isLoading(latest)) {
                 // Caught below: the new key is removed and BullMQ retries once it is released.
                 throw new Error(`Media [${media_id}] became busy (${latest.status}); retrying the cover change`);
             }
-            if (
-                !latest ||
-                latest.thumbnail !== previousKey ||
-                latest.previews?.[0] !== previousKey
-            ) {
+            if (!latest.thumbnail || latest.previews?.[0] !== latest.thumbnail) {
                 await this.storageService.delete(newKey);
-                log.info('Skipping cover change: thumbnail changed while encoding', { media_id });
+                // The pick will never land on this layout; the editor still needs its answer.
+                await this.notifyMediaUpdate(latest);
+                log.info('Skipping cover change: media not eligible', {
+                    media_id,
+                    media_type: latest.media_type,
+                    status: latest.status,
+                    step: 'before-commit',
+                });
                 return;
             }
 
-            const shape = resolveShape(cover.width, cover.height);
-            const aspect_ratio = resolveAspectRatio(cover.width, cover.height);
-            await this.mediaRepository.updateById(media.id, {
-                thumbnail: newKey,
-                previews: [newKey, ...latest.previews.slice(1)],
-                thumbnail_bytes: cover.size,
-                // `thumbnail_bytes` is exactly the old `previews[0]`'s size — same object — so
-                // swapping one for the other keeps `previews_bytes` the sum it claims to be.
-                previews_bytes:
-                    (latest.previews_bytes ?? latest.thumbnail_bytes) -
-                    latest.thumbnail_bytes +
-                    cover.size,
-                thumbnail_time_seconds: cover.seekSeconds,
-                shape,
-                aspect_ratio,
-            });
+            // An SEO rename moved the keys while this job was encoding: apply the cover on top of
+            // them (the new key keeps the old base name until the next rename, which is cosmetic).
+            previousKey = latest.thumbnail;
+            if (latest.thumbnail !== media.thumbnail) {
+                log.info('Cover change applied on moved keys', {
+                    media_id,
+                    seq,
+                    previous_path: latest.thumbnail,
+                    step: 'rebase',
+                });
+            }
+
+            const applied = await this.mediaRepository.applyVideoCover(
+                media.id,
+                { expectedThumbnail: latest.thumbnail, seq: guarded ? seq : null },
+                {
+                    thumbnail: newKey,
+                    previews: [newKey, ...latest.previews.slice(1)],
+                    thumbnail_bytes: cover.size,
+                    // `thumbnail_bytes` is exactly the old `previews[0]`'s size — same object — so
+                    // swapping one for the other keeps `previews_bytes` the sum it claims to be.
+                    previews_bytes:
+                        (latest.previews_bytes ?? latest.thumbnail_bytes) -
+                        latest.thumbnail_bytes +
+                        cover.size,
+                    thumbnail_time_seconds: cover.seekSeconds,
+                    shape: resolveShape(cover.width, cover.height),
+                    aspect_ratio: resolveAspectRatio(cover.width, cover.height),
+                },
+            );
+            if (!applied) {
+                // Something wrote between the re-read and the commit; the retry re-classifies it.
+                throw new Error('Cover commit lost a race; retrying');
+            }
+            committed = applied;
         } catch (error) {
             // Written but never referenced: do not leave the orphan behind before BullMQ retries.
             await this.storageService.delete(newKey);
@@ -1045,20 +1161,21 @@ export class MediaProcessor {
         await Promise.all([
             // `og:image` comes from a cache keyed by the thumbnail PATH; drop it so shares pick
             // up the new cover now instead of in a day.
-            QueueHelper.createInvalidateMediaSeoCacheJob({ public_id: media.public_id }, this.traceLog()),
+            QueueHelper.createInvalidateMediaSeoCacheJob({ public_id: committed.public_id }, this.traceLog()),
             QueueHelper.createStorageRequestJob({
                 path: newKey,
                 bytes: cover.size,
                 user_id: media.user_id,
             }, this.traceLog()),
             QueueHelper.createComputeUserMetricsJob(media.user_id, this.traceLog()),
-            this.notifyMediaUpdate(media),
+            this.notifyMediaUpdate(committed),
         ]);
 
         await this.requestEdgePurge(media.user_id, log);
 
-        log.info('Video cover changed', {
+        log.success('Video cover changed', {
             media_id,
+            seq,
             user_id: media.user_id,
             previous_path: previousKey,
             thumbnail_path: newKey,
@@ -1066,6 +1183,21 @@ export class MediaProcessor {
             before_bytes: media.thumbnail_bytes,
             after_bytes: cover.size,
         });
+    }
+
+    /**
+     * A cover already committed for this seq (the job is a retry after the commit): re-sends only
+     * the follow-ups that are safe to repeat. Not the storage-ledger row (each send inserts one) and
+     * not the delete of the previous cover (its key is no longer known here).
+     */
+    private async resendCoverSideEffects(media: Media, seq: number, log: WorkerLogger) {
+        log.info('Cover change already applied', { media_id: media.id, seq, step: 'resend-side-effects' });
+        await Promise.all([
+            QueueHelper.createInvalidateMediaSeoCacheJob({ public_id: media.public_id }, this.traceLog()),
+            QueueHelper.createComputeUserMetricsJob(media.user_id, this.traceLog()),
+            this.notifyMediaUpdate(media),
+        ]);
+        await this.requestEdgePurge(media.user_id, log);
     }
 
     /**
@@ -1079,7 +1211,7 @@ export class MediaProcessor {
      */
     async deleteReplacedObject() {
         const log = this.logFor('delete-replaced-object');
-        const { media_id, path }: DeleteReplacedMediaObjectJobInput = this.job.data;
+        const { media_id, path } = this.job.payload as DeleteReplacedMediaObjectJobInput;
 
         const media = await this.mediaRepository.findOneByColumn('id', media_id);
         const referenced =
@@ -1140,7 +1272,7 @@ export class MediaProcessor {
     async processMedia() {
         const log = this.logFor('create');
         // Typed as required, but read from a queue: a payload without it is guarded below.
-        const { media, generate_metadata, source: jobSource }: Partial<MediaJobDto> & Pick<MediaJobDto, 'media'> = this.job.data;
+        const { media, generate_metadata, source: jobSource } = this.job.payload as Partial<MediaJobDto> & Pick<MediaJobDto, 'media'>;
         const extension = MediaHelper.outputExtension(media.media_type);
         // Only our API builds this payload, so a missing source or keys outside these prefixes
         // "can't happen". Nothing is deleted: a key that is not what it claims to be could be
@@ -1238,7 +1370,9 @@ export class MediaProcessor {
             // The quota check and the write that completes the media are one step per user. Image
             // jobs run side by side, so without the lock several of one user's uploads read the same
             // free space, all fit, and together go over the plan. Everything slow has already run;
-            // only this short step waits for the user's other jobs.
+            // only this short step waits for the user's other jobs. It nests inside the per-media
+            // lock the jobs layer holds for this whole job; the namespaces differ, and a storage
+            // lock is never held while a media lock is taken, so the two cannot deadlock.
             const completion = await this.mediaRepository.withStorageLock(media.user_id, async () => {
                 const limitReason = await this.checkUserLimits(
                     media.user_id,
@@ -1407,7 +1541,7 @@ export class MediaProcessor {
                 log.warn('Media input cannot be processed; failing without a retry', {
                     media_id: media.id,
                     public_id: media.public_id,
-                    attempt: (this.job.attemptsMade ?? 0) + 1,
+                    attempt: this.job.attempt,
                     failed_reason: message,
                 });
                 await this.markFailed(media, message, log, {
@@ -1426,17 +1560,13 @@ export class MediaProcessor {
             // encode became a permanent failure with zero retries, because nothing ever told
             // the queue to retry it.
             //
-            // Rethrowing is what actually engages `attempts`/`backoff`, and mirrors the exact
-            // arithmetic `Job.shouldRetryJob` uses internally: `attemptsMade` counts attempts
-            // already CONSUMED before this one, so this is the last one precisely when
-            // `attemptsMade + 1 >= attempts`. On every earlier attempt the row is left as-is
-            // (still its pre-job status, e.g. UPLOADING) rather than flapping to FAILED and
-            // back if the retry succeeds, and nothing in `deletePaths` is deleted, nor the original
+            // Rethrowing is what actually engages `attempts`/`backoff`. `isFinalAttempt` is the
+            // exact arithmetic BullMQ's `Job.shouldRetryJob` uses internally: this is the last
+            // attempt precisely when the attempts already consumed + 1 >= `attempts`. On every
+            // earlier attempt the row is left as-is (still its pre-job status, e.g. UPLOADING)
+            // rather than flapping to FAILED and back if the retry succeeds, and nothing in `deletePaths` is deleted, nor the original
             // above all, since the next attempt reads that same original back from storage.
-            const maxAttempts = this.job.opts?.attempts ?? 1;
-            const attempt = (this.job.attemptsMade ?? 0) + 1;
-            const isFinalAttempt = attempt >= maxAttempts;
-            if (!isFinalAttempt) {
+            if (!this.job.isFinalAttempt) {
                 throw error;
             }
 

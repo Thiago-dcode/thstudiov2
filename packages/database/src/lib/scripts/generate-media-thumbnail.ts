@@ -1,13 +1,14 @@
 import Logger from '@repo/backend-lib/utils/console';
 import { QueueHelper } from '@repo/backend-lib/utils';
+import { closeMessaging } from '@repo/backend-lib/config/messaging';
 import { dbcliTraceCarrier } from '../../bin/dbcli-audit';
 import { killClient } from '../client';
 import { Query } from '../facades';
 import { connectDb } from './utils';
 
 /**
- * Queues a thumbnail regeneration job for ONE media; the worker does the encoding, one job at a
- * time (see `MediaProcessor.regenerateThumbnail`). For a whole user, use
+ * Queues a thumbnail regeneration job for ONE media; the worker does the encoding, under the
+ * media's lock (see `MediaProcessor.regenerateThumbnail`). For a whole user, use
  * `generate-user-thumbnails`.
  *
  * The worker re-checks eligibility and skips what no longer qualifies; checking here too is what
@@ -64,6 +65,8 @@ const generateMediaThumbnail = async ({ mediaId, dryRun }: GenerateMediaThumbnai
     }
 
     await QueueHelper.createRegenerateMediaThumbnailJob({ media_id: media.id }, dbcliTraceCarrier());
+    // The shared message producer holds Redis connections; close them before exiting.
+    await closeMessaging();
     Logger.success('✅ Queued 1 job. The worker processes it in the background.');
     process.exit(0);
   } catch (error) {

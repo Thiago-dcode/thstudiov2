@@ -6,3 +6,5 @@ export const init = async (config: DatabaseConfig) => {
 };
 
 export { getClient, killClient };
+export { ADVISORY_LOCK_NAMESPACE } from './lib/client/advisory-lock-namespaces';
+export type { AdvisoryLockNamespace } from './lib/client/advisory-lock-namespaces';
