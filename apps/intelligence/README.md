@@ -1,5 +1,9 @@
 # @repo/intelligence
 
+> **Under development, outside the monorepo gates.** Its `build`, `lint` and `test` scripts are named
+> `wip:build`, `wip:lint` and `wip:test`, so `turbo run build|lint|test` (`pnpm deploy`, CI) skips it.
+> Run them with `pnpm --filter @repo/intelligence wip:test` (etc.). Rename them back to re-enable it.
+
 A small [Hono](https://hono.dev) service on Node.js.
 
 ```sh

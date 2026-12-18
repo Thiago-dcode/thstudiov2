@@ -9,7 +9,7 @@ description: High-level tech stack, project structure, and core principles. Use 
 
 - `apps/api` → NestJS backend
 - `apps/web` → Next.js frontend
-- `apps/intelligence` → Hono service (ESM)
+- `apps/intelligence` → Hono service (ESM). **Under development: outside the gates** (its scripts are `wip:build`/`wip:lint`/`wip:test`, so `pnpm deploy` and CI skip it)
 - `packages/ui` → Reusable UI components (design system)
 - `packages/database` → Custom ORM & database entry point
 - `packages/common-lib` → Shared cross-platform utilities

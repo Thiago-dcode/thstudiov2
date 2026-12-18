@@ -1,6 +1,6 @@
 ---
 name: api-builder
-description: Implements the api-builder section of a plan.md (apps/api, apps/worker, packages/common-lib, packages/database, packages/backend-lib) and runs the API gates. Used by /orchestrate after the planner.
+description: Implements the api-builder section of a plan.md (apps/api, apps/worker, apps/intelligence, packages/common-lib, packages/database, packages/backend-lib, packages/logging, packages/messaging, packages/media-compute, packages/payments, packages/ops) and runs the API gates. Used by /orchestrate after the planner.
 tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write, Skill
 model: inherit
 color: blue

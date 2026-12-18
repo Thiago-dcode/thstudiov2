@@ -23,6 +23,22 @@ Flow: **service enqueues via `QueueHelper` → processor handles the job**.
 
 Never call `queue.add()` from a service or processor. Add a `QueueHelper` static method and use that.
 
+**Two paths — pick by who consumes the job:**
+
+- **The worker consumes it** (media, backups, logs, anything heavy): use the message service, not this BullMQ recipe. See "Worker job (message service)" below.
+- **An api module consumes it** (legacy, until the api is migrated): the `QueueHelper` + `@nestjs/bullmq` recipe in the rest of this file.
+
+## Worker job (message service)
+
+Ports and adapters: code depends on the ports (`@repo/messaging/services/message-service`, `@repo/messaging/config/messaging`), never on `bullmq`. BullMQ is one adapter under `packages/messaging/src/services/message-service/adapters/bullmq/`; an in-memory adapter backs tests.
+
+1. **Contract**: queue/job constants in `common-lib` `constants/queues.ts`; declare the queue once with its job map, `export const xQueue = defineQueue<{ [JOB_X]: XPayload }>(X_QUEUE)` (worker: `jobs/queues.ts`; shared with a producer in backend-lib: `utils/<x>-queue.ts`, like `media-thumbnail-queue.ts`). Job names and payloads are type-checked from the handle; a name can't be paired with another job's payload.
+2. **Producer**: `await jobProducer().enqueue(xQueue, JOB_X, payload, { jobId, attempts, backoff, ... })` (wrap it in a `QueueHelper` method if callers already go through it, keeping the trailing `carrier`). Same `jobId` rules as below.
+3. **Handler**: add the job to the queue's `JobHandlers<...>` map in `apps/worker/src/jobs/job-registry.ts` (the map is exhaustive: a missing job name is a type error). The handler receives a `MessageJob` (`payload`, `attempt`, `isFinalAttempt`, `traceId`) and returns the result. Throw `UnrecoverableJobError` to skip retries, `DeferJobError(ms)` to run later without using an attempt. Media jobs: wrap with `lockedPerMedia(...)`.
+4. **Consumer and limits**: register the queue in `jobs/message-consumers.ts` and give it a row in `QUEUE_LIMITS` (`core/queue/concurrency.ts`); repeatable jobs go in `jobs/schedules.ts` through `jobScheduler()`.
+5. **Logs**: `runJobWithLogs` / `logPermanentJobFailure` from `@repo/messaging/utils` already log start, completion, retries and the final failure; log only the handler's own milestones (`workerLogger(channel, job, { operation })`).
+6. **Tests**: drive the handler through the in-memory adapter (`apps/worker/src/__tests__/memory-messaging.ts`, `message-job.ts`), never a real Redis. A new adapter must pass the conformance suite (`packages/messaging/.../__tests__/contract`).
+
 ## Constants and payload
 
 In `packages/common-lib/src/constants/queues.ts`:

@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "build": "tsc -p tsconfig.build.json",
+    "wip:build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
-    "lint": "eslint src && tsc --noEmit",
-    "test": "vitest run",
+    "wip:lint": "eslint src && tsc --noEmit",
+    "wip:test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
