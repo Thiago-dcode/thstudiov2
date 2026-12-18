@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import { logService } from '@repo/backend-lib/config/logging';
+import { logService } from '@repo/logging/config/logging';
 import { ConfigService } from '@nestjs/config';
 import type { ApiLogger } from 'src/common/services/request.service';
 import { RequestService } from 'src/common/services/request.service';

@@ -1,5 +1,5 @@
-import { logService } from '@repo/backend-lib/config/logging';
-import { enqueueJob, readJobTrace } from '@repo/backend-lib/utils/job-trace';
+import { logService } from '@repo/logging/config/logging';
+import { enqueueJob, readJobTrace } from '@repo/messaging/utils/job-trace';
 import { consoleLogger } from 'src/common/testing/console-logger';
 import { RequestService, apiLogger, apiTraceCarrier } from './request.service';
 import { requestStorage, runWithTraceId } from './request-storage';

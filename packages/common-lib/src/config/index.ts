@@ -47,7 +47,7 @@ const config = (envPath?: string | undefined) => {
     },
     jwt: {
       // Lazy: only entrypoints that actually sign/verify tokens require this.
-      // Eager evaluation would break `dbcli migrate`/`db:seed`, which need DB creds only.
+      // Eager evaluation would break `dbcli migrate` / `opscli db:seed`, which need DB creds only.
       get secret() {
         return requireEnv('JWT_SECRET');
       },

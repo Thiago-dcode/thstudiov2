@@ -1,5 +1,6 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "concurrency":"13",
   "cacheMaxSize": "5GB",
   "globalDependencies": ["**/.env.*local", "**/.env", ".env", "tsconfig.json"],
   "tasks": {
@@ -19,7 +20,8 @@
       "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "env": ["MESSAGE_SERVICE_CONTRACT_REDIS_URL"]
     },
     "test:watch": {
       "dependsOn": ["^build"],
@@ -30,11 +32,10 @@
     "test:coverage": {
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"],
-      "env": ["NODE_ENV=test"]
+      "env": ["NODE_ENV=test", "MESSAGE_SERVICE_CONTRACT_REDIS_URL"]
     },
     "test:e2e": {
       "dependsOn": ["^build"]
-    },
-    "dbcli": {}
+    }
   }
 }

@@ -3,7 +3,7 @@ import { backup, BackupResult, deleteExpiredBackup } from '@repo/backend-lib/ser
 export class BackupProcessor {
     /**
      * Daily database backup. Both steps no-op outside production; the service logs each step.
-     * Returns the backup's result as the job's return value, so `dbcli db:backup` can report it.
+     * Returns the backup's result as the job's return value, so `opscli db:backup` can report it.
      */
     static async handle(): Promise<BackupResult> {
         const result = await backup();

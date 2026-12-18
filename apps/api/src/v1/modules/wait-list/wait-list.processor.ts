@@ -1,6 +1,6 @@
 import { Processor } from '@nestjs/bullmq';
 import { MailService } from '@repo/backend-lib/services/mail-service';
-import { maskEmail } from '@repo/backend-lib/services/log-service';
+import { maskEmail } from '@repo/logging/services/log-service';
 import {
   JOB_CREATE_WAIT_LIST_ENTRY,
   JOB_INVITE_WAIT_LIST_BATCH,

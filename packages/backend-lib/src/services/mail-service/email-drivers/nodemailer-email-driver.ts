@@ -1,4 +1,4 @@
-import Logger from "../../../utils/console";
+import Logger from "@repo/logging/utils/console";
 import { EmailDriverOptions, MailConfig } from "../types";
 import { EmailDriver } from "./email-driver";
 import nodemailer, { type Transporter } from "nodemailer";

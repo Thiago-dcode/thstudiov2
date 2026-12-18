@@ -99,9 +99,6 @@ services:
       API_PORT: 8080
     volumes:
       - ./storage/logs:/workspace/storage/logs
-      # Local-only seed binaries (gitignored); used when running db:seed inside the api container
-      - ./packages/database/src/seeds/media-images:/workspace/packages/database/src/seeds/media-images
-      - ./packages/database/src/seeds/assets:/workspace/packages/database/src/seeds/assets
     expose:
       - "8080"
     deploy:
@@ -216,6 +213,41 @@ services:
       retries: 3
       start_period: 30s
       start_interval: 3s
+    networks:
+      - a11studio-prod
+
+  # opscli (`@repo/ops`): on demand only, never started by `up`. Run it with
+  # infrastructure/scripts/opscli-prod.sh <command> (`compose run --rm ops ...`).
+  ops:
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_IMAGE_OWNER:?Set DOCKER_IMAGE_OWNER in .env}/a11studio-prod-ops:${DOCKER_IMAGE_TAG:-main}
+    build:
+      context: .
+      dockerfile: packages/ops/Dockerfile
+    profiles: [ops]
+    # No pull policy set, on purpose. `compose pull` (deploy-app.sh step 2, `--profile ops`) then always
+    # refreshes the mutable `:main` tag, so opscli runs the code of the deployed commit. `compose run`
+    # (opscli-prod.sh) only pulls when the image is missing locally, so it keeps working after the
+    # deploy job's per-run GHCR token has expired. A `missing` policy here would make `compose pull`
+    # skip it too, leaving the first-deployed image forever.
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    env_file:
+      - ${A11STUDIO_ENV_FILE:-.env}
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - ./storage/logs:/workspace/storage/logs
+      # Local-only seed binaries (gitignored); used when running db:seed in the ops container
+      - ./packages/ops/src/seeds/media-images:/workspace/packages/ops/src/seeds/media-images
+      - ./packages/ops/src/seeds/assets:/workspace/packages/ops/src/seeds/assets
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - a11studio-prod
 

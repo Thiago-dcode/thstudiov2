@@ -7,6 +7,7 @@ import {
 import { Pool as PgPool, PoolClient as PgPoolClient } from 'pg';
 import { ClientNotInitializedException } from './exceptions';
 import {
+  AdvisoryLockBusyError,
   DbTransactionAbortedException,
   DbUniqueViolationException,
   PG_UNIQUE_VIOLATION,
@@ -92,6 +93,67 @@ export class PostgresClient {
     } finally {
       scope.closed = true;
       connection.release(broken);
+    }
+  }
+
+  /**
+   * Runs `fn` while holding the session-level advisory lock `(namespace, key)`, or throws
+   * {@link AdvisoryLockBusyError} without calling `fn` when another session holds it. Try-only: it
+   * never waits.
+   *
+   * The lock lives on a dedicated pool connection that is checked out for `fn`'s whole duration, so
+   * every held lock pins one pool slot (keep `2 × concurrent holders` well under the pool's `max`).
+   * `fn` does not run in a transaction and its queries go through the pool as usual, not through
+   * the lock connection. It nests safely with {@link transaction} (taken inside or outside) and with
+   * locks in other namespaces.
+   *
+   * The unlock runs in `finally`. When it fails or reports the lock was not held, the connection is
+   * destroyed rather than returned to the pool, so a lock can never leak to the next borrower.
+   * `fn`'s result or error is passed through unchanged either way. If the connection drops while
+   * `fn` runs, Postgres releases the lock; an error listener keeps that from crashing the process,
+   * and callers must not rely on the lock for correctness beyond "usually exclusive".
+   */
+  public async withAdvisoryLock<R>(namespace: number, key: number, fn: () => Promise<R>): Promise<R> {
+    this.throwIfNotInitialized();
+    const connection = await this.client!.connect();
+    // A dropped connection emits 'error' on the client; unhandled, that would crash the process.
+    const onError = () => undefined;
+    connection.on('error', onError);
+
+    let acquired = false;
+    try {
+      const result = await connection.query('SELECT pg_try_advisory_lock($1::int, $2::int) AS locked', [
+        namespace,
+        key,
+      ]);
+      acquired = result?.rows?.[0]?.locked === true;
+    } catch (error) {
+      connection.off('error', onError);
+      connection.release(error instanceof Error ? error : true);
+      throw error;
+    }
+    if (!acquired) {
+      connection.off('error', onError);
+      connection.release();
+      throw new AdvisoryLockBusyError(namespace, key);
+    }
+
+    try {
+      return await fn();
+    } finally {
+      let destroy = false;
+      try {
+        const unlock = await connection.query('SELECT pg_advisory_unlock($1::int, $2::int) AS unlocked', [
+          namespace,
+          key,
+        ]);
+        destroy = unlock?.rows?.[0]?.unlocked !== true;
+      } catch {
+        destroy = true;
+      }
+      connection.off('error', onError);
+      if (destroy) connection.release(true);
+      else connection.release();
     }
   }
 

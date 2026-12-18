@@ -1,0 +1,33 @@
+{
+  "name": "@repo/logging",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "dev:backend": "tsc -p tsconfig.build.json --watch",
+    "build": "tsc -p tsconfig.build.json --incremental false",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest --passWithNoTests",
+    "test:debug": "vitest run --inspect-brk --no-file-parallelism",
+    "test:e2e": "vitest run"
+  },
+  "exports": {
+    "./config/*": "./dist/src/config/*.js",
+    "./services/*": "./dist/src/services/*/index.js",
+    "./utils/*": "./dist/src/utils/*.js"
+  },
+  "dependencies": {
+    "@repo/common-lib": "workspace:*",
+    "date-fns": "^4.4.0",
+    "ioredis": "^5.11.1",
+    "picocolors": "^1.1.1"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^6.0.3",
+    "vitest": "5.1.2"
+  }
+}

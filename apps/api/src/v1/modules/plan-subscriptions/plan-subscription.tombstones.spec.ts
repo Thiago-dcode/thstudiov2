@@ -1,6 +1,6 @@
 import type { Mock } from 'vitest';
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/payments/services/payment-service/paypal', () => ({ paypal: {} }));
 
 const mockTable = vi.fn();
 vi.mock('@repo/database/facades', () => ({ Query: { table: (...args: unknown[]) => mockTable(...args) } }));

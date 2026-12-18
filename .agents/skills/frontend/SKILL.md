@@ -54,7 +54,7 @@ App-UI cards (atelier, dialogs) use `surface-card` / `surface-card-strong`; publ
 **Always use the `useHandleAction` hook**; never manage `isPending`/`error` by hand.
 
 - Hook: `apps/web/src/modules/auth/hooks/useHandleAction.ts`; return type `ActionReturn<T, K>` (`@repo/common-lib/types/response`).
-- Server actions may log via `@/lib/logging/logger`. `@repo/backend-lib` is server-only: never import it, or a module that does, from a `"use client"` file.
+- Server actions may log via `@/lib/logging/logger`. `@repo/backend-lib` and `@repo/logging` are server-only: never import them, or a module that does, from a `"use client"` file (logging reaches web code only through `@/lib/logging/logger`). Web code never imports `@repo/messaging`, `@repo/media-compute` or `@repo/payments`.
 
 ```ts
 const { handleSubmit, isPending, errors } = useHandleAction({

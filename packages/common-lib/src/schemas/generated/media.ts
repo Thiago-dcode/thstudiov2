@@ -45,6 +45,8 @@ export type MediaSchema = {
   delete_tries: number;
   delete_last_attempt_at: Date | null;
   content_hash: string | null;
+  cover_requested_seq: number;
+  cover_applied_seq: number;
 };
 export type MediaSchemaWithoutTimestamps = Omit<MediaSchema, 'created_at' | 'updated_at'>;
 export const tablesMedia = [TABLES_ENUM.MEDIA] as const;

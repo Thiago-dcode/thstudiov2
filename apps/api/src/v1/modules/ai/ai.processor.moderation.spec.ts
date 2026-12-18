@@ -1,11 +1,11 @@
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/payments/services/payment-service/paypal', () => ({ paypal: {} }));
 vi.mock('@repo/backend-lib/utils', async () => ({
   ...(await vi.importActual<any>('@repo/backend-lib/utils')),
   QueueHelper: { createComputeUserMetricsJob: vi.fn().mockResolvedValue(undefined) },
 }));
 
-import { logService } from '@repo/backend-lib/config/logging';
+import { logService } from '@repo/logging/config/logging';
 import { consoleLogger } from 'src/common/testing/console-logger';
 import { JOB_RECORD_MEDIA_MODERATION } from '@repo/common-lib/constants/queues';
 import { PERMANENT_BAN_THRESHOLD, STRIKES_TO_BAN } from '@repo/common-lib/constants/limits';

@@ -21,7 +21,7 @@ import {
   APP_TOKEN_HEADER,
   LOG_TRACE_ID_HEADER,
 } from '@repo/common-lib/constants/headers';
-import { redactRoutePath } from '@repo/backend-lib/services/log-service';
+import { redactRoutePath } from '@repo/logging/services/log-service';
 const AVAILABLE_LANGUAGES = ENUMS.LANGUAGE_CODE;
 
 export const ACCESS_LOG_CHANNEL = 'api.access' as const;

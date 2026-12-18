@@ -1,7 +1,7 @@
 import { LLMService } from '@repo/backend-lib/services/llm-service';
 import { QueueHelper } from '@repo/backend-lib/utils';
-import type { LogTraceCarrier } from '../../utils/job-trace';
-import { logService, type LibLogger } from '../../config/logging';
+import type { LogTraceCarrier } from '@repo/messaging/utils/job-trace';
+import { logService, type LibLogger } from '@repo/logging/config/logging';
 import { ContentModerationFields, ReviewValidation } from '@repo/common-lib/types/ai';
 import { MODERATION_SEVERITY } from '@repo/common-lib/constants/enums';
 import type { UserReviewSchema } from '@repo/common-lib/schemas/generated/user-review';

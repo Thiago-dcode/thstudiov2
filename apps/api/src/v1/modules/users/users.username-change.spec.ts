@@ -1,5 +1,5 @@
 // `users.service` builds a Stripe client at import time; CI has no key to build it with.
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));

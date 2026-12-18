@@ -16,6 +16,7 @@
     "@repo/backend-lib": "workspace:*",
     "@repo/common-lib": "workspace:*",
     "@repo/frontend-lib": "workspace:*",
+    "@repo/logging": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tiptap/extension-highlight": "^3.35.2",
     "@tiptap/extension-text-align": "^3.35.2",

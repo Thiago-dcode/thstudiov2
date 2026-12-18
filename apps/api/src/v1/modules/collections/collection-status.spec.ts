@@ -7,7 +7,7 @@ vi.mock('src/common/utils/owned-ids.util', () => ({
   assertOwnedIds: vi.fn().mockResolvedValue(undefined),
   classifyOwnedIds: vi.fn(),
 }));
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));

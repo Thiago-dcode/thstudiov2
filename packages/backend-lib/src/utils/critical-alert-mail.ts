@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { config } from '@repo/common-lib/config';
 import { JOB_ERROR_500_MAIL } from '@repo/common-lib/constants/queues';
 import type { MailJob } from '@repo/common-lib/types/mail';
-import type { LogEntry } from '../config/logging';
+import { setCriticalAlertSink, type LogEntry } from '@repo/logging/config/logging';
 import { QueueHelper } from './queue-helper';
 
 /** Mails per process per throttle window, across all fingerprints. A burst of distinct failures stops here. */
@@ -68,9 +68,9 @@ export function resetCriticalAlertThrottle(): void {
 }
 
 /**
- * One throttled admin alert mail per distinct failure. Used by `emailCritical`, the log callback
- * set in `config/logging.ts`, with the line as written (already redacted). It never logs through
- * a LogService (no alert recursion).
+ * One throttled admin alert mail per distinct failure. It is the critical-alert sink
+ * (`installCriticalAlertMail`): `emailCritical` in `@repo/logging` hands it the line as written
+ * (already redacted). It never logs through a LogService (no alert recursion).
  */
 export async function criticalAlertMail(entry: LogEntry): Promise<void> {
     if (!config().app.sendErrorEmails) return;
@@ -142,4 +142,12 @@ export async function criticalAlertMail(entry: LogEntry): Promise<void> {
         // Swallow: a failed alert must never bubble up and re-trigger a critical line.
         console.error('criticalAlertMail: failed to enqueue the alert mail', error);
     }
+}
+
+/**
+ * Makes `criticalAlertMail` the process's critical-alert sink. Every entrypoint calls it right
+ * after `setLogProcessService(...)`, at module load: without it `critical` lines are not mailed.
+ */
+export function installCriticalAlertMail(): void {
+    setCriticalAlertSink(criticalAlertMail);
 }

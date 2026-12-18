@@ -1,7 +1,7 @@
 import SchemaBuilder from '../builder/schemaBuilder';
 import { connectDb, handleMigration } from './utils';
 import { databaseCliConfig } from './utils/config';
-import Logger from '@repo/backend-lib/utils/console';
+import Logger from '@repo/logging/utils/console';
 import { killClient } from '../client';
 import { QueryBuilder } from '../builder/queryBuilder';
 import type { MigrationScriptOptions } from './rollback';

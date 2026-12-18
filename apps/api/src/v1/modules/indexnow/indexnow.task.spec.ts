@@ -6,7 +6,7 @@ vi.mock('src/common/utils/cron-lock', () => ({
   runCronExclusive: async (_name: string, _ttl: number, job: () => Promise<void>) => job(),
 }));
 
-import { logService } from '@repo/backend-lib/config/logging';
+import { logService } from '@repo/logging/config/logging';
 import type { ApiLogger } from 'src/common/services/request.service';
 import { IndexNowTask } from './indexnow.task';
 

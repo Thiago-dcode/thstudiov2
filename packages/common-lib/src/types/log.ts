@@ -34,8 +34,28 @@ export type WebLogContext =
 /** dbcli: the command. The run id is the line's `id`. */
 export type DbcliLogContext = { command: string };
 
+/** opscli: the command. The run id is the line's `id`. */
+export type OpscliLogContext = { command: string };
+
+/**
+ * intelligence: the HTTP request. `route` is the matched pattern (`/api/v1/portfolios/:id`), never
+ * the requested URL; `null` when nothing matched. `user_id` is `null` until the request is
+ * authenticated. The trace id is the line's `id`.
+ */
+export type IntelligenceLogContext = {
+    method: string;
+    route: string | null;
+    user_id: number | null;
+};
+
 /** What `request` may hold in a written line: the context of whichever service wrote it. */
-export type RequestContext = ApiLogContext | JobLogContext | WebLogContext | DbcliLogContext;
+export type RequestContext =
+    | ApiLogContext
+    | JobLogContext
+    | WebLogContext
+    | DbcliLogContext
+    | OpscliLogContext
+    | IntelligenceLogContext;
 
 /** One written log line, except `format`, which comes from the LogService's own entry type. */
 export type AppBaseLogEntry = {

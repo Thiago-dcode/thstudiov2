@@ -29,9 +29,17 @@ Run each as `ssh a11studio-ai "<command>"`.
 | `sudo ai-debug stats` | CPU and memory per container |
 | `sudo ai-debug queues` | BullMQ wait / active / delayed / failed per queue |
 | `sudo ai-debug logs <service> [since] [lines]` | stdout of `nginx`, `api`, `web`, `worker`, `postgres`, `redis`, `alloy`. Defaults: `1h`, `300` |
-| `sudo ai-debug applog <api\|web\|worker\|dbcli> [file] [lines]` | app log files; without a file, lists them |
+| `sudo ai-debug applog <api\|web\|worker\|dbcli\|opscli> [file] [lines]` | app log files; without a file, lists them |
 | `journalctl --since "1 hour ago"` | system journal: sshd, sudo, systemd, kernel |
 | `df -h`, `free -m`, `uptime` | host disk, memory, load |
+
+## Running operations
+
+Operational commands (backup and restore, seeds, Stripe, S3, thumbnails, SEO requeue) are opscli:
+`./infrastructure/scripts/opscli-prod.sh <command>` (e.g. `db:backup`, `db:restore latest --allow-production`).
+Migrations are `./infrastructure/scripts/dbcli-prod.sh migrate`. Both need admin, so give them to the
+user as a command to run. opscli audit lines are in `applog opscli` (backups and seeds logged under
+`dbcli` before the ops-cli change).
 
 ## Database
 

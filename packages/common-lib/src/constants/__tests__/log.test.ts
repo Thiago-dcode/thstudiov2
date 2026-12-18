@@ -2,8 +2,8 @@ import { LOG_CHANNELS, LOG_CHANNEL_PATTERN } from '../log';
 import type { LogChannel } from '../../types/log';
 
 describe('LOG_CHANNELS', () => {
-  it('AC-12: has exactly 56 entries, sorted and unique', () => {
-    expect(LOG_CHANNELS).toHaveLength(56);
+  it('AC-12: has exactly 57 entries, sorted and unique', () => {
+    expect(LOG_CHANNELS).toHaveLength(57);
     expect(new Set(LOG_CHANNELS).size).toBe(LOG_CHANNELS.length);
     expect([...LOG_CHANNELS]).toEqual([...LOG_CHANNELS].sort());
   });

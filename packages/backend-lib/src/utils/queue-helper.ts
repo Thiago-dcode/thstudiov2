@@ -39,7 +39,6 @@ import {
     LOCATION_QUEUE,
     MAIL_QUEUE,
     MEDIA_QUEUE,
-    MEDIA_THUMBNAIL_QUEUE,
     MEDIA_VIDEO_QUEUE,
     MEDIA_FOLDER_UPDATE_QUEUE,
     MEDIA_UPDATE_QUEUE,
@@ -88,7 +87,9 @@ import {
 } from '@repo/common-lib/types/media';
 import { JobsOptions, Queue, QueueEvents } from "bullmq";
 import { randomUUID } from 'node:crypto';
-import { enqueueJob, enqueueJobs, type LogTraceCarrier } from './job-trace';
+import { enqueueJob, type LogTraceCarrier } from '@repo/messaging/utils/job-trace';
+import { jobProducer } from '@repo/messaging/config/messaging';
+import { mediaThumbnailQueue } from './media-thumbnail-queue';
 
 /**
  * BullMQ silently drops an `add` whose jobId already exists. `Date.now()` alone collides for jobs
@@ -536,65 +537,54 @@ export class QueueHelper {
     /**
      * Re-encodes one media's thumbnail at the current thumbnail settings. Deduped per media.
      *
-     * Its own queue rather than `MEDIA_QUEUE`: the worker caps this one at a global concurrency
-     * of 1, so a backfill over a whole user runs strictly one thumbnail after another (across
-     * every worker instance) and never holds up upload processing.
+     * Its own queue rather than `MEDIA_QUEUE`, so a backfill over a whole user never holds up
+     * upload processing; the worker runs a few at a time (`MEDIA_THUMBNAIL_CONCURRENCY`), and every
+     * job takes the media's lock, so it never overlaps another job for the same media.
      */
     static async createRegenerateMediaThumbnailJob(dto: RegenerateMediaThumbnailJobInput, log: LogTraceCarrier = {}) {
         await QueueHelper.createRegenerateMediaThumbnailJobs([dto], log);
     }
 
-    /**
-     * Bulk form for backfills: ONE queue connection (closed afterwards) for the whole batch,
-     * where `createQueue` per job would open a Redis connection per media and never close it.
-     */
+    /** Bulk form for backfills: the whole batch in one round trip on the shared producer. */
     static async createRegenerateMediaThumbnailJobs(dtos: RegenerateMediaThumbnailJobInput[], log: LogTraceCarrier = {}) {
         if (!dtos.length) return;
-        const queue = QueueHelper.createQueue(MEDIA_THUMBNAIL_QUEUE);
-        try {
-            await enqueueJobs(queue,
-                dtos.map((dto) => ({
-                    name: JOB_REGENERATE_MEDIA_THUMBNAIL,
-                    data: dto,
-                    opts: {
-                        jobId: `regenerate-media-thumbnail-${dto.media_id}`,
-                        removeOnComplete: true,
-                        removeOnFail: true,
-                        attempts: 3,
-                        backoff: { type: 'exponential' as const, delay: 1000 },
-                    },
-                })),
-                log,
-            );
-        } finally {
-            await queue.close();
-        }
+        await jobProducer().enqueueBulk(
+            mediaThumbnailQueue,
+            dtos.map((dto) => ({
+                name: JOB_REGENERATE_MEDIA_THUMBNAIL,
+                payload: dto,
+                options: {
+                    jobId: `regenerate-media-thumbnail-${dto.media_id}`,
+                    removeOnComplete: true,
+                    removeOnFail: true,
+                    attempts: 3,
+                    backoff: { type: 'exponential' as const, delayMs: 1000 },
+                },
+            })),
+            { trace: log },
+        );
     }
 
     /**
      * Re-extracts a finished video's cover at the second the artist picked.
      *
-     * On the thumbnail queue for its global concurrency of 1: two cover changes for the same video
-     * can never run side by side and race on `previews[0]`. The id is unique per enqueue, NOT
-     * deduped per media — a deterministic id would make BullMQ drop a second pick while the first
-     * is still waiting, and the cover would end up at the stale second. FIFO order means the last
-     * pick is the one that lands.
+     * `dto.seq` is the `cover_requested_seq` the api claimed for this pick: the worker commits the
+     * cover only while it is still the requested one, so the last pick wins whatever order jobs
+     * run in, and superseded jobs stay silent. Every job takes the media's lock, so two jobs for
+     * one video never run side by side. The id is unique per enqueue, NOT deduped per media: a
+     * deterministic id would make BullMQ drop a second pick while the first is still waiting.
      */
     static async createSetVideoThumbnailJob(dto: SetVideoThumbnailJobInput, log: LogTraceCarrier = {}) {
-        const queue = QueueHelper.createQueue(MEDIA_THUMBNAIL_QUEUE);
-        try {
-            await enqueueJob(queue, JOB_SET_VIDEO_THUMBNAIL, dto, {
-                jobId: `set-video-thumbnail-${dto.media_id}-${Date.now()}`,
-                removeOnComplete: true,
-                removeOnFail: true,
-                // Wider than the default: a busy row (an edit, the AI metadata run) is retried
-                // rather than raced, and those take tens of seconds. 3+6+12+24+48s ≈ 1.5min.
-                attempts: 6,
-                backoff: { type: 'exponential', delay: 3000 },
-            }, log);
-        } finally {
-            await queue.close();
-        }
+        await jobProducer().enqueue(mediaThumbnailQueue, JOB_SET_VIDEO_THUMBNAIL, dto, {
+            jobId: `set-video-thumbnail-${dto.media_id}-${Date.now()}`,
+            removeOnComplete: true,
+            removeOnFail: true,
+            // Wider than the default: a busy row (an edit, the AI metadata run) is retried
+            // rather than raced, and those take tens of seconds. 3+6+12+24+48s ≈ 1.5min.
+            attempts: 6,
+            backoff: { type: 'exponential', delayMs: 3000 },
+            trace: log,
+        });
     }
 
     /**
@@ -608,19 +598,15 @@ export class QueueHelper {
         delayMs: number,
         log: LogTraceCarrier = {},
     ) {
-        const queue = QueueHelper.createQueue(MEDIA_THUMBNAIL_QUEUE);
-        try {
-            await enqueueJob(queue, JOB_DELETE_REPLACED_MEDIA_OBJECT, dto, {
-                jobId: `delete-replaced-media-object-${dto.media_id}-${uniqueJobSuffix()}`,
-                delay: delayMs,
-                removeOnComplete: true,
-                removeOnFail: true,
-                attempts: 3,
-                backoff: { type: 'exponential', delay: 1000 },
-            }, log);
-        } finally {
-            await queue.close();
-        }
+        await jobProducer().enqueue(mediaThumbnailQueue, JOB_DELETE_REPLACED_MEDIA_OBJECT, dto, {
+            jobId: `delete-replaced-media-object-${dto.media_id}-${uniqueJobSuffix()}`,
+            delayMs,
+            removeOnComplete: true,
+            removeOnFail: true,
+            attempts: 3,
+            backoff: { type: 'exponential', delayMs: 1000 },
+            trace: log,
+        });
     }
 
     /**

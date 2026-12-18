@@ -5,7 +5,7 @@ import type { ApiLogger } from 'src/common/services/request.service';
 import type { UserAuth } from '@repo/common-lib/types/auth';
 import { RequestService } from 'src/common/services/request.service';
 import { requestStorage } from 'src/common/services/request-storage';
-import { logBuffer, logService } from '@repo/backend-lib/config/logging';
+import { logBuffer, logService } from '@repo/logging/config/logging';
 import {
   ACCESS_LOG_CHANNEL,
   ACCESS_LOG_SKIP_PATHS,

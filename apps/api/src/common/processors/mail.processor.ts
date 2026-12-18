@@ -10,8 +10,8 @@ import {
 } from '@repo/common-lib/constants/queues';
 import type { Error500MailPayload } from '@repo/common-lib/types/mail';
 import { GlobalProcessor } from 'src/common/processors/global.processor';
-import { maskEmailAddresses } from '@repo/backend-lib/services/log-service';
-import { isFinalAttempt } from '@repo/backend-lib/utils';
+import { maskEmailAddresses } from '@repo/logging/services/log-service';
+import { isFinalAttempt } from '@repo/messaging/utils';
 import { apiLogger } from 'src/common/services/request.service';
 import { Error500Mail } from 'src/common/mails/error-500.mail';
 

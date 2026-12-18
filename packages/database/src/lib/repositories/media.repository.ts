@@ -1,4 +1,4 @@
-import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
+import { ENUMS, TABLES_ENUM } from '@repo/common-lib/constants/enums';
 import { artistShareReadySql } from '@repo/common-lib/utils/artist-share-ready';
 import { sitemapImagePathSql } from '@repo/common-lib/utils/sitemap-image-sql';
 import { MediaSeoTranslation } from '@repo/common-lib/types/ai';
@@ -20,6 +20,7 @@ import {
 import { Join, SqlValue } from '@repo/common-lib/types/database';
 import { MediaHelper } from '@repo/common-lib/utils/media';
 import { DbException } from '../exceptions';
+import { ADVISORY_LOCK_NAMESPACE } from '../client/advisory-lock-namespaces';
 import { Query } from '../facades';
 import { BaseRepository } from './base.repository';
 import { QueryBuilder } from '../builder/queryBuilder';
@@ -30,8 +31,16 @@ export type MediaDeleteCandidate = Pick<MediaSchema, 'id' | 'user_id' | 'public_
   user_public_id: string;
 };
 
-/** First key of the two-int advisory lock taken per user's storage; the user id is the second. */
-const STORAGE_LOCK_NAMESPACE = 7001;
+/** The columns a committed video cover change writes ({@link MediaRepository.applyVideoCover}). */
+export type VideoCoverColumns = Partial<
+  Pick<
+    MediaSchema,
+    'thumbnail' | 'previews' | 'thumbnail_bytes' | 'previews_bytes' | 'thumbnail_time_seconds' | 'shape' | 'aspect_ratio'
+  >
+>;
+
+/** The video cover sequence: the latest pick the api accepted, and the latest the worker committed. */
+export type MediaCoverSeq = { requested: number; applied: number };
 
 function rawRows<T>(result: any): T[] {
   const rows = Array.isArray(result) ? result[0] : result?.rows ?? [];
@@ -279,9 +288,83 @@ export class MediaRepository extends BaseRepository {
   async withStorageLock<T>(userId: number, fn: () => Promise<T>): Promise<T> {
     return await Query.transaction(async (query) => {
       // The two-int form keeps this lock in its own namespace, apart from any other advisory lock.
-      await query.raw('SELECT pg_advisory_xact_lock($1::int, $2::int)', [STORAGE_LOCK_NAMESPACE, userId]);
+      await query.raw('SELECT pg_advisory_xact_lock($1::int, $2::int)', [ADVISORY_LOCK_NAMESPACE.STORAGE, userId]);
       return await fn();
     });
+  }
+
+  /**
+   * Runs `fn` while holding this media's session-level advisory lock (namespace
+   * `ADVISORY_LOCK_NAMESPACE.MEDIA`), or throws `AdvisoryLockBusyError` without running it when
+   * another session holds it. The worker's jobs layer wraps every media job in it, so two jobs for
+   * one media never interleave. `fn` is not in a transaction; {@link withStorageLock} may be taken
+   * inside it (never the other way round).
+   */
+  async withMediaLock<T>(mediaId: number, fn: () => Promise<T>): Promise<T> {
+    return await Query.withAdvisoryLock(ADVISORY_LOCK_NAMESPACE.MEDIA, mediaId, fn);
+  }
+
+  /** The video cover sequence of a live media, or `null` when it is missing or tombstoned. */
+  async findCoverSeq(id: number): Promise<MediaCoverSeq | null> {
+    const result = await Query.raw(
+      `SELECT cover_requested_seq, cover_applied_seq
+       FROM ${TABLES_ENUM.MEDIA}
+       WHERE id = $1 AND requested_to_delete_at IS NULL
+       LIMIT 1`,
+      [id],
+    );
+    const row = rawRows<{ cover_requested_seq: number | string; cover_applied_seq: number | string }>(result)[0];
+    if (!row) return null;
+    return { requested: Number(row.cover_requested_seq), applied: Number(row.cover_applied_seq) };
+  }
+
+  /**
+   * Commits a re-extracted video cover in one conditional `UPDATE`: only while the row is live,
+   * still points at `expectedThumbnail` and is not busy ({@link MediaHelper.isLoading}). With a
+   * `seq`, it also requires `cover_requested_seq = seq` and stamps `cover_applied_seq = seq`, so a
+   * superseded pick can never overwrite a newer one. `seq: null` (jobs queued before the sequence
+   * existed) skips both.
+   *
+   * Returns the re-read media, or `null` when no row matched (the caller retries and re-classifies).
+   */
+  async applyVideoCover(
+    id: number,
+    guard: { expectedThumbnail: string; seq: number | null },
+    data: VideoCoverColumns,
+  ): Promise<Media | null> {
+    const row = MediaRepository.toRow(data);
+    const values: unknown[] = [];
+    const bind = (value: unknown) => {
+      values.push(value);
+      return `$${values.length}`;
+    };
+
+    const sets = Object.entries(row).map(([column, value]) => `${column} = ${bind(value)}`);
+    if (guard.seq !== null) sets.push(`cover_applied_seq = ${bind(guard.seq)}`);
+    if (!sets.length) throw new DbException('applyVideoCover needs at least one column to write');
+
+    const busy = ENUMS.MEDIA_STATUS.filter((status) => MediaHelper.isLoading({ status }));
+    const where = [
+      `id = ${bind(id)}`,
+      'requested_to_delete_at IS NULL',
+      `thumbnail = ${bind(guard.expectedThumbnail)}`,
+      `status NOT IN (${busy.map((status) => bind(status)).join(', ')})`,
+    ];
+    if (guard.seq !== null) where.push(`cover_requested_seq = ${bind(guard.seq)}`);
+
+    const result = await Query.raw(
+      `UPDATE ${TABLES_ENUM.MEDIA} SET ${sets.join(', ')} WHERE ${where.join(' AND ')}`,
+      values as Parameters<typeof Query.raw>[1],
+    );
+    if (Number(result?.rowCount ?? 0) === 0) return null;
+
+    const updated = await this.withLocation(
+      this.query()
+        .select([...this.COLUMNS, ...this.LOCATION_COLUMNS])
+        .where('media.id', '=', id)
+        .where('media.requested_to_delete_at', 'IS', null),
+    ).first<MediaSchema & MediaLocationJoinSchema>();
+    return updated ? this.formatMedia(updated) : null;
   }
 
   /** The deletion workflow's private projection; public formatters never serialize these fields. */

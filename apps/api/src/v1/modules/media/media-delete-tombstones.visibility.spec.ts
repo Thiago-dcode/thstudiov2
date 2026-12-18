@@ -4,7 +4,7 @@ import { CollectionRepository } from '../collections/collection.repository';
 import { PortfolioRepository } from '../portfolios/portfolio.repository';
 import { UserExtraDataProcessor } from '../user-extra-data/user-extra-data.processor';
 import { JOB_COMPUTE_USER_METRICS } from '@repo/common-lib/constants/queues';
-import { logService } from '@repo/backend-lib/config/logging';
+import { logService } from '@repo/logging/config/logging';
 import { RequestService } from 'src/common/services/request.service';
 import { MediaRepository } from './media.repository';
 import { MediaService } from './media.service';

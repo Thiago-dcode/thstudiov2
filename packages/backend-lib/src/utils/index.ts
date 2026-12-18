@@ -37,19 +37,5 @@ const checkFileExistsAsync = async (file: string) => {
 
 export { checkPortOrGetNext,  checkFileExistsAsync};
 export { QueueHelper, SINGLE_ENTITY_METADATA_DEBOUNCE_MS } from './queue-helper';
-export { criticalAlertMail, CRITICAL_ALERT_MAX_PER_WINDOW } from './critical-alert-mail';
-export {
-    withJobTrace,
-    readJobTrace,
-    enqueueJob,
-    enqueueJobs,
-    runJobWithLogs,
-    jobLogConfig,
-    jobLogContext,
-    jobTraceId,
-    isFinalAttempt,
-    logPermanentJobFailure,
-    redactJobData,
-} from './job-trace';
-export type { LogTraceCarrier } from './job-trace';
+export { criticalAlertMail, CRITICAL_ALERT_MAX_PER_WINDOW, installCriticalAlertMail } from './critical-alert-mail';
 export { withTimeout } from './with-timeout';

@@ -5,8 +5,8 @@ import type { LLMService } from '@repo/backend-lib/services/llm-service';
 import type { MediaMetadataPromptCategory } from '@repo/common-lib/types/ai';
 
 // AiService imports the logger relatively, so this is the module it gets.
-vi.mock('../../../config/logging', async () => {
-  const actual = (await vi.importActual<any>('../../../config/logging'));
+vi.mock('@repo/logging/config/logging', async () => {
+  const actual = (await vi.importActual<any>('@repo/logging/config/logging'));
   const logger: Record<string, unknown> = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
   return { ...actual, logService: { api: () => logger, worker: () => logger, dbcli: () => logger, web: () => logger, lib: () => logger } };
 });

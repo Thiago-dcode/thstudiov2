@@ -6,7 +6,7 @@ import {
   PLAN_SUBSCRIPTIONS_QUEUE,
   STRIPE_WEBHOOKS_QUEUE,
 } from '@repo/common-lib/constants/queues';
-import { maskEmailAddresses } from '@repo/backend-lib/services/log-service';
+import { maskEmailAddresses } from '@repo/logging/services/log-service';
 import { apiLogger } from '../services/request.service';
 import { Job, JobType, Queue } from 'bullmq';
 import { displayHost } from '../utils';

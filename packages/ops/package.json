@@ -1,0 +1,33 @@
+{
+  "name": "@repo/ops",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc --incremental false",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest --passWithNoTests",
+    "opscli": "pnpm build && node dist/src/bin/cli.js"
+  },
+  "bin": {
+    "opscli": "./dist/src/bin/cli.js"
+  },
+  "dependencies": {
+    "@repo/backend-lib": "workspace:*",
+    "@repo/common-lib": "workspace:*",
+    "@repo/database": "workspace:*",
+    "@repo/logging": "workspace:*",
+    "@repo/media-compute": "workspace:*",
+    "@repo/messaging": "workspace:*",
+    "@repo/payments": "workspace:*",
+    "commander": "^15.1.0"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
+    "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^6.0.3",
+    "vitest": "5.1.2"
+  }
+}

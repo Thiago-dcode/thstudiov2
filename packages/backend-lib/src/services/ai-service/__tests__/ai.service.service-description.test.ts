@@ -1,6 +1,4 @@
 import { fakeLlm } from '../../__tests__/fake-llm';
-vi.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn() }));
-
 import { AiService } from '../ai.service';
 import type { LLMService } from '@repo/backend-lib/services/llm-service';
 import type { FullService } from '@repo/common-lib/types/service';

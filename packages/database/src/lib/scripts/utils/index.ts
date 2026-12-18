@@ -1,11 +1,11 @@
 import { databaseCliConfig } from './config';
-import { templatesDirectory } from '@repo/backend-lib/utils/paths';
+import { templatesDirectory } from '../../paths';
 import path from 'node:path';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Query } from '../../facades';
 import { DatabaseClient } from '@repo/common-lib/types/database';
-import Logger from '@repo/backend-lib/utils/console';
+import Logger from '@repo/logging/utils/console';
 import { initClient } from '../../client';
 import {config} from '@repo/common-lib/config';
 import {

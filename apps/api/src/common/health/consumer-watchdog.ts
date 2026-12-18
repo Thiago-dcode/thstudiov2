@@ -2,7 +2,7 @@ import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { getConfigValue } from '@repo/common-lib/config/utils';
 import os from 'node:os';
-import { logBuffer } from '@repo/backend-lib/config/logging';
+import { logBuffer } from '@repo/logging/config/logging';
 import { withTimeout } from '@repo/backend-lib/utils';
 import { apiLogger } from '../services/request.service';
 import { displayHost } from '../utils';

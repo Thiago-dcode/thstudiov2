@@ -1,5 +1,5 @@
 const mockStripe = vi.hoisted(() => ({ customers: { create: vi.fn() } }));
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: mockStripe,
   stripeWebhookSecret: '',
 }));

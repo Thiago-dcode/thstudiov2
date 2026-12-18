@@ -1,13 +1,18 @@
 /**
  * AC-14: a forgotten `.run()` is a silent no-op (the builder is not thenable), so this guard
- * scans every `Alter.table(` / `AlterBuilder.table(` chain in migrations, scripts and seeds and
+ * scans every `Alter.table(` / `AlterBuilder.table(` chain in migrations, scripts and seeds (the seeds and
+ * operational scripts live in `@repo/ops`) and
  * fails when a chain does not end in `.run()`, `.toSQL()` or `.columnExist(...)` (`.createIndex(...)` / `.dropIndex(...)` only straight on `Alter.table(x)`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 
 const SRC = path.resolve(__dirname, '../..');
-const SCAN_DIRS = ['migrations', 'lib/scripts', 'seeds'].map((d) => path.join(SRC, d));
+const OPS_SRC = path.resolve(SRC, '../../ops/src');
+const SCAN_DIRS = [
+  ...['migrations', 'lib/scripts'].map((d) => path.join(SRC, d)),
+  ...['lib/scripts', 'seeds'].map((d) => path.join(OPS_SRC, d)),
+];
 
 /** Blank out comments while keeping string/template contents and offsets intact. */
 const stripComments = (code: string): string => {
@@ -242,7 +247,7 @@ describe('AC-14: Alter run-guard', () => {
   describe('repository scan', () => {
     const files = SCAN_DIRS.flatMap(walk);
 
-    it('AC-14: the scan sees the migrations, scripts and seeds directories', () => {
+    it('AC-14: the scan sees the migrations, scripts and seeds directories (database and ops)', () => {
       for (const dir of SCAN_DIRS) expect(fs.existsSync(dir)).toBe(true);
       expect(files.some((f) => f.includes(`${path.sep}migrations${path.sep}`))).toBe(true);
     });

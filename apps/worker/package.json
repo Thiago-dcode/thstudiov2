@@ -15,14 +15,13 @@
     "@repo/backend-lib": "workspace:*",
     "@repo/common-lib": "workspace:*",
     "@repo/database": "workspace:*",
-    "bullmq": "^6.7.13",
-    "express": "^5.3.0",
-    "ioredis": "^5.11.1"
+    "@repo/logging": "workspace:*",
+    "@repo/media-compute": "workspace:*",
+    "@repo/messaging": "workspace:*"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
-    "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "tsx": "^4.23.15",
     "typescript": "6.0.3",

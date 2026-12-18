@@ -1,4 +1,4 @@
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {} }));
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({ stripe: {} }));
 
 import { requestStorage, runWithTraceId } from './request-storage';
 import { STRIPE_TRACE_MAX_AGE_SECONDS, StripeService } from './stripe.service';

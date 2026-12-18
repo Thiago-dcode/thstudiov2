@@ -2,8 +2,8 @@ const mockLog = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn()
 const mockCreate = vi.hoisted(() => (vi.fn()));
 const mockFactoryCalls: { service: string | null; cfg: Record<string, unknown> }[] = vi.hoisted(() => []);
 
-vi.mock('../../../config/logging', async () => {
-  const actual = (await vi.importActual<any>('../../../config/logging'));
+vi.mock('@repo/logging/config/logging', async () => {
+  const actual = (await vi.importActual<any>('@repo/logging/config/logging'));
   // Every factory hands its service and overrides to one mock, as the real ones build one config.
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) => {
     mockFactoryCalls.push({ service, cfg: overrides });

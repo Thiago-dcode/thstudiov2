@@ -1,5 +1,3 @@
-vi.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn() }));
-
 import { MailService, Mailable } from '../mail.service';
 import type { EmailDriver } from '../email-drivers/email-driver';
 

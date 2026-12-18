@@ -102,8 +102,8 @@ id_ed25519*
 *.bak
 cv-thiago-ferreira-2026*
 # Database seed assets (large binaries; not committed — keep locally for `db:seed -n media` / `db:seed -n assets`)
-packages/database/src/seeds/media-images/
-packages/database/src/seeds/assets/
+packages/ops/src/seeds/media-images/
+packages/ops/src/seeds/assets/
 
 # API assets (large media files — keep locally, not in git)
 apps/api/assets/

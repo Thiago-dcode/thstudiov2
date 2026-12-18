@@ -2,9 +2,9 @@ import type { Mock } from 'vitest';
 const mockLoggers: Record<string, Record<string, Mock>> = {};
 const mockConfigs: Record<string, Record<string, unknown>> = {};
 
-vi.mock('@repo/backend-lib/config/logging', async () => {
+vi.mock('@repo/logging/config/logging', async () => {
   // Patch the real factories so backend-lib's internal loggers see the mock too.
-  const actual = (await vi.importActual<any>('@repo/backend-lib/config/logging'));
+  const actual = (await vi.importActual<any>('@repo/logging/config/logging'));
   // The api loggers carry the channel as a default option; backend-lib's job loggers still pass it top-level.
   const create = (_t: unknown, cfg: { channel?: string; defaultOptions?: { channel?: string } }) => {
       const channel = (cfg.defaultOptions?.channel ?? cfg.channel) as string;
@@ -14,8 +14,8 @@ vi.mock('@repo/backend-lib/config/logging', async () => {
     };
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
     (create as (buffer: unknown, cfg: any) => unknown)(undefined, { service, ...overrides });
-  // backend-lib's own import cycle (config/logging -> critical-alert-mail -> job-trace) re-enters
-  // this factory before the module has finished loading; patch once `logService` exists.
+  // Patch only once `logService` exists, so a module that is still loading is returned as is.
+  // (No import cycle needs this any more: @repo/logging no longer imports the critical-alert mail.)
   if (actual.logService) {
     Object.assign(actual.logService, {
       api: factory('api'), worker: factory('worker'), dbcli: factory('dbcli'), web: factory('web'), lib: factory(null),

@@ -8,6 +8,11 @@ import { MEDIA_ORDER_BY_COLUMNS } from "../constants/media";
 import type { SqlOrderDirection } from "./database";
 import type { LocationInput, LocationSummary } from "./location";
 import type { CategoryBase } from "./category";
+import type {
+  JOB_DELETE_REPLACED_MEDIA_OBJECT,
+  JOB_REGENERATE_MEDIA_THUMBNAIL,
+  JOB_SET_VIDEO_THUMBNAIL,
+} from "../constants/queues";
 
 // ==================== MEDIA TYPES ====================
 
@@ -15,10 +20,20 @@ import type { CategoryBase } from "./category";
 export type MediaLocation = Pick<LocationSummary, 'id' | 'formatted' | 'name'>;
 
 /**
- * Columns that never leave the server: deletion bookkeeping, the soft-delete stamp and the upload
- * dedup fingerprint. Not part of any response or client input.
+ * Columns that never leave the server: deletion bookkeeping, the soft-delete stamp, the upload
+ * dedup fingerprint and the video cover sequence (`cover_requested_seq` is bumped by the api on each
+ * cover pick, `cover_applied_seq` stamped by the worker when that pick is committed). Not part of
+ * any response or client input, and not in `MediaRepository.COLUMNS`, so no generic read or
+ * `updateById` touches them.
  */
-type ServerOnlyMediaFields = 'requested_to_delete_at' | 'delete_tries' | 'delete_last_attempt_at' | 'deleted_at' | 'content_hash';
+type ServerOnlyMediaFields =
+  | 'requested_to_delete_at'
+  | 'delete_tries'
+  | 'delete_last_attempt_at'
+  | 'deleted_at'
+  | 'content_hash'
+  | 'cover_requested_seq'
+  | 'cover_applied_seq';
 
 // Media with timestamps
 export type Media = Omit<MediaSchema, ServerOnlyMediaFields | 'user_id'> & {
@@ -329,12 +344,25 @@ export type UpdateMediaThumbnailTimeInput = {
 /** Payload for `JOB_SET_VIDEO_THUMBNAIL`: re-extract a finished video's cover at a new second. */
 export type SetVideoThumbnailJobInput = UpdateMediaThumbnailTimeInput & {
   media_id: number;
+  /**
+   * The `cover_requested_seq` the api's claim returned for this pick. The worker commits the cover
+   * only while it is still the requested one, so the artist's last pick wins. Required for
+   * producers; the worker still tolerates its absence for jobs queued before this field existed.
+   */
+  seq: number;
 };
 
 /** Payload for `JOB_DELETE_REPLACED_MEDIA_OBJECT`: a storage key a media stopped pointing at. */
 export type DeleteReplacedMediaObjectJobInput = {
   media_id: number;
   path: string;
+};
+
+/** Job name → payload of every job on `MEDIA_THUMBNAIL_QUEUE`, for the message-service queue handle. */
+export type MediaThumbnailJobs = {
+  [JOB_REGENERATE_MEDIA_THUMBNAIL]: RegenerateMediaThumbnailJobInput;
+  [JOB_SET_VIDEO_THUMBNAIL]: SetVideoThumbnailJobInput;
+  [JOB_DELETE_REPLACED_MEDIA_OBJECT]: DeleteReplacedMediaObjectJobInput;
 };
 
 /** Payload for `JOB_INVALIDATE_MEDIA_SEO_CACHE`: drop a media's cached SEO metadata (all locales). */

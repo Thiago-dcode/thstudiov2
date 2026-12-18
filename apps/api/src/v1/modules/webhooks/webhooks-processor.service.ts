@@ -7,7 +7,7 @@ import type { Invoice as StripeInvoice } from 'stripe-types/Invoices';
 import type { PaymentIntent as StripePaymentIntent } from 'stripe-types/PaymentIntents';
 import type { PaymentMethod as StripePaymentMethod } from 'stripe-types/PaymentMethods';
 import type { Subscription as StripeSubscription } from 'stripe-types/Subscriptions';
-import { enqueueJob, isFinalAttempt } from '@repo/backend-lib/utils';
+import { enqueueJob, isFinalAttempt } from '@repo/messaging/utils';
 import { RequestService } from 'src/common/services/request.service';
 import type { ApiLogger } from 'src/common/services/request.service';
 import { runWithTraceId } from 'src/common/services/request-storage';
@@ -17,9 +17,9 @@ import { StripeEventRefIds, stripeEventRefs } from './stripe-event-refs';
 import { PlanSubscriptionsService } from '../plan-subscriptions/plan-subscriptions.service';
 import { PlanPricesService } from '../plan-prices/plan-prices.service';
 import { UserService } from '../users/users.service';
-import { stripe } from '@repo/backend-lib/services/payment-service/stripe';
+import { stripe } from '@repo/payments/services/payment-service/stripe';
 import { Helpers } from 'src/common/services/helpers.service';
-import { paypal } from '@repo/backend-lib/services/payment-service/paypal';
+import { paypal } from '@repo/payments/services/payment-service/paypal';
 import { PlanSubscription } from '@repo/common-lib/types/plan-subscription';
 import {
   STRIPE_WEBHOOKS_QUEUE,

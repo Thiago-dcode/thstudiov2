@@ -1,4 +1,4 @@
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {} }));
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({ stripe: {} }));
 const store = new Map<string, string>();
 vi.mock('redis', () => ({
   createClient: () => ({
@@ -15,9 +15,9 @@ vi.mock('@repo/common-lib/config/utils', () => ({ getConfigValue: () => ({ url: 
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { logBuffer } from '@repo/backend-lib/config/logging';
-import type { LogEntry } from '@repo/backend-lib/config/logging';
-import { InMemoryLogBuffer } from '@repo/backend-lib/services/log-service';
+import { logBuffer } from '@repo/logging/config/logging';
+import type { LogEntry } from '@repo/logging/config/logging';
+import { InMemoryLogBuffer } from '@repo/logging/services/log-service';
 import { GlobalProcessor } from 'src/common/processors/global.processor';
 import { apiLogger, apiTraceCarrier, RequestService } from 'src/common/services/request.service';
 import { currentRequestId, requestStorage, runWithTraceId } from 'src/common/services/request-storage';
@@ -90,13 +90,13 @@ describe('grep checks (AC-1, 3, 4, 14, 15, 16, 19, 26, 28)', () => {
     expect(grep(pattern, [...allSource(), ...skillFiles()])).toEqual([]);
   });
 
-  it('AC-4: in non-test source `.flush(` occurs only in the buffers and the worker job-runner', () => {
+  it('AC-4: in non-test source `.flush(` occurs only in the buffers and the worker job registry', () => {
     const files = allSource((f) => /\.(ts|tsx)$/.test(f) && !isTestFile(f));
     const offenders = grep(/\.flush\(/, files).filter(
-      (f) => !/^packages\/backend-lib\/src\/services\/log-service\/buffers\/[^/]+\.ts$/.test(f) && f !== 'apps/worker/src/job-runner.ts',
+      (f) => !/^packages\/logging\/src\/services\/log-service\/buffers\/[^/]+\.ts$/.test(f) && f !== 'apps/worker/src/jobs/job-registry.ts',
     );
     expect(offenders).toEqual([]);
-    expect(read(path.join(ROOT, 'apps/worker/src/job-runner.ts'))).toMatch(/\[JOB_FLUSH_LOGS\]:\s*\(\)\s*=>\s*logBuffer\.flush\(\)/);
+    expect(read(path.join(ROOT, 'apps/worker/src/jobs/job-registry.ts'))).toMatch(/\[JOB_FLUSH_LOGS\]:\s*\(\)\s*=>\s*logBuffer\.flush\(\)/);
   });
 
   it('AC-14: LogProcessor and FlushLogsInterceptor are deleted and referenced nowhere; interceptors register only ResponseInterceptor', () => {
@@ -117,12 +117,12 @@ describe('grep checks (AC-1, 3, 4, 14, 15, 16, 19, 26, 28)', () => {
     expect(grep(pattern, allSource())).toEqual([]);
   });
 
-  it('AC-19: every QueueHelper call in apps/api passes a request trace carrier, in apps/worker workerTraceCarrier(job), in packages/database dbcliTraceCarrier()', () => {
+  it('AC-19: every QueueHelper call in apps/api passes a request trace carrier, in apps/worker workerTraceCarrier(job), in packages/ops opscliTraceCarrier()', () => {
     const expectations: [string, RegExp][] = [
       ['apps/api/src', /(apiTraceCarrier|traceCarrier)\(/],
       // media.processor builds the per-job carrier once in traceLog() (asserted below)
       ['apps/worker/src', /workerTraceCarrier\(|this\.traceLog\(\)/],
-      ['packages/database/src', /dbcliTraceCarrier\(\)/],
+      ['packages/ops/src', /opscliTraceCarrier\(\)/],
     ];
     const missing: string[] = [];
     let total = 0;
@@ -142,11 +142,11 @@ describe('grep checks (AC-1, 3, 4, 14, 15, 16, 19, 26, 28)', () => {
 
   it('AC-29: no FactoryLogService anywhere, and no `new LogService(` in non-test source except the logService factory and the api spec-only console-logger', () => {
     expect(grep(/FactoryLogService/, [...allSource(), ...skillFiles()])).toEqual([]);
-    expect(fs.existsSync(path.join(ROOT, 'packages/backend-lib/src/services/log-service/factory-log.service.ts'))).toBe(false);
+    expect(fs.existsSync(path.join(ROOT, 'packages/logging/src/services/log-service/factory-log.service.ts'))).toBe(false);
 
     const files = allSource((f) => /\.(ts|tsx)$/.test(f) && !isTestFile(f));
     const offenders = grep(/new LogService\(/, files).filter(
-      (f) => f !== 'packages/backend-lib/src/config/logging.ts' && f !== 'apps/api/src/common/testing/console-logger.ts',
+      (f) => f !== 'packages/logging/src/config/logging.ts' && f !== 'apps/api/src/common/testing/console-logger.ts',
     );
     expect(offenders).toEqual([]);
   });
@@ -155,10 +155,10 @@ describe('grep checks (AC-1, 3, 4, 14, 15, 16, 19, 26, 28)', () => {
     expect(read(path.join(ROOT, 'apps/web/src/lib/logging/logger.ts'))).toContain('logService.web(');
     expect(read(path.join(ROOT, 'apps/api/src/common/services/request.service.ts'))).toContain('logService.api(');
     // the worker's project layer builds every worker logger from the job's trace id
-    expect(read(path.join(ROOT, 'apps/worker/src/logging.ts'))).toMatch(/logService\.worker\(\{[^}]*jobTraceId\(/);
+    expect(read(path.join(ROOT, 'apps/worker/src/core/logging/worker-logger.ts'))).toMatch(/logService\.worker\(\{[^}]*jobTraceId\(/);
     // and no worker logger is built anywhere else, so none can be missing the job id
     const stray = grep(/logService\.worker\(/, allSource((f) => /\.(ts|tsx)$/.test(f) && !isTestFile(f) && f.includes(`${path.sep}worker${path.sep}`)))
-      .filter((hit) => !hit.startsWith('apps/worker/src/logging.ts'));
+      .filter((hit) => !hit.startsWith('apps/worker/src/core/logging/worker-logger.ts'));
     expect(stray).toEqual([]);
   });
 
@@ -180,7 +180,34 @@ describe('grep checks (AC-1, 3, 4, 14, 15, 16, 19, 26, 28)', () => {
     expect(read(path.join(ROOT, 'apps/api/src/main.ts'))).toContain("setLogProcessService('api')");
     expect(read(path.join(ROOT, 'apps/worker/src/main.ts'))).toContain("setLogProcessService('worker')");
     expect(read(path.join(ROOT, 'packages/database/src/bin/cli.ts'))).toContain("setLogProcessService('dbcli')");
+    expect(read(path.join(ROOT, 'packages/ops/src/bin/cli.ts'))).toContain("setLogProcessService('opscli')");
     expect(read(path.join(ROOT, 'apps/web/src/lib/logging/logger.ts'))).toContain('setLogProcessService("web")');
+  });
+
+  it('AC-11: every entrypoint that sets the process service installs the critical-alert mail right after, at module load', () => {
+    const entrypoints = [
+      'apps/api/src/main.ts',
+      'apps/worker/src/main.ts',
+      'apps/intelligence/src/main.ts',
+      'packages/ops/src/bin/cli.ts',
+      'apps/web/src/lib/logging/logger.ts',
+    ];
+    // ops-cli D5: dbcli sets its service but cannot install the mail (that lives in backend-lib,
+    // which @repo/database must not depend on). It is the only exempt entrypoint.
+    const sinkExempt = 'packages/database/src/bin/cli.ts';
+    // a call statement, not the definition or a comment naming it
+    const callers = grep(/^\s*setLogProcessService\(/m, allSource((f) => /\.(ts|tsx)$/.test(f) && !isTestFile(f)));
+    expect(callers.sort()).toEqual([...entrypoints, sinkExempt].sort());
+    const exempt = read(path.join(ROOT, sinkExempt));
+    expect(exempt).toContain("setLogProcessService('dbcli')");
+    expect(exempt).not.toMatch(/['"]@repo\/backend-lib[/'"]/);
+    expect(exempt).not.toMatch(/installCriticalAlertMail\(/);
+    for (const file of entrypoints) {
+      const text = read(path.join(ROOT, file));
+      // a top-level statement on the line right after setLogProcessService(...)
+      expect(text).toMatch(/^setLogProcessService\((['"])\w+\1\);\r?\ninstallCriticalAlertMail\(\);$/m);
+      expect(text).toMatch(/import \{ installCriticalAlertMail \} from (['"])@repo\/backend-lib\/utils\/critical-alert-mail\1;/);
+    }
   });
 
   it('AC-18: the api SIGTERM/SIGINT handler awaits a bounded logBuffer.settle() before process.exit', () => {

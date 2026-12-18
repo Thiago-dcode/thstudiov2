@@ -5,8 +5,8 @@ import type {
     OptimizedImage,
     OptimizedVideo,
     PendingFrame,
-} from '@repo/backend-lib/services/media-compute-service';
-import type { ExtractVideoFrameAtOptions } from '@repo/backend-lib/services/compress-service';
+} from '@repo/media-compute/services/media-compute-service';
+import type { ExtractVideoFrameAtOptions } from '@repo/media-compute/services/compress-service';
 
 export type FakeMediaComputeOptions = {
     /** Bytes of the upload, as every source reports it. */

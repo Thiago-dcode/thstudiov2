@@ -25,9 +25,9 @@ import {
   HandleSubscriptionProcessResponse,
 } from '@repo/common-lib/types/plan-subscription';
 import { Helpers } from 'src/common/services/helpers.service';
-import { stripe } from '@repo/backend-lib/services/payment-service/stripe';
+import { stripe } from '@repo/payments/services/payment-service/stripe';
 import { StripeService } from 'src/common/services/stripe.service';
-import { paypal } from '@repo/backend-lib/services/payment-service/paypal';
+import { paypal } from '@repo/payments/services/payment-service/paypal';
 import { PaymentMethodsService } from '../utils/payment-methods.service';
 import {
   CACHE_KEY_ACTIVE_SUBSCRIPTION,

@@ -1,6 +1,6 @@
 import { getConfigValue } from '@repo/common-lib/config/utils';
 import { S3StorageConfig, StorageConfig } from '../services/storage-service/types';
-import { CompressConfig } from '../services/compress-service/types';
+import type { CompressConfig } from '@repo/media-compute/services/compress-service';
 
 const STORAGE_CONFIG = getConfigValue('storage');
 export const s3StorageConfig: S3StorageConfig = {

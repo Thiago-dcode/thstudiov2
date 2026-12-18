@@ -5,7 +5,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { maskEmailAddresses } from '@repo/backend-lib/services/log-service';
+import { maskEmailAddresses } from '@repo/logging/services/log-service';
 import { NEW_USER_EVENT } from '@repo/common-lib/constants/events';
 import { DEFAULT_LANGUAGE } from '@repo/common-lib/constants/language';
 import { BaseUser } from '@repo/common-lib/types/user';

@@ -191,7 +191,7 @@ echo ""
 if [[ "$SKIP_PULL" == false ]]; then
   : "${GHCR_USER:?GHCR_USER is not set — the deploy action must pass it (see docs/deploy-ghcr.md).}"
   : "${GHCR_TOKEN:?GHCR_TOKEN is not set — the deploy action must pass it (see docs/deploy-ghcr.md).}"
-  info "Step 2/6 — Logging in to GHCR and pulling prebuilt images (api, worker, web) …"
+  info "Step 2/6 — Logging in to GHCR and pulling prebuilt images (api, worker, web, ops) …"
   # Piped, never passed as an argument, so the token stays out of the process list.
   printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
   if ! $COMPOSE pull api worker web; then
@@ -200,6 +200,16 @@ if [[ "$SKIP_PULL" == false ]]; then
     exit 1
   fi
   success "Images pulled."
+  # The on-demand opscli image, pulled on its own so a problem with it never blocks the
+  # migrations and the app rollout. `--profile ops`: ops is under profiles: [ops], so it is
+  # only addressable with the profile on.
+  if $COMPOSE --profile ops pull ops; then
+    success "ops image pulled."
+  else
+    warn "Could not pull the ops image (a11studio-prod-ops). The deploy continues, but"
+    warn "opscli-prod.sh will run the previous ops image (or none) until a pull succeeds."
+    warn "Check that the GHCR package is readable by the deploy token: docs/deploy-ghcr.md"
+  fi
 else
   warn "Step 2/6 — GHCR login and image pull skipped (--skip-pull)."
 fi

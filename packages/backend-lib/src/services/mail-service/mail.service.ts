@@ -5,8 +5,8 @@ import {
 } from "@repo/common-lib/constants/queues";
 import { EmailDriver } from "./email-drivers/email-driver";
 import { Content, EmailDriverOptions, Envelop } from "./types";
-import { enqueueJob } from "../../utils/job-trace";
-import type { LogConfig } from "../log-service/types";
+import { enqueueJob } from "@repo/messaging/utils/job-trace";
+import type { LogConfig } from "@repo/logging/services/log-service";
 
 const DEFAULT_MAIL_JOB_OPTIONS: JobsOptions = {
     priority: 10,

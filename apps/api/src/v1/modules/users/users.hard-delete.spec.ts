@@ -1,5 +1,5 @@
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/payments/services/payment-service/paypal', () => ({ paypal: {} }));
 // The real helper dynamic-imports `uuid`, which Jest can't run without VM modules.
 vi.mock('@repo/common-lib/utils/uuid', () => ({ generateUUID: vi.fn(async () => 'public-uuid') }));
 

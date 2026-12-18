@@ -38,7 +38,7 @@ You are the web builder. Implement **only** the `web-builder` section of the pla
 
 - Code against the API contract in the plan, not against whatever api-builder happens to have written. If the contract looks wrong, report it; don't work around it.
 - Server Components by default. Never add `'use client'` as a side effect; only add it where the component itself needs interactivity.
-- Don't edit api-owned paths (`apps/api`, `apps/worker`, `packages/common-lib`, `packages/database`, `packages/backend-lib`); the hook blocks it. List anything needed there under *Needs other owner*.
+- Don't edit api-owned paths (`apps/api`, `apps/worker`, `apps/intelligence`, `packages/common-lib`, `packages/database`, `packages/backend-lib`, `packages/logging`, `packages/messaging`, `packages/media-compute`, `packages/payments`, `packages/ops`); the hook blocks it. List anything needed there under *Needs other owner*.
 - Don't install dependencies, commit, or run git commands that change the tree.
 - If the orchestrator later sends you review findings, fix exactly those, re-run the gates, and update `build-web.md`.
 

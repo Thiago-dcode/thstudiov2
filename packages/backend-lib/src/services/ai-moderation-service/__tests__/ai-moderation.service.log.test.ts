@@ -3,8 +3,8 @@ const createLlmUsageJob = vi.hoisted(() => (vi.fn()));
 const createMediaModerationJob = vi.hoisted(() => (vi.fn()));
 const mockLogger = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() }));
 const mockLibConfigs: Record<string, any>[] = vi.hoisted(() => []);
-vi.mock('../../../config/logging', async () => ({
-  ...(await vi.importActual<any>('../../../config/logging')),
+vi.mock('@repo/logging/config/logging', async () => ({
+  ...(await vi.importActual<any>('@repo/logging/config/logging')),
   logService: {
     lib: (overrides: Record<string, any>) => {
       mockLibConfigs.push(overrides);
@@ -18,8 +18,6 @@ vi.mock('@repo/backend-lib/utils', () => ({
     createMediaModerationJob: (...args: unknown[]) => createMediaModerationJob(...args),
   },
 }));
-vi.mock('../../../utils/critical-alert-mail', () => ({ criticalAlertMail: vi.fn() }));
-
 import { AiModerationService } from '../ai-moderation.service';
 
 const LOG = { id: 'TRACE-1' };

@@ -2,8 +2,8 @@ import type { z } from 'zod';
 import { LLMService } from '@repo/backend-lib/services/llm-service';
 import { MAX_TAGS_MEDIA, MAX_TECHNIQUES_MEDIA } from '@repo/common-lib/constants/limits';
 import { emitLlmUsage } from '../ai-usage';
-import type { LogTraceCarrier } from '../../utils/job-trace';
-import { logService, type LibLogger } from '../../config/logging';
+import type { LogTraceCarrier } from '@repo/messaging/utils/job-trace';
+import { logService, type LibLogger } from '@repo/logging/config/logging';
 import {
   GenerateEntityMetadataResponse,
   GenerateMediaMetadataResponse,

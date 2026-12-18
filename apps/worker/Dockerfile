@@ -46,6 +46,9 @@ WORKDIR /workspace
 COPY --from=builder /workspace/apps/worker/package.json ./apps/worker/package.json
 COPY --from=builder /workspace/packages/common-lib/package.json ./packages/common-lib/package.json
 COPY --from=builder /workspace/packages/backend-lib/package.json ./packages/backend-lib/package.json
+COPY --from=builder /workspace/packages/logging/package.json ./packages/logging/package.json
+COPY --from=builder /workspace/packages/messaging/package.json ./packages/messaging/package.json
+COPY --from=builder /workspace/packages/media-compute/package.json ./packages/media-compute/package.json
 COPY --from=builder /workspace/packages/database/package.json ./packages/database/package.json
 COPY --from=builder /workspace/package.json ./package.json
 COPY --from=builder /workspace/pnpm-workspace.yaml ./pnpm-workspace.yaml
@@ -61,6 +64,9 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 COPY --from=builder /workspace/apps/worker/dist ./apps/worker/dist
 COPY --from=builder /workspace/packages/common-lib/dist ./packages/common-lib/dist
 COPY --from=builder /workspace/packages/backend-lib/dist ./packages/backend-lib/dist
+COPY --from=builder /workspace/packages/logging/dist ./packages/logging/dist
+COPY --from=builder /workspace/packages/messaging/dist ./packages/messaging/dist
+COPY --from=builder /workspace/packages/media-compute/dist ./packages/media-compute/dist
 COPY --from=builder /workspace/packages/database/dist ./packages/database/dist
 
 EXPOSE 8081

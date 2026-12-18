@@ -8,12 +8,12 @@ import { NewUserEvent } from './events/new-user.event';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { UserRepository } from './users.repository';
 import { cleanObj } from '@repo/common-lib/utils/object';
-import { maskEmailAddresses } from '@repo/backend-lib/services/log-service';
+import { maskEmailAddresses } from '@repo/logging/services/log-service';
 import { MailService } from '@repo/backend-lib/services/mail-service';
 import { NotifyNewUserMail } from './mails/notify-new-user.mail';
 import { SetFreeSubscriptionEvent } from '../plan-subscriptions/events/set-free-subscription.event';
 import { SetInitialUserExtraDataEvent } from '../user-extra-data/events/set-initial-user-extra-data.event';
-import { stripe } from '@repo/backend-lib/services/payment-service/stripe';
+import { stripe } from '@repo/payments/services/payment-service/stripe';
 import { StripeService } from 'src/common/services/stripe.service';
 import { RequestService } from 'src/common/services/request.service';
 import {
@@ -42,7 +42,7 @@ import {
   CACHE_KEY_USERNAME_EXISTS,
 } from '@repo/common-lib/constants/cache';
 import { StorageService } from '@repo/backend-lib/services/storage-service';
-import { withTempDir } from '@repo/backend-lib/utils/temp-dir';
+import { withTempDir } from '@repo/media-compute/utils/temp-dir';
 import { createWriteStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -1296,7 +1296,7 @@ export class UserService {
         // Stripe rejects some addresses with "Invalid email address: <value>".
         error_message: maskEmailAddresses(error instanceof Error ? error.message : 'Unknown error'),
       };
-      // Until someone runs `dbcli create:stripe-customers`, this account cannot subscribe.
+      // Until someone runs `opscli stripe:create-customers`, this account cannot subscribe.
       if (step === 'stripe-customer' || step === 'store-customer') {
         this.logService.critical('Stripe customer creation failed for new user', { user_id: event.user.id, ...failure, ...fields });
       } else {

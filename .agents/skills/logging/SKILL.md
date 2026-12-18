@@ -1,7 +1,7 @@
 ---
 name: logging
 description: >-
-  How to write log lines in TH Studio (api, worker, web server, backend-lib) so they are
+  How to write log lines in TH Studio (api, worker, web server, the shared packages) so they are
   queryable in Loki/Grafana and traceable across request → queue → Stripe → webhook.
   Use when adding or changing any LogService call, picking a log level (especially
   critical), adding a channel, or instrumenting a flow with side effects such as
@@ -19,15 +19,17 @@ Read on demand:
 
 ## Building a logger
 
-`LogService` (`packages/backend-lib/src/services/log-service`) is a standalone library with no channel, service name or request type. The project layer is `@repo/backend-lib/config/logging`: one factory per service, taking overrides only (`id`, `globalContext`, `defaultOptions`, `format`, `callback`). Each service has its own typed `globalContext`, written as the line's redacted `request`.
+`LogService` (`packages/logging/src/services/log-service`) is a standalone library with no channel, service name or request type. The project layer is `@repo/logging/config/logging`: one factory per service, taking overrides only (`id`, `globalContext`, `defaultOptions`, `format`, `callback`). Each service has its own typed `globalContext`, written as the line's redacted `request`.
 
 | Service | Build it with | `globalContext` (the line's `request`) |
 |---|---|---|
 | api | `RequestService.log(channel, { operation, traceId })` (DI) or `apiLogger(channel, options)` (`main.ts`, cron, module consts) | the HTTP request, read per line (`ApiLogContext`) |
-| worker | `workerLogger(channel, job, { operation })` (`apps/worker/src/logging.ts`) | the BullMQ job: `queue`, `job_name`, `job_id`, `attempt`, `max_attempts` |
+| worker | `workerLogger(channel, job, { operation })` (`apps/worker/src/core/logging/worker-logger.ts`) | the job (`MessageJob`): `queue`, `job_name`, `job_id`, `attempt`, `max_attempts` |
 | web | `webLogger` + `withLogTrace` (`apps/web/src/lib/logging/logger.ts` only) | the server action or route pattern |
+| intelligence | `intelligenceLogger(channel, { operation })` (`apps/intelligence/src/lib/logging.ts`) | the HTTP request, read per line: `method`, `route` pattern, `user_id` |
 | dbcli | `audited(command, action)` (`packages/database/src/bin/dbcli-audit.ts`) | `{ command }` |
-| lib | `logService.lib({ defaultOptions: { channel } })` (backend-lib only) | none; takes the entrypoint's `setLogProcessService` service |
+| opscli | `audited(command, action)` (`packages/ops/src/bin/opscli-audit.ts`); a command's own flow: `opscliLogger(channel, operation)`; jobs: `opscliTraceCarrier()` | `{ command }` |
+| lib | `logService.lib({ defaultOptions: { channel } })` (shared packages only) | none; takes the entrypoint's `setLogProcessService` service |
 
 - The **channel** is a default option, not a LogService concept: `defaultOptions: { channel }`. No channel means `system`. Loggers are immutable, so one shared logger is safe across concurrent requests and jobs.
 - **`globalContext`** is an allow-list read per line through a function. Never headers, cookies, tokens, bodies or job payloads.
@@ -81,9 +83,11 @@ Only when **the cause isn't the user** and one of these holds:
 - **Unknown or unexpected error**: a branch that "can't happen", an unexpected provider 5xx.
 - **Broken invariant or data damage**: account half-created (no Stripe customer), money or benefit state out of sync, a webhook for an unknown customer.
 - **Suspicious activity**: webhook signature mismatch, token replay, an IP hammering auth past the throttle, access to another user's resource.
-- **A final job attempt failed** on something that matters (`isFinalAttempt(job)` from `@repo/backend-lib/utils`); earlier attempts are `error`.
+- **A final job attempt failed** on something that matters (`isFinalAttempt(job)` from `@repo/messaging/utils`); earlier attempts are `error`.
 
 Not for bad input, expired links, wrong passwords, declined cards, expected 4xx or retries. Ask: "should someone wake up for this?"
+
+Delivery: `@repo/logging` hands a `critical` line to the installed critical-alert sink. Every entrypoint calls `installCriticalAlertMail()` (`@repo/backend-lib/utils/critical-alert-mail`) on the line right after `setLogProcessService(...)`, at module load; a new entrypoint must do both. The one exception is dbcli (`packages/database/src/bin/cli.ts`): `@repo/database` must not depend on backend-lib, so it sets its service but installs no sink, and it must never log at `critical` (the AC-11 guards pin this). With no sink, the line is written but not mailed, and the process warns once on the console.
 
 ## Never log
 

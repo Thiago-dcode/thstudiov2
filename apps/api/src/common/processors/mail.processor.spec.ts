@@ -7,7 +7,7 @@ const logger: Record<string, Mock> = {
 };
 
 import type { ApiLogger } from 'src/common/services/request.service';
-import { logBuffer, logService } from '@repo/backend-lib/config/logging';
+import { logBuffer, logService } from '@repo/logging/config/logging';
 import { consoleLogger } from 'src/common/testing/console-logger';
 import { JOB_ERROR_500_MAIL, JOB_SEND_BATCH_EMAIL, JOB_SEND_MAIL } from '@repo/common-lib/constants/queues';
 import { MailProcessor } from './mail.processor';

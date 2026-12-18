@@ -1,6 +1,6 @@
 import { Processor } from '@nestjs/bullmq';
 import { MailService } from '@repo/backend-lib/services/mail-service';
-import { isFinalAttempt } from '@repo/backend-lib/utils';
+import { isFinalAttempt } from '@repo/messaging/utils';
 import {
   COMPLETE_ACCOUNT_INVITATION_MIN_GAP_DAYS,
   COMPLETE_ACCOUNT_INVITATION_STEP_DAYS,

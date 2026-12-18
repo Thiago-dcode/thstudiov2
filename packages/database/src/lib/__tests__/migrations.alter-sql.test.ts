@@ -484,6 +484,24 @@ describe('AC-13: migrations emit the planned ALTER TABLE statements', () => {
     });
   });
 
+  describe('add-cover-seq-to-media', () => {
+    const FILE = '2026-12-18-11-40-59-718-add-cover-seq-to-media';
+
+    it('AC-1: up() adds both seq columns NOT NULL DEFAULT 0 in one statement', async () => {
+      await (await load(FILE)).up();
+      expect(emitted()).toEqual([
+        'ALTER TABLE media ADD COLUMN IF NOT EXISTS cover_requested_seq INTEGER NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS cover_applied_seq INTEGER NOT NULL DEFAULT 0;',
+      ]);
+    });
+
+    it('AC-1: down() drops both seq columns in one statement', async () => {
+      await (await load(FILE)).down();
+      expect(emitted()).toEqual([
+        'ALTER TABLE media DROP COLUMN IF EXISTS cover_applied_seq, DROP COLUMN IF EXISTS cover_requested_seq;',
+      ]);
+    });
+  });
+
   describe('#22 ordering', () => {
     it('AC-13: Promise.all still sends one ALTER per table, in TABLES order', async () => {
       await (await load('2026-11-22-17-18-02-630-add-sort-columns-to-collection-service-portfolios')).up();

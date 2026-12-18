@@ -4,14 +4,14 @@ const mockPing = vi.fn();
 const mockQuery = vi.fn();
 let lockClient: { ping: Mock } | null;
 
-vi.mock('@repo/backend-lib/config/logging', async () => {
+vi.mock('@repo/logging/config/logging', async () => {
   // Patch the real factories so backend-lib's internal loggers see the mock too.
-  const actual = (await vi.importActual<any>('@repo/backend-lib/config/logging'));
+  const actual = (await vi.importActual<any>('@repo/logging/config/logging'));
   const create = () => mockLog;
   const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
     (create as (buffer: unknown, cfg: any) => unknown)(undefined, { service, ...overrides });
-  // backend-lib's own import cycle (config/logging -> critical-alert-mail -> job-trace) re-enters
-  // this factory before the module has finished loading; patch once `logService` exists.
+  // Patch only once `logService` exists, so a module that is still loading is returned as is.
+  // (No import cycle needs this any more: @repo/logging no longer imports the critical-alert mail.)
   if (actual.logService) {
     Object.assign(actual.logService, {
       api: factory('api'), worker: factory('worker'), dbcli: factory('dbcli'), web: factory('web'), lib: factory(null),
@@ -23,7 +23,7 @@ vi.mock('@repo/database', () => ({ getClient: () => ({ query: mockQuery }) }));
 vi.mock('../utils/cron-lock', () => ({ getLockClient: async () => lockClient }));
 
 import { WorkerHost } from '@nestjs/bullmq';
-import { logBuffer } from '@repo/backend-lib/config/logging';
+import { logBuffer } from '@repo/logging/config/logging';
 import { ApiHealthService, HEALTH_CHECK_TIMEOUT_MS } from './api-health.service';
 
 class FakeHost extends WorkerHost {

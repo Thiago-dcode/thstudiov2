@@ -1637,18 +1637,36 @@ export class MediaService {
       throw new ConflictException('The video is being updated. Try again in a moment.');
     }
 
-    await QueueHelper.createSetVideoThumbnailJob({
-      media_id: id,
-      thumbnail_time_seconds,
-    }, this.requestService.traceCarrier());
+    // Takes this pick's sequence number in one conditional UPDATE. The worker commits a cover only
+    // while its seq is still the requested one, so the artist's last pick wins. Null means the row
+    // went busy, was deleted or changed hands since the read above.
+    const seq = await this.mediaRepository.claimCoverRequest(id, userId);
+    if (seq === null) {
+      throw new ConflictException('The video is being updated. Try again in a moment.');
+    }
+
+    const log = this.requestService.log('media', { operation: 'set-video-thumbnail' });
+    try {
+      await QueueHelper.createSetVideoThumbnailJob({
+        media_id: id,
+        thumbnail_time_seconds,
+        seq,
+      }, this.requestService.traceCarrier());
+    } catch (error) {
+      // The bumped counter stays: a later pick takes the next number, and no job carries this one.
+      log.error('Cover change enqueue failed', {
+        step: 'enqueue',
+        media_id: id,
+        user_id: userId,
+        seq,
+        error_name: error instanceof Error ? error.name : typeof error,
+      });
+      throw error;
+    }
+    log.info('Cover change queued', { media_id: id, user_id: userId, seq, thumbnail_time_seconds });
     // The worker purges again once the new cover is stored; this one is coalesced with it when the
     // extraction finishes inside the debounce window.
     this.emitArtistPagesChanged(userId);
-    this.logger.info(`Set video thumbnail job enqueued: media [${id}]`, {
-      media_id: id,
-      user_id: userId,
-      thumbnail_time_seconds,
-    });
 
     return media;
   }

@@ -47,6 +47,13 @@ If schema/types are missing, follow `.agents/skills/api-schema-types/SKILL.md` f
 - A read that must include the root creates it first (`ON CONFLICT DO NOTHING`).
 - Every folder id from a request is matched against the caller's `user_id`, including targets and parents.
 
+## Advisory locks (serialising work on one entity)
+
+- Expose a lock as a repository method that takes the entity id and a callback, never as a lock service: `MediaRepository.withMediaLock(mediaId, fn)`, `MediaRepository.withStorageLock(userId, fn)`.
+- Every namespace (the first key) is registered in `ADVISORY_LOCK_NAMESPACE` (`@repo/database`, `lib/client/advisory-lock-namespaces.ts`); the second key is the entity id. Add a new feature's namespace there, never a literal.
+- Two kinds: **transaction-scoped** (`pg_advisory_xact_lock`, released at commit; use when `fn` is one transaction, like the storage quota check) and **session-scoped try-lock** (`client.withAdvisoryLock(namespace, key, fn)`: a dedicated pool connection, throws `AdvisoryLockBusyError` without running `fn` when held; use around long work that is not one transaction, like a worker media job). Keep lock order fixed (a media lock may be held while taking a storage lock, never the reverse).
+- "Latest request wins" columns (`<x>_requested_seq` / `<x>_applied_seq`): claim with `UPDATE ... SET requested_seq = requested_seq + 1 ... RETURNING` (`claimCoverRequest`), and write the result with a conditional update that also sets `applied_seq` (`applyVideoCover`). Both seq columns are server-only fields.
+
 ## After implementing
 
 If this is a middle change (not a typo fix), follow `.agents/skills/api-verification/SKILL.md`.

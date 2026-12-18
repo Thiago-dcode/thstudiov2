@@ -1,9 +1,9 @@
-vi.mock('@repo/backend-lib/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
-vi.mock('@repo/backend-lib/services/payment-service/paypal', () => ({ paypal: {} }));
+vi.mock('@repo/payments/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
+vi.mock('@repo/payments/services/payment-service/paypal', () => ({ paypal: {} }));
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { LogService } from '@repo/backend-lib/services/log-service';
+import { LogService } from '@repo/logging/services/log-service';
 import { consoleLogger, consoleRequestService } from 'src/common/testing/console-logger';
 import { JOB_ON_SUBSCRIPTION_CHANGES } from '@repo/common-lib/constants/queues';
 import { PlanSubscriptionProcessor } from './plan-subscription.processor';

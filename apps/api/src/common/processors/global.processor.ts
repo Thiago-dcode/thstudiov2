@@ -6,11 +6,11 @@ import {
   readJobTrace,
   redactJobData,
   runJobWithLogs,
-} from '@repo/backend-lib/utils';
+} from '@repo/messaging/utils';
 import { runWithTraceId } from 'src/common/services/request-storage';
 import { apiTraceCarrier } from 'src/common/services/request.service';
 
-/** Kept for the specs that import it from here; the implementation lives in backend-lib. */
+/** Kept for the specs that import it from here; the implementation lives in @repo/messaging. */
 export { redactJobData };
 
 export abstract class GlobalProcessor extends WorkerHost {

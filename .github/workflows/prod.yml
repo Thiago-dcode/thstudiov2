@@ -5,10 +5,10 @@ on:
     branches: [main]
     # Deploy only when something that ends up in an image or on the server changes. Edits to
     # .claude/, .agents/, docs, dev-only files (infrastructure/docker/compose.dev|local, infrastructure/nginx/dev) or README never
-    # reach prod, so they must not rebuild three images and restart the stack.
+    # reach prod, so they must not rebuild the images and restart the stack.
     #
     # Keep in sync with what the build and deploy use:
-    #   images:  apps/*/Dockerfile COPY sources, .dockerignore, the pnpm/turbo root files
+    #   images:  apps/*/Dockerfile and packages/ops/Dockerfile COPY sources, .dockerignore, the pnpm/turbo root files
     #   server:  deploy-app.sh `git pull`s the repo, so infrastructure/docker/compose.prod.yaml,
     #            infrastructure/scripts/ and infrastructure/nginx/pro/ take effect through this workflow
     # A push that touches none of these starts no run; use "Run workflow" (workflow_dispatch)
@@ -73,7 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: prod
-    # One group per matrix leg, otherwise the api/web/worker jobs of the same run would cancel
+    # One group per matrix leg, otherwise the api/web/worker/ops jobs of the same run would cancel
     # each other.
     concurrency:
       group: prod-build-${{ matrix.app }}-${{ github.ref }}
@@ -81,11 +81,11 @@ jobs:
     permissions:
       contents: read
       packages: write
-    # One runner per image so the three builds run in parallel instead of queueing.
+    # One runner per image so the builds run in parallel instead of queueing.
     strategy:
       fail-fast: true
       matrix:
-        app: [api, worker, web]
+        app: [api, worker, web, ops]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,7 +113,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: apps/${{ matrix.app }}/Dockerfile
+          file: ${{ matrix.app == 'ops' && 'packages/ops/Dockerfile' || format('apps/{0}/Dockerfile', matrix.app) }}
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/a11studio-prod-${{ matrix.app }}:main
