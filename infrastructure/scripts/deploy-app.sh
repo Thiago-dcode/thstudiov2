@@ -248,9 +248,24 @@ echo ""
 # ── Step 5: Recreate application services ────────────────────────────────────
 info "Step 5/6 — Starting / recreating application services …"
 
-# Recreates every service whose image or config changed. Note: a service with 2 replicas is
-# recreated as a whole, so there is a gap until the new replicas are healthy (see the PR notes).
-$COMPOSE up -d --remove-orphans
+# api and web take public traffic, so they are swapped blue/green instead of recreated: a plain
+# `up -d` stops every replica before starting new ones, which served 1–2 minutes of nginx 502s on
+# each deploy. See lib/rollout.sh for the steps (start new next to old, wait healthy, wait out
+# nginx's DNS cache, retire old; an unhealthy release is rolled back with the old ones untouched).
+# shellcheck source=lib/rollout.sh
+source "$SCRIPT_DIR/lib/rollout.sh"
+rollout_lock
+
+# api first: new web replicas then start against an api that already runs the new release.
+rollout api "$(env_or_dotenv API_REPLICAS 2)"
+rollout web "$(env_or_dotenv WEB_REPLICAS 2)"
+
+# Everything else (worker, nginx, alloy, …) keeps the plain recreate-on-change behaviour: none of
+# it takes public traffic except nginx, whose config changes are applied by the reload below and
+# whose image is pinned. `config --services` honours profiles, so certbot/ops/pgadmin stay off.
+# --no-deps: api/web are already rolled out, and must not be recreated through a dependency.
+mapfile -t OTHER_SERVICES < <($COMPOSE config --services | grep -vxE 'api|web')
+$COMPOSE up -d --remove-orphans --no-deps "${OTHER_SERVICES[@]}"
 
 # nginx config and TLS certs are bind-mounted from the host (NOT baked into the image). Step 1b
 # copies them in place (never rm -rf / recreate the bind-mounted dir), so a graceful reload
