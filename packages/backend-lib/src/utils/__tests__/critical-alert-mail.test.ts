@@ -7,7 +7,7 @@ const appConfig = vi.hoisted(() => ({ sendErrorEmails: true, errorEmailThrottleM
 vi.mock('@repo/common-lib/config', () => ({
   config: () => ({ app: appConfig }),
 }));
-vi.mock('../queue-helper', () => ({ QueueHelper: { createMailJob } }));
+vi.mock('@repo/messaging/job-dispatcher', () => ({ JobDispatcher: { createMailJob } }));
 
 import { JOB_ERROR_500_MAIL } from '@repo/common-lib/constants/queues';
 import { getCriticalAlertSink, type LogEntry } from '@repo/logging/config/logging';

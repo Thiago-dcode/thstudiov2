@@ -1,7 +1,7 @@
 import { Processor } from '@nestjs/bullmq';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Job } from 'bullmq';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import {
   JOB_INVALIDATE_MEDIA_SEO_CACHE,
   JOB_UPDATE_MEDIA,
@@ -77,7 +77,7 @@ export class MediaProcessor extends GlobalProcessor {
         return result;
       }
 
-      await QueueHelper.createOrUpdateUserNotificationJob({
+      await JobDispatcher.createOrUpdateUserNotificationJob({
         type: 'CREATE_UPDATE_MEDIA',
         user_id: input.user_id,
         entity_id: input.media_id,
@@ -95,7 +95,7 @@ export class MediaProcessor extends GlobalProcessor {
       // promoted to COMPLETED or demoted to FAILED by an unrelated job.
       const restored = await this.mediaRepository.restoreStatus(input.media_id);
       if (restored) {
-        await QueueHelper.createOrUpdateUserNotificationJob({
+        await JobDispatcher.createOrUpdateUserNotificationJob({
           type: 'CREATE_UPDATE_MEDIA',
           user_id: input.user_id,
           entity_id: input.media_id,

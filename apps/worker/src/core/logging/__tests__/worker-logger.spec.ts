@@ -249,10 +249,10 @@ describe('worker logging', () => {
       expect(added[0].request).toMatchObject({ job_id: 'w1', queue: MEDIA_QUEUE });
     });
 
-    it('AC-18: MediaProcessor.traceLog() hands every QueueHelper enqueue the worker carrier of its own job', async () => {
+    it('AC-18: MediaProcessor.traceLog() hands every JobDispatcher enqueue the worker carrier of its own job', async () => {
       const { MediaProcessor } = (await vi.importActual<any>('../../../processors/media.processor')) as typeof import('../../../processors/media.processor');
-      const { QueueHelper } = await import('@repo/backend-lib/utils');
-      const purge = vi.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob').mockResolvedValue(undefined as never);
+      const { JobDispatcher } = await import('@repo/messaging/job-dispatcher');
+      const purge = vi.spyOn(JobDispatcher, 'createPurgeArtistEdgeCacheJob').mockResolvedValue(undefined as never);
       const logFor = vi.fn((operation: string) => workerLogger('media', fakeJob(), { operation }));
       const processor = new MediaProcessor(fakeJob(), {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, logFor, { record: vi.fn().mockResolvedValue(false) } as any);
 

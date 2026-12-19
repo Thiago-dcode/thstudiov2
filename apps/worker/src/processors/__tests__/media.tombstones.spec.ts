@@ -1,6 +1,6 @@
 import { messageJob } from '../../__tests__/message-job';
 import type { Mock } from 'vitest';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { StorageService } from '@repo/backend-lib/services/storage-service';
 import { MediaProcessor } from '../media.processor';
 import { fakeMediaCompute } from './fake-media-compute';
@@ -23,11 +23,11 @@ const log = {
   critical: vi.fn(),
 };
 
-const notification = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob');
-const storageRequest = vi.spyOn(QueueHelper, 'createStorageRequestJob');
-const metrics = vi.spyOn(QueueHelper, 'createComputeUserMetricsJob');
-const profile = vi.spyOn(QueueHelper, 'createUpdateProfileStatusJob');
-const purge = vi.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob');
+const notification = vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob');
+const storageRequest = vi.spyOn(JobDispatcher, 'createStorageRequestJob');
+const metrics = vi.spyOn(JobDispatcher, 'createComputeUserMetricsJob');
+const profile = vi.spyOn(JobDispatcher, 'createUpdateProfileStatusJob');
+const purge = vi.spyOn(JobDispatcher, 'createPurgeArtistEdgeCacheJob');
 
 const build = (repository: Record<string, Mock>, storageOverrides: Record<string, unknown> = {}) => {
   const storage = {

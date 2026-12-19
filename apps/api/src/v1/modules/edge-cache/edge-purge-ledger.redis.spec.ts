@@ -141,7 +141,7 @@ describeRedis('EdgePurgeLedger + BullMQ rate limit (real Redis)', () => {
         worker.on('failed', (_job, error) => reject(error));
       });
       const startedAt = Date.now();
-      // `priority: 10` as in production (`QueueHelper.createPurgeArtistEdgeCacheJob`): BullMQ moves a
+      // `priority: 10` as in production (`JobDispatcher.createPurgeArtistEdgeCacheJob`): BullMQ moves a
       // rate-limited prioritized job back to the queue by a different path than an unprioritized one.
       await queue.add(JOB_PURGE_ARTIST_EDGE_CACHE, { user_id: 7 }, { attempts: 4, priority: 10 });
       void worker.run();

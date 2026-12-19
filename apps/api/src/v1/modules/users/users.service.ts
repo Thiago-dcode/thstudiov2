@@ -54,7 +54,7 @@ import { FindUserRequest } from './requests/find-user.request';
 import { Helpers } from 'src/common/services/helpers.service';
 import { UpdateUserPasswordRequest } from './requests/update-user-password.request';
 import { compare, hash } from '@repo/common-lib/utils/hash';
-import { AiModerationService } from '@repo/backend-lib/services/ai-moderation-service';
+import { AiModerationService } from '@repo/ai/services/ai-moderation-service';
 import { MediaModerationException } from 'src/common/exceptions/media-moderation-exception';
 import { ApiException } from 'src/common/exceptions/api-exception';
 import { descriptiveFilename, versionedAssetPath } from 'src/common/utils/asset-path.util';
@@ -73,7 +73,7 @@ import { addDays, addMinutes, addMonths } from 'date-fns';
 import { UsernameRedirect } from '@repo/common-lib/types/username-history';
 import { UsernameHistoryRepository } from '../username-history/username-history.repository';
 import { IndexArtistsRequest } from './requests/index-artists.request';
-import { QueueHelper, SINGLE_ENTITY_METADATA_DEBOUNCE_MS } from '@repo/backend-lib/utils';
+import { JobDispatcher, SINGLE_ENTITY_METADATA_DEBOUNCE_MS } from '@repo/messaging/job-dispatcher';
 import { ProfileStatusService } from '../profile-status/profile-status.service';
 import { UpdateProfileStatusEvent } from '../profile-status/events/update-profile-status.event';
 import { CancelSubscriptionRenewalEvent } from '../plan-subscriptions/events/cancel-subscription-renewal.event';
@@ -770,7 +770,7 @@ export class UserService {
     const shouldGenerateMetadata = user.name != userUpdateData.name || user.surname != userUpdateData.surname || user.profession != userUpdateData.profession || user.short_biography != userUpdateData.profession;
 
     if (shouldGenerateMetadata) {
-      await QueueHelper.createGenerateSingleEntityMetadataJob(
+      await JobDispatcher.createGenerateSingleEntityMetadataJob(
         { entity: 'user', id: user.id, user_id: user.id },
         { delay: SINGLE_ENTITY_METADATA_DEBOUNCE_MS },
         this.requestService.traceCarrier(),
@@ -1234,7 +1234,7 @@ export class UserService {
     let step = 'email-preferences';
     try {
       // Priority: enqueue email preference upsert immediately
-      await QueueHelper.createOrUpdateEmailPreferenceJob({
+      await JobDispatcher.createOrUpdateEmailPreferenceJob({
         email: event.user.email,
         user_id: event.user.id,
       }, this.requestService.traceCarrier());

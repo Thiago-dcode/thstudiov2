@@ -16,8 +16,8 @@ const jobStates = new Map<string, string>();
 const cronCalls: { name: string; ttl: number }[] = [];
 const nightlyJobs = new Map<string, { id: string; name: string; data: unknown; state: string }[]>();
 
-vi.mock('@repo/backend-lib/utils', () => ({
-  QueueHelper: {
+vi.mock('@repo/messaging/job-dispatcher', () => ({
+  JobDispatcher: {
     createQueue: (queueName: string) => ({
       getJob: async (id: string) =>
         jobStates.has(id) ? { getState: async () => jobStates.get(id) } : undefined,

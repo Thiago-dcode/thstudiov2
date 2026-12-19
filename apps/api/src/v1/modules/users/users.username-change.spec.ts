@@ -3,9 +3,9 @@ vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: {},
   stripeWebhookSecret: '',
 }));
-vi.mock('@repo/backend-lib/utils', async () => ({
-  ...(await vi.importActual<any>('@repo/backend-lib/utils')),
-  QueueHelper: {
+vi.mock('@repo/messaging/job-dispatcher', async () => ({
+  ...(await vi.importActual<any>('@repo/messaging/job-dispatcher')),
+  JobDispatcher: {
     createGenerateSingleEntityMetadataJob: vi.fn(),
     createOrUpdateEmailPreferenceJob: vi.fn(),
   },
@@ -295,8 +295,8 @@ describe('UserService.handleNewUserEvent', () => {
   // the onboarding, without standing up Stripe, plans and mail for this spec.
   const reachedOnboarding = new Error('reached onboarding');
   beforeEach(async () => {
-    const { QueueHelper } = ((await import('@repo/backend-lib/utils')) as any);
-    QueueHelper.createOrUpdateEmailPreferenceJob.mockRejectedValue(reachedOnboarding);
+    const { JobDispatcher } = ((await import('@repo/messaging/job-dispatcher')) as any);
+    JobDispatcher.createOrUpdateEmailPreferenceJob.mockRejectedValue(reachedOnboarding);
   });
 
   it('clears the cached "does not exist" for the new username', async () => {

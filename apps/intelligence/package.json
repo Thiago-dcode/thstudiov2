@@ -12,8 +12,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^4.0.137",
     "@hono/node-server": "^2.1.13",
+    "@repo/ai": "workspace:*",
     "@repo/backend-lib": "workspace:*",
     "@repo/common-lib": "workspace:*",
     "@repo/database": "workspace:*",

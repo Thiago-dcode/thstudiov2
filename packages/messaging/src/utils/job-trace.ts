@@ -57,7 +57,7 @@ export function jobTraceId(job: Pick<Job, 'opts'> | undefined | null): string | 
 }
 
 /**
- * What a caller hands to `QueueHelper.*` / `enqueueJob(s)` / `runJobWithLogs` /
+ * What a caller hands to `JobDispatcher.*` / `enqueueJob(s)` / `runJobWithLogs` /
  * `logPermanentJobFailure` so the job's lines and the next jobs carry its service, trace id and
  * request context. Only these three are read: a carrier can never inject `defaultOptions`,
  * `format` or a `callback`. The api builds it with `requestService.traceCarrier()`, the worker
@@ -71,7 +71,7 @@ export type LogTraceCarrier = {
 
 /**
  * `log` with the job's trace id when the job has one, else `log`'s own id. Pass it on to the
- * job's enqueues (`QueueHelper.*(…, workerTraceCarrier(job))`).
+ * job's enqueues (`JobDispatcher.*(…, workerTraceCarrier(job))`).
  */
 export function jobLogConfig(job: Pick<Job, 'opts'> | undefined | null, log: LogTraceCarrier = {}): LogTraceCarrier {
     const id = jobTraceId(job);

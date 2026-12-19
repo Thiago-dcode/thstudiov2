@@ -1,6 +1,6 @@
 import { Processor } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
-import { AiModerationService } from '@repo/backend-lib/services/ai-moderation-service';
+import { AiModerationService } from '@repo/ai/services/ai-moderation-service';
 import { JOB_VALIDATE_USER_REVIEW, USER_REVIEWS_QUEUE } from '@repo/common-lib/constants/queues';
 import type { ValidateUserReviewJobInput } from '@repo/common-lib/types/user-review';
 import { GlobalProcessor } from 'src/common/processors/global.processor';

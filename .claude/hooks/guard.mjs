@@ -15,7 +15,7 @@ import path from 'node:path';
 const WORK = /^\.claude\/work\//;
 const TESTS = /(\.spec\.tsx?|\.e2e-spec\.ts|\.test\.tsx?)$|\/__tests__\//;
 const WEB_OWNED = /^(apps\/web|packages\/ui|packages\/frontend-lib)\//;
-const API_OWNED = /^(apps\/api|apps\/worker|apps\/intelligence|packages\/database|packages\/backend-lib|packages\/common-lib|packages\/logging|packages\/messaging|packages\/media-compute|packages\/payments|packages\/ops)\//;
+const API_OWNED = /^(apps\/api|apps\/worker|apps\/intelligence|packages\/database|packages\/backend-lib|packages\/common-lib|packages\/logging|packages\/messaging|packages\/media-compute|packages\/payments|packages\/ai|packages\/ops)\//;
 const DESTRUCTIVE_GIT =
   /\bgit\s+(commit|push|reset|checkout|switch|restore|stash|clean|rebase|merge|cherry-pick|revert|branch\s+-[dD]|tag)\b/;
 

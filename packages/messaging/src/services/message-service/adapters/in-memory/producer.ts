@@ -14,7 +14,7 @@ export class InMemoryProducer implements JobProducer {
 
     constructor(
         readonly store: InMemoryStore,
-        private readonly defaults?: Omit<EnqueueOptions, 'trace' | 'jobId' | 'deduplicationId'>,
+        private readonly defaults?: Omit<EnqueueOptions, 'trace' | 'jobId' | 'deduplicationId' | 'deduplication'>,
     ) {}
 
     async enqueue<J extends JobMap, N extends JobName<J>>(

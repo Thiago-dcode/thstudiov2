@@ -1,5 +1,5 @@
 import { messageJob } from '../../__tests__/message-job';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import {
     FactoryCompressService,
     MediaInputError,
@@ -214,7 +214,7 @@ beforeEach(() => {
         'createPurgeArtistEdgeCacheJob',
         'createGenerateMediaMetadataAndNotifyJob',
     ] as const) {
-        vi.spyOn(QueueHelper, name).mockResolvedValue(undefined as never);
+        vi.spyOn(JobDispatcher, name).mockResolvedValue(undefined as never);
     }
 });
 afterEach(() => vi.restoreAllMocks());
@@ -338,7 +338,7 @@ describe('MediaProcessor.processMedia: private originals (new-flow jobs)', () =>
             expect(t.privateStore.deleteDirectory).not.toHaveBeenCalled();
             // The original is never deleted from the PUBLIC store (it was never there).
             expect(t.storageService.delete).not.toHaveBeenCalledWith(ORIGINAL_KEY);
-            expect(QueueHelper.createOrUpdateUserNotificationJob).toHaveBeenCalledWith(
+            expect(JobDispatcher.createOrUpdateUserNotificationJob).toHaveBeenCalledWith(
                 { type: 'CREATE_UPDATE_MEDIA', user_id: 2, entity_id: 21, read_at: null },
                 expect.anything(),
             );
@@ -365,15 +365,15 @@ describe('MediaProcessor.processMedia: private originals (new-flow jobs)', () =>
                 failed_reason: null,
                 completed_at: expect.any(Date),
             });
-            const billed = (QueueHelper.createStorageRequestJob as any).mock.calls.map(([job]: any) => job.path);
+            const billed = (JobDispatcher.createStorageRequestJob as any).mock.calls.map(([job]: any) => job.path);
             expect(billed).toEqual([mediaPath, `users/${U}/media/${M}/photo-thumbnail.webp`]);
-            expect(QueueHelper.createComputeUserMetricsJob).toHaveBeenCalledWith(2, expect.anything());
-            expect(QueueHelper.createUpdateProfileStatusJob).toHaveBeenCalledWith(
+            expect(JobDispatcher.createComputeUserMetricsJob).toHaveBeenCalledWith(2, expect.anything());
+            expect(JobDispatcher.createUpdateProfileStatusJob).toHaveBeenCalledWith(
                 { user_id: 2, fields: { has_media: true } },
                 expect.anything(),
             );
-            expect(QueueHelper.createPurgeArtistEdgeCacheJob).toHaveBeenCalled();
-            expect(QueueHelper.createGenerateMediaMetadataAndNotifyJob).toHaveBeenCalledWith(
+            expect(JobDispatcher.createPurgeArtistEdgeCacheJob).toHaveBeenCalled();
+            expect(JobDispatcher.createGenerateMediaMetadataAndNotifyJob).toHaveBeenCalledWith(
                 { media_id: 21, user_id: 2 },
                 expect.anything(),
             );
@@ -408,7 +408,7 @@ describe('MediaProcessor.processMedia: private originals (new-flow jobs)', () =>
                 duration_seconds: 4,
             });
             expect(completed.thumbnail).toBe((completed.previews as string[])[0]);
-            const billed = (QueueHelper.createStorageRequestJob as any).mock.calls.map(([job]: any) => job.path);
+            const billed = (JobDispatcher.createStorageRequestJob as any).mock.calls.map(([job]: any) => job.path);
             expect(billed).toEqual([mediaPath, ...frameKeys]);
             expect(t.privateStore.delete).toHaveBeenCalledTimes(1);
             expect(t.privateStore.delete).toHaveBeenCalledWith(ORIGINAL_KEY);
@@ -427,7 +427,7 @@ describe('MediaProcessor.processMedia: private originals (new-flow jobs)', () =>
             const clip = MediaHelper.videoPreviewPath(mediaPath);
             expect(t.video.generatePreview).toHaveBeenCalledWith(clip, expect.anything());
             expect(t.update('COMPLETED')).toMatchObject({ video_preview: clip, video_preview_bytes: 3_000_000 });
-            expect(QueueHelper.createStorageRequestJob).toHaveBeenCalledWith(
+            expect(JobDispatcher.createStorageRequestJob).toHaveBeenCalledWith(
                 { path: clip, bytes: 3_000_000, user_id: 2 },
                 expect.anything(),
             );
@@ -598,10 +598,10 @@ describe('MediaProcessor.processMedia: private originals (new-flow jobs)', () =>
             expect(t.update('COMPLETED')).toBeDefined();
             expect(t.update('FAILED')).toBeUndefined();
             expect(t.storageService.delete).not.toHaveBeenCalled();
-            expect(QueueHelper.createStorageRequestJob).toHaveBeenCalledTimes(2);
-            expect(QueueHelper.createOrUpdateUserNotificationJob).toHaveBeenCalled();
-            expect(QueueHelper.createPurgeArtistEdgeCacheJob).toHaveBeenCalled();
-            expect(QueueHelper.createGenerateMediaMetadataAndNotifyJob).toHaveBeenCalled();
+            expect(JobDispatcher.createStorageRequestJob).toHaveBeenCalledTimes(2);
+            expect(JobDispatcher.createOrUpdateUserNotificationJob).toHaveBeenCalled();
+            expect(JobDispatcher.createPurgeArtistEdgeCacheJob).toHaveBeenCalled();
+            expect(JobDispatcher.createGenerateMediaMetadataAndNotifyJob).toHaveBeenCalled();
 
             const failures = t.linesFor('Could not delete original from private storage');
             expect(failures).toHaveLength(1);
@@ -675,7 +675,7 @@ describe('MediaProcessor.processMedia: private originals (new-flow jobs)', () =>
             expect(t.linesFor('Skipping post-processing effects: media is no longer live')).toHaveLength(1);
             // Public outputs are left for hardDeleteTombstone.
             expect(t.storageService.delete).not.toHaveBeenCalled();
-            expect(QueueHelper.createStorageRequestJob).not.toHaveBeenCalled();
+            expect(JobDispatcher.createStorageRequestJob).not.toHaveBeenCalled();
         });
     });
 
@@ -833,7 +833,7 @@ describe('MediaProcessor: thumbnail, cover and replaced-object jobs never need t
     beforeEach(() => {
         throwingPrivate.mockClear();
         for (const name of ['createInvalidateMediaSeoCacheJob', 'createDeleteReplacedMediaObjectJob'] as const) {
-            vi.spyOn(QueueHelper, name).mockResolvedValue(undefined as never);
+            vi.spyOn(JobDispatcher, name).mockResolvedValue(undefined as never);
         }
     });
 

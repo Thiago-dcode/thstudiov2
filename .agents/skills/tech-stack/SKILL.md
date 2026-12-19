@@ -18,6 +18,7 @@ description: High-level tech stack, project structure, and core principles. Use 
 - `packages/messaging` → `@repo/messaging`: message service ports and adapters (BullMQ), job trace helpers
 - `packages/media-compute` → `@repo/media-compute`: image/video compression (sharp, ffmpeg) and the local media compute
 - `packages/payments` → `@repo/payments`: Stripe and PayPal payment services
+- `packages/ai` → `@repo/ai`: AiService, AiModerationService and the AI model config (Vercel AI SDK: `ai` + `@ai-sdk/openai`), server-only
 - `packages/ops` → `@repo/ops`: the `opscli` operations CLI (backup and restore, Stripe and S3 maintenance, media thumbnails, SEO requeue, seeds). `dbcli` (`@repo/database`) keeps migrations and `gen:*`
 - `packages/frontend-lib` → Frontend-only shared logic
 
@@ -33,7 +34,7 @@ There are exactly **two** environments: **local** (your machine, `.env`) and **p
 
 ## Monorepo tasks (turbo)
 
-- `turbo.json` `concurrency` must stay **one more than the number of persistent `dev` tasks** (one per workspace package with a `dev` script; turbo refuses to run more persistent tasks than its concurrency). It is `"13"` for 12 today. Adding or removing a package `dev` script changes that count, so update `concurrency` with it (JSON has no comments, so the rule lives here). Don't give a package a `dev` script it doesn't need: `@repo/ops` has none, because nothing imports it.
+- `turbo.json` `concurrency` must stay **one more than the number of persistent `dev` tasks** (one per workspace package with a `dev` script; turbo refuses to run more persistent tasks than its concurrency). It is `"14"` for 13 today. Adding or removing a package `dev` script changes that count, so update `concurrency` with it (JSON has no comments, so the rule lives here). Don't give a package a `dev` script it doesn't need: `@repo/ops` has none, because nothing imports it.
 - turbo 2 runs tasks in strict env mode and strips variables a task doesn't declare. A variable a test needs (e.g. `MESSAGE_SERVICE_CONTRACT_REDIS_URL` for the BullMQ contract suite) goes in that task's `env` in `turbo.json`, which also makes it part of the cache key.
 - CLIs are run with `pnpm --filter`, not turbo: the root `dbcli` and `opscli` scripts call `pnpm --filter=@repo/database dbcli` / `pnpm --filter=@repo/ops opscli`, so they need no turbo task.
 

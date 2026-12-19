@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import type { DeleteManyMediaError, Media, UpdateManyMediaFields } from '@repo/common-lib/types/media';
 import { CreateUserFolderInput, DeleteUserFolderJobInput, DeleteUserFolderResult, UpdateFolderMediaJobInput, UpdateFolderMediaResult, UpdateUserFolderInput, MoveMediaToFolderResult, UserFolder, UserFolderContents, UserFolderLookup } from '@repo/common-lib/types/user-folder';
 import { RequestService } from 'src/common/services/request.service';
@@ -249,7 +249,7 @@ export class UserFoldersService {
       include_children: body.include_children,
     });
     try {
-      await QueueHelper.createUpdateFolderMediaJob({ batch_id: batch.id, update: body.update }, this.requestService.traceCarrier());
+      await JobDispatcher.createUpdateFolderMediaJob({ batch_id: batch.id, update: body.update }, this.requestService.traceCarrier());
     } catch (error) {
       // Nothing will run for this row, so it ends now instead of reading as loading. The API error
       // still reaches the client.
@@ -434,7 +434,7 @@ export class UserFoldersService {
 
   /** Sends the batch notification (`entity_id` = batch id) through the queue; its state is read from the row. */
   private async notifyBatch(batchId: number, userId: number): Promise<void> {
-    await QueueHelper.createOrUpdateUserNotificationJob({
+    await JobDispatcher.createOrUpdateUserNotificationJob({
       type: 'BATCH_MEDIA_UPDATE',
       user_id: userId,
       entity_id: batchId,
@@ -594,7 +594,7 @@ export class UserFoldersService {
       include_children: true,
     });
     try {
-      await QueueHelper.createDeleteUserFolderJob({ batch_id: batch.id, user_public_id }, this.requestService.traceCarrier());
+      await JobDispatcher.createDeleteUserFolderJob({ batch_id: batch.id, user_public_id }, this.requestService.traceCarrier());
     } catch (error) {
       // Nothing will run for this row: end it now, as for an edit. The API error still reaches the client.
       try {

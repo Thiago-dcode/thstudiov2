@@ -17,7 +17,7 @@ vi.mock('@repo/common-lib/utils/uuid', () => ({
   generateUUID: vi.fn(async () => 'uuid'),
 }));
 
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { classifyOwnedIds } from 'src/common/utils/owned-ids.util';
 import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT } from '@repo/common-lib/constants/events';
 import { AboutPageService } from '../about-page/about-page.service';
@@ -81,7 +81,7 @@ describe('edge purge triggers', () => {
       'createSetVideoThumbnailJob',
       'createPurgeArtistEdgeCacheJob',
     ] as const) {
-      vi.spyOn(QueueHelper, method).mockResolvedValue(undefined);
+      vi.spyOn(JobDispatcher, method).mockResolvedValue(undefined);
     }
   });
 

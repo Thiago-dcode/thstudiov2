@@ -7,5 +7,5 @@ import type { EnqueueOptions } from '../../ports';
 export type InMemoryMessageConfig = {
     driver: 'memory';
     /** Applied to every enqueue; the call's own options win. */
-    defaultEnqueueOptions?: Omit<EnqueueOptions, 'trace' | 'jobId' | 'deduplicationId'>;
+    defaultEnqueueOptions?: Omit<EnqueueOptions, 'trace' | 'jobId' | 'deduplicationId' | 'deduplication'>;
 };

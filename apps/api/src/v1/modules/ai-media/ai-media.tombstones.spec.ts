@@ -1,4 +1,4 @@
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { JOB_GENERATE_MEDIA_METADATA } from '@repo/common-lib/constants/queues';
 import { AiMediaProcessor } from './ai-media.processor';
 
@@ -32,7 +32,7 @@ describe('AI metadata jobs and tombstones', () => {
   };
   const aiService = { generateMediaMetadata: vi.fn() };
   const categoriesService = { findAllActive: vi.fn() };
-  const queueNotification = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob');
+  const queueNotification = vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob');
 
   beforeEach(() => {
     vi.clearAllMocks();

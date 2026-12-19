@@ -139,6 +139,27 @@ describe('BullMQ producer', () => {
         expect(enqueued).toEqual({ id: 'reset-u1', queue: 'mail', name: 'send-reset' });
     });
 
+    it('maps rich deduplication options (ttlMs, extend, replace) to BullMQ deduplication', async () => {
+        const { producer } = create();
+
+        await producer.enqueue(mailQueue, 'send-welcome', { userId: 'u1' }, {
+            delayMs: 30_000,
+            deduplication: { id: 'welcome-u1', ttlMs: 30_000, extend: true, replace: true },
+        });
+        await producer.enqueue(mailQueue, 'send-welcome', { userId: 'u2' }, {
+            deduplication: { id: 'throttle-u2', ttlMs: 900_000 },
+        });
+
+        expect(state.queues[0]!.add.mock.calls[0][2]).toMatchObject({
+            delay: 30_000,
+            deduplication: { id: 'welcome-u1', ttl: 30_000, extend: true, replace: true },
+        });
+        expect(state.queues[0]!.add.mock.calls[1][2].deduplication).toEqual({
+            id: 'throttle-u2',
+            ttl: 900_000,
+        });
+    });
+
     it('carries the trace id of the caller on the job', async () => {
         const { producer } = create();
         await producer.enqueue(mediaQueue, 'compress', { mediaId: 'm1', quality: 80 }, { trace: { id: 'trace-9' } });

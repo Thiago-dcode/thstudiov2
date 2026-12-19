@@ -3,9 +3,9 @@ vi.mock('@repo/payments/services/payment-service/stripe', () => ({
   stripe: mockStripe,
   stripeWebhookSecret: '',
 }));
-vi.mock('@repo/backend-lib/utils', async () => ({
-  ...(await vi.importActual<any>('@repo/backend-lib/utils')),
-  QueueHelper: {
+vi.mock('@repo/messaging/job-dispatcher', async () => ({
+  ...(await vi.importActual<any>('@repo/messaging/job-dispatcher')),
+  JobDispatcher: {
     createGenerateSingleEntityMetadataJob: vi.fn(),
     createOrUpdateEmailPreferenceJob: vi.fn(),
   },
@@ -55,8 +55,8 @@ const customer = { id: 'cus_new', object: 'customer', email: EMAIL, phone: '+346
 describe('UserService.handleNewUserEvent logging', () => {
   beforeEach(async () => {
     mockStripe.customers.create.mockReset();
-    const { QueueHelper } = ((await import('@repo/backend-lib/utils')) as any);
-    QueueHelper.createOrUpdateEmailPreferenceJob.mockReset().mockResolvedValue(undefined);
+    const { JobDispatcher } = ((await import('@repo/messaging/job-dispatcher')) as any);
+    JobDispatcher.createOrUpdateEmailPreferenceJob.mockReset().mockResolvedValue(undefined);
   });
   afterEach(() => {
     vi.restoreAllMocks();

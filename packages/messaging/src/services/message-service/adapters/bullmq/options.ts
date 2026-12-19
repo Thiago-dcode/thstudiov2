@@ -11,7 +11,16 @@ export function toBullMqJobOptions(options: Omit<EnqueueOptions, 'trace'> = {}):
     if (options.attempts !== undefined) opts.attempts = options.attempts;
     if (options.backoff !== undefined) opts.backoff = { type: options.backoff.type, delay: options.backoff.delayMs };
     if (options.priority !== undefined) opts.priority = options.priority;
-    if (options.deduplicationId !== undefined) opts.deduplication = { id: options.deduplicationId };
+    if (options.deduplication !== undefined) {
+        opts.deduplication = {
+            id: options.deduplication.id,
+            ...(options.deduplication.ttlMs !== undefined ? { ttl: options.deduplication.ttlMs } : {}),
+            ...(options.deduplication.extend !== undefined ? { extend: options.deduplication.extend } : {}),
+            ...(options.deduplication.replace !== undefined ? { replace: options.deduplication.replace } : {}),
+        };
+    } else if (options.deduplicationId !== undefined) {
+        opts.deduplication = { id: options.deduplicationId };
+    }
     if (options.removeOnComplete !== undefined) opts.removeOnComplete = options.removeOnComplete;
     if (options.removeOnFail !== undefined) opts.removeOnFail = options.removeOnFail;
     return opts;

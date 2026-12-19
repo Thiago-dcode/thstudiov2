@@ -5,7 +5,7 @@
  */
 import type { MockInstance } from 'vitest';
 import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT } from '@repo/common-lib/constants/events';
 import { RequestService } from 'src/common/services/request.service';
 import { requestStorage } from 'src/common/services/request-storage';
@@ -135,7 +135,7 @@ beforeEach(() => {
   rowAtClaim = row;
   mockDbQuery.mockImplementation(fakeDb);
   repository = buildRepository();
-  enqueue = vi.spyOn(QueueHelper, 'createSetVideoThumbnailJob').mockResolvedValue(undefined as never);
+  enqueue = vi.spyOn(JobDispatcher, 'createSetVideoThumbnailJob').mockResolvedValue(undefined as never);
 });
 
 afterAll(() => vi.restoreAllMocks());

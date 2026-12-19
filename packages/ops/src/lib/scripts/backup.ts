@@ -1,6 +1,6 @@
 import type { BackupResult } from '@repo/backend-lib/services/backup-service';
 import Logger from '@repo/logging/utils/console';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { opscliTraceCarrier } from '../../bin/opscli-audit';
 
 /** A dump takes seconds today; this is only the point at which a stuck or missing worker gets reported. */
@@ -17,7 +17,7 @@ const backupDatabase = async () => {
   const start = Date.now();
   try {
     Logger.info('🔄 Queued a database backup, waiting for the worker...');
-    const result = (await QueueHelper.runDatabaseBackupJob(BACKUP_TIMEOUT_MS, opscliTraceCarrier())) as BackupResult;
+    const result = (await JobDispatcher.runDatabaseBackupJob(BACKUP_TIMEOUT_MS, opscliTraceCarrier())) as BackupResult;
 
     if (result.status === 'skipped') {
       Logger.warn(`⚠️  Backup skipped: ${result.reason}.`);

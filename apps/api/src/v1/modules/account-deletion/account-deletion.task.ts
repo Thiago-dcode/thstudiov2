@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import {
   ACCOUNT_DELETION_GRACE_DAYS,
   ACCOUNT_DELETION_WARNING_DAYS_BEFORE,
@@ -49,7 +49,7 @@ export class AccountDeletionTask {
       AccountDeletionTask.MAX_PER_RUN,
     );
     for (const { id } of due) {
-      await QueueHelper.createAccountDeletionWarningJob({ user_id: id }, this.requestService.traceCarrier());
+      await JobDispatcher.createAccountDeletionWarningJob({ user_id: id }, this.requestService.traceCarrier());
     }
     this.logger.info('Account deletion warnings queued', { count: due.length });
   }
@@ -60,7 +60,7 @@ export class AccountDeletionTask {
       AccountDeletionTask.MAX_PER_RUN,
     );
     for (const { id } of due) {
-      await QueueHelper.createDeleteUserAccountJob({ user_id: id }, this.requestService.traceCarrier());
+      await JobDispatcher.createDeleteUserAccountJob({ user_id: id }, this.requestService.traceCarrier());
     }
     this.logger.info('Account deletions queued', { count: due.length });
   }

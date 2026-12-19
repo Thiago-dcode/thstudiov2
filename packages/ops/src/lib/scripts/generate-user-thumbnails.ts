@@ -1,5 +1,5 @@
 import Logger from '@repo/logging/utils/console';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { closeMessaging } from '@repo/messaging/config/messaging';
 import { opscliTraceCarrier } from '../../bin/opscli-audit';
 import { killClient } from '@repo/database';
@@ -64,7 +64,7 @@ const generateUserThumbnails = async ({ userId, dryRun }: GenerateUserThumbnails
       process.exit(0);
     }
 
-    await QueueHelper.createRegenerateMediaThumbnailJobs(rows.map((row) => ({ media_id: row.id })), opscliTraceCarrier());
+    await JobDispatcher.createRegenerateMediaThumbnailJobs(rows.map((row) => ({ media_id: row.id })), opscliTraceCarrier());
     // The shared message producer holds Redis connections; close them before exiting.
     await closeMessaging();
     Logger.success(`✅ Queued ${rows.length} job(s). The worker processes them in the background.`);

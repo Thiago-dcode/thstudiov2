@@ -19,8 +19,8 @@ vi.mock('src/common/utils/cron-lock', () => ({
   runCronExclusive: (...args: unknown[]) => mockCronRuns(...args),
 }));
 
-vi.mock('@repo/backend-lib/utils', () => ({
-  QueueHelper: {
+vi.mock('@repo/messaging/job-dispatcher', () => ({
+  JobDispatcher: {
     createQueue: (...args: unknown[]) => mockCreateQueue(...args),
     createOrUpdateUserNotificationJob: (...args: unknown[]) => mockNotification(...args),
     createComputeUserMetricsJob: (...args: unknown[]) => mockMetrics(...args),

@@ -10,7 +10,7 @@ vi.mock('src/common/utils/owned-ids.util', () => ({
 
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { API_ERRORS } from '@repo/common-lib/constants/api-errors';
 import { ApiException } from 'src/common/exceptions/api-exception';
 import { Helpers } from 'src/common/services/helpers.service';
@@ -41,9 +41,9 @@ describe('CollectionService slug derivation', () => {
   const media = [{ id: 1, position: 1 }];
 
   beforeEach(async () => {
-    vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined);
+    vi.spyOn(JobDispatcher, 'createComputeUserMetricsJob').mockResolvedValue(undefined);
     vi
-      .spyOn(QueueHelper, 'createGenerateSingleEntityMetadataJob')
+      .spyOn(JobDispatcher, 'createGenerateSingleEntityMetadataJob')
       .mockResolvedValue(undefined);
 
     collectionRepository = {

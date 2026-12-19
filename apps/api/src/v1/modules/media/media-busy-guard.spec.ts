@@ -1,7 +1,7 @@
 import type { MockInstance } from 'vitest';
 import { ConflictException, INestApplication, UnauthorizedException, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT } from '@repo/common-lib/constants/events';
 import { JOB_UPDATE_MEDIA } from '@repo/common-lib/constants/queues';
 import request from 'supertest';
@@ -144,8 +144,8 @@ beforeEach(() => {
   helpers.deleteCached.mockResolvedValue(undefined);
   locations.resolve.mockResolvedValue({ id: 55 });
   repository = buildRepository();
-  notify = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
-  enqueue = vi.spyOn(QueueHelper, 'createUpdateMediaJob').mockResolvedValue(undefined as never);
+  notify = vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+  enqueue = vi.spyOn(JobDispatcher, 'createUpdateMediaJob').mockResolvedValue(undefined as never);
 });
 
 afterAll(() => vi.restoreAllMocks());

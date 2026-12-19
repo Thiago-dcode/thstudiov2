@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { UserExtraDataRepository } from '../user-extra-data/user-extra-data.repository';
 import { CRON_LOCK_TTL, runCronExclusive } from 'src/common/utils/cron-lock';
 import { apiLogger, apiTraceCarrier } from 'src/common/services/request.service';
@@ -75,7 +75,7 @@ export class AiTask {
   })
   async handlePortfolioTask() {
     await runCronExclusive('portfolio-task', CRON_LOCK_TTL.daily, async () => {
-      await QueueHelper.createGenerateEntityMetadataJob({ entity: 'portfolio' }, apiTraceCarrier());
+      await JobDispatcher.createGenerateEntityMetadataJob({ entity: 'portfolio' }, apiTraceCarrier());
     });
   }
 
@@ -85,7 +85,7 @@ export class AiTask {
   })
   async handleCollectionTask() {
     await runCronExclusive('collection-task', CRON_LOCK_TTL.daily, async () => {
-      await QueueHelper.createGenerateEntityMetadataJob({ entity: 'collection' }, apiTraceCarrier());
+      await JobDispatcher.createGenerateEntityMetadataJob({ entity: 'collection' }, apiTraceCarrier());
     });
   }
 
@@ -95,7 +95,7 @@ export class AiTask {
   })
   async handleServiceTask() {
     await runCronExclusive('service-task', CRON_LOCK_TTL.daily, async () => {
-      await QueueHelper.createGenerateEntityMetadataJob({ entity: 'service' }, apiTraceCarrier());
+      await JobDispatcher.createGenerateEntityMetadataJob({ entity: 'service' }, apiTraceCarrier());
     });
   }
 
@@ -105,7 +105,7 @@ export class AiTask {
   })
   async handleUserTask() {
     await runCronExclusive('user-task', CRON_LOCK_TTL.daily, async () => {
-      await QueueHelper.createGenerateEntityMetadataJob({ entity: 'user' }, apiTraceCarrier());
+      await JobDispatcher.createGenerateEntityMetadataJob({ entity: 'user' }, apiTraceCarrier());
     });
   }
 }

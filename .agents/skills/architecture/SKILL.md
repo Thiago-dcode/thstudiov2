@@ -8,11 +8,11 @@ description: Strict architecture boundaries, package responsibilities, and impor
 ## apps/api
 
 - **NO imports from**: `apps/web`, `packages/frontend-lib`, `packages/ui`
-- **Can import**: `packages/database`, `packages/common-lib`, `packages/backend-lib`, `packages/logging`, `packages/messaging`, `packages/media-compute`, `packages/payments`
+- **Can import**: `packages/database`, `packages/common-lib`, `packages/backend-lib`, `packages/logging`, `packages/messaging`, `packages/media-compute`, `packages/payments`, `packages/ai`
 
 ## apps/intelligence
 
-- Same rules as `apps/api`: **no imports from** `apps/*`, `packages/frontend-lib`, `packages/ui`; **can import** `packages/database`, `packages/common-lib`, `packages/backend-lib`, `packages/logging`, `packages/messaging`, `packages/media-compute`, `packages/payments`.
+- Same rules as `apps/api`: **no imports from** `apps/*`, `packages/frontend-lib`, `packages/ui`; **can import** `packages/database`, `packages/common-lib`, `packages/backend-lib`, `packages/logging`, `packages/messaging`, `packages/media-compute`, `packages/payments`, `packages/ai`.
 
 ## apps/web
 
@@ -50,7 +50,7 @@ description: Strict architecture boundaries, package responsibilities, and impor
 
 ## packages/backend-lib / frontend-lib
 
-- **backend-lib**: Services, domain logic (storage, mail, view, AI, backup, the legacy `QueueHelper`, the critical-alert mail). No direct DB access. **Server-side only**: Node APIs are fine (fs, crypto, Redis), but it is imported by api, worker *and* the web server, so keep import-time side effects out of modules the web app loads. Can import `@repo/common-lib`, `@repo/logging`, `@repo/messaging`, `@repo/media-compute` (type-only, `CompressConfig`).
+- **backend-lib**: Services, domain logic (storage, mail, view, backup, the legacy `QueueHelper`, the critical-alert mail). No direct DB access. **Server-side only**: Node APIs are fine (fs, crypto, Redis), but it is imported by api, worker *and* the web server, so keep import-time side effects out of modules the web app loads. Can import `@repo/common-lib`, `@repo/logging`, `@repo/messaging`, `@repo/media-compute` (type-only, `CompressConfig`).
 - **frontend-lib**: Hooks, formatters, state helpers. No API route definitions.
 
 ## Server packages split out of backend-lib
@@ -61,5 +61,6 @@ Each is server-side only and **never imports `@repo/backend-lib`** (package.json
 - **`packages/messaging` (`@repo/messaging`)**: the message service (ports, `defineQueue`, BullMQ and in-memory adapters), its composition root `config/messaging`, and the job trace helpers (`utils/job-trace`, `utils` index: `enqueueJob`, `runJobWithLogs`, `isFinalAttempt`, `LogTraceCarrier`, ...). Can import `@repo/common-lib`, `@repo/logging`.
 - **`packages/media-compute` (`@repo/media-compute`)**: compress service (sharp, ffmpeg), the local media compute (talks to storage only through its own `MediaObjectStore` port) and `utils/temp-dir`. Can import `@repo/common-lib` only.
 - **`packages/payments` (`@repo/payments`)**: Stripe and PayPal payment services. Can import `@repo/common-lib`, `@repo/logging`.
+- **`packages/ai` (`@repo/ai`)**: `AiService`, `AiModerationService` and `config/ai` (`getAiModel()`), built directly on the Vercel AI SDK (`ai`, `@ai-sdk/openai`): no port or adapter layer. Token usage and moderation verdicts are enqueued directly with `JobDispatcher` (`@repo/messaging/job-dispatcher`), under the caller's trace carrier. Can import `@repo/common-lib`, `@repo/logging`, `@repo/messaging`. Depended on by api, worker and intelligence; backend-lib and ops do not depend on it.
 
-Graph (`A ← B`: B depends on A): `common-lib ← logging ← messaging`, `logging ← payments`, `common-lib ← media-compute`; `logging, messaging, media-compute ← backend-lib`; `common-lib, logging ← database ← api, worker, intelligence, ops`; `backend-lib, payments, media-compute, messaging ← ops` (api and worker also import them directly); `backend-lib, logging ← web`. It is test-enforced (no cycle, the allowed `@repo` imports per package, every imported `@repo` package declared in package.json and every declared one used): `packages/backend-lib/src/__tests__/package-graph.test.ts`.
+Graph (`A ← B`: B depends on A): `common-lib ← logging ← messaging`, `logging ← payments`, `common-lib, logging, messaging ← ai ← api, worker, intelligence`, `common-lib ← media-compute`; `logging, messaging, media-compute ← backend-lib`; `common-lib, logging ← database ← api, worker, intelligence, ops`; `backend-lib, payments, media-compute, messaging ← ops` (api and worker also import them directly); `backend-lib, logging ← web`. It is test-enforced (no cycle, the allowed `@repo` imports per package, every imported `@repo` package declared in package.json and every declared one used): `packages/backend-lib/src/__tests__/package-graph.test.ts`.

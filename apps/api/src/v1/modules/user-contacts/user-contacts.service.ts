@@ -3,7 +3,7 @@ import { UserContactsRepository } from './user-contacts.repository';
 import { CreateUserContactRequest } from './requests/create-user-contact.request';
 import { UpdateUserContactRequest } from './requests/update-user-contact.request';
 import { IndexUserContactRequest } from './requests/index-user-contact.request';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { RequestService } from 'src/common/services/request.service';
 import type { ApiLogger } from 'src/common/services/request.service';
 
@@ -22,11 +22,11 @@ export class UserContactsService {
     this.logger.info("Creating new contact",data);
     // The sender's email gets a preference row (so they can opt out), never bound to an account:
     // `data.user_id` is the contacted artist, not the owner of `contact_email`.
-    await QueueHelper.createOrUpdateEmailPreferenceJob({
+    await JobDispatcher.createOrUpdateEmailPreferenceJob({
       email: data.contact_email,
     }, this.requestService.traceCarrier());
 
-    await QueueHelper.createUserContactJob(data, this.requestService.traceCarrier());
+    await JobDispatcher.createUserContactJob(data, this.requestService.traceCarrier());
     return {
       id: 0,
       created_at: new Date(),

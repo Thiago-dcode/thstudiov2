@@ -9,8 +9,8 @@ const ROOT = path.resolve(__dirname, '../../../..');
 const read = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
 describe('AC-24: stale thumbnail-queue comments', () => {
-  it('AC-24: queue-helper.ts no longer documents a global concurrency of 1 or FIFO order', () => {
-    const source = read('packages/backend-lib/src/utils/queue-helper.ts');
+  it('AC-24: job-dispatcher.ts no longer documents a global concurrency of 1 or FIFO order', () => {
+    const source = read('packages/messaging/src/job-dispatcher.ts');
     expect(source).not.toMatch(/global concurrency of 1/i);
     expect(source).not.toMatch(/FIFO/);
     // The set-video-thumbnail doc describes the new model.

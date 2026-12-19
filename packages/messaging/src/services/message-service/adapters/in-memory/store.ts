@@ -10,6 +10,7 @@ import type { EnqueueOptions, RetentionPolicy, ScheduleJobOptions, ScheduleRepea
  * - `cron` schedules are recorded but never fire; `everyMs` schedules run on `setInterval`, cleared
  *   by the scheduler's `close()`
  * - `rateLimit` is recorded only
+ * - `deduplication.ttl`, `extend` and `replace` are recorded only (unfinished-job deduplication by `id` is enforced)
  * - `priority` orders waiting jobs (lower first, unset first of all), then FIFO
  * - `removeOnComplete` / `removeOnFail` keep at most N finished jobs (`true` keeps none)
  * - `attempts` / `backoff` are honoured with timers: `fixed` waits `delayMs`, `exponential` waits
@@ -29,7 +30,7 @@ export type StoredJobOptions = {
     attempts?: number;
     backoff?: { type: 'fixed' | 'exponential'; delay: number };
     priority?: number;
-    deduplication?: { id: string };
+    deduplication?: { id: string; ttl?: number; extend?: boolean; replace?: boolean };
     removeOnComplete?: RetentionPolicy;
     removeOnFail?: RetentionPolicy;
     telemetry?: { metadata?: string; omitContext?: boolean };
@@ -75,7 +76,16 @@ export function toStoredJobOptions(options: Omit<EnqueueOptions, 'trace'> = {}):
     if (options.attempts !== undefined) opts.attempts = options.attempts;
     if (options.backoff !== undefined) opts.backoff = { type: options.backoff.type, delay: options.backoff.delayMs };
     if (options.priority !== undefined) opts.priority = options.priority;
-    if (options.deduplicationId !== undefined) opts.deduplication = { id: options.deduplicationId };
+    if (options.deduplication !== undefined) {
+        opts.deduplication = {
+            id: options.deduplication.id,
+            ...(options.deduplication.ttlMs !== undefined ? { ttl: options.deduplication.ttlMs } : {}),
+            ...(options.deduplication.extend !== undefined ? { extend: options.deduplication.extend } : {}),
+            ...(options.deduplication.replace !== undefined ? { replace: options.deduplication.replace } : {}),
+        };
+    } else if (options.deduplicationId !== undefined) {
+        opts.deduplication = { id: options.deduplicationId };
+    }
     if (options.removeOnComplete !== undefined) opts.removeOnComplete = options.removeOnComplete;
     if (options.removeOnFail !== undefined) opts.removeOnFail = options.removeOnFail;
     return opts;

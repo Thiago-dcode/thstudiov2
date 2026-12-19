@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { maskEmail } from '@repo/logging/services/log-service';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { DEFAULT_LANGUAGE } from '@repo/common-lib/constants/language';
 import type {
   PublicCreateWaitListInput,
@@ -135,12 +135,12 @@ export class WaitListService {
 
       this.logger.info(`Enqueuing wait list create jobs: ${emailLog}`, { language });
 
-      await QueueHelper.createOrUpdateEmailPreferenceJob({
+      await JobDispatcher.createOrUpdateEmailPreferenceJob({
         email: normalizedEmail,
       }, this.requestService.traceCarrier());
 
       try {
-        await QueueHelper.createWaitListEntryJob({
+        await JobDispatcher.createWaitListEntryJob({
           email: normalizedEmail,
           language,
         }, this.requestService.traceCarrier());
@@ -183,7 +183,7 @@ export class WaitListService {
         validated_before: validatedBefore?.toISOString() ?? null,
       });
 
-      await QueueHelper.createInviteWaitListBatchJob({
+      await JobDispatcher.createInviteWaitListBatchJob({
         count,
         validated_before: validatedBefore?.toISOString(),
       }, this.requestService.traceCarrier());
@@ -207,7 +207,7 @@ export class WaitListService {
    */
   private async enqueueValidatedEmail(waitListId: number) {
     try {
-      await QueueHelper.createWaitListValidatedEmailJob({ wait_list_id: waitListId }, this.requestService.traceCarrier());
+      await JobDispatcher.createWaitListValidatedEmailJob({ wait_list_id: waitListId }, this.requestService.traceCarrier());
       this.logger.info(`Wait list validated email job enqueued: entry ${waitListId}`);
     } catch (error) {
       this.logger.error(

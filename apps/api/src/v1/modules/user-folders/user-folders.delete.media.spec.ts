@@ -1,6 +1,6 @@
 import type { MockInstance } from 'vitest';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { CACHE_KEY_MEDIA_SEO } from '@repo/common-lib/constants/cache';
 import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT, UPDATE_PROFILE_STATUS_EVENT } from '@repo/common-lib/constants/events';
 import { JOB_DELETE_USER_FOLDER } from '@repo/common-lib/constants/queues';
@@ -169,10 +169,10 @@ beforeEach(() => {
 
   storage.deleteDirectory.mockResolvedValue(true);
   helpers.deleteCached.mockResolvedValue(undefined);
-  notify = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
-  metrics = vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
+  notify = vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+  metrics = vi.spyOn(JobDispatcher, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
   // The request enqueues; the spec runs the job itself (`runJob`), so the enqueue is only stubbed.
-  vi.spyOn(QueueHelper, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
+  vi.spyOn(JobDispatcher, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
 });
 
 afterAll(() => vi.restoreAllMocks());

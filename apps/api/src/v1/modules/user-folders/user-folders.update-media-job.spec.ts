@@ -1,4 +1,4 @@
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { consoleLogger } from 'src/common/testing/console-logger';
 import { UserFoldersService } from './user-folders.service';
 
@@ -32,7 +32,7 @@ describe('UserFoldersService.updateMediaInJob', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    notify = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined);
+    notify = vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined);
     batches.findById.mockResolvedValue(loadingBatch);
     batches.finish.mockResolvedValue(undefined);
     folders.getOwned.mockResolvedValue({ id: FOLDER_ID, is_root: false });
@@ -91,7 +91,7 @@ describe('UserFoldersService.updateMediaInJob', () => {
   });
 
   it('an enqueue failure ends the batch as error and still rethrows the API error', async () => {
-    const enqueue = vi.spyOn(QueueHelper, 'createUpdateFolderMediaJob').mockRejectedValue(new Error('redis down'));
+    const enqueue = vi.spyOn(JobDispatcher, 'createUpdateFolderMediaJob').mockRejectedValue(new Error('redis down'));
     userReadAllowed = true;
     folders.getOwned.mockResolvedValue({ id: FOLDER_ID, is_root: false });
     mediaService.batchUpdateFields.mockReturnValue(['title']);

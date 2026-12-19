@@ -17,12 +17,12 @@ import {
   UPDATE_PROFILE_STATUS_EVENT,
 } from "@repo/common-lib/constants/events";
 import { CACHE_KEY_FEATURED_PORTFOLIO, CACHE_KEY_PORTFOLIO_SEO } from "@repo/common-lib/constants/cache";
-import { QueueHelper, SINGLE_ENTITY_METADATA_DEBOUNCE_MS } from "@repo/backend-lib/utils";
+import { JobDispatcher, SINGLE_ENTITY_METADATA_DEBOUNCE_MS } from '@repo/messaging/job-dispatcher';
 import { TABLES_ENUM } from "@repo/common-lib/constants/enums";
 import { UpdateProfileStatusEvent } from "../profile-status/events/update-profile-status.event";
 import { ArtistPublicPagesChangedEvent } from "../edge-cache/events/artist-public-pages-changed.event";
 import { HomepageChangedEvent } from "../edge-cache/events/homepage-changed.event";
-import { AiModerationService } from "@repo/backend-lib/services/ai-moderation-service";
+import { AiModerationService } from "@repo/ai/services/ai-moderation-service";
 import { MediaModerationException } from "src/common/exceptions/media-moderation-exception";
 import { ApiException } from "src/common/exceptions/api-exception";
 import { Query } from "@repo/database/facades";
@@ -326,12 +326,12 @@ export class PortfolioService {
       resolvedLayout.config,
     );
     await this.invalidateHighlightCountCache(request.user_id);
-    await QueueHelper.createComputeUserMetricsJob(request.user_id, this.requestService.traceCarrier());
+    await JobDispatcher.createComputeUserMetricsJob(request.user_id, this.requestService.traceCarrier());
     this.eventEmitter.emit(
       UPDATE_PROFILE_STATUS_EVENT,
       new UpdateProfileStatusEvent(request.user_id, { has_portfolio: true }),
     );
-    await QueueHelper.createGenerateSingleEntityMetadataJob(
+    await JobDispatcher.createGenerateSingleEntityMetadataJob(
       {
         entity: 'portfolio',
         id: portfolio.id,
@@ -575,7 +575,7 @@ export class PortfolioService {
     ]);
     await this.invalidateFeaturedIfAffected(portfolio, 'delete');
     await this.invalidateHighlightCountCache(portfolio.user_id);
-    await QueueHelper.createComputeUserMetricsJob(portfolio.user_id, this.requestService.traceCarrier());
+    await JobDispatcher.createComputeUserMetricsJob(portfolio.user_id, this.requestService.traceCarrier());
     const stillHasPortfolio = await this.portfolioRepository.exists({
       user_id: portfolio.user_id,
     });

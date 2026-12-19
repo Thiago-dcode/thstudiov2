@@ -14,7 +14,7 @@ const runContext = () => (run ? { command: run.command } : undefined);
 
 /**
  * The opscli trace carrier, read when a line is written (the run starts after this is built).
- * Pass it to every `QueueHelper` call, so the jobs a command enqueues (`db:backup`,
+ * Pass it to every `JobDispatcher` call, so the jobs a command enqueues (`db:backup`,
  * `media:thumbnails`, `media:thumbnail`) carry the run id into the worker.
  */
 export function opscliTraceCarrier(): LogTraceCarrier {

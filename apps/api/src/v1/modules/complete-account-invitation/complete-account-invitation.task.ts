@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import {
   COMPLETE_ACCOUNT_INVITATION_MIN_GAP_DAYS,
   COMPLETE_ACCOUNT_INVITATION_STEP_DAYS,
@@ -58,7 +58,7 @@ export class CompleteAccountInvitationTask {
       limit,
     );
     for (const { id, step } of due) {
-      await QueueHelper.createCompleteAccountInvitationJob(
+      await JobDispatcher.createCompleteAccountInvitationJob(
         { user_id: id, step },
         this.requestService.traceCarrier(),
       );

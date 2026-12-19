@@ -10,7 +10,7 @@ const ROOT = join(__dirname, '..', '..', '..', '..');
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.next', 'coverage', '.turbo']);
 const SOURCE_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 
-const NEW_PACKAGES = ['logging', 'messaging', 'media-compute', 'payments'] as const;
+const NEW_PACKAGES = ['logging', 'messaging', 'media-compute', 'payments', 'ai'] as const;
 const NEW_NAMES = NEW_PACKAGES.map((p) => `@repo/${p}`);
 
 const rel = (file: string) => relative(ROOT, file).split(sep).join('/');
@@ -162,6 +162,7 @@ describe('package graph (AC-7)', () => {
     messaging: ['@repo/common-lib', '@repo/logging'],
     'media-compute': ['@repo/common-lib'],
     payments: ['@repo/common-lib', '@repo/logging'],
+    ai: ['@repo/common-lib', '@repo/logging', '@repo/messaging'],
   };
 
   it.each(NEW_PACKAGES)('AC-7: packages/%s/src imports only its allowed @repo packages (never backend-lib)', (pkg) => {
@@ -200,12 +201,13 @@ describe('manifests match imports (AC-8)', () => {
     '@repo/messaging': ['@repo/common-lib', '@repo/logging'],
     '@repo/media-compute': ['@repo/common-lib'],
     '@repo/payments': ['@repo/common-lib', '@repo/logging'],
+    '@repo/ai': ['@repo/common-lib', '@repo/logging', '@repo/messaging'],
     '@repo/backend-lib': ['@repo/common-lib', '@repo/logging', '@repo/media-compute', '@repo/messaging'],
     '@repo/database': ['@repo/common-lib', '@repo/logging'],
     '@repo/ops': ['@repo/backend-lib', '@repo/common-lib', '@repo/database', '@repo/logging', '@repo/media-compute', '@repo/messaging', '@repo/payments'],
-    '@repo/api': ['@repo/backend-lib', '@repo/common-lib', '@repo/database', '@repo/logging', '@repo/media-compute', '@repo/messaging', '@repo/payments'],
-    '@repo/worker': ['@repo/backend-lib', '@repo/common-lib', '@repo/database', '@repo/logging', '@repo/media-compute', '@repo/messaging'],
-    '@repo/intelligence': ['@repo/backend-lib', '@repo/common-lib', '@repo/database', '@repo/logging'],
+    '@repo/api': ['@repo/ai', '@repo/backend-lib', '@repo/common-lib', '@repo/database', '@repo/logging', '@repo/media-compute', '@repo/messaging', '@repo/payments'],
+    '@repo/worker': ['@repo/ai', '@repo/backend-lib', '@repo/common-lib', '@repo/database', '@repo/logging', '@repo/media-compute', '@repo/messaging'],
+    '@repo/intelligence': ['@repo/ai', '@repo/backend-lib', '@repo/common-lib', '@repo/database', '@repo/logging'],
     '@repo/web': ['@repo/backend-lib', '@repo/common-lib', '@repo/frontend-lib', '@repo/logging', '@repo/ui'],
   };
 
@@ -249,6 +251,8 @@ describe('backend-lib manifest (AC-6)', () => {
       expect.arrayContaining(['sharp', 'ffmpeg-static', 'ffprobe-static', 'fluent-ffmpeg', 'image-size', '@types/ffprobe-static', '@types/fluent-ffmpeg']),
     );
     expect(deps('@repo/payments')).toEqual(expect.arrayContaining(['stripe', '@paypal/paypal-server-sdk']));
+    expect(deps('@repo/ai')).toEqual(expect.arrayContaining(['ai', '@ai-sdk/openai']));
+    expect(Object.keys(allDeps)).not.toContain('openai');
     expect(manifestOf('@repo/media-compute').dependencies?.sharp).toBe('0.35.6');
   });
 
@@ -332,6 +336,16 @@ describe('moved files (AC-1 to AC-5)', () => {
       expect(filesUnder(join(ROOT, BL, p)).map(rel)).toEqual([]);
     });
   }
+
+  it('the AI services moved to @repo/ai and nothing AI is left in backend-lib', () => {
+    for (const p of ['services/ai-service', 'services/ai-moderation-service', 'services/llm-service', 'services/ai-usage.ts', 'services/__tests__/fake-llm.ts', 'config/llm.ts']) {
+      expect(filesUnder(join(ROOT, BL, p)).map(rel), p).toEqual([]);
+    }
+    for (const p of ['services/ai-service', 'services/ai-moderation-service', 'config/ai.ts']) {
+      expect(filesUnder(join(ROOT, 'packages/ai/src', p)).length, p).toBeGreaterThan(0);
+    }
+    expect(Object.keys(manifestOf('@repo/backend-lib').dependencies ?? {})).not.toContain('@repo/ai');
+  });
 
   it('AC-2: config/critical-alert-sink.ts is new in logging and absent from backend-lib', () => {
     expect(existsSync(join(ROOT, 'packages/logging/src/config/critical-alert-sink.ts'))).toBe(true);

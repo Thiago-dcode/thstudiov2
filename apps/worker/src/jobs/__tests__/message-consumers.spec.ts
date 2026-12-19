@@ -21,7 +21,7 @@ import {
   MEDIA_THUMBNAIL_QUEUE,
   MEDIA_VIDEO_QUEUE,
 } from '@repo/common-lib/constants/queues';
-import { mediaThumbnailQueue as backendThumbnailQueue } from '@repo/backend-lib/utils/media-thumbnail-queue';
+import { mediaThumbnailQueue as backendThumbnailQueue } from '@repo/messaging/queues';
 import { MEDIA_JOB_LOCK_MS } from '../../core/queue/concurrency';
 import { backupHandlers, logHandlers, mediaHandlers, thumbnailHandlers } from '../job-registry';
 import { messageConsumers } from '../message-consumers';

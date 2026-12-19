@@ -1,8 +1,8 @@
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { UserReviewsService } from './user-reviews.service';
 
-vi.mock('@repo/backend-lib/utils', () => ({
-  QueueHelper: { createValidateUserReviewJob: vi.fn(async () => undefined) },
+vi.mock('@repo/messaging/job-dispatcher', () => ({
+  JobDispatcher: { createValidateUserReviewJob: vi.fn(async () => undefined) },
 }));
 
 const logger = { info: vi.fn(), error: vi.fn(), warn: vi.fn() };
@@ -24,7 +24,7 @@ describe('UserReviewsService.create', () => {
       rate: 4,
     });
     expect(repo.create).toHaveBeenCalledWith(3, 'I really like it here', 4);
-    expect(QueueHelper.createValidateUserReviewJob).toHaveBeenCalledWith({ review_id: 1, user_id: 3 }, carrier);
+    expect(JobDispatcher.createValidateUserReviewJob).toHaveBeenCalledWith({ review_id: 1, user_id: 3 }, carrier);
   });
 
   it('lets a user store more than one review, each queued separately', async () => {
@@ -32,7 +32,7 @@ describe('UserReviewsService.create', () => {
     const service = new UserReviewsService(repo as never, requestService());
 
     await service.create(3, { review: 'Another one, still good', rate: 5 });
-    expect(QueueHelper.createValidateUserReviewJob).toHaveBeenCalledWith({ review_id: 2, user_id: 3 }, carrier);
+    expect(JobDispatcher.createValidateUserReviewJob).toHaveBeenCalledWith({ review_id: 2, user_id: 3 }, carrier);
   });
 
   it('does not queue a check when the review was not stored', async () => {
@@ -40,7 +40,7 @@ describe('UserReviewsService.create', () => {
     const service = new UserReviewsService(repo as never, requestService());
 
     await expect(service.create(3, { review: 'Some valid text here', rate: 3 })).rejects.toThrow('db down');
-    expect(QueueHelper.createValidateUserReviewJob).not.toHaveBeenCalled();
+    expect(JobDispatcher.createValidateUserReviewJob).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalled();
   });
 });

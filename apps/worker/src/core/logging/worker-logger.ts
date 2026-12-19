@@ -41,7 +41,7 @@ export function workerLogger(
 }
 
 /**
- * The carrier a job passes to `QueueHelper.*(…, log)` and the consumer's `trace` option (lifecycle
+ * The carrier a job passes to `JobDispatcher.*(…, log)` and the consumer's `trace` option (lifecycle
  * and permanent-failure lines): the worker's service, the job's trace id and its request context.
  */
 export function workerTraceCarrier(job?: WorkerJob | null): LogTraceCarrier {

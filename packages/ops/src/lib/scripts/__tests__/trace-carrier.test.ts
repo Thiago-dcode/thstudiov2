@@ -1,8 +1,8 @@
 // ops-cli plan AC-12 (trace): db:backup, media:thumbnails and media:thumbnail pass
-// opscliTraceCarrier() to QueueHelper, so each enqueue made during an opscli run carries the run id
+// opscliTraceCarrier() to JobDispatcher, so each enqueue made during an opscli run carries the run id
 // in `opts.telemetry` and its enqueue line is written under service `opscli`.
 //
-// Real: the scripts, `audited`, QueueHelper, the message service (in-memory adapter) and enqueueJob(s).
+// Real: the scripts, `audited`, JobDispatcher, the message service (in-memory adapter) and enqueueJob(s).
 // Mocked boundaries: the DB client, BullMQ's Queue/QueueEvents (db:backup uses them directly), the
 // Redis log buffer (captured), console output.
 vi.mock('@repo/common-lib/config', () => ({ config: () => ({ redis: { url: 'redis://stub' } }) }));
@@ -15,12 +15,12 @@ const { rawQuery, bullAdds } = vi.hoisted(() => ({
   bullAdds: [] as { name: string; data: unknown; opts: Record<string, any> }[],
 }));
 // ops has no direct bullmq dependency, so a bare vi.mock('bullmq') here would resolve to nothing;
-// mock the copy QueueHelper (backend-lib) actually loads.
+// mock the copy JobDispatcher (@repo/messaging) actually loads.
 
 vi.mock('@repo/database', () => ({ killClient: vi.fn(async () => undefined) }));
 vi.mock('@repo/database/facades', () => ({ Query: { raw: rawQuery } }));
 vi.mock('@repo/database/cli', () => ({ connectDb: vi.fn(async () => undefined) }));
-vi.mock('../../../../../backend-lib/node_modules/bullmq', async (importOriginal) => {
+vi.mock('../../../../../messaging/node_modules/bullmq', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   class Queue {
     constructor(readonly name: string) {}

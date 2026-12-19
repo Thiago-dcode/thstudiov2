@@ -1,7 +1,7 @@
 import type { MockInstance } from 'vitest';
 import { BadRequestException, INestApplication, NotFoundException, UnauthorizedException, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import request from 'supertest';
 import { requestStorage } from 'src/common/services/request-storage';
 import { RequestService } from 'src/common/services/request.service';
@@ -123,7 +123,7 @@ const mediaService = {
 };
 /** Ids whose delete fails and whose row stays. */
 const failing = new Set<number>();
-let enqueue: MockInstance<typeof QueueHelper.createDeleteUserFolderJob>;
+let enqueue: MockInstance<typeof JobDispatcher.createDeleteUserFolderJob>;
 
 const wireWorld = () => {
   mediaService.announceDeletionMarks.mockResolvedValue(undefined);
@@ -266,8 +266,8 @@ beforeEach(() => {
   failing.clear();
   wireWorld();
   captureConsole();
-  enqueue = vi.spyOn(QueueHelper, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
-  notify = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+  enqueue = vi.spyOn(JobDispatcher, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
+  notify = vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
 });
 
 /** Runs the delete job for the last enqueued payload, with no request in the store (as the worker does). */

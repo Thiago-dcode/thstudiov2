@@ -3,7 +3,7 @@ import { config } from '@repo/common-lib/config';
 import { JOB_ERROR_500_MAIL } from '@repo/common-lib/constants/queues';
 import type { MailJob } from '@repo/common-lib/types/mail';
 import { setCriticalAlertSink, type LogEntry } from '@repo/logging/config/logging';
-import { QueueHelper } from './queue-helper';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 
 /** Mails per process per throttle window, across all fingerprints. A burst of distinct failures stops here. */
 export const CRITICAL_ALERT_MAX_PER_WINDOW = 10;
@@ -126,7 +126,7 @@ export async function criticalAlertMail(entry: LogEntry): Promise<void> {
 
     try {
         if (throttleMs > 0) {
-            await QueueHelper.createMailJob(job, {
+            await JobDispatcher.createMailJob(job, {
                 // Shared across replicas and the worker: the same alert inside the window adds no job.
                 deduplication: {
                     id: `critical-alert:${createHash('sha1').update(fingerprint).digest('hex')}`,
@@ -135,7 +135,7 @@ export async function criticalAlertMail(entry: LogEntry): Promise<void> {
             }, { id: entry.id });
         } else {
             // The alert mail job keeps the critical line's trace id.
-            await QueueHelper.createMailJob(job, undefined, { id: entry.id });
+            await JobDispatcher.createMailJob(job, undefined, { id: entry.id });
         }
     } catch (error) {
         release?.();

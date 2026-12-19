@@ -1,6 +1,6 @@
 import { messageJob } from '../../__tests__/message-job';
 import type { Mock } from 'vitest';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { logBuffer, type LogEntry } from '@repo/logging/config/logging';
 import { MediaHelper } from '@repo/common-lib/utils/media';
 import { workerLogger } from '../../core/logging/worker-logger';
@@ -98,7 +98,7 @@ const mediaLines = () => entries.filter((e) => e.channel === 'media');
 const linesNamed = (message: string) => mediaLines().filter((e) => e.message === message);
 const level = (e: LogEntry) => String(e.level).toLowerCase();
 
-const notifications = () => (QueueHelper.createOrUpdateUserNotificationJob as Mock).mock.calls;
+const notifications = () => (JobDispatcher.createOrUpdateUserNotificationJob as Mock).mock.calls;
 
 const buildJob = (db: Db, { seq, seconds = 4.5, isAllowed = true, attempts = 6, attemptsMade = 0, hooks = {} }: RunOptions) => {
     const storage = {
@@ -161,12 +161,12 @@ const SIDE_EFFECTS = [
     'createOrUpdateUserNotificationJob',
     'createPurgeArtistEdgeCacheJob',
 ] as const;
-const called = (name: (typeof SIDE_EFFECTS)[number]) => (QueueHelper[name] as unknown as Mock).mock.calls.length;
+const called = (name: (typeof SIDE_EFFECTS)[number]) => (JobDispatcher[name] as unknown as Mock).mock.calls.length;
 const noSideEffects = () => SIDE_EFFECTS.forEach((name) => expect(called(name), name).toBe(0));
 
 beforeEach(() => {
-    for (const name of SIDE_EFFECTS) vi.spyOn(QueueHelper, name).mockResolvedValue(undefined as never);
-    vi.spyOn(QueueHelper, 'createUpdateProfileStatusJob').mockResolvedValue(undefined as never);
+    for (const name of SIDE_EFFECTS) vi.spyOn(JobDispatcher, name).mockResolvedValue(undefined as never);
+    vi.spyOn(JobDispatcher, 'createUpdateProfileStatusJob').mockResolvedValue(undefined as never);
     entries = [];
     vi.spyOn(logBuffer, 'add').mockImplementation((_ctx, entry) => void entries.push(entry));
 });
@@ -379,7 +379,7 @@ describe('AC-17: re-read before commit', () => {
         expect(data.previews_bytes).toBe(95_000 - 80_000 + 70_000);
         expect(db.row!.thumbnail).toBe(writtenKey);
         expect(db.applied).toBe(1);
-        const [scheduled] = (QueueHelper.createDeleteReplacedMediaObjectJob as Mock).mock.calls[0]!;
+        const [scheduled] = (JobDispatcher.createDeleteReplacedMediaObjectJob as Mock).mock.calls[0]!;
         expect(scheduled).toEqual({ media_id: MEDIA_ID, path: RENAMED });
         expect(storage.delete).not.toHaveBeenCalledWith(PREVIOUS_COVER);
         const lines = linesNamed('Cover change applied on moved keys');
@@ -412,7 +412,7 @@ describe('AC-18: commit', () => {
     it('AC-18: side effects only after the commit, in order: delete-replaced, then SEO/storage/metrics/notify, then edge purge, then the success line', async () => {
         const order: string[] = [];
         for (const name of SIDE_EFFECTS) {
-            (QueueHelper[name] as unknown as Mock).mockImplementation(async () => void order.push(name));
+            (JobDispatcher[name] as unknown as Mock).mockImplementation(async () => void order.push(name));
         }
         const db = freshDb(1);
         const built = buildJob(db, { seq: 1 });

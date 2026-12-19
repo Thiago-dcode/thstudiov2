@@ -1,7 +1,7 @@
 import { Processor } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import { UserContactsRepository } from './user-contacts.repository';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { CreateUserContactInput } from '@repo/common-lib/types/user-contact';
 import {
   JOB_CREATE_USER_CONTACT,
@@ -59,7 +59,7 @@ export class UserContactProcessor extends GlobalProcessor {
 
         log.info(`Enqueing user notification`);
 
-        await QueueHelper.createOrUpdateUserNotificationJob({
+        await JobDispatcher.createOrUpdateUserNotificationJob({
           type: 'NEW_CONTACT',
           user_id: contact.user_id,
           entity_id: contact.id,
