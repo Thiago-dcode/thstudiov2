@@ -55,7 +55,7 @@ server {
     http2       on;
     server_name __DOMAIN__;
 
-    resolver 127.0.0.11 valid=10s ipv6=off;
+    resolver 127.0.0.11 valid=2s ipv6=off;
     # 520m, not 50m: media uploads accept video up to MAX_VIDEO_UPLOAD_MB (500MB), and the
     # multipart envelope needs headroom on top. Keep in sync with packages/common-lib
     # constants/limits.ts and apps/web/next.config.ts serverActions.bodySizeLimit.

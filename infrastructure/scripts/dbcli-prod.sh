@@ -14,7 +14,7 @@
 # Differs from dbcli-dev.sh in three ways that matter on prod:
 #   1. compose.prod.yaml, not compose.dev.yaml.
 #   2. `run --rm` rather than `exec`, mirroring the migration step in deploy-app.sh.
-#      The api service is scaled (api-1, api-2), so `exec api` is ambiguous, and a
+#      The api service is scaled (several replicas), so `exec api` is ambiguous, and a
 #      one-shot container needs no running instance to attach to.
 #   3. DB_HOST/DB_PORT are pinned to the compose network the same way deploy-app.sh
 #      pins them — the .env values are written for host-side tooling.
@@ -45,8 +45,15 @@ cd "$REPO_ROOT"
 # ── Interactive shell ────────────────────────────────────────────────────────
 if [[ $# -eq 0 || "${1:-}" == "shell" ]]; then
   [[ $# -gt 0 ]] && shift
-  # --index 1 is required: the api service runs more than one replica.
-  exec "${COMPOSE[@]}" exec --index 1 -it -w /workspace api sh "$@"
+  # The api runs more than one replica, and deploy-app.sh's blue/green rollout renumbers them
+  # (api-3, api-4, …), so `exec --index 1` can name a container that no longer exists. Attach to
+  # whichever replica is running first.
+  API_CONTAINER=$("${COMPOSE[@]}" ps -q api | head -n 1)
+  if [[ -z "$API_CONTAINER" ]]; then
+    error "No running api container to attach to."
+    exit 1
+  fi
+  exec docker exec -it -w /workspace "$API_CONTAINER" sh "$@"
 fi
 
 # ── Confirmation for destructive subcommands ─────────────────────────────────
