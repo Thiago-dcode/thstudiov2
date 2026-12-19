@@ -1,5 +1,5 @@
 import { messageJob } from '../../__tests__/message-job';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import {
     FactoryCompressService,
     THUMBNAIL_MAX_EDGE_PX,
@@ -36,7 +36,7 @@ describe('MediaProcessor.processMedia per-type flows', () => {
             'createUpdateProfileStatusJob',
             'createPurgeArtistEdgeCacheJob',
         ] as const) {
-            vi.spyOn(QueueHelper, name).mockResolvedValue(undefined as never);
+            vi.spyOn(JobDispatcher, name).mockResolvedValue(undefined as never);
         }
     });
     afterEach(() => vi.restoreAllMocks());
@@ -180,7 +180,7 @@ describe('MediaProcessor.processMedia per-type flows', () => {
             previews_bytes: 108_000,
             duration_seconds: 4,
         });
-        const billed = (QueueHelper.createStorageRequestJob as any).mock.calls.map(([job]: any) => job.path);
+        const billed = (JobDispatcher.createStorageRequestJob as any).mock.calls.map(([job]: any) => job.path);
         expect(billed).toEqual([
             'users/u/media/m/hero.mp4',
             'users/u/media/m/hero-preview-0.webp',
@@ -202,7 +202,7 @@ describe('MediaProcessor.processMedia per-type flows', () => {
             video_preview: 'users/u/media/m/hero-preview.mp4',
             video_preview_bytes: 3_000_000,
         });
-        expect(QueueHelper.createStorageRequestJob).toHaveBeenCalledWith(
+        expect(JobDispatcher.createStorageRequestJob).toHaveBeenCalledWith(
             { path: 'users/u/media/m/hero-preview.mp4', bytes: 3_000_000, user_id: 2 },
             expect.anything(),
         );

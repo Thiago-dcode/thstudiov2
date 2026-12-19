@@ -1,5 +1,5 @@
 import { messageJob } from '../../__tests__/message-job';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import {
     compressionLevelToQuality,
     MediaInputError,
@@ -46,11 +46,11 @@ describe('MediaProcessor.processMedia', () => {
 
     beforeEach(() => {
         // Same reason as the collection slug specs: the failure path notifies through
-        // QueueHelper, which opens a real BullMQ Redis connection and hangs the run.
+        // JobDispatcher, which opens a real BullMQ Redis connection and hangs the run.
         vi
-            .spyOn(QueueHelper, 'createOrUpdateUserNotificationJob')
+            .spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob')
             .mockResolvedValue(undefined);
-        vi.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob').mockResolvedValue(undefined);
+        vi.spyOn(JobDispatcher, 'createPurgeArtistEdgeCacheJob').mockResolvedValue(undefined);
     });
 
     const buildLogger = () => {
@@ -251,7 +251,7 @@ describe('MediaProcessor.processMedia', () => {
 
             await processor.processMedia();
 
-            expect(QueueHelper.createPurgeArtistEdgeCacheJob).not.toHaveBeenCalled();
+            expect(JobDispatcher.createPurgeArtistEdgeCacheJob).not.toHaveBeenCalled();
         });
 
         it('still retries a transient failure carrying a permanent-looking message', async () => {
@@ -361,16 +361,16 @@ describe('MediaProcessor.processMedia', () => {
         beforeEach(() => {
             vi.spyOn(UserLimits, 'storageSize').mockReturnValue(true);
             vi
-                .spyOn(QueueHelper, 'createStorageRequestJob')
+                .spyOn(JobDispatcher, 'createStorageRequestJob')
                 .mockResolvedValue(undefined as never);
             vi
-                .spyOn(QueueHelper, 'createComputeUserMetricsJob')
+                .spyOn(JobDispatcher, 'createComputeUserMetricsJob')
                 .mockResolvedValue(undefined as never);
             vi
-                .spyOn(QueueHelper, 'createUpdateProfileStatusJob')
+                .spyOn(JobDispatcher, 'createUpdateProfileStatusJob')
                 .mockResolvedValue(undefined as never);
             vi
-                .spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob')
+                .spyOn(JobDispatcher, 'createPurgeArtistEdgeCacheJob')
                 .mockResolvedValue(undefined as never);
         });
 
@@ -383,7 +383,7 @@ describe('MediaProcessor.processMedia', () => {
 
             await processor.processMedia();
 
-            expect(QueueHelper.createPurgeArtistEdgeCacheJob).toHaveBeenCalledWith({ user_id: 2 }, expect.objectContaining({ service: 'worker' }));
+            expect(JobDispatcher.createPurgeArtistEdgeCacheJob).toHaveBeenCalledWith({ user_id: 2 }, expect.objectContaining({ service: 'worker' }));
         });
 
         it('moderates a GIF on frames sampled across the animation, not its first frame', async () => {

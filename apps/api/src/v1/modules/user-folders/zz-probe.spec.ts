@@ -1,5 +1,5 @@
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { BatchMediaUpdatesService } from '../batch-media-updates/batch-media-updates.service';
 import { RequestService } from 'src/common/services/request.service';
 import { DeleteUserFolderRequest } from './requests/delete-user-folder.request';
@@ -99,8 +99,8 @@ describe('folder deletion probe regressions', () => {
       findById: vi.fn(async () => (batch ? { ...batch, folder_id: folderExists ? batch.folder_id : null } : null)),
       setEndState: vi.fn(async (_id: number, data: Record<string, unknown>) => { Object.assign(batch!, data); }),
     };
-    const enqueue = vi.spyOn(QueueHelper, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
-    vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+    const enqueue = vi.spyOn(JobDispatcher, 'createDeleteUserFolderJob').mockResolvedValue(undefined);
+    vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
     const service = new UserFoldersService(
       folders as never,
       mediaService as never,

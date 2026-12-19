@@ -9,7 +9,7 @@ import { RequestService } from "src/common/services/request.service";
 import { CollectionRepository } from "./collection.repository";
 import { MAX_COLLECTION_ITEMS } from "@repo/common-lib/constants/limits";
 import { CACHE_KEY_COLLECTION_SEO } from "@repo/common-lib/constants/cache";
-import { QueueHelper, SINGLE_ENTITY_METADATA_DEBOUNCE_MS } from "@repo/backend-lib/utils";
+import { JobDispatcher, SINGLE_ENTITY_METADATA_DEBOUNCE_MS } from '@repo/messaging/job-dispatcher';
 import { Helpers } from "src/common/services/helpers.service";
 import { ApiException } from "src/common/exceptions/api-exception";
 import { FullPortfolioCollection, OwnerCollection } from "@repo/common-lib/types/collection";
@@ -239,8 +239,8 @@ export class CollectionService {
         }),
     );
     await this.invalidateHighlightCountCache(request.user_id);
-    await QueueHelper.createComputeUserMetricsJob(request.user_id, this.requestService.traceCarrier());
-    await QueueHelper.createGenerateSingleEntityMetadataJob(
+    await JobDispatcher.createComputeUserMetricsJob(request.user_id, this.requestService.traceCarrier());
+    await JobDispatcher.createGenerateSingleEntityMetadataJob(
       {
         entity: 'collection',
         id: collection.id,
@@ -396,7 +396,7 @@ export class CollectionService {
 
     await this.collectionRepository.delete(id);
     await this.invalidateHighlightCountCache(collection.user_id);
-    await QueueHelper.createComputeUserMetricsJob(collection.user_id, this.requestService.traceCarrier());
+    await JobDispatcher.createComputeUserMetricsJob(collection.user_id, this.requestService.traceCarrier());
     this.eventEmitter.emit(
       ARTIST_PUBLIC_PAGES_CHANGED_EVENT,
       new ArtistPublicPagesChangedEvent(collection.user_id),

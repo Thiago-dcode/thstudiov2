@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import {
   AI_MEDIA_QUEUE,
   JOB_GENERATE_MEDIA_METADATA,
@@ -204,7 +204,7 @@ export class MediaCleanupTask {
     for (const { queue: name, jobId } of MEDIA_JOB_IDS) {
       let queue = queues.get(name);
       if (!queue) {
-        queue = QueueHelper.createQueue(name);
+        queue = JobDispatcher.createQueue(name);
         queues.set(name, queue);
       }
       const job = await queue.getJob(jobId(mediaId));
@@ -219,7 +219,7 @@ export class MediaCleanupTask {
     for (const name of MEDIA_JOB_QUEUES) {
       let queue = queues.get(name);
       if (!queue) {
-        queue = QueueHelper.createQueue(name);
+        queue = JobDispatcher.createQueue(name);
         queues.set(name, queue);
       }
       const jobs = await queue.getJobs([...LIVE_JOB_STATES] as JobType[], 0, -1, false);

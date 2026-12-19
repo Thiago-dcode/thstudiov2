@@ -8,11 +8,11 @@ vi.mock('src/common/utils/cron-lock', () => ({
 }));
 
 const mockCreateJob = vi.fn();
-vi.mock('@repo/backend-lib/utils', async () => {
-  const actual = (await vi.importActual<any>('@repo/backend-lib/utils'));
+vi.mock('@repo/messaging/job-dispatcher', async () => {
+  const actual = (await vi.importActual<any>('@repo/messaging/job-dispatcher'));
   return {
     ...actual,
-    QueueHelper: { ...actual.QueueHelper, createCompleteAccountInvitationJob: (...args: unknown[]) => mockCreateJob(...args) },
+    JobDispatcher: { ...actual.JobDispatcher, createCompleteAccountInvitationJob: (...args: unknown[]) => mockCreateJob(...args) },
   };
 });
 

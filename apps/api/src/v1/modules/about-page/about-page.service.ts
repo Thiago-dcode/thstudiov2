@@ -9,7 +9,7 @@ import {
 } from '@repo/common-lib/types/about-page';
 import { generateUUID } from '@repo/common-lib/utils/uuid';
 import { UpdateAboutPageRequest } from './requests/update-about-page.request';
-import { AiModerationService } from '@repo/backend-lib/services/ai-moderation-service';
+import { AiModerationService } from '@repo/ai/services/ai-moderation-service';
 import { MediaModerationException } from 'src/common/exceptions/media-moderation-exception';
 import { RequestService } from 'src/common/services/request.service';
 import {

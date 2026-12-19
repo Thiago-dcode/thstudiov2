@@ -2,7 +2,7 @@ import type { MockInstance } from 'vitest';
 import { JOB_CREATE_OR_UPDATE_USER_NOTIFICATION } from '@repo/common-lib/constants/queues';
 import { CACHE_KEY_USER_NOTIFICATION_PAYLOAD } from '@repo/common-lib/constants/cache';
 import { CreateUserNotificationInput, UserNotificationRow } from '@repo/common-lib/types/user-notification';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { MediaService } from '../media/media.service';
 import { UserNotificationsGateway } from './user-notifications.gateway';
 import { UserNotificationsProcessor } from './user-notifications.processor';
@@ -140,8 +140,8 @@ describe('late media notification jobs and tombstones', () => {
     helpers.cacheRemember.mockImplementation(async (_key: string, build: () => Promise<unknown>) => build());
     helpers.getAsset.mockImplementation(async (path: string) => `signed:${path}`);
     helpers.deleteCached.mockResolvedValue(undefined);
-    queueDeleteMedia = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
-    queueMetrics = vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
+    queueDeleteMedia = vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+    queueMetrics = vi.spyOn(JobDispatcher, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
   });
 
   afterAll(() => vi.restoreAllMocks());

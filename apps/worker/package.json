@@ -12,6 +12,7 @@
     "test:watch": "vitest --passWithNoTests"
   },
   "dependencies": {
+    "@repo/ai": "workspace:*",
     "@repo/backend-lib": "workspace:*",
     "@repo/common-lib": "workspace:*",
     "@repo/database": "workspace:*",

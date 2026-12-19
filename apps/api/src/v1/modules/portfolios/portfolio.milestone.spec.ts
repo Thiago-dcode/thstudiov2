@@ -14,7 +14,7 @@ vi.mock('@repo/common-lib/utils/uuid', () => ({
   generateUUID: vi.fn(async () => 'uuid'),
 }));
 
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { consoleRequestService } from 'src/common/testing/console-logger';
 import { PortfolioService } from './portfolio.service';
 
@@ -65,8 +65,8 @@ const updateRequest = (over: Record<string, unknown> = {}) =>
 describe('PortfolioService first_portfolio_published (AC-8)', () => {
   beforeEach(() => {
     for (const method of ['log', 'warn', 'error', 'debug'] as const) vi.spyOn(console, method).mockImplementation(() => undefined);
-    vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
-    vi.spyOn(QueueHelper, 'createGenerateSingleEntityMetadataJob').mockResolvedValue(undefined as never);
+    vi.spyOn(JobDispatcher, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
+    vi.spyOn(JobDispatcher, 'createGenerateSingleEntityMetadataJob').mockResolvedValue(undefined as never);
   });
   afterEach(() => vi.restoreAllMocks());
 

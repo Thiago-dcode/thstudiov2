@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import type { CreatedUserReview, CreateUserReviewInput, PublicUserReview } from '@repo/common-lib/types/user-review';
 import { DEFAULT_LANGUAGE } from '@repo/common-lib/constants/language';
 import { RequestService, type ApiLogger } from 'src/common/services/request.service';
@@ -24,7 +24,7 @@ export class UserReviewsService {
   async create(userId: number, input: CreateUserReviewInput): Promise<CreatedUserReview> {
     try {
       const created = await this.userReviewsRepository.create(userId, input.review, input.rate);
-        QueueHelper.createValidateUserReviewJob(
+        JobDispatcher.createValidateUserReviewJob(
         { review_id: created.id, user_id: userId },
         this.requestService.traceCarrier(),
       );

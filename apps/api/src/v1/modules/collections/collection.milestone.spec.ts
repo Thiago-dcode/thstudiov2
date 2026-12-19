@@ -15,7 +15,7 @@ vi.mock('@repo/common-lib/utils/uuid', () => ({
   generateUUID: vi.fn(async () => 'uuid'),
 }));
 
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { consoleRequestService } from 'src/common/testing/console-logger';
 import { UserMilestonesService } from '../user-milestones/user-milestones.service';
 import { CollectionService } from './collection.service';
@@ -83,8 +83,8 @@ const milestoneLines = (lines: any[]) => lines.filter((l) => l.channel === 'user
 
 describe('CollectionService first_collection_created', () => {
   beforeEach(() => {
-    vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
-    vi.spyOn(QueueHelper, 'createGenerateSingleEntityMetadataJob').mockResolvedValue(undefined as never);
+    vi.spyOn(JobDispatcher, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
+    vi.spyOn(JobDispatcher, 'createGenerateSingleEntityMetadataJob').mockResolvedValue(undefined as never);
   });
   afterEach(() => vi.restoreAllMocks());
 

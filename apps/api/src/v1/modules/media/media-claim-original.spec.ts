@@ -12,8 +12,8 @@ const mockQueue = {
   createProcessMediaJob: vi.fn(),
   createComputeUserMetricsJob: vi.fn(),
 };
-vi.mock('@repo/backend-lib/utils', () => ({
-  QueueHelper: {
+vi.mock('@repo/messaging/job-dispatcher', () => ({
+  JobDispatcher: {
     createOrUpdateUserNotificationJob: (...args: unknown[]) => mockQueue.createOrUpdateUserNotificationJob(...args),
     createProcessMediaJob: (...args: unknown[]) => mockQueue.createProcessMediaJob(...args),
     createComputeUserMetricsJob: (...args: unknown[]) => mockQueue.createComputeUserMetricsJob(...args),

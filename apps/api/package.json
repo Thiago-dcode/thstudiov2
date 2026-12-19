@@ -29,6 +29,7 @@
     "@nestjs/schedule": "^12.0.4",
     "@nestjs/throttler": "^6.8.0",
     "@nestjs/websockets": "^12.6.3",
+    "@repo/ai": "workspace:*",
     "@repo/backend-lib": "workspace:*",
     "@repo/common-lib": "workspace:*",
     "@repo/database": "workspace:*",

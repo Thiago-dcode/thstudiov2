@@ -8,7 +8,7 @@ export type BullMqMessageConfig = {
     /** Redis key prefix. BullMQ's default is `bull`. */
     prefix?: string;
     /** Applied to every enqueue; the call's own options win. */
-    defaultEnqueueOptions?: Omit<EnqueueOptions, 'trace' | 'jobId' | 'deduplicationId'>;
+    defaultEnqueueOptions?: Omit<EnqueueOptions, 'trace' | 'jobId' | 'deduplicationId' | 'deduplication'>;
 };
 
 /** What the BullMQ classes need: the config without its discriminant. */

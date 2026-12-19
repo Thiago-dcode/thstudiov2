@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { UnrecoverableError } from 'bullmq';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { getConfigValue } from '@repo/common-lib/config/utils';
 import { EDGE_PURGE_LOCALE_PREFIXES } from '@repo/common-lib/constants/edge-cache';
 import { artistPath } from '@repo/common-lib/utils/artist-path';
@@ -38,7 +38,7 @@ export type EdgePurgeCall = { http_status: number; duration_ms: number; cf_ray: 
 /**
  * Edge purges of an artist's public pages (by prefix) and of the homepage (by exact URL). The
  * listeners only enqueue (debounced per artist, or globally for the homepage, see
- * `QueueHelper.createPurgeArtistEdgeCacheJob` / `createPurgeHomepageEdgeCacheJob`);
+ * `JobDispatcher.createPurgeArtistEdgeCacheJob` / `createPurgeHomepageEdgeCacheJob`);
  * `EdgeCacheProcessor` resolves what to purge and calls the helpers below. Only the canonical
  * production origin with both Cloudflare settings ever sends a request; everywhere else the job
  * completes with a skip log.
@@ -58,7 +58,7 @@ export class EdgeCacheService {
   @OnEvent(ARTIST_PUBLIC_PAGES_CHANGED_EVENT)
   async handleArtistPublicPagesChanged(event: ArtistPublicPagesChangedEvent): Promise<void> {
     try {
-      await QueueHelper.createPurgeArtistEdgeCacheJob({
+      await JobDispatcher.createPurgeArtistEdgeCacheJob({
         user_id: event.userId,
         ...(event.usernames?.length ? { usernames: event.usernames } : {}),
       }, this.requestService.traceCarrier());
@@ -74,7 +74,7 @@ export class EdgeCacheService {
   @OnEvent(HOMEPAGE_CHANGED_EVENT)
   async handleHomepageChanged(event: HomepageChangedEvent): Promise<void> {
     try {
-      await QueueHelper.createPurgeHomepageEdgeCacheJob(
+      await JobDispatcher.createPurgeHomepageEdgeCacheJob(
         { portfolio_id: event.portfolioId },
         this.requestService.traceCarrier(),
       );

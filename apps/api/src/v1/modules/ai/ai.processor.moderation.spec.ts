@@ -1,8 +1,8 @@
 vi.mock('@repo/payments/services/payment-service/stripe', () => ({ stripe: {}, stripeWebhookSecret: '' }));
 vi.mock('@repo/payments/services/payment-service/paypal', () => ({ paypal: {} }));
-vi.mock('@repo/backend-lib/utils', async () => ({
-  ...(await vi.importActual<any>('@repo/backend-lib/utils')),
-  QueueHelper: { createComputeUserMetricsJob: vi.fn().mockResolvedValue(undefined) },
+vi.mock('@repo/messaging/job-dispatcher', async () => ({
+  ...(await vi.importActual<any>('@repo/messaging/job-dispatcher')),
+  JobDispatcher: { createComputeUserMetricsJob: vi.fn().mockResolvedValue(undefined) },
 }));
 
 import { logService } from '@repo/logging/config/logging';

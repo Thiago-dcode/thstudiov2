@@ -3,7 +3,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { StorageService } from '@repo/backend-lib/services/storage-service';
 import { CACHE_KEY_MEDIA_SEO } from '@repo/common-lib/constants/cache';
 import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT, UPDATE_PROFILE_STATUS_EVENT } from '@repo/common-lib/constants/events';
@@ -188,10 +188,10 @@ describe('media deletion HTTP contract', () => {
     });
 
     markSpy = vi.spyOn(ModelExistPipe.prototype, 'transform').mockImplementation(async (value: unknown) => value);
-    deleteNotification = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockImplementation(async (payload: any) => {
+    deleteNotification = vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob').mockImplementation(async (payload: any) => {
       inbox.set(`${payload.type}:${payload.entity_id}`, payload);
     });
-    computeMetrics = vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
+    computeMetrics = vi.spyOn(JobDispatcher, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
   });
 
   const del = (id: number) => request(app.getHttpServer()).delete(`/media/${id}`);

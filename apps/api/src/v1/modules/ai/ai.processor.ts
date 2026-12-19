@@ -3,9 +3,9 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Job } from 'bullmq';
 import { LlmTokensUsageRepository } from './llm-tokens-usage.repository';
 import { MediaModerationRepository } from './media-moderation.repository';
-import { AiService } from '@repo/backend-lib/services/ai-service';
+import { AiService } from '@repo/ai/services/ai-service';
 import { MailService } from '@repo/backend-lib/services/mail-service';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { UserAiCreditsEndedMail } from '../user-extra-data/mails/user-metrics-ended';
 import { UserAccountBannedMail } from '../users/mails/user-account-banned.mail';
 import { UserService } from '../users/users.service';
@@ -131,7 +131,7 @@ export class AiProcessor extends GlobalProcessor {
         }
       }
 
-      await QueueHelper.createComputeUserMetricsJob(usageData.user_id, apiTraceCarrier());
+      await JobDispatcher.createComputeUserMetricsJob(usageData.user_id, apiTraceCarrier());
 
       return usage;
     } catch (error) {
@@ -232,7 +232,7 @@ export class AiProcessor extends GlobalProcessor {
           }
         }
 
-        await QueueHelper.createComputeUserMetricsJob(moderationData.user_id, apiTraceCarrier());
+        await JobDispatcher.createComputeUserMetricsJob(moderationData.user_id, apiTraceCarrier());
       }
 
 
@@ -282,7 +282,7 @@ export class AiProcessor extends GlobalProcessor {
     // Same deterministic id as the create/update path, so a nightly sweep never duplicates a refresh
     // that a recent edit already queued for this entity. No delay — due rows run immediately.
     for (const row of dueRows) {
-      await QueueHelper.createGenerateSingleEntityMetadataJob(
+      await JobDispatcher.createGenerateSingleEntityMetadataJob(
         { entity: payload.entity, id: row.id, user_id: row.user_id },
         undefined,
         apiTraceCarrier(),

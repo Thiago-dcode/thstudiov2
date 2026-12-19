@@ -1,7 +1,7 @@
 import type { EnumType } from '@repo/common-lib/constants/enums';
 import { generateText, Output } from 'ai';
 import { z } from 'zod';
-import { getAiModel } from '../config/ai.config.js';
+import { getAiModel } from '@repo/ai/config/ai';
 import { intelligenceLogger } from '../logging.js';
 
 type LanguageCode = EnumType<'LANGUAGE_CODE'>;

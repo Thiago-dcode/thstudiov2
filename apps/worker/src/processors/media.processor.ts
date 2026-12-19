@@ -9,9 +9,7 @@ import { SEO_METADATA_CACHE_TTL } from "@repo/common-lib/constants/cache";
 import { StorageService } from '@repo/backend-lib/services/storage-service';
 import { FactoryStorageService } from '@repo/backend-lib/services/storage-service';
 import { compressConfig, s3PrivateStorageConfig, s3StorageConfig } from "@repo/backend-lib/config/storage";
-import { AiModerationService } from "@repo/backend-lib/services/ai-moderation-service";
-import { FactoryLLMService } from "@repo/backend-lib/services/llm-service";
-import { openAiLLMConfig } from "@repo/backend-lib/config/llm";
+import { AiModerationService } from "@repo/ai/services/ai-moderation-service";
 import { workerLogger, workerTraceCarrier, type WorkerJob, type WorkerLogger } from "../core/logging/worker-logger";
 import {
     compressionLevelToQuality,
@@ -51,7 +49,7 @@ import { PlansRepository } from "@repo/database/repositories/plans";
 import { UserMilestonesRepository } from "@repo/database/repositories/user-milestones";
 import { milestoneKey } from "@repo/common-lib/constants/milestones";
 import type { MilestoneMediaType, MilestoneParams } from "@repo/common-lib/types/user-milestone";
-import { QueueHelper } from "@repo/backend-lib/utils";
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import type { LogTraceCarrier } from "@repo/messaging/utils";
 import { bytesToMB, mbToBytes } from "@repo/common-lib/utils/bytes";
 import { DEFAULT_COMPRESSION_LVL } from "@repo/common-lib/constants/enums";
@@ -183,7 +181,7 @@ export class MediaProcessor {
             job,
             storageService,
             compressService,
-            AiModerationService.instance(FactoryLLMService.create(openAiLLMConfig)),
+            AiModerationService.instance(),
             MediaRepository.instance(),
             UserExtraDataRepository.instance(),
             PlansRepository.instance(),
@@ -259,7 +257,7 @@ export class MediaProcessor {
      */
     private async requestEdgePurge(userId: number, log: WorkerLogger) {
         try {
-            await QueueHelper.createPurgeArtistEdgeCacheJob({ user_id: userId }, this.traceLog());
+            await JobDispatcher.createPurgeArtistEdgeCacheJob({ user_id: userId }, this.traceLog());
         } catch (error) {
             log.warn('Could not enqueue the edge purge of the artist pages', {
                 user_id: userId,
@@ -269,7 +267,7 @@ export class MediaProcessor {
     }
 
     private async notifyMediaUpdate(data: Pick<Media, 'id' | 'user_id'>) {
-        await QueueHelper.createOrUpdateUserNotificationJob({
+        await JobDispatcher.createOrUpdateUserNotificationJob({
             type: 'CREATE_UPDATE_MEDIA',
             user_id: data.user_id,
             entity_id: data.id,
@@ -866,12 +864,12 @@ export class MediaProcessor {
 
         // The new object is part of the user's storage ledger and their stored metric.
         await Promise.all([
-            QueueHelper.createStorageRequestJob({
+            JobDispatcher.createStorageRequestJob({
                 path: newKey,
                 bytes: thumbnail.size,
                 user_id: media.user_id,
             }, this.traceLog()),
-            QueueHelper.createComputeUserMetricsJob(media.user_id, this.traceLog()),
+            JobDispatcher.createComputeUserMetricsJob(media.user_id, this.traceLog()),
         ]);
 
         await this.requestEdgePurge(media.user_id, log);
@@ -1146,7 +1144,7 @@ export class MediaProcessor {
         // key, so it is deleted after they have all expired rather than out from under them. A
         // failure to schedule that only leaves an orphan behind; it must not fail a finished job.
         try {
-            await QueueHelper.createDeleteReplacedMediaObjectJob(
+            await JobDispatcher.createDeleteReplacedMediaObjectJob(
                 { media_id: media.id, path: previousKey },
                 REPLACED_COVER_DELETE_DELAY_MS,
                 this.traceLog(),
@@ -1162,13 +1160,13 @@ export class MediaProcessor {
         await Promise.all([
             // `og:image` comes from a cache keyed by the thumbnail PATH; drop it so shares pick
             // up the new cover now instead of in a day.
-            QueueHelper.createInvalidateMediaSeoCacheJob({ public_id: committed.public_id }, this.traceLog()),
-            QueueHelper.createStorageRequestJob({
+            JobDispatcher.createInvalidateMediaSeoCacheJob({ public_id: committed.public_id }, this.traceLog()),
+            JobDispatcher.createStorageRequestJob({
                 path: newKey,
                 bytes: cover.size,
                 user_id: media.user_id,
             }, this.traceLog()),
-            QueueHelper.createComputeUserMetricsJob(media.user_id, this.traceLog()),
+            JobDispatcher.createComputeUserMetricsJob(media.user_id, this.traceLog()),
             this.notifyMediaUpdate(committed),
         ]);
 
@@ -1194,8 +1192,8 @@ export class MediaProcessor {
     private async resendCoverSideEffects(media: Media, seq: number, log: WorkerLogger) {
         log.info('Cover change already applied', { media_id: media.id, seq, step: 'resend-side-effects' });
         await Promise.all([
-            QueueHelper.createInvalidateMediaSeoCacheJob({ public_id: media.public_id }, this.traceLog()),
-            QueueHelper.createComputeUserMetricsJob(media.user_id, this.traceLog()),
+            JobDispatcher.createInvalidateMediaSeoCacheJob({ public_id: media.public_id }, this.traceLog()),
+            JobDispatcher.createComputeUserMetricsJob(media.user_id, this.traceLog()),
             this.notifyMediaUpdate(media),
         ]);
         await this.requestEdgePurge(media.user_id, log);
@@ -1451,14 +1449,14 @@ export class MediaProcessor {
 
             await Promise.all([
                 ...result.billedObjects.map((object) =>
-                    QueueHelper.createStorageRequestJob({
+                    JobDispatcher.createStorageRequestJob({
                         path: object.path,
                         bytes: object.bytes,
                         user_id: media.user_id,
                     }, this.traceLog()),
                 ),
-                QueueHelper.createComputeUserMetricsJob(media.user_id, this.traceLog()),
-                QueueHelper.createUpdateProfileStatusJob({
+                JobDispatcher.createComputeUserMetricsJob(media.user_id, this.traceLog()),
+                JobDispatcher.createUpdateProfileStatusJob({
                     user_id: media.user_id,
                     fields: { has_media: true },
                 }, this.traceLog()),
@@ -1504,7 +1502,7 @@ export class MediaProcessor {
                     );
 
                 } else {
-                    await QueueHelper.createGenerateMediaMetadataAndNotifyJob({
+                    await JobDispatcher.createGenerateMediaMetadataAndNotifyJob({
                         media_id: media.id,
                         user_id: media.user_id
                     }, this.traceLog())

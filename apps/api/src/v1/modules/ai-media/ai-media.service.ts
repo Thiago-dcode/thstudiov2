@@ -1,6 +1,6 @@
 import { AI_CREDIT_LOCK_TTL_MS, AI_CREDIT_LOCK_WAIT_MS, withUserLock } from 'src/common/utils/user-lock';
 import { HttpException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import {
   GenerateManyMediaMetadataError,
   GenerateManyMediaMetadataResult,
@@ -214,14 +214,14 @@ export class AiMediaService {
       );
       if (!reservedOk) return null;
 
-      await QueueHelper.createOrUpdateUserNotificationJob({
+      await JobDispatcher.createOrUpdateUserNotificationJob({
         read_at: null,
         entity_id: request.media_id,
         type: 'GENERATE_MEDIA_METADATA',
         user_id: request.user_id,
       }, this.requestService.traceCarrier());
 
-      await QueueHelper.createGenerateMediaMetadataJob(request, this.requestService.traceCarrier());
+      await JobDispatcher.createGenerateMediaMetadataJob(request, this.requestService.traceCarrier());
 
       this.logger.info(
         `Generate media metadata job enqueued: media [${request.media_id}]`,

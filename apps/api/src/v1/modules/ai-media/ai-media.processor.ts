@@ -1,8 +1,8 @@
 import { Processor } from '@nestjs/bullmq';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Job } from 'bullmq';
-import { AiService } from '@repo/backend-lib/services/ai-service';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { AiService } from '@repo/ai/services/ai-service';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import {
   AI_MEDIA_QUEUE,
   JOB_GENERATE_MEDIA_METADATA,
@@ -173,7 +173,7 @@ export class AiMediaProcessor extends GlobalProcessor {
         new ArtistPublicPagesChangedEvent(request.user_id),
       );
 
-      await QueueHelper.createOrUpdateUserNotificationJob({
+      await JobDispatcher.createOrUpdateUserNotificationJob({
         type: 'GENERATE_MEDIA_METADATA',
         user_id: request.user_id,
         entity_id: request.media_id,
@@ -193,7 +193,7 @@ export class AiMediaProcessor extends GlobalProcessor {
       // still serving - so the row is released to its earned status rather than marked FAILED.
       await this.mediaRepository.restoreStatus(request.media_id);
 
-      await QueueHelper.createOrUpdateUserNotificationJob({
+      await JobDispatcher.createOrUpdateUserNotificationJob({
         type: 'FAILED_GENERATE_MEDIA_METADATA',
         user_id: request.user_id,
         entity_id: request.media_id,

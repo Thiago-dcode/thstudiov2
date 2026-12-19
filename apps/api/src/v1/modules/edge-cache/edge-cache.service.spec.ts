@@ -1,7 +1,7 @@
 import type { MockInstance } from 'vitest';
 import { UnrecoverableError } from 'bullmq';
 import { consoleRequestService } from 'src/common/testing/console-logger';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { EdgeCacheService, EdgePurgeTarget, MAX_PREFIXES_PER_REQUEST } from './edge-cache.service';
 import { ArtistPublicPagesChangedEvent } from './events/artist-public-pages-changed.event';
 import { HomepageChangedEvent } from './events/homepage-changed.event';
@@ -413,7 +413,7 @@ describe('EdgeCacheService', () => {
 
   describe('handleHomepageChanged (the listener, AC-7)', () => {
     it('AC-7: enqueues the homepage purge with the portfolio id and the trace carrier', async () => {
-      const enqueue = vi.spyOn(QueueHelper, 'createPurgeHomepageEdgeCacheJob').mockResolvedValue(undefined);
+      const enqueue = vi.spyOn(JobDispatcher, 'createPurgeHomepageEdgeCacheJob').mockResolvedValue(undefined);
 
       await service.handleHomepageChanged(new HomepageChangedEvent(5));
 
@@ -423,7 +423,7 @@ describe('EdgeCacheService', () => {
 
     it('AC-7: swallows an enqueue failure and logs one error line with step and error_name, no raw message', async () => {
       vi
-        .spyOn(QueueHelper, 'createPurgeHomepageEdgeCacheJob')
+        .spyOn(JobDispatcher, 'createPurgeHomepageEdgeCacheJob')
         .mockRejectedValue(Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:6379'), { name: 'ConnError' }));
 
       await expect(service.handleHomepageChanged(new HomepageChangedEvent(5))).resolves.toBeUndefined();
@@ -445,7 +445,7 @@ describe('EdgeCacheService', () => {
   describe('handleArtistPublicPagesChanged (the listener)', () => {
     it('enqueues a debounced purge job for the user', async () => {
       const enqueue = vi
-        .spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob')
+        .spyOn(JobDispatcher, 'createPurgeArtistEdgeCacheJob')
         .mockResolvedValue(undefined);
 
       await service.handleArtistPublicPagesChanged(new ArtistPublicPagesChangedEvent(7));
@@ -455,7 +455,7 @@ describe('EdgeCacheService', () => {
 
     it('passes the payload names through', async () => {
       const enqueue = vi
-        .spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob')
+        .spyOn(JobDispatcher, 'createPurgeArtistEdgeCacheJob')
         .mockResolvedValue(undefined);
 
       await service.handleArtistPublicPagesChanged(
@@ -467,7 +467,7 @@ describe('EdgeCacheService', () => {
 
     it('swallows and logs an enqueue failure, so the request that changed the page still succeeds', async () => {
       vi
-        .spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob')
+        .spyOn(JobDispatcher, 'createPurgeArtistEdgeCacheJob')
         .mockRejectedValue(new Error('connect ECONNREFUSED 127.0.0.1:6379'));
 
       await expect(

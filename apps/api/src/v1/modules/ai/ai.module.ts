@@ -1,31 +1,18 @@
 import { Module } from '@nestjs/common';
-import { LLMService } from '@repo/backend-lib/services/llm-service';
-import { FactoryLLMService } from '@repo/backend-lib/services/llm-service';
-import { openAiLLMConfig } from '@repo/backend-lib/config/llm';
-import { AiService } from '@repo/backend-lib/services/ai-service';
-import { AiModerationService } from '@repo/backend-lib/services/ai-moderation-service';
+import { AiService } from '@repo/ai/services/ai-service';
+import { AiModerationService } from '@repo/ai/services/ai-moderation-service';
 
+// Both services call the AI SDK with `getAiModel()`, resolved on their first call: building the
+// module needs no OpenAI credentials.
 @Module({
   providers: [
     {
-      provide: LLMService,
-      useFactory: () => {
-        return FactoryLLMService.create(openAiLLMConfig);
-      },
-    },
-    {
       provide: AiService,
-      useFactory: (llmService: LLMService) => {
-        return AiService.instance(llmService);
-      },
-      inject: [LLMService],
+      useFactory: () => AiService.instance(),
     },
     {
       provide: AiModerationService,
-      useFactory: (llmService: LLMService) => {
-        return AiModerationService.instance(llmService);
-      },
-      inject: [LLMService],
+      useFactory: () => AiModerationService.instance(),
     },
   ],
   exports: [AiService, AiModerationService],

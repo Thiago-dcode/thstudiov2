@@ -1,6 +1,6 @@
 import { messageJob } from '../../__tests__/message-job';
 import type { Mock } from 'vitest';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { UserLimits } from '@repo/common-lib/utils/user-limits';
 import { MediaProcessor } from '../media.processor';
 import {
@@ -44,14 +44,14 @@ describe('MediaProcessor video cover', () => {
 
     beforeEach(() => {
         // Every one of these opens a real BullMQ Redis connection and hangs the run.
-        vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined);
-        vi.spyOn(QueueHelper, 'createStorageRequestJob').mockResolvedValue(undefined);
-        vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined);
-        vi.spyOn(QueueHelper, 'createUpdateProfileStatusJob').mockResolvedValue(undefined);
+        vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined);
+        vi.spyOn(JobDispatcher, 'createStorageRequestJob').mockResolvedValue(undefined);
+        vi.spyOn(JobDispatcher, 'createComputeUserMetricsJob').mockResolvedValue(undefined);
+        vi.spyOn(JobDispatcher, 'createUpdateProfileStatusJob').mockResolvedValue(undefined);
         vi.spyOn(UserLimits, 'storageSize').mockReturnValue(true);
-        vi.spyOn(QueueHelper, 'createDeleteReplacedMediaObjectJob').mockResolvedValue(undefined);
-        vi.spyOn(QueueHelper, 'createInvalidateMediaSeoCacheJob').mockResolvedValue(undefined);
-        vi.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob').mockResolvedValue(undefined);
+        vi.spyOn(JobDispatcher, 'createDeleteReplacedMediaObjectJob').mockResolvedValue(undefined);
+        vi.spyOn(JobDispatcher, 'createInvalidateMediaSeoCacheJob').mockResolvedValue(undefined);
+        vi.spyOn(JobDispatcher, 'createPurgeArtistEdgeCacheJob').mockResolvedValue(undefined);
     });
 
     afterEach(() => vi.restoreAllMocks());
@@ -238,25 +238,25 @@ describe('MediaProcessor video cover', () => {
             expect(update.thumbnail_time_seconds).toBe(4.5);
             // An orphan now, but caches still hand its key out: deleted later, never on the spot.
             expect(storageService.delete).not.toHaveBeenCalled();
-            const [scheduled, delayMs] = (QueueHelper.createDeleteReplacedMediaObjectJob as Mock)
+            const [scheduled, delayMs] = (JobDispatcher.createDeleteReplacedMediaObjectJob as Mock)
                 .mock.calls[0]!;
             expect(scheduled).toEqual({ media_id: 21, path: PREVIOUS_COVER });
             // Outlives the day-long SEO metadata cache that serves `og:image` by path.
             expect(delayMs).toBeGreaterThan(24 * 60 * 60 * 1000);
-            expect(QueueHelper.createInvalidateMediaSeoCacheJob).toHaveBeenCalledWith({
+            expect(JobDispatcher.createInvalidateMediaSeoCacheJob).toHaveBeenCalledWith({
                 public_id: finishedVideo.public_id,
             }, expect.objectContaining({ service: 'worker' }));
-            expect(QueueHelper.createStorageRequestJob).toHaveBeenCalledWith({
+            expect(JobDispatcher.createStorageRequestJob).toHaveBeenCalledWith({
                 path: update.thumbnail,
                 bytes: 70_000,
                 user_id: 2,
             }, expect.objectContaining({ service: 'worker' }));
             // The new cover is on the artist's public pages: their edge cache is purged.
-            expect(QueueHelper.createPurgeArtistEdgeCacheJob).toHaveBeenCalledWith({ user_id: 2 }, expect.objectContaining({ service: 'worker' }));
+            expect(JobDispatcher.createPurgeArtistEdgeCacheJob).toHaveBeenCalledWith({ user_id: 2 }, expect.objectContaining({ service: 'worker' }));
         });
 
         it('still finishes the cover change when the edge purge cannot be enqueued', async () => {
-            (QueueHelper.createPurgeArtistEdgeCacheJob as Mock).mockRejectedValueOnce(
+            (JobDispatcher.createPurgeArtistEdgeCacheJob as Mock).mockRejectedValueOnce(
                 new Error('redis down'),
             );
             const { processor, mediaRepository } = build();
@@ -275,9 +275,9 @@ describe('MediaProcessor video cover', () => {
             const writtenKey = video.extractFrameAt.mock.calls[0]![0];
             expect(storageService.delete).toHaveBeenCalledWith(writtenKey);
             expect(storageService.delete).not.toHaveBeenCalledWith(PREVIOUS_COVER);
-            expect(QueueHelper.createOrUpdateUserNotificationJob).toHaveBeenCalled();
+            expect(JobDispatcher.createOrUpdateUserNotificationJob).toHaveBeenCalled();
             // Nothing public changed.
-            expect(QueueHelper.createPurgeArtistEdgeCacheJob).not.toHaveBeenCalled();
+            expect(JobDispatcher.createPurgeArtistEdgeCacheJob).not.toHaveBeenCalled();
         });
 
         it('applies the cover on top of the keys an SEO rename moved while the frame was being encoded', async () => {
@@ -292,7 +292,7 @@ describe('MediaProcessor video cover', () => {
             expect(guard).toEqual({ expectedThumbnail: RENAMED, seq: null });
             expect(update.previews).toEqual([update.thumbnail, ...SAMPLES]);
             // The moved key is the one replaced, so it is the one scheduled for deletion.
-            const [scheduled] = (QueueHelper.createDeleteReplacedMediaObjectJob as Mock).mock.calls[0]!;
+            const [scheduled] = (JobDispatcher.createDeleteReplacedMediaObjectJob as Mock).mock.calls[0]!;
             expect(scheduled).toEqual({ media_id: 21, path: RENAMED });
             expect(storageService.delete).not.toHaveBeenCalledWith(PREVIOUS_COVER);
         });
@@ -329,7 +329,7 @@ describe('MediaProcessor video cover', () => {
 
             await expect(processor.setVideoThumbnail()).resolves.toBeUndefined();
             expect(mediaRepository.applyVideoCover).not.toHaveBeenCalled();
-            expect(QueueHelper.createOrUpdateUserNotificationJob).toHaveBeenCalled();
+            expect(JobDispatcher.createOrUpdateUserNotificationJob).toHaveBeenCalled();
         });
 
         it('never schedules the old cover for deletion when the change is refused', async () => {
@@ -337,8 +337,8 @@ describe('MediaProcessor video cover', () => {
 
             await processor.setVideoThumbnail();
 
-            expect(QueueHelper.createDeleteReplacedMediaObjectJob).not.toHaveBeenCalled();
-            expect(QueueHelper.createInvalidateMediaSeoCacheJob).not.toHaveBeenCalled();
+            expect(JobDispatcher.createDeleteReplacedMediaObjectJob).not.toHaveBeenCalled();
+            expect(JobDispatcher.createInvalidateMediaSeoCacheJob).not.toHaveBeenCalled();
         });
 
         it('skips anything that is not a finished video', async () => {

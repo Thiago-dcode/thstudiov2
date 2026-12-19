@@ -9,7 +9,7 @@ import { consoleRequestService } from 'src/common/testing/console-logger';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UnrecoverableError } from 'bullmq';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT } from '@repo/common-lib/constants/events';
 import { JOB_PURGE_ARTIST_EDGE_CACHE, JOB_UPDATE_MEDIA } from '@repo/common-lib/constants/queues';
 import { MediaProcessor } from '../media/media.processor';
@@ -244,7 +244,7 @@ describe('edge purge acceptance (service + processor together)', () => {
     it('AC-19: the real @OnEvent listener is wired to the event name and a Redis failure never reaches the emitter', async () => {
       const logger = buildLogger();
       const service = new EdgeCacheService(consoleRequestService(logger as never));
-      const enqueue = vi.spyOn(QueueHelper, 'createPurgeArtistEdgeCacheJob').mockRejectedValue(new Error('redis down'));
+      const enqueue = vi.spyOn(JobDispatcher, 'createPurgeArtistEdgeCacheJob').mockRejectedValue(new Error('redis down'));
       const emitter = new EventEmitter2();
       emitter.on(ARTIST_PUBLIC_PAGES_CHANGED_EVENT, (event: ArtistPublicPagesChangedEvent) =>
         service.handleArtistPublicPagesChanged(event),
@@ -265,7 +265,7 @@ describe('edge purge acceptance (service + processor together)', () => {
 
   describe('AC-16 async completion triggers', () => {
     it('AC-16: JOB_UPDATE_MEDIA emits for the owner after success, and not after a failure', async () => {
-      vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+      vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
       const emitter = { emit: vi.fn() };
       const mediaService = { updateForUser: vi.fn() };
       const mediaRepository = {

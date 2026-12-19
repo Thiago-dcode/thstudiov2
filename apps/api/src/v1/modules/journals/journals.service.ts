@@ -7,7 +7,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { AiModerationService } from '@repo/backend-lib/services/ai-moderation-service';
+import { AiModerationService } from '@repo/ai/services/ai-moderation-service';
 import { DbUniqueViolationException } from '@repo/database/exceptions';
 import { DEFAULT_LANGUAGE } from '@repo/common-lib/constants/language';
 import type {

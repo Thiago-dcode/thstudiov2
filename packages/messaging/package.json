@@ -16,7 +16,9 @@
     "./config/*": "./dist/src/config/*.js",
     "./services/*": "./dist/src/services/*/index.js",
     "./utils": "./dist/src/utils/index.js",
-    "./utils/*": "./dist/src/utils/*.js"
+    "./utils/*": "./dist/src/utils/*.js",
+    "./queues": "./dist/src/queues.js",
+    "./job-dispatcher": "./dist/src/job-dispatcher.js"
   },
   "dependencies": {
     "@repo/common-lib": "workspace:*",

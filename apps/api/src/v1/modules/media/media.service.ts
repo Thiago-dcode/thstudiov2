@@ -7,7 +7,7 @@ import { CheckMediaDuplicatesRequest } from './requests/check-media-duplicates.r
 import { StorageService } from '@repo/backend-lib/services/storage-service';
 import { UserService } from '../users/users.service';
 import { generateUUID } from '@repo/common-lib/utils/uuid';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { CreateMediaInput, CreateMediaUploadUrl, DeleteManyMediaError, DeleteManyMediaResult, Media, MediaDuplicateCheck, MediaIndexRequest, MediaWithUser, UpdateManyMediaFields, UpdateMediaInternalInput } from '@repo/common-lib/types/media';
 import { MAX_MEDIA_FOLDER_UPDATE } from '@repo/common-lib/constants/limits';
 import { EntitySeoMetadata, MediaSeoTranslation } from '@repo/common-lib/types/ai';
@@ -294,7 +294,7 @@ export class MediaService {
   }
 
   private async notifyMediaUpdate(media: Pick<Media, 'id' | 'user_id'>): Promise<void> {
-    await QueueHelper.createOrUpdateUserNotificationJob({
+    await JobDispatcher.createOrUpdateUserNotificationJob({
       type: 'CREATE_UPDATE_MEDIA',
       user_id: media.user_id,
       entity_id: media.id,
@@ -454,7 +454,7 @@ export class MediaService {
       // is varchar(5).
       const stored = await this.mediaRepository.updateById(media.id, { extension });
       await this.notifyMediaUpdate(stored);
-      await QueueHelper.createProcessMediaJob({
+      await JobDispatcher.createProcessMediaJob({
         media: stored,
         generate_metadata,
         source: { original_key: claimed, media_path: mediaPath },
@@ -846,7 +846,7 @@ export class MediaService {
       });
       if (notify) {
         await this.runDeleteSideEffect('notification', owner.id, item.id, async () => {
-          await QueueHelper.createOrUpdateUserNotificationJob({
+          await JobDispatcher.createOrUpdateUserNotificationJob({
             type: 'DELETE_MEDIA',
             user_id: owner.id,
             entity_id: item.id,
@@ -863,7 +863,7 @@ export class MediaService {
       this.emitArtistPagesChanged(owner.id);
     });
     await this.runDeleteSideEffect('logical-metrics', owner.id, undefined, async () => {
-      await QueueHelper.createComputeUserMetricsJob(owner.id, this.requestService.traceCarrier());
+      await JobDispatcher.createComputeUserMetricsJob(owner.id, this.requestService.traceCarrier());
     });
     await this.runDeleteSideEffect('profile-status', owner.id, undefined, async () => {
       const stillHasMedia = await this.mediaRepository.hasLiveMedia(owner.id);
@@ -959,7 +959,7 @@ export class MediaService {
       await this.invalidateSeoCache(media.public_id);
     });
     await this.runCleanupSideEffect('logical-metrics', media, async () => {
-      await QueueHelper.createComputeUserMetricsJob(media.user_id, this.requestService.traceCarrier());
+      await JobDispatcher.createComputeUserMetricsJob(media.user_id, this.requestService.traceCarrier());
     });
     await this.runCleanupSideEffect('edge-purge', media, async () => {
       this.emitArtistPagesChanged(media.user_id);
@@ -1039,14 +1039,14 @@ export class MediaService {
 
   /** What follows a non-tombstone delete: the owner's open pages drop the media and counts catch up. */
   private async announceDeleted(media: Pick<Media, 'id' | 'user_id'>): Promise<void> {
-    await QueueHelper.createOrUpdateUserNotificationJob({
+    await JobDispatcher.createOrUpdateUserNotificationJob({
       type: 'DELETE_MEDIA',
       user_id: media.user_id,
       entity_id: media.id,
       read_at: null,
     }, this.requestService.traceCarrier());
 
-    await QueueHelper.createComputeUserMetricsJob(media.user_id, this.requestService.traceCarrier());
+    await JobDispatcher.createComputeUserMetricsJob(media.user_id, this.requestService.traceCarrier());
     const stillHasMedia = await this.mediaRepository.hasLiveMedia(media.user_id);
     this.eventEmitter.emit(
       UPDATE_PROFILE_STATUS_EVENT,
@@ -1560,7 +1560,7 @@ export class MediaService {
       await this.notifyMediaUpdate(updatingMedia);
 
       step = 'enqueue';
-      await QueueHelper.createUpdateMediaJob({
+      await JobDispatcher.createUpdateMediaJob({
         media_id: id,
         user_id: userId,
         data,
@@ -1647,7 +1647,7 @@ export class MediaService {
 
     const log = this.requestService.log('media', { operation: 'set-video-thumbnail' });
     try {
-      await QueueHelper.createSetVideoThumbnailJob({
+      await JobDispatcher.createSetVideoThumbnailJob({
         media_id: id,
         thumbnail_time_seconds,
         seq,

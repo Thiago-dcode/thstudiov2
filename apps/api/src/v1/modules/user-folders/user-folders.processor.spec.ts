@@ -1,4 +1,4 @@
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { logService } from '@repo/logging/config/logging';
 import { JOB_DELETE_USER_FOLDER, USER_FOLDERS_QUEUE } from '@repo/common-lib/constants/queues';
 import type { MockInstance } from 'vitest';
@@ -58,7 +58,7 @@ beforeEach(() => {
   }
   // The job wrapper's queue and failed-job loggers print too, so every line is read.
   vi.spyOn(logService, 'api').mockImplementation((cfg = {}) => consoleLogger(cfg));
-  notify = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+  notify = vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
   batchRepository.findById.mockResolvedValue({ ...LOADING });
   batchRepository.setEndState.mockResolvedValue(undefined);
   repository.getSubtreeMediaIds.mockResolvedValue([91001, 91002]);

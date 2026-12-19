@@ -4,7 +4,7 @@ import {
   ARTIST_PUBLIC_PAGES_CHANGED_EVENT,
   UPDATE_PROFILE_STATUS_EVENT,
 } from '@repo/common-lib/constants/events';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import type { CreateOrUpdateLocationPayload } from '@repo/common-lib/types/location';
 import { Query } from '@repo/database/facades';
 import type { ClientSchema } from '@repo/common-lib/schemas/client';
@@ -190,6 +190,6 @@ export class AddressService {
     const city = result.city?.trim();
     if (state) payload.state = state;
     if (city) payload.city = city;
-    await QueueHelper.createOrUpdateLocationJob(payload, this.requestService.traceCarrier());
+    await JobDispatcher.createOrUpdateLocationJob(payload, this.requestService.traceCarrier());
   }
 }

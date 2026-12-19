@@ -8,8 +8,8 @@ import { UserExtraDataService } from "../user-extra-data/user-extra-data.service
 import { RequestService } from "src/common/services/request.service";
 import { ServiceRepository } from "./service.repository";
 import { CACHE_KEY_SERVICE_SEO } from "@repo/common-lib/constants/cache";
-import { QueueHelper, SINGLE_ENTITY_METADATA_DEBOUNCE_MS } from "@repo/backend-lib/utils";
-import { AiModerationService } from "@repo/backend-lib/services/ai-moderation-service";
+import { JobDispatcher, SINGLE_ENTITY_METADATA_DEBOUNCE_MS } from '@repo/messaging/job-dispatcher';
+import { AiModerationService } from "@repo/ai/services/ai-moderation-service";
 import { MediaModerationException } from "src/common/exceptions/media-moderation-exception";
 import { ApiException } from "src/common/exceptions/api-exception";
 import { serviceCacheKeys } from "../user-services/user-service.service";
@@ -181,8 +181,8 @@ export class ServiceService {
       this.highlightCountCacheKey(request.user_id),
     ]);
 
-    await QueueHelper.createComputeUserMetricsJob(request.user_id, this.requestService.traceCarrier());
-    await QueueHelper.createGenerateSingleEntityMetadataJob(
+    await JobDispatcher.createComputeUserMetricsJob(request.user_id, this.requestService.traceCarrier());
+    await JobDispatcher.createGenerateSingleEntityMetadataJob(
       {
         entity: 'service',
         id: service.id,

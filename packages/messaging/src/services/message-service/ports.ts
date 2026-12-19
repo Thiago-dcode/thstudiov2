@@ -45,6 +45,20 @@ export type RetryBackoff = {
 /** `true` removes the job, a number keeps that many of the latest ones, `false` keeps all. */
 export type RetentionPolicy = boolean | number;
 
+/**
+ * Deduplication policy.
+ * - `id` alone: absorbs further enqueues while a job with this id is unfinished.
+ * - `ttlMs`: throttle window — absorbs enqueues for `ttlMs` ms even after the job finishes.
+ * - `extend` / `replace` (with `ttlMs` and `delayMs`): debounce — each trigger resets the timer
+ *   and replaces the delayed job's payload.
+ */
+export type DeduplicationOptions = {
+    id: string;
+    ttlMs?: number;
+    extend?: boolean;
+    replace?: boolean;
+};
+
 /** Driver-neutral enqueue options. Every field is optional; the driver's defaults apply. */
 export type EnqueueOptions = {
     /** Explicit job id. A second enqueue with the same id while the first one exists is ignored. */
@@ -61,6 +75,8 @@ export type EnqueueOptions = {
      * enqueues with it are absorbed and return that job.
      */
     deduplicationId?: string;
+    /** Rich deduplication (throttle with `ttlMs`, or debounce with `ttlMs` + `extend` + `replace`). */
+    deduplication?: DeduplicationOptions;
     removeOnComplete?: RetentionPolicy;
     removeOnFail?: RetentionPolicy;
     /** The caller's trace carrier (`requestService.traceCarrier()`, `workerTraceCarrier(job)`). */

@@ -1,10 +1,10 @@
 import { logBuffer, type LogEntry } from '@repo/logging/config/logging';
 import { MockLanguageModelV4 } from 'ai/test';
 import { z } from 'zod';
-import { getAiModel } from '../../config/ai.config.js';
+import { getAiModel } from '@repo/ai/config/ai';
 import { translate } from '../translation.service.js';
 
-vi.mock('../../config/ai.config.js', () => ({ getAiModel: vi.fn() }));
+vi.mock('@repo/ai/config/ai', () => ({ getAiModel: vi.fn() }));
 
 const schema = z.object({
   title: z.string(),

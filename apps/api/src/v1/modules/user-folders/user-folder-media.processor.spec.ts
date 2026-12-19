@@ -1,4 +1,4 @@
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { MAX_MEDIA_FOLDER_UPDATE } from '@repo/common-lib/constants/limits';
 import { JOB_UPDATE_FOLDER_MEDIA, MEDIA_FOLDER_UPDATE_QUEUE } from '@repo/common-lib/constants/queues';
 import type { MockInstance } from 'vitest';
@@ -12,7 +12,7 @@ import { UserFoldersService } from './user-folders.service';
 /**
  * The folder media job end to end: the real processor, `UserFoldersService`, `MediaService` and
  * `BatchMediaUpdatesService`. Only the DB repositories, the location resolver, the cache helpers,
- * the event emitter and `QueueHelper` (the queue boundary) are mocked. It runs with no request in
+ * the event emitter and `JobDispatcher` (the queue boundary) are mocked. It runs with no request in
  * the async store, and `requestService.user` throws if anything on the job path reads it.
  */
 
@@ -166,7 +166,7 @@ beforeEach(() => {
   mediaRepository.attach.mockResolvedValue(undefined);
   locations.resolve.mockResolvedValue({ id: 55 });
   helpers.deleteCached.mockResolvedValue(undefined);
-  notify = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+  notify = vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
 });
 
 afterAll(() => vi.restoreAllMocks());

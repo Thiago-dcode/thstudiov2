@@ -15,7 +15,7 @@ vi.mock('@repo/common-lib/utils/uuid', () => ({
   generateUUID: vi.fn(async () => 'uuid'),
 }));
 
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { CACHE_KEY_FEATURED_PORTFOLIO } from '@repo/common-lib/constants/cache';
 import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT, HOMEPAGE_CHANGED_EVENT } from '@repo/common-lib/constants/events';
 import { HomepageChangedEvent } from '../edge-cache/events/homepage-changed.event';
@@ -117,7 +117,7 @@ const featuredLines = (lines: Line[]) => lines.filter((l) => l.operation === OPE
 
 describe('PortfolioService featured-portfolio cache invalidation', () => {
   beforeEach(() => {
-    vi.spyOn(QueueHelper, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
+    vi.spyOn(JobDispatcher, 'createComputeUserMetricsJob').mockResolvedValue(undefined as never);
   });
   afterEach(() => vi.restoreAllMocks());
 

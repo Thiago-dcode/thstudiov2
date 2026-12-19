@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { consoleLogger } from 'src/common/testing/console-logger';
 import type { UpdateFolderMediaRequest } from './requests/update-folder-media.request';
 import { UserFoldersService } from './user-folders.service';
@@ -51,7 +51,7 @@ describe('UserFoldersService.updateMedia (queued)', () => {
     caller = { id: USER_ID };
     folders.getOwned.mockResolvedValue(FOLDER);
     batchMediaUpdates.create.mockResolvedValue({ id: BATCH_ID });
-    enqueue = vi.spyOn(QueueHelper, 'createUpdateFolderMediaJob').mockResolvedValue(undefined);
+    enqueue = vi.spyOn(JobDispatcher, 'createUpdateFolderMediaJob').mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -123,7 +123,7 @@ describe('UserFoldersService.updateMedia (queued)', () => {
   });
 
   it('AC-1: the request creates no notification (neither queued nor written)', async () => {
-    const notify = vi.spyOn(QueueHelper, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
+    const notify = vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob').mockResolvedValue(undefined as never);
 
     await build().updateMedia(USER_ID, PUBLIC_ID, body());
 

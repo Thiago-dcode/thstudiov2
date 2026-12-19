@@ -61,10 +61,10 @@ const skillFiles = () => walk(path.join(ROOT, '.agents', 'skills'), (f) => f.end
 /** Files whose text matches `pattern`, as repo-relative paths. */
 const grep = (pattern: RegExp, files: string[]) => files.filter((f) => pattern.test(read(f))).map(rel);
 
-/** The argument text of every `QueueHelper.<method>(...)` call in `text`, by balanced parentheses. */
-function queueHelperCalls(text: string): string[] {
+/** The argument text of every `JobDispatcher.<method>(...)` call in `text`, by balanced parentheses. */
+function jobDispatcherCalls(text: string): string[] {
   const calls: string[] = [];
-  const re = /QueueHelper\.(\w+)\(/g;
+  const re = /JobDispatcher\.(\w+)\(/g;
   let match: RegExpExecArray | null;
   while ((match = re.exec(text))) {
     let depth = 1;
@@ -117,7 +117,7 @@ describe('grep checks (AC-1, 3, 4, 14, 15, 16, 19, 26, 28)', () => {
     expect(grep(pattern, allSource())).toEqual([]);
   });
 
-  it('AC-19: every QueueHelper call in apps/api passes a request trace carrier, in apps/worker workerTraceCarrier(job), in packages/ops opscliTraceCarrier()', () => {
+  it('AC-19: every JobDispatcher call in apps/api passes a request trace carrier, in apps/worker workerTraceCarrier(job), in packages/ops opscliTraceCarrier()', () => {
     const expectations: [string, RegExp][] = [
       ['apps/api/src', /(apiTraceCarrier|traceCarrier)\(/],
       // media.processor builds the per-job carrier once in traceLog() (asserted below)
@@ -128,9 +128,9 @@ describe('grep checks (AC-1, 3, 4, 14, 15, 16, 19, 26, 28)', () => {
     let total = 0;
     for (const [dir, wanted] of expectations) {
       for (const file of walk(path.join(ROOT, dir), (f) => f.endsWith('.ts') && !isTestFile(f))) {
-        for (const call of queueHelperCalls(read(file)).filter((c) => !c.startsWith('createQueue('))) {
+        for (const call of jobDispatcherCalls(read(file)).filter((c) => !c.startsWith('createQueue('))) {
           total++;
-          if (!wanted.test(call)) missing.push(`${rel(file)}: QueueHelper.${call.slice(0, 60).replace(/\s+/g, ' ')}`);
+          if (!wanted.test(call)) missing.push(`${rel(file)}: JobDispatcher.${call.slice(0, 60).replace(/\s+/g, ' ')}`);
         }
       }
     }

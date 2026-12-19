@@ -58,7 +58,7 @@ export class RequestService {
   }
 
   /**
-   * The trace carrier for `QueueHelper.*` / `enqueueJob(s)` / `runJobWithLogs({ log })` /
+   * The trace carrier for `JobDispatcher.*` / `enqueueJob(s)` / `runJobWithLogs({ log })` /
    * `logPermanentJobFailure`, so a job carries the trace id onward. Never `defaultOptions`, and
    * never an explicit `callback: undefined` (it would override the factory's critical mail).
    */

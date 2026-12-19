@@ -1,6 +1,6 @@
 import { messageJob } from '../../__tests__/message-job';
 import type { Mock } from 'vitest';
-import { QueueHelper } from '@repo/backend-lib/utils';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { logBuffer, type LogEntry } from '@repo/logging/config/logging';
 import { FactoryCompressService } from '@repo/media-compute/services/compress-service';
 import { UserLimits } from '@repo/common-lib/utils/user-limits';
@@ -31,7 +31,7 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
       'createPurgeArtistEdgeCacheJob',
       'createOrUpdateUserNotificationJob',
     ] as const) {
-      vi.spyOn(QueueHelper, name).mockResolvedValue(undefined as never);
+      vi.spyOn(JobDispatcher, name).mockResolvedValue(undefined as never);
     }
   });
   afterEach(() => vi.restoreAllMocks());
@@ -135,9 +135,9 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
 
     await processor.processMedia();
 
-    expect(QueueHelper.createOrUpdateUserNotificationJob).toHaveBeenCalled();
+    expect(JobDispatcher.createOrUpdateUserNotificationJob).toHaveBeenCalled();
     const recordedAt = record.mock.invocationCallOrder[0];
-    const notifiedAt = (QueueHelper.createOrUpdateUserNotificationJob as Mock).mock.invocationCallOrder[0];
+    const notifiedAt = (JobDispatcher.createOrUpdateUserNotificationJob as Mock).mock.invocationCallOrder[0];
     expect(recordedAt).toBeLessThan(notifiedAt);
   });
 
@@ -193,8 +193,8 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
     // One write only: the COMPLETED one. No FAILED revert from the outer catch.
     expect(mediaRepository.updateById).toHaveBeenCalledTimes(1);
     expect(mediaRepository.updateById.mock.calls[0][1]).toMatchObject({ status: 'COMPLETED' });
-    expect(QueueHelper.createOrUpdateUserNotificationJob).toHaveBeenCalled();
-    expect(QueueHelper.createPurgeArtistEdgeCacheJob).toHaveBeenCalled();
+    expect(JobDispatcher.createOrUpdateUserNotificationJob).toHaveBeenCalled();
+    expect(JobDispatcher.createPurgeArtistEdgeCacheJob).toHaveBeenCalled();
 
     const lines = milestoneLines();
     expect(lines).toHaveLength(1);
@@ -216,7 +216,7 @@ describe('MediaProcessor first_artwork_uploaded milestone', () => {
 
     expect(record).not.toHaveBeenCalled();
     expect(mediaRepository.updateById).toHaveBeenCalledTimes(1);
-    expect(QueueHelper.createOrUpdateUserNotificationJob).toHaveBeenCalled();
+    expect(JobDispatcher.createOrUpdateUserNotificationJob).toHaveBeenCalled();
     expect(milestoneLines().map((l) => l.level)).toEqual(['WARN']);
   });
 });
