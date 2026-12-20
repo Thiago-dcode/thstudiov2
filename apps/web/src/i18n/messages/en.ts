@@ -2425,6 +2425,39 @@ const messages = {
       add: "Add link",
       update: "Update link",
     },
+    image: {
+      button: "Add image",
+      saveFirst: "Save the journal first to add images",
+      picker: "Choose images to add",
+      queued: "Waiting: {name}",
+      uploading: "Uploading {name}",
+      uploadingPercent: "{percent}%",
+      processing: "Processing image: {name}",
+      failed: "Could not add {name}: {message}",
+      retry: "Retry",
+      dismiss: "Dismiss",
+      statusAria: "Image uploads",
+      uploaded: "Image added",
+      timeout: "Processing took too long. Try again.",
+      genericError: "The image could not be added. Try again.",
+      tooLarge: "{name} is larger than {mb} MB.",
+      wrongType: "{name} is not a JPEG, PNG or WebP image.",
+      limitReached: "A journal can contain at most {max} images.",
+      detailsAria: "Selected image",
+      alignAria: "Image alignment",
+      smaller: "Smaller image",
+      larger: "Larger image",
+      delete: "Delete image",
+      deleteConfirmTitle: "Delete this image?",
+      deleteConfirmBody:
+        "The image is removed from the text and its file is deleted.",
+      deleteConfirm: "Delete",
+      cancel: "Cancel",
+      deleted: "Image deleted",
+      removedFromText:
+        "Removed from the text. The file is deleted when you save.",
+      deleteFailed: "The image could not be deleted. Try again.",
+    },
   },
   atelier: {
     common: {
@@ -2478,6 +2511,24 @@ const messages = {
         hiddenBlocked: "Blocked by moderation. It can't be shown or changed.",
         invalidStatus:
           "We couldn't update this. Refresh the page and try again.",
+        statusUpdating: "Saving changes…",
+        continueEditing: "Continue editing",
+        continueEditingLabel: "Continue editing {title} (unsaved changes)",
+        switchWhileSaving: {
+          title: "Another item is still saving",
+          description:
+            "<b>“{title}”</b> is still being saved. You can wait for it to finish or open this one now; the save will still complete.",
+          wait: "Wait",
+          goTo: "Go to “{title}”",
+          openAnyway: "Open anyway",
+        },
+        switchWithUnsaved: {
+          title: "Unsaved changes",
+          description:
+            "<b>“{title}”</b> has unsaved changes. Opening another one discards them.",
+          back: "Go to edit",
+          discard: "Discard",
+        },
       },
       editingCollection: "Editing collection",
       creatingCollection: "Creating collection",
@@ -3583,11 +3634,14 @@ const messages = {
       statusPublished: "Published",
       statusDraft: "Draft",
       badgeOfficial: "Official",
+      noPublicCategory:
+        "No public page yet: add a public category to publish it.",
       toastCreated: "Journal entry created successfully",
       toastUpdated: "Journal entry updated successfully",
       validation: {
         invalidContent: "Journal content must be a valid rich-text document.",
-        maxCategories: "Journals can have up to {max} categories",
+        maxCategories: "Pick up to {max} categories",
+        minCategories: "Pick at least {min} category",
       },
       deleteJournal: {
         ariaLabel: "Delete journal entry",
@@ -3612,7 +3666,7 @@ const messages = {
         contentPlaceholder: "Start writing your journal entry…",
         categoriesLabel: "Categories",
         categoriesInfo:
-          "Add up to 5 categories so readers can discover this entry.",
+          "Pick one or two categories so readers can discover this entry.",
         seoSectionTitle: "Search & social preview (optional)",
         seoSectionDescription:
           "Customize how this entry appears in search results. Leave blank to use the title automatically.",
@@ -3816,8 +3870,15 @@ const messages = {
         "Notes, essays, and dispatches from A11STUDIO — stories on photography, portfolio craft, and building a quiet home for visual work.",
     },
     label: "Journal",
-    title: "Notes from the studio.",
-    subtitle: "Notes, essays, and dispatches from A11STUDIO.",
+    breadcrumbAria: "Breadcrumb",
+    home: "Home",
+    tabsAria: "Journal categories",
+    all: "All",
+    searchPlaceholder: "Search…",
+    searchLabel: "Search the journal",
+    searchSubmit: "Search",
+    searchClear: "Clear search",
+    noResults: "No journal entries match your search.",
     listAria: "Journal entries",
     empty: "No journal entries yet.",
     backToJournal: "All journal entries",
@@ -3829,6 +3890,17 @@ const messages = {
     next: "Next entry",
     previousShort: "Previous",
     nextShort: "Next",
+    showAll: "Show all journals",
+    categoryMetadata: {
+      title: "{category} · Journal",
+      description:
+        "{category} entries from the A11STUDIO journal: notes, essays, and dispatches on photography and building a quiet home for visual work.",
+    },
+    categoryHeading: "Journal: {category}",
+    notFound: {
+      heading: "This journal page doesn't exist",
+      body: "The category or entry you were looking for isn't here. It may have moved or been removed.",
+    },
   },
 };
 

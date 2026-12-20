@@ -96,7 +96,7 @@ const Breadcrumbs = async ({
           </BreadcrumbItem>
         )}
         {allItems.map((item, index) => (
-          <Fragment key={item.url}>
+          <Fragment key={`${index}-${item.url}`}>
             <BreadcrumbItem className="gap-2">
               {item.isActive ? (
                 <BreadcrumbPage className=" font-normal tracking-wider text-text-muted cursor-default">

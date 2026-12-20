@@ -14,6 +14,7 @@ import { languageAlternates, localizedUrl } from "@/lib/seo/core";
 import {
   getSitemapArtists,
   getSitemapCollections,
+  getSitemapJournalCategories,
   getSitemapJournals,
   getSitemapMedia,
   getSitemapOfficialJournals,
@@ -23,6 +24,10 @@ import {
   resolveSitemapShard,
   SITEMAP_SHARD_SIZE as SHARD_SIZE,
 } from "@/lib/seo/sitemap-source";
+import {
+  officialJournalPath,
+  officialJournalsPath,
+} from "@/modules/journals/journal.paths";
 import {
   DISCIPLINE_LANDING_KEYS,
   disciplineLandingPath,
@@ -138,10 +143,15 @@ const STATIC_PATHS = [
  * entity shards where it is real (`updated_at`).
  */
 async function staticEntries(): Promise<MetadataRoute.Sitemap> {
-  const directoryOpen = await isDirectoryOpen();
-  return STATIC_PATHS.filter(
-    (p) => directoryOpen || !DIRECTORY_PATHS.has(p),
-  ).flatMap((p) => entries(p));
+  const [directoryOpen, journalCategories] = await Promise.all([
+    isDirectoryOpen(),
+    getSitemapJournalCategories(),
+  ]);
+  return [
+    ...STATIC_PATHS.filter((p) => directoryOpen || !DIRECTORY_PATHS.has(p)),
+    // One page per public category: the same list the category route validates against.
+    ...journalCategories.map((c) => officialJournalsPath(c.slug)),
+  ].flatMap((p) => entries(p));
 }
 
 export async function generateSitemaps(): Promise<{ id: number }[]> {
@@ -215,7 +225,7 @@ export default async function sitemap(props: {
       const rows = await getSitemapOfficialJournals(desc.page, perPage);
       return rows.flatMap((r) =>
         entries(
-          `/journals/${encodeURIComponent(r.slug)}`,
+          officialJournalPath(r.category_slug, r.slug),
           r.updated_at,
           r.images,
         ),

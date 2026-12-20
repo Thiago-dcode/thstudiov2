@@ -68,6 +68,30 @@
   margin-top: 0.25em;
 }
 
+/*
+ * Aligned list items: the alignment lives on the item's paragraph, but the bullet or number
+ * belongs to the item and would stay pinned at the left edge. Put the marker inline with the
+ * text and align the item itself, so marker and text move together.
+ */
+.tiptap li:has(> p[style*="text-align: center"]),
+.tiptap li:has(> p[style*="text-align:center"]) {
+  list-style-position: inside;
+  text-align: center;
+}
+
+.tiptap li:has(> p[style*="text-align: right"]),
+.tiptap li:has(> p[style*="text-align:right"]) {
+  list-style-position: inside;
+  text-align: right;
+}
+
+.tiptap li > p[style*="text-align: center"],
+.tiptap li > p[style*="text-align:center"],
+.tiptap li > p[style*="text-align: right"],
+.tiptap li > p[style*="text-align:right"] {
+  display: inline;
+}
+
 /* Links: underlined text colour, not accent (accent is rationed to CTAs). */
 .tiptap a {
   color: var(--color-text);
@@ -132,4 +156,60 @@
 
 .tiptap hr.ProseMirror-selectednode::after {
   background-color: var(--color-text);
+}
+
+/* Images (journal body). Block node; the resize container comes from the Image extension. */
+.tiptap [data-resize-container][data-node="image"] {
+  line-height: 0;
+  max-width: 100%;
+}
+
+.tiptap .editor-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0;
+}
+
+/* Selected: outline against the page background, >= 3:1 in both themes. */
+.tiptap
+  [data-resize-container][data-node="image"].ProseMirror-selectednode
+  .editor-image {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+/* Corner handles, only on the selected image. */
+.tiptap [data-resize-handle] {
+  display: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-bg);
+  background-color: var(--color-text);
+  border-radius: 0;
+  touch-action: none;
+}
+
+.tiptap .ProseMirror-selectednode [data-resize-handle] {
+  display: block;
+}
+
+.tiptap [data-resize-handle="top-left"] {
+  transform: translate(-50%, -50%);
+  cursor: nwse-resize;
+}
+
+.tiptap [data-resize-handle="top-right"] {
+  transform: translate(50%, -50%);
+  cursor: nesw-resize;
+}
+
+.tiptap [data-resize-handle="bottom-left"] {
+  transform: translate(-50%, 50%);
+  cursor: nesw-resize;
+}
+
+.tiptap [data-resize-handle="bottom-right"] {
+  transform: translate(50%, 50%);
+  cursor: nwse-resize;
 }

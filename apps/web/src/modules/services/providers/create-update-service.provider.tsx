@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import type { UserAuth } from "@/modules/auth/auth.types";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
 import { createOrUpdateServiceAction } from "../server-actions/create-update-service.action";
@@ -46,6 +47,12 @@ const createEmptyServiceInput = (): ServiceInput => ({
   thumbnail: undefined,
 });
 
+/** The ref-backed fields the list cards mirror, as a snapshot that changes with every edit. */
+export type ServiceDraft = Pick<
+  ServiceInput,
+  "title" | "is_active" | "thumbnail"
+>;
+
 type CreateUpdateServiceContextType = {
   user: UserAuth;
   currentService: FullService | undefined;
@@ -60,6 +67,17 @@ type CreateUpdateServiceContextType = {
   deleteInputErrorProperty: (key: string) => void;
   canSubmit: boolean;
   hasUnsavedWork: boolean;
+  /** The open service has edits that aren't saved yet. */
+  hasFormChanged: boolean;
+  /**
+   * The saved service whose update is in flight; `null` when idle or while creating. It
+   * outlives the editor page, so the list can show it saving.
+   */
+  updatingService: { id: number; slug: string; title: string } | null;
+  /** Reactive copy of the draft fields a list card shows (the ref itself doesn't re-render). */
+  serviceDraft: ServiceDraft;
+  /** Sets the draft's Public switch, as the editor's own switch does. */
+  setDraftActive: (checked: boolean) => void;
   readOnly: boolean;
   isUpdate: boolean;
   /** Single source of truth for the ref-backed form fields. */
@@ -97,6 +115,8 @@ export function CreateUpdateServiceProvider({
   user,
 }: CreateUpdateServiceProviderProps) {
   const t = useTranslations("atelier.services");
+  const router = useRouter();
+  const pathname = usePathname();
   const [currentService, setCurrentService] = useState<FullService | undefined>(
     undefined,
   );
@@ -111,11 +131,20 @@ export function CreateUpdateServiceProvider({
   const [features, setFeatures] = useState<string[]>([""]);
   const [terms, setTerms] = useState<string[]>([""]);
   const [formRevision, setFormRevision] = useState(0);
+  // The service a running save was started for (see `updatingService`); `null` for a create.
+  const [savingService, setSavingService] = useState<{
+    id: number;
+    slug: string;
+    title: string;
+  } | null>(null);
 
   const notifyFormChange = useCallback(() => {
     setFormRevision((revision) => revision + 1);
   }, []);
 
+  // A save that finished after the author opened another entry: its success belongs elsewhere,
+  // so the open form's Save button must not show it.
+  const [resultElsewhere, setResultElsewhere] = useState(false);
   const {
     handleAction,
     isPending,
@@ -125,6 +154,15 @@ export function CreateUpdateServiceProvider({
     reset,
   } = useHandleAction<ServiceActionInput, Service>({
     action: async () => {
+      setSavingService(
+        currentService
+          ? {
+              id: currentService.id,
+              slug: currentService.slug,
+              title: currentService.title,
+            }
+          : null,
+      );
       const input = serviceInput.current;
       const payload: ServiceActionInput = {
         title: input.title,
@@ -150,7 +188,26 @@ export function CreateUpdateServiceProvider({
           toast.error(error);
         }
       } else if (result.data) {
-        toast.success(isUpdate ? t("toastUpdated") : t("toastCreated"));
+        const saved = result.data;
+        const wasCreate = savingService === null;
+        // `currentService` here is the latest render's: if the author opened another service
+        // (or the create page) while this save ran, don't clear what is open now.
+        const stillOpen = wasCreate
+          ? !currentService
+          : currentService?.id === saved.id;
+        setResultElsewhere(!stillOpen);
+        if (stillOpen) {
+          clear();
+          toast.success(wasCreate ? t("toastCreated") : t("toastUpdated"));
+          // Only from a service editor: elsewhere the author already moved on.
+          if (pathname.startsWith("/atelier/services/")) {
+            router.push("/atelier/services");
+          }
+          router.refresh();
+        } else {
+          router.refresh();
+          toast.success(wasCreate ? t("toastCreated") : t("toastUpdated"));
+        }
       }
     },
     beforeAction: async () => {
@@ -302,8 +359,27 @@ export function CreateUpdateServiceProvider({
     (service: FullService) => {
       setCurrentService(service);
       populateFromService(service);
+      // The previous service's save result must not show as this one's.
+      reset();
     },
-    [populateFromService],
+    [populateFromService, reset],
+  );
+
+  const setDraftActive = useCallback(
+    (checked: boolean) => {
+      serviceInput.current.is_active = checked;
+      notifyFormChange();
+    },
+    [notifyFormChange],
+  );
+
+  const serviceDraft = useMemo<ServiceDraft>(
+    () => ({
+      title: serviceInput.current.title,
+      is_active: serviceInput.current.is_active,
+      thumbnail: serviceInput.current.thumbnail,
+    }),
+    [formRevision, currentService],
   );
 
   const clear = useCallback(() => {
@@ -316,6 +392,8 @@ export function CreateUpdateServiceProvider({
     notifyFormChange();
   }, [notifyFormChange, reset]);
 
+  const visibleSuccess = success && !resultElsewhere;
+
   const contextValue = useMemo(
     (): CreateUpdateServiceContextType => ({
       user,
@@ -325,11 +403,15 @@ export function CreateUpdateServiceProvider({
       handleSubmit,
       submitService,
       isPending,
-      success,
+      success: visibleSuccess,
       inputErrors,
       deleteInputErrorProperty,
       canSubmit,
       hasUnsavedWork,
+      hasFormChanged,
+      updatingService: isPending ? savingService : null,
+      serviceDraft,
+      setDraftActive,
       readOnly,
       isUpdate,
       serviceInput,
@@ -350,11 +432,15 @@ export function CreateUpdateServiceProvider({
       handleSubmit,
       submitService,
       isPending,
-      success,
+      visibleSuccess,
       inputErrors,
       deleteInputErrorProperty,
       canSubmit,
       hasUnsavedWork,
+      hasFormChanged,
+      savingService,
+      serviceDraft,
+      setDraftActive,
       readOnly,
       isUpdate,
       notifyFormChange,

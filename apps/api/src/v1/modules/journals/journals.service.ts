@@ -13,9 +13,11 @@ import { DEFAULT_LANGUAGE } from '@repo/common-lib/constants/language';
 import type {
   CreateJournalInput,
   FullJournal,
+  JournalCategoryFilterItem,
   JournalListItem,
   JournalNeighbour,
   PublicFullJournal,
+  TiptapContent,
   UpdateJournalInput,
 } from '@repo/common-lib/types/journal';
 import { MediaModerationException } from 'src/common/exceptions/media-moderation-exception';
@@ -25,9 +27,18 @@ import { RequestService, type ApiLogger } from 'src/common/services/request.serv
 import { descriptiveFilename, versionedAssetPath } from 'src/common/utils/asset-path.util';
 import { insertWithUniqueSlug, resolveEntitySlug } from 'src/common/utils/slug.util';
 import { CategoriesService } from '../categories/categories.service';
+import {
+  JournalAssetsService,
+  type JournalAssetCleanupResult,
+} from '../journal-assets/journal-assets.service';
+import type { JournalLinkedAssetKeyRow } from '../journal-assets/journal-assets.repository';
 import { UserRepository } from '../users/users.repository';
 import { JournalsRepository, type UpdateJournalRowData } from './journals.repository';
-import { FindOwnerJournalRequest, IndexJournalRequest } from './requests/index-journal.request';
+import {
+  FindOwnerJournalRequest,
+  IndexJournalRequest,
+  IndexPublicJournalRequest,
+} from './requests/index-journal.request';
 
 export type UpdateJournalPayload = UpdateJournalInput & {
   remove_cover_image?: boolean;
@@ -38,6 +49,7 @@ export class JournalsService {
   private readonly createLog: ApiLogger;
   private readonly updateLog: ApiLogger;
   private readonly deleteLog: ApiLogger;
+  private readonly assetsSyncLog: ApiLogger;
 
   constructor(
     private readonly journalsRepository: JournalsRepository,
@@ -47,10 +59,12 @@ export class JournalsService {
     private readonly helpers: Helpers,
     private readonly aiModerationService: AiModerationService,
     private readonly categoriesService: CategoriesService,
+    private readonly journalAssets: JournalAssetsService,
   ) {
     this.createLog = this.requestService.log('journals', { operation: 'journal-create' });
     this.updateLog = this.requestService.log('journals', { operation: 'journal-update' });
     this.deleteLog = this.requestService.log('journals', { operation: 'journal-delete' });
+    this.assetsSyncLog = this.requestService.log('journals', { operation: 'journal-assets-sync' });
   }
 
   private resolveLanguage(): string {
@@ -68,27 +82,80 @@ export class JournalsService {
     return (await this.helpers.getAsset(asset)) || null;
   }
 
+  /**
+   * Resolves the body's `image` nodes (`src`, `width`/`height`) from their stored assets: one asset
+   * query per journal, none when the body has no image. A node whose asset is gone is dropped from
+   * the returned content (logged once per read), never thrown.
+   */
+  private async resolveJournalContent(journalId: number, content: TiptapContent): Promise<TiptapContent> {
+    const resolved = await this.journalAssets.resolveContent(journalId, content);
+    if (resolved.dropped > 0) {
+      this.assetsSyncLog.warn('Journal asset dropped on read', {
+        journal_id: journalId,
+        count: resolved.dropped,
+      });
+    }
+    return resolved.content;
+  }
+
+  /**
+   * Every read that returns a journal goes through here, so full journals (with `content`) always
+   * get their body images resolved; list rows carry no content and skip it.
+   */
   private async resolveJournalAssets<
-    T extends { cover_image: string | null; author?: { avatar: string | null } },
+    T extends {
+      id?: number;
+      cover_image: string | null;
+      author?: { avatar: string | null };
+      content?: TiptapContent;
+    },
   >(journal: T): Promise<T> {
     const needsCover = this.isStoredAssetKey(journal.cover_image);
     const needsAvatar = this.isStoredAssetKey(journal.author?.avatar);
-    if (!needsCover && !needsAvatar) {
+    const needsContent = journal.content !== undefined && typeof journal.id === 'number';
+    if (!needsCover && !needsAvatar && !needsContent) {
       return journal;
     }
 
-    const [cover_image, avatar] = await Promise.all([
+    const [cover_image, avatar, content] = await Promise.all([
       needsCover ? this.resolveAssetUrl(journal.cover_image) : Promise.resolve(journal.cover_image),
       needsAvatar && journal.author
         ? this.resolveAssetUrl(journal.author.avatar)
         : Promise.resolve(journal.author?.avatar ?? null),
+      needsContent && journal.content && typeof journal.id === 'number'
+        ? this.resolveJournalContent(journal.id, journal.content)
+        : Promise.resolve(journal.content),
     ]);
 
     return {
       ...journal,
       cover_image,
       ...(journal.author ? { author: { ...journal.author, avatar } } : {}),
+      ...(needsContent ? { content } : {}),
     };
+  }
+
+  /** Logs a best-effort asset cleanup: one summary line, one `error` line per failure. */
+  private logAssetCleanup(
+    journalId: number,
+    result: JournalAssetCleanupResult,
+    step: 'asset_cleanup' | 'journal_delete_cleanup',
+  ): void {
+    for (const failure of result.failures) {
+      this.assetsSyncLog.error('Journal asset cleanup failed', {
+        step,
+        journal_id: journalId,
+        editor_asset_id: failure.editor_asset_id,
+        error_name: failure.error_name,
+      });
+    }
+    if (result.removed > 0 || result.failures.length > 0) {
+      this.assetsSyncLog.info('Journal assets cleaned', {
+        journal_id: journalId,
+        removed: result.removed,
+        failed: result.failures.length,
+      });
+    }
   }
 
   private async resolveNeighbourAsset(
@@ -145,6 +212,50 @@ export class JournalsService {
     return storedPath;
   }
 
+  /**
+   * Post-save cleanup: assets the new body no longer references are removed through their
+   * `editor_assets` row (object, then row; the pivot cascades). Best effort, never fails the save.
+   */
+  private async cleanupUnreferencedAssets(
+    journalId: number,
+    userId: number,
+    candidates: JournalLinkedAssetKeyRow[],
+    content: TiptapContent,
+  ): Promise<void> {
+    try {
+      const result = await this.journalAssets.deleteUnreferenced(userId, candidates, content);
+      this.logAssetCleanup(journalId, result, 'asset_cleanup');
+    } catch (error) {
+      this.logAssetCleanup(
+        journalId,
+        { removed: 0, failures: [{ editor_asset_id: null, error_name: (error as Error)?.name ?? 'Error' }] },
+        'asset_cleanup',
+      );
+    }
+  }
+
+  /**
+   * After a journal delete: its pivot rows cascaded, its `editor_assets` rows did not. Removes each
+   * (object by stored key, then row) from the list read before the delete. Best effort, never fails
+   * the delete.
+   */
+  private async cleanupDeletedJournalAssets(
+    journalId: number,
+    userId: number,
+    assets: JournalLinkedAssetKeyRow[],
+  ): Promise<void> {
+    try {
+      const result = await this.journalAssets.removeAll(userId, assets);
+      this.logAssetCleanup(journalId, result, 'journal_delete_cleanup');
+    } catch (error) {
+      this.logAssetCleanup(
+        journalId,
+        { removed: 0, failures: [{ editor_asset_id: null, error_name: (error as Error)?.name ?? 'Error' }] },
+        'journal_delete_cleanup',
+      );
+    }
+  }
+
   async create(
     input: CreateJournalInput,
     coverImageFile?: Express.Multer.File,
@@ -170,6 +281,9 @@ export class JournalsService {
           { requireAllExist: true, allowedTypes: ['JOURNAL'] },
         )
       : [];
+
+    // A new journal has no assets yet: any image node is refused, other content is canonicalized.
+    const content = await this.journalAssets.canonicalizeContent(null, user.id, input.content);
 
     this.createLog.info('Journal create started', {
       user_id: user.id,
@@ -206,7 +320,7 @@ export class JournalsService {
           user_id: user.id,
           title: input.title,
           slug,
-          content: input.content,
+          content,
           cover_image: uploadedCoverPath ?? input.cover_image ?? null,
           is_official: isOfficial,
           is_active: isActive,
@@ -289,6 +403,15 @@ export class JournalsService {
           )
         : undefined;
 
+    // Image nodes must reference this journal's own assets; the stored node is canonical.
+    const content =
+      input.content !== undefined
+        ? await this.journalAssets.canonicalizeContent(id, user.id, input.content)
+        : undefined;
+    // Read BEFORE the save: an image uploaded while it is in flight is not in this list, so the
+    // post-save cleanup can never delete it.
+    const assetsBeforeSave = content !== undefined ? await this.journalAssets.findByJournal(id) : [];
+
     this.updateLog.info('Journal update started', {
       user_id: user.id,
       journal_id: id,
@@ -301,7 +424,7 @@ export class JournalsService {
       let shouldDeletePreviousCover = false;
 
       if (input.title !== undefined) updateData.title = input.title;
-      if (input.content !== undefined) updateData.content = input.content;
+      if (content !== undefined) updateData.content = content;
       if (input.is_official !== undefined) updateData.is_official = input.is_official;
       if (input.seo_title !== undefined) updateData.seo_title = input.seo_title;
       if (input.seo_description !== undefined) updateData.seo_description = input.seo_description;
@@ -339,6 +462,11 @@ export class JournalsService {
       if (categoryIds !== undefined) {
         step = 'categories';
         await this.journalsRepository.syncCategories(id, categoryIds);
+      }
+
+      // Only after the update committed: assets the new body no longer references.
+      if (content !== undefined && assetsBeforeSave.length) {
+        await this.cleanupUnreferencedAssets(id, user.id, assetsBeforeSave, content);
       }
 
       if (shouldDeletePreviousCover && this.isStoredAssetKey(existing.cover_image)) {
@@ -398,9 +526,19 @@ export class JournalsService {
 
     try {
       const existing = await this.journalsRepository.findById(id);
+      // Read before the delete: the pivot rows cascade with the journal, the editor assets do not.
+      // Their stored keys also find objects under an older slug.
+      const linkedAssets =
+        existing && existing.user_id === user.id
+          ? await this.journalAssets.findByJournal(id)
+          : [];
       const deleted = await this.journalsRepository.deleteByIdForOwner(id, user.id);
       if (!deleted) {
         throw new NotFoundException('Journal not found');
+      }
+
+      if (linkedAssets.length) {
+        await this.cleanupDeletedJournalAssets(id, user.id, linkedAssets);
       }
 
       if (existing && existing.user_id === user.id && this.isStoredAssetKey(existing.cover_image)) {
@@ -485,13 +623,15 @@ export class JournalsService {
   }
 
   /** Public listing of active official platform journals (`GET /api/v1/journals`). */
-  async findAllPublic(query: IndexJournalRequest): Promise<JournalListItem[]> {
+  async findAllPublic(query: IndexPublicJournalRequest): Promise<JournalListItem[]> {
     const { rows, pagination } = await this.journalsRepository.findPage({
       lang: this.resolveLanguage(),
       isOfficial: true,
       includeInactive: false,
       visibleAccountsOnly: true,
       categoryId: query.category_id,
+      categorySlug: query.category_slug,
+      search: query.q?.trim() || undefined,
       pagination: {
         paginated: true,
         page: query.page,
@@ -501,6 +641,11 @@ export class JournalsService {
 
     this.requestService.pagination = pagination;
     return await this.resolveJournalListAssets(rows);
+  }
+
+  /** Category tabs for the public index (`GET /api/v1/journals/categories`). */
+  async findPublicCategories(): Promise<JournalCategoryFilterItem[]> {
+    return await this.journalsRepository.findPublicCategories(this.resolveLanguage());
   }
 
   /** Public read of an official platform journal by slug (`GET /api/v1/journals/:slug`). */
@@ -540,10 +685,22 @@ export class JournalsService {
     return { ...resolved, next, prev };
   }
 
+  /** Category tabs for one artist (`GET /api/v1/users/:username/journal-categories`). */
+  async findCategoriesByUsername(username: string): Promise<JournalCategoryFilterItem[]> {
+    const user = await this.userRepository.findByUsernameCompact(username);
+    if (!user) {
+      throw new NotFoundException('Artist not found');
+    }
+
+    return await this.journalsRepository.findPublicCategories(this.resolveLanguage(), {
+      ownerId: user.id,
+    });
+  }
+
   /** User-scoped listing (`GET /api/v1/users/:username/journals`). */
   async findAllByUsername(
     username: string,
-    query: IndexJournalRequest,
+    query: IndexPublicJournalRequest,
   ): Promise<JournalListItem[]> {
     const user = await this.userRepository.findByUsernameCompact(username);
     if (!user) {
@@ -558,6 +715,8 @@ export class JournalsService {
       includeInactive: canSeeHidden && query.is_active !== true,
       visibleAccountsOnly: false,
       categoryId: query.category_id,
+      categorySlug: query.category_slug,
+      search: query.q?.trim() || undefined,
       pagination: {
         paginated: true,
         page: query.page,

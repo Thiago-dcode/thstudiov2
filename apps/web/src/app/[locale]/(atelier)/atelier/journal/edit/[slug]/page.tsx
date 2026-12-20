@@ -6,6 +6,7 @@ import {
   AdminPageTitle,
 } from "@/app/[locale]/(atelier)/__components/admin-page.component";
 import { userSession } from "@/modules/auth/server-actions/user-session.action";
+import { primaryJournalPath } from "@/modules/journals/journal.paths";
 import journalService from "@/modules/journals/journal.service";
 import { CreateOrUpdateJournal } from "../../_components/create-or-update-journal";
 import { DeleteJournalDialog } from "../../_components/delete-journal-dialog";
@@ -38,7 +39,7 @@ export default async function JournalEditPage({ params }: Props) {
 
   const journal = journalResponse.data;
   const publicHref = journal.is_official
-    ? `/journals/${encodeURIComponent(journal.slug)}`
+    ? (primaryJournalPath(journal) ?? undefined)
     : userAuth.username
       ? artistJournalPath(userAuth.username, journal.slug)
       : undefined;

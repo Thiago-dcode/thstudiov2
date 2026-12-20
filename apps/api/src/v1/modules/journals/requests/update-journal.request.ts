@@ -1,5 +1,8 @@
+import { ENTITY_TITLE_MAX_LENGTH } from '@repo/common-lib/constants/validation';
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsInt,
@@ -10,10 +13,12 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { JOURNAL_MAX_CATEGORIES, JOURNAL_MIN_CATEGORIES } from '@repo/common-lib/constants/limits';
 import type { TiptapContent } from '@repo/common-lib/types/journal';
 import { ToBoolean } from 'src/common/decorators/to-boolean.decorator';
 import {
   IsTiptapContent,
+  journalCategoryCountMessages,
   parseCategoryIdsField,
   parseJsonField,
   trimNullableString,
@@ -24,7 +29,7 @@ export class UpdateJournalRequest {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
-  @MaxLength(255)
+  @MaxLength(ENTITY_TITLE_MAX_LENGTH)
   title?: string;
 
   @IsOptional()
@@ -57,9 +62,12 @@ export class UpdateJournalRequest {
   @MaxLength(160)
   seo_description?: string | null;
 
-  @IsOptional()
+  // Omitted = untouched. `null` is not "omitted": it fails IsArray below.
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(({ value }) => parseCategoryIdsField(value))
-  @IsArray()
+  @IsArray(journalCategoryCountMessages.min)
+  @ArrayMinSize(JOURNAL_MIN_CATEGORIES, journalCategoryCountMessages.min)
+  @ArrayMaxSize(JOURNAL_MAX_CATEGORIES, journalCategoryCountMessages.max)
   @ArrayUnique()
   @IsInt({ each: true })
   @Min(1, { each: true })

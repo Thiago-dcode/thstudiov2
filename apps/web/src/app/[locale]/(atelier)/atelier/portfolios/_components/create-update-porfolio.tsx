@@ -6,7 +6,6 @@ import { Skeleton } from "@repo/ui/components/shadcn/skeleton";
 import { Spinner } from "@repo/ui/components/shadcn/spinner";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo } from "react";
 import { StickyFormFooter } from "@/app/[locale]/(atelier)/__components/sticky-form-footer";
@@ -20,12 +19,9 @@ export const CreateOrUpdatePortfolio = ({
   defaultPortfolio?: FullPortfolio;
 }) => {
   const t = useTranslations("atelier.portfolios.form");
-  const router = useRouter();
   const {
     handleSubmit,
     isPending,
-    success,
-    portfolioResult,
     currentStep,
     canGoNextStep,
     MAX_STEPS,
@@ -75,11 +71,6 @@ export const CreateOrUpdatePortfolio = ({
     [currentStep],
   );
 
-  useEffect(() => {
-    const slug = portfolioResult?.data?.slug;
-    if (!success || !slug) return;
-    router.push(`/atelier/portfolios/edit/${slug}`);
-  }, [success, portfolioResult, router]);
   return (
     <FormComponent.Container className="flex-1">
       {readOnly ? (
@@ -92,6 +83,9 @@ export const CreateOrUpdatePortfolio = ({
       ) : null}
       <FormComponent.Form
         onSubmit={async (e) => {
+          // Only this form's own submit: a nested dialog's form (portalled, but bubbling through
+          // React) must never save the whole entry.
+          if (e.target !== e.currentTarget) return;
           if (readOnly) {
             e.preventDefault();
             return;

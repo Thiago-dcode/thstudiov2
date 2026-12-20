@@ -6,6 +6,7 @@ import type {
 } from "@repo/common-lib/types/module-status";
 import type { ActionReturn } from "@repo/common-lib/types/response";
 import { isHiddenFromPublic } from "@repo/common-lib/utils/public-entity";
+import { cn } from "@repo/ui/lib/utils";
 import { toast } from "@repo/ui/sonner";
 import { Eye, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -31,6 +32,20 @@ export type AtelierModuleItem = {
 /** The card only toggles `is_active`; `is_highlight` is not editable from the web. */
 type CardStatusInput = Pick<ModuleStatusInput, "is_active">;
 
+/** How the editor relates to this card (see `useCardEditingState`); omit it for a plain card. */
+export type ModuleCardEditing = {
+  /** This entry's save is running. */
+  isUpdating: boolean;
+  /** This entry holds the editor's unsaved draft: the card mirrors it. */
+  isEditing: boolean;
+  draftTitle?: string;
+  draftActive?: boolean;
+  /** The draft's cover; `null` keeps the saved one. */
+  draftMedia?: ReactNode | null;
+  /** The switch edits the draft instead of calling the server. */
+  onDraftActiveChange?: (checked: boolean) => void;
+};
+
 type Props = {
   item: AtelierModuleItem;
   /** DOM ids are `${idPrefix}-${item.id}-active|note`. */
@@ -48,6 +63,7 @@ type Props = {
   controls: SortableControls;
   /** After the API confirmed a toggle: the stored status, and the item as it was before. */
   onStatusUpdated?: (status: ModuleStatus, previous: AtelierModuleItem) => void;
+  editing?: ModuleCardEditing;
 };
 
 export function ModuleStatusCard({
@@ -59,6 +75,7 @@ export function ModuleStatusCard({
   updateStatus,
   controls,
   onStatusUpdated,
+  editing,
 }: Props) {
   const t = useTranslations("atelier.common.moduleCard");
 
@@ -100,6 +117,17 @@ export function ModuleStatusCard({
     });
   };
 
+  // The editor's draft on the card being edited; View and the note keep following the saved state.
+  const isEditing = editing?.isEditing ?? false;
+  const isUpdating = editing?.isUpdating ?? false;
+  const shownTitle =
+    isEditing && editing?.draftTitle?.trim() ? editing.draftTitle : item.title;
+  const shownMedia =
+    isEditing && editing?.draftMedia ? editing.draftMedia : item.media;
+  const shownActive = isEditing
+    ? (editing?.draftActive ?? displayed.is_active)
+    : displayed.is_active;
+
   const isEmpty = item.has_visible_media === false;
   const isHidden =
     isEmpty ||
@@ -120,34 +148,55 @@ export function ModuleStatusCard({
   return (
     <ModuleCard
       href={editHref}
-      title={item.title}
-      media={item.media}
+      title={shownTitle}
+      media={shownMedia}
       dragHandle={controls.dragHandle}
-      className={controls.isDragging ? "pointer-events-none" : undefined}
+      className={cn(
+        controls.isDragging && "pointer-events-none",
+        // Unmistakable on the list: a strong outline around the card holding the unsaved draft.
+        isEditing && "outline outline-2 outline-offset-2 outline-text",
+      )}
       badges={
-        !displayed.is_active || isEmpty ? (
-          <ModuleCard.Badge>{t("badgeNotPublic")}</ModuleCard.Badge>
+        !shownActive || isEmpty || isUpdating ? (
+          <>
+            {!shownActive || isEmpty ? (
+              <ModuleCard.Badge>{t("badgeNotPublic")}</ModuleCard.Badge>
+            ) : null}
+            {isUpdating ? (
+              <ModuleCard.SavingBadge label={t("statusUpdating")} />
+            ) : null}
+          </>
         ) : null
       }
       toggles={
         <ModuleCard.Toggle
           id={`${idPrefix}-${item.id}-active`}
           label={labels.active}
-          checked={displayed.is_active}
-          disabled={isPending || item.is_blocked}
+          checked={shownActive}
+          // No status change while the editor's save is in flight: it would race the update.
+          disabled={isPending || item.is_blocked || isUpdating}
           pending={isPending}
           info={labels.activeInfo ? <p>{labels.activeInfo}</p> : undefined}
-          onCheckedChange={(checked) => toggle({ is_active: checked })}
+          onCheckedChange={(checked) =>
+            isEditing && editing?.onDraftActiveChange
+              ? editing.onDraftActiveChange(checked)
+              : toggle({ is_active: checked })
+          }
         />
       }
       actions={
         <>
           <ModuleCard.Action
             href={editHref}
+            emphasis={isEditing}
             icon={<Pencil aria-hidden="true" />}
-            aria-label={t("editLabel", { title: item.title })}
+            aria-label={
+              isEditing
+                ? t("continueEditingLabel", { title: shownTitle })
+                : t("editLabel", { title: item.title })
+            }
           >
-            {t("edit")}
+            {isEditing ? t("continueEditing") : t("edit")}
           </ModuleCard.Action>
           <ModuleCard.Action
             href={viewHref}

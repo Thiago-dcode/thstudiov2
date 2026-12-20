@@ -1,13 +1,15 @@
 import { InfoTooltip } from "@repo/ui/components/custom/info-tooltip";
 import { Button, buttonVariants } from "@repo/ui/components/shadcn/button";
+import { Spinner } from "@repo/ui/components/shadcn/spinner";
 import { Switch } from "@repo/ui/components/shadcn/switch";
 import { cn } from "@repo/ui/lib/utils";
 import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
+import { LiveStatusText } from "./live-status-text";
 
 /**
- * Atelier card shell shared by every module list (portfolios now; collections, services and
- * clients later). No hooks and no directive on purpose: it renders from a server or a client
+ * Atelier card shell shared by the module lists (portfolios, collections, services, journals).
+ * No hooks and no directive on purpose: it renders from a server or a client
  * component. Interactive controls (handle, switches, actions) are siblings of the editor link,
  * never children of it.
  */
@@ -82,6 +84,18 @@ function Badge({ children }: { children: ReactNode }) {
   );
 }
 
+/** Badge for a save that is still running; its text is announced when the badge appears. */
+function SavingBadge({ label }: { label: string }) {
+  return (
+    <Badge>
+      <span className="inline-flex items-center gap-1">
+        <Spinner className="size-3" aria-hidden="true" />
+        <LiveStatusText text={label} />
+      </span>
+    </Badge>
+  );
+}
+
 type ActionProps = {
   icon: ReactNode;
   children: ReactNode;
@@ -89,6 +103,8 @@ type ActionProps = {
   /** Open in a new tab. */
   external?: boolean;
   disabled?: boolean;
+  /** Solid primary style instead of outline, for the one action the card is nudging toward. */
+  emphasis?: boolean;
   "aria-label"?: string;
   "aria-describedby"?: string;
 };
@@ -99,6 +115,7 @@ function Action({
   href,
   external,
   disabled,
+  emphasis,
   "aria-label": ariaLabel,
   "aria-describedby": ariaDescribedBy,
 }: ActionProps) {
@@ -126,7 +143,10 @@ function Action({
       aria-describedby={ariaDescribedBy}
       {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       className={cn(
-        buttonVariants({ variant: "outline", size: "sm" }),
+        buttonVariants({
+          variant: emphasis ? "primary" : "outline",
+          size: "sm",
+        }),
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-em",
         className,
       )}
@@ -183,4 +203,9 @@ function Toggle({
   );
 }
 
-export const ModuleCard = Object.assign(Root, { Badge, Action, Toggle });
+export const ModuleCard = Object.assign(Root, {
+  Badge,
+  SavingBadge,
+  Action,
+  Toggle,
+});

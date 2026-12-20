@@ -92,19 +92,23 @@ import { main as seedCategories } from '../categories';
 
 const EXPECTED_PUBLIC_JOURNAL_CATEGORIES = [
   'Tutorial',
-  'POV',
-  'Opinion',
   'Behind the Scenes',
-  'Case Study',
   'Essay',
+  'Thoughts',
   'Interview',
-  'Process',
-  'Gear & Tools',
   'Exhibition & Review',
   'Field Notes',
-  'News & Updates',
-  'Travel & Location',
   'Business & Practice',
+  'News & Updates',
+];
+
+const RETIRED_JOURNAL_CATEGORIES = [
+  'Process',
+  'Case Study',
+  'Gear & Tools',
+  'Opinion',
+  'POV',
+  'Travel & Location',
 ];
 
 describe('categories seed — JOURNAL & A11STUDIO categories (AC-8)', () => {
@@ -120,7 +124,44 @@ describe('categories seed — JOURNAL & A11STUDIO categories (AC-8)', () => {
     vi.restoreAllMocks();
   });
 
-  it('AC-8: seeds all 14 curated active JOURNAL categories (ai_selectable: false, is_internal_only: false) plus A11STUDIO (is_internal_only: true) with EN/ES/PT translations and tags', async () => {
+  it('AC-7: seeds none of the six retired JOURNAL categories', async () => {
+    await seedCategories();
+    const names = state.categories.filter((c) => c.type === 'JOURNAL').map((c) => c.name);
+    for (const retired of RETIRED_JOURNAL_CATEGORIES) {
+      expect(names, `retired "${retired}" must not be seeded`).not.toContain(retired);
+    }
+    expect(names.sort()).toEqual([...EXPECTED_PUBLIC_JOURNAL_CATEGORIES, 'A11STUDIO'].sort());
+  });
+
+  it('AC-7: merged categories carry the new EN/ES/PT labels and the absorbed tags', async () => {
+    await seedCategories();
+    const labels = (name: string) => {
+      const row = state.categories.find((c) => c.type === 'JOURNAL' && c.name === name)!;
+      expect(row, name).toBeDefined();
+      const byCode = Object.fromEntries(
+        state.translations.filter((t) => t.category_id === row.id).map((t) => [t.language_code, t.name]),
+      );
+      return { byCode, tags: row.tags.split(',').map((t) => t.trim()) };
+    };
+
+    const essay = labels('Essay');
+    expect(essay.byCode).toEqual({ EN: 'Essay & Opinion', ES: 'Ensayo y Opinión', PT: 'Ensaio e Opinião' });
+    expect(essay.tags).toEqual(expect.arrayContaining(['opinion', 'pov']));
+
+    const field = labels('Field Notes');
+    expect(field.byCode).toEqual({
+      EN: 'Field Notes & Travel',
+      ES: 'Notas de Campo y Viajes',
+      PT: 'Notas de Campo e Viagens',
+    });
+    expect(field.tags).toEqual(expect.arrayContaining(['travel', 'location']));
+
+    const bts = labels('Behind the Scenes');
+    expect(bts.byCode).toEqual({ EN: 'Behind the Scenes', ES: 'Detrás de Cámaras', PT: 'Bastidores' });
+    expect(bts.tags).toEqual(expect.arrayContaining(['process', 'case-study', 'gear']));
+  });
+
+  it('AC-7: seeds the 9 curated active JOURNAL categories (ai_selectable: false, is_internal_only: false) plus A11STUDIO (is_internal_only: true) with EN/ES/PT translations and tags', async () => {
     await seedCategories();
 
     const journalRows = state.categories.filter((c) => c.type === 'JOURNAL');

@@ -25,6 +25,7 @@ export const LOG_CHANNELS = [
     'complete-account-invitation',
     'content-reports',
     'edge-cache',
+    'editor-assets',
     'email-preferences',
     'failed-job',
     'health',
@@ -32,6 +33,7 @@ export const LOG_CHANNELS = [
     // The Hono service (apps/intelligence), not an api module.
     'intelligence',
     'invitation-links',
+    'journal-assets',
     'journals',
     'layouts',
     'locations',

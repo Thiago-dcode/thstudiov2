@@ -163,6 +163,7 @@ export class SitemapService {
     return Promise.all(
       rows.map(async (row) => ({
         slug: row.slug,
+        category_slug: row.category_slug,
         updated_at: row.updated_at,
         images: await this.signImages([row.cover_image]),
       })),

@@ -270,6 +270,9 @@ export function useMediaEditor({
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // The drawer is portalled, but React still bubbles its submit through the component tree:
+    // inside a collection/portfolio editor it would also submit that form.
+    e.stopPropagation();
     await handleUpdate();
   };
 

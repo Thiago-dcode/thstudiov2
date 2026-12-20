@@ -6,7 +6,7 @@ import { ENUMS, EnumType } from '@repo/common-lib/constants/enums';
 import { addMonths, addYears } from 'date-fns';
 import { StorageService } from '@repo/backend-lib/services/storage-service';
 import { s3StorageConfig } from '@repo/backend-lib/config/storage';
-import { CompressService } from '@repo/media-compute/services/compress-service';
+import { CompressService, type ImageFileOutput } from '@repo/media-compute/services/compress-service';
 
 /**
  * `cacheRemember` misses currently being filled, by cache key. Module-level so it is shared across
@@ -195,18 +195,22 @@ export class Helpers {
     inputPath,
     outputPath,
     targetSizeMb,
+    maxEdgePx,
   }: {
     inputPath: string;
     outputPath: string;
     targetSizeMb: number;
-  }): Promise<void> {
+    /** Longest edge kept; defaults to the compress service's full-media cap. */
+    maxEdgePx?: number;
+  }): Promise<ImageFileOutput> {
     const targetSize = (targetSizeMb > 0 ? targetSizeMb : 1) * 1024 * 1024;
     const { size } = await stat(inputPath);
-    await this.compressService.optimizeImageToWebpFile(
+    return await this.compressService.optimizeImageToWebpFile(
       inputPath,
       outputPath,
       Math.min(size, targetSize),
       90,
+      maxEdgePx,
     );
   }
 

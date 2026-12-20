@@ -114,27 +114,7 @@ export const ArtistsHeader = () => {
   return (
     <SiteHeader variant="artist">
       <SiteHeader.Bar className="gap-4">
-        {/* <SiteHeader.Logo /> */}
-        <Link
-          href={profileHref}
-          aria-current={isActive(profileHref) ? "page" : undefined}
-          className="flex min-h-11 min-w-0 items-center gap-2 px-2 text-sm font-medium tracking-wider text-text transition-opacity hover:opacity-70"
-        >
-          {/* Decorative: the username beside it names the link. */}
-          <span className="relative size-10 shrink-0 overflow-hidden rounded-full bg-fg">
-            {artist?.avatar ? (
-              <Image src={artist.avatar} alt="" fill className="object-cover" />
-            ) : (
-              <span
-                aria-hidden
-                className="flex size-full items-center justify-center text-xs text-text-muted"
-              >
-                {username.charAt(0).toUpperCase()}
-              </span>
-            )}
-          </span>
-          <span className="truncate">@{username}</span>
-        </Link>
+        <SiteHeader.Logo />
 
         {/* Tablet up, in the bar like the web header. On phones it lives in the burger. */}
         <ArtistSearch className="hidden min-w-0 flex-1 max-w-lg tablet:block" />
@@ -142,6 +122,32 @@ export const ArtistsHeader = () => {
         {/* Right side, every width: the way back to the artist's profile, share and the burger.
             Everything else lives in the drawer. The username truncates; the controls never shrink. */}
         <div className="flex min-w-0 items-center gap-1 tablet:gap-2">
+          <Link
+            href={profileHref}
+            aria-current={isActive(profileHref) ? "page" : undefined}
+            className="flex min-h-11 min-w-0 items-center gap-2 px-2 text-sm font-medium tracking-wider text-text transition-opacity hover:opacity-70"
+          >
+            {/* Decorative: the username beside it names the link. */}
+            <span className="relative size-10 shrink-0 overflow-hidden rounded-full bg-fg">
+              {artist?.avatar ? (
+                <Image
+                  src={artist.avatar}
+                  alt=""
+                  fill
+                  sizes="40px"
+                  className="object-cover"
+                />
+              ) : (
+                <span
+                  aria-hidden
+                  className="flex size-full items-center justify-center text-xs text-text-muted"
+                >
+                  {username.charAt(0).toUpperCase()}
+                </span>
+              )}
+            </span>
+            <span className="truncate">@{username}</span>
+          </Link>
           <SiteHeader.MobileControls className="tablet:flex tablet:gap-2">
             <TrackedShareButton
               username={username}

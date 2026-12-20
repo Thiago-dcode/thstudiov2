@@ -10,8 +10,11 @@ export type CollectionCardProps = {
   className?: string;
 };
 
-const coverImages = (collection: Collection): string[] =>
-  collection.media
+/** The up-to-three thumbnails a stacked cover shows, in position order. */
+export const collectionCoverImages = (
+  media: { position: number; thumbnail?: string | null }[],
+): string[] =>
+  media
     .slice()
     .sort((a, b) => a.position - b.position)
     .map((m) => m.thumbnail)
@@ -86,7 +89,7 @@ export const CollectionCard = ({
   blockedLabel,
   className,
 }: CollectionCardProps) => {
-  const images = coverImages(collection);
+  const images = collectionCoverImages(collection.media);
 
   const title = collection.title;
   const isBlocked = Boolean(collection.blocked_at && isAtelier);
@@ -113,6 +116,34 @@ export const CollectionCard = ({
   );
 };
 
+type CollectionCoverStackProps = {
+  images: string[];
+  title: string;
+  isBlocked?: boolean;
+  blockedLabel?: string;
+  className?: string;
+};
+
+/** The stacked cover from its images (no title overlay). */
+export const CollectionCoverStack = ({
+  images,
+  title,
+  isBlocked,
+  blockedLabel,
+  className,
+}: CollectionCoverStackProps) => (
+  <div
+    className={cn(
+      "group relative aspect-square",
+      isBlocked && "opacity-60",
+      className,
+    )}
+  >
+    {isBlocked ? <BlockedBadge label={blockedLabel} /> : null}
+    <CoverStack images={images} title={title} />
+  </div>
+);
+
 export type CollectionCoverProps = {
   collection: Collection;
   isBlocked?: boolean;
@@ -127,14 +158,11 @@ export const CollectionCover = ({
   blockedLabel,
   className,
 }: CollectionCoverProps) => (
-  <div
-    className={cn(
-      "group relative aspect-square",
-      isBlocked && "opacity-60",
-      className,
-    )}
-  >
-    {isBlocked ? <BlockedBadge label={blockedLabel} /> : null}
-    <CoverStack images={coverImages(collection)} title={collection.title} />
-  </div>
+  <CollectionCoverStack
+    images={collectionCoverImages(collection.media)}
+    title={collection.title}
+    isBlocked={isBlocked}
+    blockedLabel={blockedLabel}
+    className={className}
+  />
 );

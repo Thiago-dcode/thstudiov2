@@ -2429,6 +2429,38 @@ const messages = {
       add: "Añadir enlace",
       update: "Actualizar enlace",
     },
+    image: {
+      button: "Añadir imagen",
+      saveFirst: "Guarda el diario primero para añadir imágenes",
+      picker: "Elige imágenes para añadir",
+      queued: "En espera: {name}",
+      uploading: "Subiendo {name}",
+      uploadingPercent: "{percent}%",
+      processing: "Procesando imagen: {name}",
+      failed: "No se pudo añadir {name}: {message}",
+      retry: "Reintentar",
+      dismiss: "Descartar",
+      statusAria: "Subidas de imágenes",
+      uploaded: "Imagen añadida",
+      timeout: "El procesamiento tardó demasiado. Inténtalo de nuevo.",
+      genericError: "No se pudo añadir la imagen. Inténtalo de nuevo.",
+      tooLarge: "{name} pesa más de {mb} MB.",
+      wrongType: "{name} no es una imagen JPEG, PNG o WebP.",
+      limitReached: "Un diario puede contener como máximo {max} imágenes.",
+      detailsAria: "Imagen seleccionada",
+      alignAria: "Alineación de la imagen",
+      smaller: "Imagen más pequeña",
+      larger: "Imagen más grande",
+      delete: "Eliminar imagen",
+      deleteConfirmTitle: "¿Eliminar esta imagen?",
+      deleteConfirmBody:
+        "La imagen se quita del texto y su archivo se elimina.",
+      deleteConfirm: "Eliminar",
+      cancel: "Cancelar",
+      deleted: "Imagen eliminada",
+      removedFromText: "Quitada del texto. El archivo se elimina al guardar.",
+      deleteFailed: "No se pudo eliminar la imagen. Inténtalo de nuevo.",
+    },
   },
   atelier: {
     common: {
@@ -2484,6 +2516,24 @@ const messages = {
           "Bloqueado por moderación. No se puede mostrar ni modificar.",
         invalidStatus:
           "No pudimos actualizar esto. Actualiza la página e inténtalo de nuevo.",
+        statusUpdating: "Guardando cambios…",
+        continueEditing: "Seguir editando",
+        continueEditingLabel: "Seguir editando {title} (cambios sin guardar)",
+        switchWhileSaving: {
+          title: "Otro elemento aún se está guardando",
+          description:
+            "<b>“{title}”</b> todavía se está guardando. Puedes esperar a que termine o abrir este ahora; el guardado se completará igualmente.",
+          wait: "Esperar",
+          goTo: "Ir a “{title}”",
+          openAnyway: "Abrir igualmente",
+        },
+        switchWithUnsaved: {
+          title: "Cambios sin guardar",
+          description:
+            "<b>“{title}”</b> tiene cambios sin guardar. Abrir otro los descarta.",
+          back: "Ir a editar",
+          discard: "Descartar",
+        },
       },
       editingCollection: "Editando colección",
       creatingCollection: "Creando colección",
@@ -3604,13 +3654,15 @@ const messages = {
       statusPublished: "Publicado",
       statusDraft: "Borrador",
       badgeOfficial: "Oficial",
+      noPublicCategory:
+        "Aún sin página pública: añade una categoría pública para publicarla.",
       toastCreated: "Entrada del diario creada correctamente",
       toastUpdated: "Entrada del diario actualizada correctamente",
       validation: {
         invalidContent:
           "El contenido del diario debe ser un documento de texto enriquecido válido.",
-        maxCategories:
-          "Las entradas del diario pueden tener hasta {max} categorías",
+        maxCategories: "Elige hasta {max} categorías",
+        minCategories: "Elige al menos {min} categoría",
       },
       deleteJournal: {
         ariaLabel: "Eliminar entrada del diario",
@@ -3635,7 +3687,7 @@ const messages = {
         contentPlaceholder: "Empieza a escribir tu entrada del diario…",
         categoriesLabel: "Categorías",
         categoriesInfo:
-          "Añade hasta 5 categorías para que los lectores puedan descubrir esta entrada.",
+          "Elige una o dos categorías para que los lectores puedan descubrir esta entrada.",
         seoSectionTitle: "Vista previa en buscadores y redes (opcional)",
         seoSectionDescription:
           "Personaliza cómo aparece esta entrada en los resultados de búsqueda. Déjalo vacío para usar el título automáticamente.",
@@ -3841,8 +3893,15 @@ const messages = {
         "Notas, ensayos y crónicas de A11STUDIO: historias sobre fotografía, oficio de portafolio y un espacio tranquilo para la obra visual.",
     },
     label: "Diario",
-    title: "Notas desde el estudio.",
-    subtitle: "Notas, ensayos y crónicas desde A11STUDIO.",
+    breadcrumbAria: "Ruta de navegación",
+    home: "Inicio",
+    tabsAria: "Categorías del diario",
+    all: "Todas",
+    searchPlaceholder: "Buscar…",
+    searchLabel: "Buscar en el diario",
+    searchSubmit: "Buscar",
+    searchClear: "Borrar búsqueda",
+    noResults: "Ninguna entrada del diario coincide con tu búsqueda.",
     listAria: "Entradas del diario",
     empty: "Aún no hay entradas en el diario.",
     backToJournal: "Todas las entradas",
@@ -3854,6 +3913,17 @@ const messages = {
     next: "Entrada siguiente",
     previousShort: "Anterior",
     nextShort: "Siguiente",
+    showAll: "Ver todo el diario",
+    categoryMetadata: {
+      title: "{category} · Diario",
+      description:
+        "Entradas de {category} del diario de A11STUDIO: notas, ensayos y crónicas sobre fotografía y un espacio tranquilo para la obra visual.",
+    },
+    categoryHeading: "Diario: {category}",
+    notFound: {
+      heading: "Esta página del diario no existe",
+      body: "La categoría o la entrada que buscabas no está aquí. Puede que se haya movido o eliminado.",
+    },
   },
 } satisfies Messages;
 

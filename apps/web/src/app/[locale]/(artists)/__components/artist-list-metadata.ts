@@ -17,6 +17,7 @@ export type { ArtistListKind };
  *
  * - Title and description name the artist AND their profession and locality — the old description
  *   was one boilerplate sentence repeated for every artist on the platform.
+ * - A filtered view (`filtered`) is `noindex, follow`.
  * - An empty list is `noindex`: "No collections yet." is a thin page, not a result.
  * - Same share-ready gate as the profile, so an artist's surfaces can't disagree.
  */
@@ -27,6 +28,7 @@ export async function buildArtistListMetadata({
   count,
   image,
   canonicalQuery,
+  filtered = false,
 }: {
   kind: ArtistListKind;
   locale: string;
@@ -37,6 +39,8 @@ export async function buildArtistListMetadata({
   image?: string | null;
   /** Pagination query string (`?page=2`) so paginated list pages self-canonicalize. */
   canonicalQuery?: string;
+  /** A search or category view: `noindex, follow` with no canonical, never a page of its own. */
+  filtered?: boolean;
 }): Promise<Metadata> {
   const [response, t] = await Promise.all([
     getArtistProfileResponse(username),
@@ -62,7 +66,7 @@ export async function buildArtistListMetadata({
     image: profile.is_share_ready
       ? image || profile.banner || profile.avatar
       : null,
-    noindex: !profile.is_share_ready || count === 0,
-    canonicalQuery,
+    noindex: !profile.is_share_ready ? true : filtered ? "follow" : count === 0,
+    canonicalQuery: filtered ? undefined : canonicalQuery,
   });
 }

@@ -1,3 +1,8 @@
+import {
+  JOURNAL_MAX_CATEGORIES,
+  JOURNAL_MIN_CATEGORIES,
+} from "@repo/common-lib/constants/limits";
+import { ENTITY_TITLE_MAX_LENGTH } from "@repo/common-lib/constants/validation";
 import * as z from "zod";
 import {
   maxLengthMessage,
@@ -5,10 +10,29 @@ import {
   type Translator,
 } from "@/lib/validation/zod-helpers";
 
-export const JOURNAL_TITLE_MAX_CHARS = 255;
+export const JOURNAL_TITLE_MAX_CHARS = ENTITY_TITLE_MAX_LENGTH;
 export const JOURNAL_SEO_TITLE_MAX_CHARS = 70;
 export const JOURNAL_SEO_DESCRIPTION_MAX_CHARS = 160;
-export const JOURNAL_MAX_CATEGORIES = 5;
+
+const journalCategoryIdsSchema = (t: Translator) =>
+  z
+    .array(z.number().int().positive(), {
+      message: t("atelier.journal.validation.minCategories", {
+        min: JOURNAL_MIN_CATEGORIES,
+      }),
+    })
+    .min(
+      JOURNAL_MIN_CATEGORIES,
+      t("atelier.journal.validation.minCategories", {
+        min: JOURNAL_MIN_CATEGORIES,
+      }),
+    )
+    .max(
+      JOURNAL_MAX_CATEGORIES,
+      t("atelier.journal.validation.maxCategories", {
+        max: JOURNAL_MAX_CATEGORIES,
+      }),
+    );
 
 const tiptapDocSchema = (t: Translator) =>
   z.object(
@@ -44,15 +68,7 @@ export const createJournalSchema = (t: Translator) =>
       t("fields.seoDescription"),
       JOURNAL_SEO_DESCRIPTION_MAX_CHARS,
     ),
-    category_ids: z
-      .array(z.number().int().positive())
-      .max(
-        JOURNAL_MAX_CATEGORIES,
-        t("atelier.journal.validation.maxCategories", {
-          max: JOURNAL_MAX_CATEGORIES,
-        }),
-      )
-      .optional(),
+    category_ids: journalCategoryIdsSchema(t),
     is_active: z.boolean().optional(),
     is_official: z.boolean().optional(),
   });
@@ -82,15 +98,7 @@ export const updateJournalSchema = (t: Translator) =>
       t("fields.seoDescription"),
       JOURNAL_SEO_DESCRIPTION_MAX_CHARS,
     ),
-    category_ids: z
-      .array(z.number().int().positive())
-      .max(
-        JOURNAL_MAX_CATEGORIES,
-        t("atelier.journal.validation.maxCategories", {
-          max: JOURNAL_MAX_CATEGORIES,
-        }),
-      )
-      .optional(),
+    category_ids: journalCategoryIdsSchema(t).optional(),
     is_active: z.boolean().optional(),
     is_official: z.boolean().optional(),
   });

@@ -13,7 +13,12 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
-import type { FullJournal, JournalListItem, PublicFullJournal } from '@repo/common-lib/types/journal';
+import type {
+  FullJournal,
+  JournalCategoryFilterItem,
+  JournalListItem,
+  PublicFullJournal,
+} from '@repo/common-lib/types/journal';
 import { Public } from 'src/common/decorators/public.decorator';
 import { NeighboursRequest } from 'src/common/requests/neighbours.request';
 import { PUBLIC_READ_THROTTLE } from 'src/common/utils/constants';
@@ -21,7 +26,11 @@ import { IMAGE_UPLOAD_OPTIONS } from 'src/common/utils/upload-limits';
 import { IsUserOwnerPipe } from 'src/pipes/is-user-owner';
 import { JournalsService } from './journals.service';
 import { CreateJournalRequest } from './requests/create-journal.request';
-import { FindOwnerJournalRequest, IndexJournalRequest } from './requests/index-journal.request';
+import {
+  FindOwnerJournalRequest,
+  IndexJournalRequest,
+  IndexPublicJournalRequest,
+} from './requests/index-journal.request';
 import { UpdateJournalRequest } from './requests/update-journal.request';
 
 @Controller('journals')
@@ -31,8 +40,16 @@ export class JournalsController {
   @Throttle(PUBLIC_READ_THROTTLE)
   @Public()
   @Get()
-  async findAll(@Query() query: IndexJournalRequest): Promise<JournalListItem[]> {
+  async findAll(@Query() query: IndexPublicJournalRequest): Promise<JournalListItem[]> {
     return await this.journalsService.findAllPublic(query);
+  }
+
+  /** Category tabs for the public index. Declared before `:slug` so it is not read as a slug. */
+  @Throttle(PUBLIC_READ_THROTTLE)
+  @Public()
+  @Get('categories')
+  async findPublicCategories(): Promise<JournalCategoryFilterItem[]> {
+    return await this.journalsService.findPublicCategories();
   }
 
   /** Atelier list: all journals owned by the session user (official + non-official, active + drafts). */

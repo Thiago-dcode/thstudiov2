@@ -1,12 +1,17 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import type { FullJournal, JournalListItem, PublicFullJournal } from '@repo/common-lib/types/journal';
+import type {
+  FullJournal,
+  JournalCategoryFilterItem,
+  JournalListItem,
+  PublicFullJournal,
+} from '@repo/common-lib/types/journal';
 import { Public } from 'src/common/decorators/public.decorator';
 import { PublicArtistGuard } from 'src/common/guards/public-artist.guard';
 import { NeighboursRequest } from 'src/common/requests/neighbours.request';
 import { PUBLIC_READ_THROTTLE } from 'src/common/utils/constants';
 import { JournalsService } from './journals.service';
-import { IndexJournalRequest } from './requests/index-journal.request';
+import { IndexPublicJournalRequest } from './requests/index-journal.request';
 
 @Throttle(PUBLIC_READ_THROTTLE)
 @UseGuards(PublicArtistGuard)
@@ -18,9 +23,18 @@ export class UserJournalsController {
   @Get(':username/journals')
   async findAllByUsername(
     @Param('username') username: string,
-    @Query() query: IndexJournalRequest,
+    @Query() query: IndexPublicJournalRequest,
   ): Promise<JournalListItem[]> {
     return await this.journalsService.findAllByUsername(username, query);
+  }
+
+  /** Sibling path (not `journals/categories`) so an entry slug `categories` is never shadowed. */
+  @Public()
+  @Get(':username/journal-categories')
+  async findCategoriesByUsername(
+    @Param('username') username: string,
+  ): Promise<JournalCategoryFilterItem[]> {
+    return await this.journalsService.findCategoriesByUsername(username);
   }
 
   @Public()

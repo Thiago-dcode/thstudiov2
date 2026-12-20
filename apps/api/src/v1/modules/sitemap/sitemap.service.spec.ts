@@ -129,11 +129,13 @@ describe('SitemapService (AC-3)', () => {
     journalsRepository.getSitemapOfficialJournals.mockResolvedValue([
       {
         slug: 'platform-launch',
+        category_slug: 'news',
         updated_at: '2026-12-14T10:00:00.000Z',
         cover_image: 'users/pub-1/journals/launch/cover.webp',
       },
       {
         slug: 'text-only-update',
+        category_slug: 'guides',
         updated_at: '2026-12-13T10:00:00.000Z',
         cover_image: null,
       },
@@ -147,11 +149,13 @@ describe('SitemapService (AC-3)', () => {
     expect(items).toEqual([
       {
         slug: 'platform-launch',
+        category_slug: 'news',
         updated_at: '2026-12-14T10:00:00.000Z',
         images: ['https://cdn.example.com/users/pub-1/journals/launch/cover.webp'],
       },
       {
         slug: 'text-only-update',
+        category_slug: 'guides',
         updated_at: '2026-12-13T10:00:00.000Z',
         images: [],
       },

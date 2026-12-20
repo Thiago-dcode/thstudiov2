@@ -106,6 +106,7 @@ export default async function JournalPage({ searchParams }: Props) {
                   title: journal.title,
                   is_active: journal.is_active,
                   is_official: journal.is_official,
+                  primary_category_slug: journal.primary_category_slug ?? null,
                   media: (
                     <JournalCoverPreview
                       src={journal.cover_image}

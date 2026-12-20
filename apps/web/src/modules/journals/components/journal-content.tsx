@@ -5,7 +5,9 @@ import type {
 } from "@repo/common-lib/types/journal";
 import { EDITORIAL_PROSE_LINK_CLASS } from "@repo/ui/components/custom/editorial";
 import { cn } from "@repo/ui/lib/utils";
+import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
+import { cdnHost, STORAGE_IMAGE_HOSTS } from "@/lib/image-hosts";
 import "./journal-content.css";
 
 const MAX_DEPTH = 64;
@@ -43,6 +45,37 @@ export function sanitizeJournalColor(value: unknown): string | undefined {
     return trimmed;
   }
   return undefined;
+}
+
+/**
+ * Allowlist for body images: https on one of our own storage or CDN hosts (the same list
+ * `next.config` gives `next/image`). Anything else renders nothing, so a tampered `src` never
+ * loads a third-party image.
+ */
+export function sanitizeJournalImageSrc(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== "https:") return undefined;
+    const hosts = new Set<string>(STORAGE_IMAGE_HOSTS);
+    const cdn = cdnHost();
+    if (cdn) hosts.add(cdn.hostname);
+    return hosts.has(url.hostname) ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const IMAGE_MAX_PX = 4096;
+const IMAGE_FALLBACK_SIZE = { width: 1200, height: 800 };
+
+function toImageDimension(value: unknown): number | undefined {
+  return typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= 1 &&
+    value <= IMAGE_MAX_PX
+    ? Math.round(value)
+    : undefined;
 }
 
 function getAlignStyle(
@@ -212,6 +245,35 @@ function renderNode(node: TiptapNode, depth: number, key: string): ReactNode {
 
     case "horizontalRule":
       return <hr key={key} />;
+
+    case "image": {
+      const src = sanitizeJournalImageSrc(node.attrs?.src);
+      if (!src) return null;
+      const width = toImageDimension(node.attrs?.width);
+      const height = toImageDimension(node.attrs?.height);
+      const sized = width && height;
+      const align =
+        node.attrs?.align === "center" || node.attrs?.align === "right"
+          ? node.attrs.align
+          : undefined;
+      return (
+        <figure
+          key={key}
+          data-align={align}
+          style={width ? { maxWidth: width } : undefined}
+        >
+          <Image
+            src={src}
+            // No alt text yet (it will be AI-generated); empty marks the image decorative.
+            alt=""
+            width={sized ? width : IMAGE_FALLBACK_SIZE.width}
+            height={sized ? height : IMAGE_FALLBACK_SIZE.height}
+            sizes="(min-width: 768px) 720px, 100vw"
+            loading="lazy"
+          />
+        </figure>
+      );
+    }
 
     default:
       return renderChildren(node.content, depth, key);

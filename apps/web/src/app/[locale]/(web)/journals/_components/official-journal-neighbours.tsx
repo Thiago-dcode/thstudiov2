@@ -5,8 +5,13 @@ import {
 import { cn } from "@repo/ui/lib/utils";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Link } from "@/i18n/navigation";
+import { primaryJournalPath } from "@/modules/journals/journal.paths";
 
-type Neighbour = { slug: string; title: string };
+type Neighbour = {
+  slug: string;
+  title: string;
+  primary_category_slug?: string | null;
+};
 
 type Props = {
   prev: Neighbour | null;
@@ -41,9 +46,14 @@ const TITLE_CLASS = cn(
 
 /**
  * Quiet two-column hairline prev/next navigation closing an official platform journal entry.
- * Mirrors `ArtistNeighboursNav` for `/journals/{slug}`. Renders nothing when both sides are absent.
+ * Mirrors `ArtistNeighboursNav`; each side links to the neighbour's primary URL. Renders nothing when
+ * both sides are absent. A neighbour without a primary category is shown as a placeholder.
  */
 export function OfficialJournalNeighbours({ prev, next, labels }: Props) {
+  const prevHref = prev ? primaryJournalPath(prev) : null;
+  const nextHref = next ? primaryJournalPath(next) : null;
+  if (!prev || !prevHref) prev = null;
+  if (!next || !nextHref) next = null;
   if (!prev && !next) return null;
 
   return (
@@ -51,11 +61,8 @@ export function OfficialJournalNeighbours({ prev, next, labels }: Props) {
       aria-label={labels.nav}
       className="mt-16 flex gap-4 border-t border-border pt-8 tablet:mt-24 tablet:gap-10 laptop:pt-10"
     >
-      {prev ? (
-        <Link
-          href={`/journals/${encodeURIComponent(prev.slug)}`}
-          className={LINK_CLASS}
-        >
+      {prev && prevHref ? (
+        <Link href={prevHref} className={LINK_CLASS}>
           <span className={LABEL_CLASS}>
             <ArrowLeft
               aria-hidden="true"
@@ -71,9 +78,9 @@ export function OfficialJournalNeighbours({ prev, next, labels }: Props) {
       ) : (
         PLACEHOLDER
       )}
-      {next ? (
+      {next && nextHref ? (
         <Link
-          href={`/journals/${encodeURIComponent(next.slug)}`}
+          href={nextHref}
           className={cn(LINK_CLASS, "items-end text-right")}
         >
           <span className={LABEL_CLASS}>

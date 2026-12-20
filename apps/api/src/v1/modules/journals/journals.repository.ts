@@ -5,6 +5,7 @@ import type { JournalSchema } from '@repo/common-lib/schemas/journal';
 import type {
   FullJournal,
   JournalAuthor,
+  JournalCategoryFilterItem,
   JournalCategoryItem,
   JournalListItem,
   JournalNeighbour,
@@ -14,6 +15,8 @@ import type {
 import type { OffsetPaginationRequest } from '@repo/common-lib/types/request';
 import type { Pagination } from '@repo/common-lib/types/response';
 import { artistShareReadySql, visibleAccountSql } from '@repo/common-lib/utils/artist-share-ready';
+import { foldLatinDiacriticsForMatch } from '@repo/common-lib/utils/fold-latin-diacritics';
+import { resolveJournalExcerpt } from '@repo/common-lib/utils/journal-excerpt';
 import { Query } from '@repo/database/facades';
 import { GeneratedJournalsRepository } from './generated/journals.repository.base';
 
@@ -48,10 +51,20 @@ export type JournalPageFilter = {
   includeInactive?: boolean;
   visibleAccountsOnly?: boolean;
   categoryId?: number;
+  categorySlug?: string;
+  /** Free text matched (accent/case-insensitive, literal) against translated title and seo_description. */
+  search?: string;
   pagination: OffsetPaginationRequest;
 };
 
+/** Escapes `\`, `%` and `_` so user text matches literally inside an `ILIKE` pattern. */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
 type JournalListRow = {
+  /** Bounded body (first 12 top-level nodes), only loaded when `seo_description` is blank. */
+  excerpt_source?: TiptapContent | null;
   id: number;
   user_id: number;
   title: string;
@@ -71,6 +84,8 @@ type JournalListRow = {
   avatar: string | null;
   profession: string | null;
   u_is_share_ready?: boolean;
+  /** Only selected by official-capable reads; see `primaryPublicCategorySlugSql`. */
+  primary_category_slug?: string | null;
 };
 
 type FullJournalRow = JournalListRow & {
@@ -109,7 +124,10 @@ function formatAuthor(
   };
 }
 
-function formatListItem(row: JournalListRow, categories: JournalCategoryItem[]): JournalListItem {
+function formatListItemBase(
+  row: JournalListRow,
+  categories: JournalCategoryItem[],
+): Omit<JournalListItem, 'excerpt'> {
   return {
     id: row.id,
     user_id: row.user_id,
@@ -125,12 +143,22 @@ function formatListItem(row: JournalListRow, categories: JournalCategoryItem[]):
     updated_at: row.updated_at,
     author: formatAuthor(row),
     categories,
+    ...(row.primary_category_slug !== undefined
+      ? { primary_category_slug: row.primary_category_slug }
+      : {}),
+  };
+}
+
+function formatListItem(row: JournalListRow, categories: JournalCategoryItem[]): JournalListItem {
+  return {
+    ...formatListItemBase(row, categories),
+    excerpt: resolveJournalExcerpt(row.seo_description, row.excerpt_source),
   };
 }
 
 function formatFullJournal(row: FullJournalRow, categories: JournalCategoryItem[]): FullJournal {
   return {
-    ...formatListItem(row, categories),
+    ...formatListItemBase(row, categories),
     content: row.content,
   };
 }
@@ -149,6 +177,47 @@ export class JournalsRepository extends GeneratedJournalsRepository {
    */
   static readonly LISTED_OFFICIAL_JOURNAL_PREDICATE = 'j.is_active = true AND j.is_official = true';
 
+  /**
+   * What an artist's public journal list shows (alias `j`): active, non-official journals of one
+   * owner. `$2` is the owner id; account visibility is gated by `PublicArtistGuard`, not here.
+   */
+  static readonly PUBLIC_ARTIST_JOURNAL_PREDICATE =
+    'j.is_active = true AND j.is_official = false AND j.user_id = $2';
+
+  /**
+   * List-card excerpt source: only when the translated `seo_description` is blank, the first 12
+   * top-level nodes of the translated body (never the whole `content`); NULL otherwise. If those
+   * blocks are all images/code the excerpt is `""` (accepted). Never leaves the API process.
+   */
+  static readonly EXCERPT_SOURCE_SQL = `CASE
+    WHEN NULLIF(btrim(COALESCE(journal_translations.seo_description, journals.seo_description, '')), '') IS NULL
+    THEN jsonb_build_object(
+      'type', 'doc',
+      'content', COALESCE(
+        jsonb_path_query_array(COALESCE(journal_translations.content, journals.content), '$.content[0 to 11]'),
+        '[]'::jsonb
+      )
+    )
+  END AS excerpt_source`;
+
+  /**
+   * Slug of the journal's primary public category: the lowest-id category it carries that is a
+   * public JOURNAL category (`type='JOURNAL'`, active, not internal-only; same filters as
+   * `findPublicCategories`). NULL when it has none. `journalRef` is the journals table alias.
+   * Single source of truth for the official `/journals/<category>/<slug>` URL.
+   */
+  static primaryPublicCategorySlugSql(journalRef: string): string {
+    return `(SELECT pc.slug
+       FROM ${TABLES_ENUM.JOURNAL_CATEGORIES} pjc
+       INNER JOIN ${TABLES_ENUM.CATEGORIES} pc ON pc.id = pjc.category_id
+       WHERE pjc.journal_id = ${journalRef}.id
+         AND pc.type = 'JOURNAL'
+         AND pc.is_active = true
+         AND pc.is_internal_only = false
+       ORDER BY pc.id ASC
+       LIMIT 1)`;
+  }
+
   constructor() {
     super();
   }
@@ -164,6 +233,28 @@ export class JournalsRepository extends GeneratedJournalsRepository {
     }
 
     return await query.exists();
+  }
+
+  /**
+   * The few columns the journal-assets module needs (storage path segment, the saved body for the
+   * "still referenced?" check), only when `userId` owns the journal. Base `content`, never a
+   * translation: that is what the editor saves.
+   */
+  async findOwnedBasics(
+    journalId: number,
+    userId: number,
+  ): Promise<Pick<JournalSchema, 'id' | 'slug'> & { content: TiptapContent } | null> {
+    const result = await Query.raw(
+      `SELECT id, slug, content
+       FROM ${TABLES_ENUM.JOURNALS}
+       WHERE id = $1 AND user_id = $2
+       LIMIT 1`,
+      [journalId, userId],
+    );
+    return (
+      (result.rows?.[0] as (Pick<JournalSchema, 'id' | 'slug'> & { content: TiptapContent }) | undefined) ??
+      null
+    );
   }
 
   /** Inserts a journal row, serializing `content` JSONB with `JSON.stringify`. */
@@ -308,6 +399,53 @@ export class JournalsRepository extends GeneratedJournalsRepository {
     return map;
   }
 
+  /**
+   * Category tabs for the public `/journals` index: public JOURNAL categories that have at least
+   * one listed official journal of a visible account, with the translated name (falls back to
+   * `categories.name`) and the public journal count. With `scope.ownerId` it instead counts that
+   * artist's public (active, non-official) journals (`PUBLIC_ARTIST_JOURNAL_PREDICATE`); account
+   * visibility is then the caller's guard.
+   */
+  async findPublicCategories(
+    lang: string,
+    scope?: { ownerId?: number },
+  ): Promise<JournalCategoryFilterItem[]> {
+    const languageCode = normalizeLanguageCode(lang);
+    const ownerId = scope?.ownerId;
+    const scoped = ownerId !== undefined;
+    const visibility = scoped
+      ? JournalsRepository.PUBLIC_ARTIST_JOURNAL_PREDICATE
+      : `${JournalsRepository.LISTED_OFFICIAL_JOURNAL_PREDICATE}
+         AND ${visibleAccountSql('u')}`;
+    const result = await Query.raw(
+      `SELECT
+         c.id,
+         COALESCE(ct.name, c.name) AS name,
+         c.slug,
+         COUNT(DISTINCT j.id)::int AS journal_count
+       FROM ${TABLES_ENUM.CATEGORIES} c
+       INNER JOIN ${TABLES_ENUM.JOURNAL_CATEGORIES} jc ON jc.category_id = c.id
+       INNER JOIN ${TABLES_ENUM.JOURNALS} j ON j.id = jc.journal_id
+       INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id
+       LEFT JOIN ${TABLES_ENUM.CATEGORY_TRANSLATIONS} ct
+         ON ct.category_id = c.id AND ct.language_code = $1
+       WHERE c.type = 'JOURNAL'
+         AND c.is_active = true
+         AND c.is_internal_only = false
+         AND ${visibility}
+       GROUP BY c.id, COALESCE(ct.name, c.name), c.slug
+       ORDER BY journal_count DESC, name ASC`,
+      scoped ? [languageCode, ownerId] : [languageCode],
+    );
+
+    return ((result.rows ?? []) as JournalCategoryFilterItem[]).map((row) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      journal_count: Number(row.journal_count),
+    }));
+  }
+
   /** Loads a full journal by `id` with translation fallback, author summary, and categories. */
   async findFullById(id: number, lang: string): Promise<FullJournal | null> {
     const languageCode = normalizeLanguageCode(lang);
@@ -332,7 +470,8 @@ export class JournalsRepository extends GeneratedJournalsRepository {
          u.surname,
          u.avatar,
          u.profession,
-         ${artistShareReadySql('u.id')} AS u_is_share_ready
+         ${artistShareReadySql('u.id')} AS u_is_share_ready,
+         ${JournalsRepository.primaryPublicCategorySlugSql('j')} AS primary_category_slug
        FROM ${TABLES_ENUM.JOURNALS} j
        INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id
        LEFT JOIN ${TABLES_ENUM.JOURNAL_TRANSLATIONS} jt
@@ -368,6 +507,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
           'COALESCE(journal_translations.seo_description, journals.seo_description) AS seo_description',
           'journals.created_at',
           'journals.updated_at',
+          JournalsRepository.EXCERPT_SOURCE_SQL,
           'users.id AS u_id',
           'users.username',
           'users.name',
@@ -375,6 +515,7 @@ export class JournalsRepository extends GeneratedJournalsRepository {
           'users.avatar',
           'users.profession',
           `${artistShareReadySql('users.id')} AS u_is_share_ready`,
+          `${JournalsRepository.primaryPublicCategorySlugSql('journals')} AS primary_category_slug`,
         ].join(', '),
       )
       .join('user_id', TABLES_ENUM.USERS, 'id', 'INNER')
@@ -386,10 +527,41 @@ export class JournalsRepository extends GeneratedJournalsRepository {
         `AND ${TABLES_ENUM.JOURNAL_TRANSLATIONS}.language_code = '${languageCode}'`,
       );
 
-    if (filter.categoryId !== undefined) {
+    let categoryId = filter.categoryId;
+    if (filter.categorySlug !== undefined) {
+      // Resolve the slug first so it shares the single `journal_categories` join below
+      // (no duplicate join, no duplicate rows). Unknown slug or a conflicting id matches nothing.
+      const slugResult = await Query.raw(
+        `SELECT id FROM ${TABLES_ENUM.CATEGORIES} WHERE slug = $1 LIMIT 1`,
+        [filter.categorySlug],
+      );
+      const slugId = (slugResult.rows?.[0] as { id: number } | undefined)?.id ?? -1;
+      categoryId = categoryId === undefined || categoryId === slugId ? slugId : -1;
+    }
+
+    if (categoryId !== undefined) {
       query
         .join('id', TABLES_ENUM.JOURNAL_CATEGORIES, 'journal_id', 'INNER')
-        .where('journal_categories.category_id', '=', filter.categoryId);
+        .where('journal_categories.category_id', '=', categoryId);
+    }
+
+    const search = filter.search?.trim();
+    if (search) {
+      const pattern = `%${escapeLike(foldLatinDiacriticsForMatch(search))}%`;
+      query.whereGroup([
+        [
+          'unaccent(COALESCE(journal_translations.title, journals.title))',
+          'ILIKE',
+          pattern,
+          'where',
+        ],
+        [
+          "unaccent(COALESCE(journal_translations.seo_description, journals.seo_description, ''))",
+          'ILIKE',
+          pattern,
+          'orWhere',
+        ],
+      ]);
     }
 
     if (filter.isOfficial !== undefined) {
@@ -458,7 +630,8 @@ export class JournalsRepository extends GeneratedJournalsRepository {
          u.surname,
          u.avatar,
          u.profession,
-         ${artistShareReadySql('u.id')} AS u_is_share_ready
+         ${artistShareReadySql('u.id')} AS u_is_share_ready,
+         ${JournalsRepository.primaryPublicCategorySlugSql('j')} AS primary_category_slug
        FROM ${TABLES_ENUM.JOURNALS} j
        INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id
        LEFT JOIN ${TABLES_ENUM.JOURNAL_TRANSLATIONS} jt
@@ -574,7 +747,8 @@ export class JournalsRepository extends GeneratedJournalsRepository {
          u.surname,
          u.avatar,
          u.profession,
-         ${artistShareReadySql('u.id')} AS u_is_share_ready
+         ${artistShareReadySql('u.id')} AS u_is_share_ready,
+         ${JournalsRepository.primaryPublicCategorySlugSql('j')} AS primary_category_slug
        FROM ${TABLES_ENUM.JOURNALS} j
        INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id
        LEFT JOIN ${TABLES_ENUM.JOURNAL_TRANSLATIONS} jt
@@ -662,7 +836,8 @@ export class JournalsRepository extends GeneratedJournalsRepository {
            j.id,
            j.slug,
            COALESCE(jt.title, j.title) AS title,
-           j.cover_image
+           j.cover_image,
+           ${JournalsRepository.primaryPublicCategorySlugSql('j')} AS primary_category_slug
          FROM ${TABLES_ENUM.JOURNALS} j
          INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id
          INNER JOIN ${TABLES_ENUM.JOURNALS} cur
@@ -731,21 +906,31 @@ export class JournalsRepository extends GeneratedJournalsRepository {
   async getSitemapOfficialJournals(
     limit: number,
     offset: number,
-  ): Promise<{ slug: string; updated_at: string; cover_image: string | null }[]> {
+  ): Promise<
+    { slug: string; category_slug: string; updated_at: string; cover_image: string | null }[]
+  > {
     const result = await Query.raw(
-      `SELECT j.slug, j.updated_at, j.cover_image
+      `SELECT j.slug, j.updated_at, j.cover_image, pc.category_slug
        FROM ${TABLES_ENUM.JOURNALS} j
        INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id
+       CROSS JOIN LATERAL (SELECT ${JournalsRepository.primaryPublicCategorySlugSql('j')} AS category_slug) pc
        WHERE ${JournalsRepository.LISTED_OFFICIAL_JOURNAL_PREDICATE}
          AND ${visibleAccountSql('u')}
+         AND pc.category_slug IS NOT NULL
        ORDER BY j.id ASC
        LIMIT $1 OFFSET $2`,
       [limit, offset],
     );
     const rows = Array.isArray(result) ? result[0] : result?.rows ?? [];
     return (Array.isArray(rows) ? rows : []).map(
-      (row: { slug: string; updated_at: string; cover_image: string | null }) => ({
+      (row: {
+        slug: string;
+        category_slug: string;
+        updated_at: string;
+        cover_image: string | null;
+      }) => ({
         slug: row.slug,
+        category_slug: row.category_slug,
         updated_at: row.updated_at,
         cover_image: row.cover_image ?? null,
       }),
@@ -759,7 +944,8 @@ export class JournalsRepository extends GeneratedJournalsRepository {
        FROM ${TABLES_ENUM.JOURNALS} j
        INNER JOIN ${TABLES_ENUM.USERS} u ON u.id = j.user_id
        WHERE ${JournalsRepository.LISTED_OFFICIAL_JOURNAL_PREDICATE}
-         AND ${visibleAccountSql('u')}`,
+         AND ${visibleAccountSql('u')}
+         AND ${JournalsRepository.primaryPublicCategorySlugSql('j')} IS NOT NULL`,
     );
     const rows = Array.isArray(result) ? result[0] : result?.rows ?? [];
     return Number((Array.isArray(rows) ? rows : [])[0]?.count ?? 0);
