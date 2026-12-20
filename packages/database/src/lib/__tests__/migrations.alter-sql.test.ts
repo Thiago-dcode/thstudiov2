@@ -502,6 +502,24 @@ describe('AC-13: migrations emit the planned ALTER TABLE statements', () => {
     });
   });
 
+  describe('add-moderated-for-to-media-moderations', () => {
+    const FILE = '2026-12-20-21-43-20-783-add-moderated-for-to-media-moderations';
+
+    it('AC-1: up() adds nullable moderated_for VARCHAR(255) column', async () => {
+      await (await load(FILE)).up();
+      expect(emitted()).toEqual([
+        'ALTER TABLE media_moderations ADD COLUMN IF NOT EXISTS moderated_for VARCHAR(255) NULL;',
+      ]);
+    });
+
+    it('AC-1: down() drops moderated_for column', async () => {
+      await (await load(FILE)).down();
+      expect(emitted()).toEqual([
+        'ALTER TABLE media_moderations DROP COLUMN IF EXISTS moderated_for;',
+      ]);
+    });
+  });
+
   describe('#22 ordering', () => {
     it('AC-13: Promise.all still sends one ALTER per table, in TABLES order', async () => {
       await (await load('2026-11-22-17-18-02-630-add-sort-columns-to-collection-service-portfolios')).up();

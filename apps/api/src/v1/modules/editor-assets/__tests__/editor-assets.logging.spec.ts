@@ -171,4 +171,28 @@ describe('EditorAssetsService logging (tiptap-image-upload AC-24)', () => {
     expect(find(lines[0].entry, 'editor_asset_id')).toBe(row.public_id);
     expectNoSecrets(lines);
   });
+
+  it('AC-5: an alt-text enqueue failure logs one error line with step enqueue_alt_text and no URL/secret', async () => {
+    const h = buildEditorAssets();
+    const err = new Error('redis down');
+    err.name = 'RedisTimeoutError';
+    h.enqueueAltTextJob.mockRejectedValueOnce(err);
+
+    const { row } = await h.service.confirm(input(h.putUpload(IMAGE_BYTES)));
+
+    const enqueueErrors = confirmLines().filter((l) =>
+      l.text.includes('Editor asset alt text enqueue failed'),
+    );
+    expect(enqueueErrors).toHaveLength(1);
+    expect(enqueueErrors[0].level).toBe('ERROR');
+    expect(find(enqueueErrors[0].entry, 'channel')).toBe('editor-assets');
+    expect(find(enqueueErrors[0].entry, 'operation')).toBe('editor-asset-confirm');
+    expect(find(enqueueErrors[0].entry, 'step')).toBe('enqueue_alt_text');
+    expect(find(enqueueErrors[0].entry, 'editor_asset_id')).toBe(row.public_id);
+    expect(find(enqueueErrors[0].entry, 'user_id')).toBe(USER.id);
+    expect(find(enqueueErrors[0].entry, 'context_kind')).toBe('journal');
+    expect(find(enqueueErrors[0].entry, 'context_id')).toBe(12);
+    expect(find(enqueueErrors[0].entry, 'error_name')).toBe('RedisTimeoutError');
+    expectNoSecrets(confirmLines());
+  });
 });

@@ -100,14 +100,14 @@ describe('MediaProcessor.processMedia per-type flows', () => {
         return { processor, ...fake, storageService, privateStorage, aiService, update };
     };
 
-    it('judges an image on an inline sample, so a rejected one is never published', async () => {
+    it('AC-5: judges an image on an inline sample with moderated_for "user_media_<id>", so a rejected one is never published', async () => {
         const { processor, image, aiService, storageService, privateStorage, update } = build(IMAGE, { isAllowed: false });
 
         await processor.processMedia();
 
         expect(aiService.moderateContent).toHaveBeenCalledWith(
             `data:image/jpeg;base64,${Buffer.from('still-sample').toString('base64')}`,
-            expect.anything(),
+            { user_id: IMAGE.user_id, moderated_for: `user_media_${IMAGE.id}` },
             expect.anything(),
         );
         expect(storageService.getUrl).not.toHaveBeenCalled();
@@ -115,6 +115,18 @@ describe('MediaProcessor.processMedia per-type flows', () => {
         expect(image.optimizeForWeb).not.toHaveBeenCalled();
         expect(update('FAILED')).toMatchObject({ failed_reason: 'Not allowed' });
         expect(privateStorage.delete).toHaveBeenCalledWith(ORIGINAL);
+    });
+
+    it('AC-5: passes moderated_for "user_media_<id>" when moderating a video upload', async () => {
+        const { processor, aiService } = build(VIDEO, { isAllowed: true });
+
+        await processor.processMedia();
+
+        expect(aiService.moderateContent).toHaveBeenCalledWith(
+            expect.any(Array),
+            { user_id: VIDEO.user_id, moderated_for: `user_media_${VIDEO.id}` },
+            expect.anything(),
+        );
     });
 
     it('never transcodes a rejected video, and never publishes the frames it was judged on', async () => {

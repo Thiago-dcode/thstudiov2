@@ -6,6 +6,7 @@ import type {
     GenerateSingleEntityMetadataPayload,
 } from '@repo/common-lib/types/ai';
 import type { PurgeArtistEdgeCacheJobInput, PurgeHomepageEdgeCacheJobInput } from '@repo/common-lib/types/edge-cache';
+import type { GenerateEditorAssetAltTextJobInput } from '@repo/common-lib/types/editor-asset';
 import type { CreateOrUpdateEmailPreferencePayload } from '@repo/common-lib/types/email-preferences';
 import type { CreateLlmTokensUsageInput } from '@repo/common-lib/types/llm-tokens-usage';
 import type { CreateOrUpdateLocationPayload } from '@repo/common-lib/types/location';
@@ -41,6 +42,7 @@ import {
     BACKUP_QUEUE,
     completeAccountInvitationQueue,
     edgeCacheQueue,
+    editorAssetsQueue,
     emailPreferencesQueue,
     JOB_DATABASE_BACKUP,
     locationQueue,
@@ -306,6 +308,26 @@ export class JobDispatcher {
             removeOnFail: true,
             attempts: 3,
             backoff: { type: 'exponential', delayMs: 2000 },
+            trace: log,
+        });
+    }
+
+    /**
+     * Generates localized accessibility alt text for an uploaded editor asset. Deterministic per
+     * asset so duplicate enqueues collapse into one AI call; `removeOnFail` so a failed run does
+     * not block a later retry.
+     */
+    static async createGenerateEditorAssetAltTextJob(
+        dto: GenerateEditorAssetAltTextJobInput,
+        log: LogTraceCarrier = {},
+    ) {
+        await jobProducer().enqueue(editorAssetsQueue, 'generate-editor-asset-alt-text', dto, {
+            jobId: `editor-asset-alt-text-${dto.editor_asset_id}`,
+            priority: 10,
+            removeOnComplete: true,
+            removeOnFail: true,
+            attempts: 3,
+            backoff: { type: 'exponential', delayMs: 1000 },
             trace: log,
         });
     }

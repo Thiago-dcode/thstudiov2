@@ -154,8 +154,9 @@ describe("adversarial input stays linear (review round 4)", () => {
   const MB = 1024 * 1024;
   // Linear helpers take ~40 ms on 1 MB; the quadratic bugs this guards against take seconds.
   // The budget leaves room for a heavily loaded machine (the whole monorepo's tests running in parallel,
-  // CI) without letting a quadratic helper through: on 1 MB it would take far longer than this.
-  const BUDGET_MS = 2000;
+  // CI) without letting a quadratic helper through: on 1 MB it would take minutes, not seconds.
+  // A saturated `turbo run test` was measured at ~100x slower than idle, so 2 s was too tight.
+  const BUDGET_MS = 10_000;
   const inputs: Array<[string, string]> = [
     ["unclosed <a after a real tag", "<p>" + "<a".repeat(MB / 2)],
     ["unclosed block tags", "<p>" + "<p ".repeat(MB / 3)],
@@ -184,5 +185,5 @@ describe("adversarial input stays linear (review round 4)", () => {
     expect(timed(() => toRichTextHtml(input, TAGS))).toBeLessThan(BUDGET_MS);
     expect(timed(() => plainTextToHtml(input))).toBeLessThan(BUDGET_MS);
     // 4 helpers x 3 runs: well past Jest's default 5 s when the machine is saturated.
-  }, 60_000);
+  }, 180_000);
 });

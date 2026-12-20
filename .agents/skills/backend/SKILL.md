@@ -20,7 +20,7 @@ description: Backend rules for NestJS, Database, Queues (BullMQ), Security, and 
 
 ## Services (packages)
 
-- Logging → `@repo/logging` (`config/logging`, `services/log-service`); messaging and job tracing → `@repo/messaging` (`config/messaging`, `services/message-service`, `utils`); media compression and compute → `@repo/media-compute`; Stripe and PayPal → `@repo/payments`. AI (`AiService`, `AiModerationService`, `getAiModel()`) → `@repo/ai`. Storage, mail, view and the legacy `QueueHelper` stay in `@repo/backend-lib`.
+- Logging → `@repo/logging` (`config/logging`, `services/log-service`); messaging and job tracing → `@repo/messaging` (`config/messaging`, `services/message-service`, `utils`); media compression and compute → `@repo/media-compute`; Stripe and PayPal → `@repo/payments`. AI (`AiSeoService`, `AiModerationService`, `getAiModel()`) → `@repo/ai`. Storage, mail, view and the legacy `QueueHelper` stay in `@repo/backend-lib`.
 - Operational CLI (backups, seeds, Stripe/S3 maintenance, thumbnails) → `@repo/ops` (`opscli`); `dbcli` in `@repo/database` is migrations and `gen:*` only.
 
 ## Events & Queues (BullMQ)

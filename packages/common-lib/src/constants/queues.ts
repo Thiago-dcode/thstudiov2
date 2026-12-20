@@ -35,6 +35,8 @@ export const COMPLETE_ACCOUNT_INVITATION_QUEUE = 'complete-account-invitation' a
 export const EDGE_CACHE_QUEUE = 'edge-cache' as const;
 // Checks a new user review with the AI before it is shown.
 export const USER_REVIEWS_QUEUE = 'user-reviews' as const;
+// Generates localized accessibility alt text for uploaded rich-text editor assets.
+export const EDITOR_ASSETS_QUEUE = 'editor-assets' as const;
 
 // ==================== JOBS (BullMQ) ====================
 export const JOB_COMPUTE_USER_METRICS = 'compute-user-metrics' as const;
@@ -74,3 +76,4 @@ export const JOB_SEND_ACCOUNT_DELETION_WARNING = 'send-account-deletion-warning'
 export const JOB_SEND_COMPLETE_ACCOUNT_INVITATION = 'send-complete-account-invitation' as const;
 export const JOB_PURGE_ARTIST_EDGE_CACHE = 'purge-artist-edge-cache' as const;
 export const JOB_PURGE_HOMEPAGE_EDGE_CACHE = 'purge-homepage-edge-cache' as const;
+export const JOB_GENERATE_EDITOR_ASSET_ALT_TEXT = 'generate-editor-asset-alt-text' as const;

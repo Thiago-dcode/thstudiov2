@@ -32,6 +32,7 @@ export const ENUMS = {
     'GENERATE_SERVICE_METADATA',
     'GENERATE_USER_METADATA',
     'VALIDATE_USER_REVIEW',
+    'GENERATE_EDITOR_ASSET_ALT_TEXT',
   ] as const,
   NOTIFICATION_TYPE: ['NEW_CONTACT', 'CREATE_UPDATE_MEDIA', 'GENERATE_MEDIA_METADATA', 'DELETE_MEDIA', 'FAILED_GENERATE_MEDIA_METADATA', 'BATCH_MEDIA_UPDATE'] as const,
   /** Lifecycle of a folder media batch notification: inserted `loading`, then `success` or `error`. */
@@ -163,6 +164,7 @@ export const TABLES_ENUM = {
   JOURNAL_TRANSLATIONS: 'journal_translations',
   JOURNAL_CATEGORIES: 'journal_categories',
   EDITOR_ASSETS: 'editor_assets',
+  EDITOR_ASSET_SEO_TRANSLATIONS: 'editor_asset_seo_translations',
   JOURNAL_ASSETS: 'journal_assets',
 } as const;
 

@@ -1,24 +1,24 @@
 import { fakeLlm } from '../../__tests__/fake-llm';
-import { AiService } from '../ai.service';
-import type { FullPortfolio } from '@repo/common-lib/types/portfolio';
+import { AiSeoService } from '../ai-seo.service';
+import type { FullCollection } from '@repo/common-lib/types/collection';
 
-const portfolio = (description: string | null) =>
-  ({ title: 'T', description, categories: [], media: [], collections: [] }) as unknown as FullPortfolio;
+const collection = (description: string | null) =>
+  ({ title: 'T', description, media: [] }) as unknown as FullCollection;
 
 const contextFor = async (description: string | null) => {
-  const service = AiService.instance(fakeLlm(vi.fn()));
+  const service = AiSeoService.instance(fakeLlm(vi.fn()));
   const generate = vi
     .spyOn(service as unknown as { generateEntityMetadata: (args: unknown) => Promise<unknown> }, 'generateEntityMetadata')
     .mockResolvedValue({ translations: [] });
-  await service.generatePortfolioMetadata(
-    portfolio(description),
+  await service.generateCollectionMetadata(
+    collection(description),
     { display_name: 'Ana', profession: null } as never,
-    { portfolio_id: 1, user_id: 2 },
+    { collection_id: 1, user_id: 2 },
   );
   return (generate.mock.calls[0][0] as { context: { description: string | null } }).context;
 };
 
-describe('AiService.generatePortfolioMetadata description (AC-11)', () => {
+describe('AiSeoService.generateCollectionMetadata description', () => {
   it('sends the rich-text description as plain text', async () => {
     expect((await contextFor('<p><strong>Bold</strong> &amp; text</p><ul><li>one</li></ul>')).description).toBe(
       'Bold & text one',

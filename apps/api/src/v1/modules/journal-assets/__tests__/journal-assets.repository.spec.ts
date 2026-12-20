@@ -79,4 +79,34 @@ describe('JournalAssetsRepository (tiptap-image-upload)', () => {
     expect(sql(q)).toMatch(/SELECT ea\.id, ea\.public_id, ea\.path FROM journal_assets ja INNER JOIN editor_assets ea/);
     expect(params).toEqual([12]);
   });
+
+  it('AC-7: findByJournalAndPublicIdsWithAlt runs ONE joined query with COALESCE(t_req.alt_text, t_en.alt_text) AS alt_text and qualified columns', async () => {
+    const ids = ['a', 'b'];
+    await repository.findByJournalAndPublicIdsWithAlt(12, ids, 'ES');
+
+    expect(Query.raw).toHaveBeenCalledTimes(1);
+    const [q, params] = (Query.raw as Mock).mock.calls[0];
+    const text = sql(q);
+    expect(text).toMatch(/FROM journal_assets ja INNER JOIN editor_assets ea ON ea\.id = ja\.editor_asset_id/);
+    expect(text).toMatch(/LEFT JOIN editor_asset_seo_translations t_req/i);
+    expect(text).toMatch(/LEFT JOIN editor_asset_seo_translations t_en/i);
+    expect(text).toMatch(/t_en\.lang = 'EN'/);
+    expect(text).toMatch(/COALESCE\(t_req\.alt_text,\s*t_en\.alt_text\)\s+AS\s+alt_text/i);
+    expect(text).toMatch(/ja\.journal_id = \$1/);
+    expect(text).toMatch(/ea\.public_id = ANY\(\$2/);
+    expect(params).toEqual([12, ids, 'ES']);
+  });
+
+  it('AC-7: findByJournalAndPublicIdsWithAlt normalizes lowercase/invalid language codes', async () => {
+    await repository.findByJournalAndPublicIdsWithAlt(12, ['a'], 'pt');
+    expect((Query.raw as Mock).mock.calls[0][1]).toEqual([12, ['a'], 'PT']);
+
+    await repository.findByJournalAndPublicIdsWithAlt(12, ['a'], 'xx-invalid');
+    expect((Query.raw as Mock).mock.calls[1][1]).toEqual([12, ['a'], 'EN']);
+  });
+
+  it('AC-7: findByJournalAndPublicIdsWithAlt with empty ids runs no query', async () => {
+    await expect(repository.findByJournalAndPublicIdsWithAlt(12, [], 'ES')).resolves.toEqual([]);
+    expect(Query.raw).not.toHaveBeenCalled();
+  });
 });

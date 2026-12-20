@@ -73,4 +73,55 @@ describe('AiModerationService logs and forwards the caller log config', () => {
     await service.moderateContent('https://img/1.webp', { user_id: 3 });
     expect(createMediaModerationJob.mock.calls[0][1]).toEqual({});
   });
+
+  it('AC-6: includes moderated_for on "Successfully moderated content" when supplied, omits when null/omitted, and never logs moderation reason', async () => {
+    const secretReason = 'SENSITIVE_MODEL_REASON_TEXT';
+    const service = setup(
+      JSON.stringify({ is_allowed: false, severity: 8, content_type: 'photograph', reason: secretReason }),
+    );
+
+    await service.moderateContent('https://img/1.webp', { user_id: 3, moderated_for: 'user_avatar' }, LOG);
+
+    const successCall = mockLogger.info.mock.calls.find(([msg]) => msg === 'Successfully moderated content');
+    expect(successCall).toBeDefined();
+    expect(successCall![1]).toMatchObject({
+      user_id: 3,
+      moderated_for: 'user_avatar',
+      is_allowed: false,
+      severity: 8,
+    });
+    expect(JSON.stringify(mockLogger.info.mock.calls)).not.toContain(secretReason);
+    expect(JSON.stringify(mockLogger.warn.mock.calls)).not.toContain(secretReason);
+
+    // When moderated_for is omitted or blank, the key is omitted from extraInfo
+    mockLogger.info.mockReset();
+    await service.moderateContent('https://img/1.webp', { user_id: 3, moderated_for: '   ' }, LOG);
+    const omittedCall = mockLogger.info.mock.calls.find(([msg]) => msg === 'Successfully moderated content');
+    expect(omittedCall).toBeDefined();
+    expect(omittedCall![1]).not.toHaveProperty('moderated_for');
+  });
+
+  it('AC-6: includes moderated_for on "AI returned invalid JSON" (warn) when supplied and omits when null/omitted', async () => {
+    const service = setup('{not-valid-json');
+
+    await expect(
+      service.moderateContent('https://img/1.webp', { user_id: 3, moderated_for: 'user_media_42' }, LOG),
+    ).rejects.toThrow('no usable verdict');
+
+    const invalidJsonCall = mockLogger.warn.mock.calls.find(([msg]) => msg === 'AI returned invalid JSON');
+    expect(invalidJsonCall).toBeDefined();
+    expect(invalidJsonCall![1]).toMatchObject({
+      user_id: 3,
+      moderated_for: 'user_media_42',
+    });
+
+    mockLogger.warn.mockReset();
+    await expect(
+      service.moderateContent('https://img/1.webp', { user_id: 3 }, LOG),
+    ).rejects.toThrow('no usable verdict');
+
+    const omittedCall = mockLogger.warn.mock.calls.find(([msg]) => msg === 'AI returned invalid JSON');
+    expect(omittedCall).toBeDefined();
+    expect(omittedCall![1]).not.toHaveProperty('moderated_for');
+  });
 });

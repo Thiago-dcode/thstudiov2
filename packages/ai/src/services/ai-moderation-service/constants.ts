@@ -1,6 +1,6 @@
 /**
  * Constants used by {@link AiModerationService}. Kept apart from the service so the prompt can be
- * read and reviewed on its own. Not shared with `ai-service`: each service owns its constants.
+ * read and reviewed on its own. Not shared with `ai-seo-service`: each service owns its constants.
  */
 
 /**

@@ -9,7 +9,7 @@ vi.mock('@repo/logging/config/logging', async () => {
 
 import { createOpenAI } from '@ai-sdk/openai';
 import { JobDispatcher } from '@repo/messaging/job-dispatcher';
-import { AiService } from '../services/ai-service';
+import { AiSeoService } from '../services/ai-seo-service';
 import { AiModerationService } from '../services/ai-moderation-service';
 
 const body = (text: string, usage = { input_tokens: 10, output_tokens: 5, total_tokens: 15 }) => ({
@@ -32,10 +32,10 @@ const entityReply = JSON.stringify({ translations: { EN: T, ES: T, PT: T } });
 
 beforeEach(() => vi.clearAllMocks());
 
-describe('AiService / AiModerationService through the real AI SDK', () => {
-  it('AC-7: AiService sends low reasoning effort, store:false and no temperature', async () => {
+describe('AiSeoService / AiModerationService through the real AI SDK', () => {
+  it('AC-7: AiSeoService sends low reasoning effort, store:false and no temperature', async () => {
     const { model, sent } = setup(entityReply);
-    await AiService.instance(model).generateUserMetadata(profile, { user_id: 3 }).catch(() => undefined);
+    await AiSeoService.instance(model).generateUserMetadata(profile, { user_id: 3 }).catch(() => undefined);
 
     expect(sent().reasoning).toEqual({ effort: 'low' });
     expect(sent().store).toBe(false);
@@ -54,7 +54,7 @@ describe('AiService / AiModerationService through the real AI SDK', () => {
   it('AC-11: usage goes through JobDispatcher with the model id, the user and the caller trace', async () => {
     const { model } = setup(entityReply, 'gpt-5-usage');
     const log = { traceparent: 'abc' } as never;
-    await AiService.instance(model).generateUserMetadata(profile, { user_id: 3 }, log);
+    await AiSeoService.instance(model).generateUserMetadata(profile, { user_id: 3 }, log);
 
     expect(JobDispatcher.createLlmUsageJob).toHaveBeenCalledTimes(1);
     expect(JobDispatcher.createLlmUsageJob).toHaveBeenCalledWith(
@@ -66,7 +66,7 @@ describe('AiService / AiModerationService through the real AI SDK', () => {
   it('AC-11: a reply with no usage records nothing', async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ ...body(entityReply), usage: undefined }), { status: 200, headers: { 'content-type': 'application/json' } }));
     const model = createOpenAI({ apiKey: 'sk-test', fetch: fetch as unknown as typeof globalThis.fetch })('gpt-5');
-    await AiService.instance(model).generateUserMetadata(profile, { user_id: 3 }).catch(() => undefined);
+    await AiSeoService.instance(model).generateUserMetadata(profile, { user_id: 3 }).catch(() => undefined);
 
     expect(JobDispatcher.createLlmUsageJob).not.toHaveBeenCalled();
   });
@@ -75,6 +75,6 @@ describe('AiService / AiModerationService through the real AI SDK', () => {
     vi.mocked(JobDispatcher.createLlmUsageJob).mockRejectedValueOnce(new Error('redis down'));
     const { model } = setup(entityReply);
 
-    await expect(AiService.instance(model).generateUserMetadata(profile, { user_id: 3 })).rejects.toThrow('redis down');
+    await expect(AiSeoService.instance(model).generateUserMetadata(profile, { user_id: 3 })).rejects.toThrow('redis down');
   });
 });

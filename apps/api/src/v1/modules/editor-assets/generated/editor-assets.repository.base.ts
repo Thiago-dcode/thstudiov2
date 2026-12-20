@@ -6,6 +6,9 @@ import type {
   tablesEditorAsset,
   EditorAssetSchema,
   EditorAssetSchemaWithoutTimestamps,
+  tablesEditorAssetSeoTranslation,
+  EditorAssetSeoTranslationSchema,
+  EditorAssetSeoTranslationSchemaWithoutTimestamps,
 } from '@repo/common-lib/schemas/generated/editor-asset';
 
 export const EDITOR_ASSET_COLUMNS = [
@@ -35,6 +38,24 @@ export const EDITOR_ASSET_COLUMNS_NO_TIMESTAMPS = [
 /** Columns an insert must set (no default, not nullable), plus the ones it may set. */
 export type EditorAssetInsert = Pick<EditorAssetSchema, 'user_id' | 'type' | 'mime_type' | 'path' | 'size_bytes'> & Partial<Pick<EditorAssetSchema, 'public_id' | 'width' | 'height'>>;
 export type EditorAssetUpdate = Partial<EditorAssetInsert>;
+
+export const EDITOR_ASSET_SEO_TRANSLATION_COLUMNS = [
+  'editor_asset_seo_translations.id',
+  'editor_asset_seo_translations.editor_asset_id',
+  'editor_asset_seo_translations.lang',
+  'editor_asset_seo_translations.alt_text',
+  'editor_asset_seo_translations.created_at',
+  'editor_asset_seo_translations.updated_at',
+] as const satisfies readonly TableColumn<typeof tablesEditorAssetSeoTranslation, EditorAssetSeoTranslationSchema>[];
+export const EDITOR_ASSET_SEO_TRANSLATION_COLUMNS_NO_TIMESTAMPS = [
+  'editor_asset_seo_translations.id',
+  'editor_asset_seo_translations.editor_asset_id',
+  'editor_asset_seo_translations.lang',
+  'editor_asset_seo_translations.alt_text',
+] as const satisfies readonly TableColumn<typeof tablesEditorAssetSeoTranslation, EditorAssetSeoTranslationSchemaWithoutTimestamps>[];
+/** Columns an insert must set (no default, not nullable), plus the ones it may set. */
+export type EditorAssetSeoTranslationInsert = Pick<EditorAssetSeoTranslationSchema, 'editor_asset_id' | 'lang' | 'alt_text'>;
+export type EditorAssetSeoTranslationUpdate = Partial<EditorAssetSeoTranslationInsert>;
 
 /** Typed base bound to `editor_assets`. Hand-written queries go in the subclass, never here. */
 export abstract class GeneratedEditorAssetsRepository extends BaseRepository {

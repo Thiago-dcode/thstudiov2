@@ -67,7 +67,7 @@ describe('@repo/ai final design boundaries', () => {
   });
 
   it('the services call the AI SDK directly and never send a temperature', () => {
-    for (const f of ['services/ai-service/ai.service.ts', 'services/ai-moderation-service/ai-moderation.service.ts']) {
+    for (const f of ['services/ai-seo-service/ai-seo.service.ts', 'services/ai-moderation-service/ai-moderation.service.ts']) {
       const src = code(join(SRC, f));
       expect(src, f).toMatch(/from 'ai'/);
       expect(src, f).toMatch(/generateText\(/);
@@ -76,12 +76,12 @@ describe('@repo/ai final design boundaries', () => {
     expect(code(join(SRC, 'services/llm-reply.ts'))).not.toMatch(/temperature/i);
   });
 
-  it('each service owns its constants.ts and moderation does not reach into ai-service', () => {
-    expect(existsSync(join(SRC, 'services/ai-service/constants.ts'))).toBe(true);
+  it('each service owns its constants.ts and moderation does not reach into ai-seo-service', () => {
+    expect(existsSync(join(SRC, 'services/ai-seo-service/constants.ts'))).toBe(true);
     expect(existsSync(join(SRC, 'services/ai-moderation-service/constants.ts'))).toBe(true);
-    expect(read(join(SRC, 'services/ai-moderation-service/ai-moderation.service.ts'))).not.toMatch(/\.\.\/ai-service/);
-    expect(read(join(SRC, 'services/ai-service/ai.service.ts'))).not.toMatch(/ai-moderation-service/);
-    expect(read(join(SRC, 'services/ai-service/constants.ts'))).not.toContain('REVIEW_VALIDATION_SYSTEM_PROMPT');
+    expect(read(join(SRC, 'services/ai-moderation-service/ai-moderation.service.ts'))).not.toMatch(/\.\.\/ai-seo-service/);
+    expect(read(join(SRC, 'services/ai-seo-service/ai-seo.service.ts'))).not.toMatch(/ai-moderation-service/);
+    expect(read(join(SRC, 'services/ai-seo-service/constants.ts'))).not.toContain('REVIEW_VALIDATION_SYSTEM_PROMPT');
     expect(read(join(SRC, 'services/ai-moderation-service/constants.ts'))).toContain('REVIEW_VALIDATION_SYSTEM_PROMPT');
   });
 

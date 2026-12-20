@@ -8,7 +8,9 @@ import type { LogTraceCarrier } from '@repo/messaging/utils/job-trace';
 import { logService, type LibLogger } from '@repo/logging/config/logging';
 import {
   GenerateEntityMetadataResponse,
+  GenerateImageAltTextResponse,
   GenerateMediaMetadataResponse,
+  ImageAltTextTranslation,
   MediaArtistNotes,
   MediaMetadataPromptCategory,
   MediaSeoTranslation,
@@ -26,9 +28,10 @@ import { truncateSeoText } from '@repo/common-lib/utils/seo-text';
 import { htmlToText } from '@repo/common-lib/utils/rich-text';
 import { COLLECTION_DESCRIPTION_ALLOWED_TAGS, PORTFOLIO_DESCRIPTION_ALLOWED_TAGS, SERVICE_DESCRIPTION_ALLOWED_TAGS } from '@repo/common-lib/constants/rich-text';
 import {
+  buildImageAltTextSchema,
   entityMetadataSchema,
   mediaMetadataSchema,
-} from './ai-response-schemas';
+} from './ai-seo-schemas';
 import {
   ENTITY_SEO_TITLE_MAX,
   ENTITY_SEO_TITLE_TARGET,
@@ -86,7 +89,7 @@ const mediaSignals = (m: MediaPortfolio) => ({
   seo_alt: m.seo_alt ?? null,
 });
 
-export class AiService {
+export class AiSeoService {
   /**
    * A logger for one operation (its `operation` default). Failures log `critical` here, which is
    * what mails the admins (no separate error logger). Built per call: never mutate a shared one.
@@ -101,7 +104,7 @@ export class AiService {
   ) { }
 
   static instance(model?: AiModel) {
-    return new AiService(model);
+    return new AiSeoService(model);
   }
 
   private get model(): AiModel {
@@ -458,6 +461,96 @@ ${categoryLines.join(', AND\n')}.
     });
   }
 
+  /**
+   * Generate plain, literal accessibility `alt_text` for an image in the requested `languages`
+   * using ONE vision structured-output call. Sanitizes each translation to `<= MEDIA_SEO_ALT_MAX`
+   * chars and falls back to `EN` when `EN` was requested and valid.
+   */
+  public async generateImageAltText(
+    imageUrl: string,
+    languages: readonly EnumType<'LANGUAGE_CODE'>[],
+    meta?: { editor_asset_id?: number; user_id?: number },
+    log: LogTraceCarrier = {},
+  ): Promise<GenerateImageAltTextResponse> {
+    const url = imageUrl?.trim();
+    if (!url) {
+      throw new Error('Image alt text generation needs a non-empty image URL');
+    }
+    const uniqueLanguages = [...new Set(languages)];
+    if (!uniqueLanguages.length) {
+      throw new Error('Image alt text generation needs at least one language');
+    }
+
+    const opLog = this.logFor('generate-image-alt-text');
+    const schema = buildImageAltTextSchema(uniqueLanguages);
+
+    try {
+      const { response: result, data, error } = await readReply(this.model, () =>
+        generateText(
+          jsonCall(this.model, {
+            messages: [
+              { role: 'system', content: SEO_SYSTEM_PROMPT },
+              {
+                role: 'user',
+                content: [
+                  {
+                    type: 'text' as const,
+                    text: `Analyze the image ONCE, then write a plain, literal accessibility alt text for EACH language key (${uniqueLanguages.join(', ')}), written strictly IN THAT LANGUAGE.
+
+        Rules:
+        - Each value must be <=${MEDIA_SEO_ALT_MAX} chars, PLAIN TEXT (no quotes, JSON, HTML, markdown, or emoji).
+        - Describe only what is clearly visible in the image for screen-reader users (concrete subject, setting, notable action or composition).
+        - Do NOT start with filler like "Image of", "Photo of", "Picture of", "Imagen de", or "Foto de".
+        - Do NOT invent names, places, or details not visible in the image.
+        - No profanity, slurs, or placeholder text.`,
+                  },
+                  { type: 'image_url' as const, image_url: { url } },
+                ],
+              },
+            ],
+            schema,
+            name: 'image_alt_text',
+          }),
+        ),
+      );
+
+      let translations: ImageAltTextTranslation[] = [];
+      let matchesExpectedResponse = false;
+
+      if (data) {
+        translations = this.buildImageAltTranslations(uniqueLanguages, data.translations);
+        matchesExpectedResponse = translations.some((t) => Boolean(t.alt_text));
+      } else {
+        opLog.warn('AI returned invalid JSON', {
+          editor_asset_id: meta?.editor_asset_id,
+          user_id: meta?.user_id,
+          error: error.message,
+        });
+      }
+
+      if (typeof meta?.user_id === 'number') {
+        await this.emitUsage(
+          {
+            tokens: result.usage?.totalTokens,
+            user_id: meta.user_id,
+            usage_type: 'GENERATE_EDITOR_ASSET_ALT_TEXT',
+            matches_expected_response: matchesExpectedResponse,
+          },
+          log,
+        );
+      }
+
+      return { translations, usage: result.usage };
+    } catch (error) {
+      opLog.error('Failed to generate image alt text', {
+        editor_asset_id: meta?.editor_asset_id,
+        user_id: meta?.user_id,
+        error_name: (error as Error)?.name ?? 'Error',
+      });
+      throw error;
+    }
+  }
+
   private async generateEntityMetadata(params: {
     entityLabel: 'portfolio' | 'collection' | 'service' | 'artist profile';
     logName: string;
@@ -651,6 +744,24 @@ ${categoryLines.join(', AND\n')}.
         if (!r.seo_title) r.seo_title = en.seo_title;
         if (!r.seo_description) r.seo_description = en.seo_description;
         if (!r.seo_alt) r.seo_alt = en.seo_alt;
+      }
+    }
+    return rows;
+  }
+
+  /** One sanitized alt text per requested language; empty locales inherit EN when requested and valid. */
+  private buildImageAltTranslations(
+    languages: readonly EnumType<'LANGUAGE_CODE'>[],
+    raw: Record<string, string>,
+  ): ImageAltTextTranslation[] {
+    const rows: ImageAltTextTranslation[] = languages.map((lang) => ({
+      lang,
+      alt_text: this.sanitizeSeoText(raw[lang] ?? '', MEDIA_SEO_ALT_MAX),
+    }));
+    const en = rows.find((r) => r.lang === 'EN');
+    if (en?.alt_text) {
+      for (const r of rows) {
+        if (!r.alt_text) r.alt_text = en.alt_text;
       }
     }
     return rows;

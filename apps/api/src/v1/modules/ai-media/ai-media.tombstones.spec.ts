@@ -30,7 +30,7 @@ describe('AI metadata jobs and tombstones', () => {
     upsertSeoTranslations: vi.fn(),
     invalidateSeoCache: vi.fn(),
   };
-  const aiService = { generateMediaMetadata: vi.fn() };
+  const aiSeoService = { generateMediaMetadata: vi.fn() };
   const categoriesService = { findAllActive: vi.fn() };
   const queueNotification = vi.spyOn(JobDispatcher, 'createOrUpdateUserNotificationJob');
 
@@ -44,7 +44,7 @@ describe('AI metadata jobs and tombstones', () => {
 
   it('AC-10: a queued metadata job skips before signing assets, calling the model, or persisting/notifying', async () => {
     const processor = new AiMediaProcessor(
-      aiService as never,
+      aiSeoService as never,
       { generateMediaMetadataAndNotify: vi.fn() } as never,
       mediaService as never,
       boundary as never,
@@ -64,7 +64,7 @@ describe('AI metadata jobs and tombstones', () => {
     expect(boundary.findOneByColumn).toHaveBeenCalledWith('id', 61);
     expect(mediaService.getAsset).not.toHaveBeenCalled();
     expect(categoriesService.findAllActive).not.toHaveBeenCalled();
-    expect(aiService.generateMediaMetadata).not.toHaveBeenCalled();
+    expect(aiSeoService.generateMediaMetadata).not.toHaveBeenCalled();
     expect(boundary.updateById).not.toHaveBeenCalled();
     expect(boundary.restoreStatus).not.toHaveBeenCalled();
     expect(boundary.reserveMetadataGeneration).not.toHaveBeenCalled();

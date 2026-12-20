@@ -1,12 +1,12 @@
 import { fakeLlm } from '../../__tests__/fake-llm';
-import { AiService } from '../ai.service';
+import { AiSeoService } from '../ai-seo.service';
 vi.mock('@repo/messaging/job-dispatcher', () => ({
   JobDispatcher: { createLlmUsageJob: vi.fn(), createMediaModerationJob: vi.fn() },
 }));
 import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import type { MediaMetadataPromptCategory } from '@repo/common-lib/types/ai';
 
-// AiService imports the logger relatively, so this is the module it gets.
+// AiSeoService imports the logger relatively, so this is the module it gets.
 vi.mock('@repo/logging/config/logging', async () => {
   const actual = (await vi.importActual<any>('@repo/logging/config/logging'));
   const logger: Record<string, unknown> = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
@@ -42,7 +42,7 @@ const reply = (category_ids: number[]) => ({
 
 const setup = (category_ids: number[]) => {
   const complete = vi.fn().mockResolvedValue(reply(category_ids));
-  const service = AiService.instance(fakeLlm(complete));
+  const service = AiSeoService.instance(fakeLlm(complete));
   const promptOf = () => {
     const content = complete.mock.calls[0][0].messages[1].content as { type: string; text?: string }[];
     return content.find((part) => part.type === 'text')!.text!;
@@ -50,7 +50,7 @@ const setup = (category_ids: number[]) => {
   return { service, promptOf };
 };
 
-describe('AiService.generateMediaMetadata categories', () => {
+describe('AiSeoService.generateMediaMetadata categories', () => {
   it('classifies on its own when the artist picked nothing', async () => {
     const { service, promptOf } = setup([1, 3, 10]);
 
@@ -160,7 +160,7 @@ describe('AiService.generateMediaMetadata categories', () => {
 
   it('returns no categories on an unparseable reply, so the caller leaves the stored ones alone', async () => {
     const complete = vi.fn().mockResolvedValue({ text: 'not json', usage: undefined });
-    const service = AiService.instance(fakeLlm(complete));
+    const service = AiSeoService.instance(fakeLlm(complete));
 
     const result = await service.generateMediaMetadata(
       'https://img/1.webp',
@@ -207,7 +207,7 @@ describe('AiService.generateMediaMetadata categories', () => {
   });
 });
 
-describe('AiService structured outputs', () => {
+describe('AiSeoService structured outputs', () => {
   beforeEach(() => vi.clearAllMocks());
 
   /** Strict mode rejects any object that does not require every property and forbid extras. */
@@ -224,7 +224,7 @@ describe('AiService structured outputs', () => {
   it('asks for the media schema and parses the reply', async () => {
     const { service, complete } = (() => {
       const complete = vi.fn().mockResolvedValue(reply([1]));
-      return { service: AiService.instance(fakeLlm(complete)), complete };
+      return { service: AiSeoService.instance(fakeLlm(complete)), complete };
     })();
 
     await service.generateMediaMetadata('https://img/1.webp', CATEGORIES, META);
@@ -237,7 +237,7 @@ describe('AiService structured outputs', () => {
 
   it('asks for the entity schema', async () => {
     const complete = vi.fn().mockResolvedValue({ text: '{"translations":{}}', usage: undefined });
-    await AiService.instance(fakeLlm(complete)).generateUserMetadata(
+    await AiSeoService.instance(fakeLlm(complete)).generateUserMetadata(
       { name: 'Ana', surname: null, categories: [] } as never,
       { user_id: 1 },
     );

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AiService } from '@repo/ai/services/ai-service';
+import { AiSeoService } from '@repo/ai/services/ai-seo-service';
 import { AiModerationService } from '@repo/ai/services/ai-moderation-service';
 
 // Both services call the AI SDK with `getAiModel()`, resolved on their first call: building the
@@ -7,14 +7,14 @@ import { AiModerationService } from '@repo/ai/services/ai-moderation-service';
 @Module({
   providers: [
     {
-      provide: AiService,
-      useFactory: () => AiService.instance(),
+      provide: AiSeoService,
+      useFactory: () => AiSeoService.instance(),
     },
     {
       provide: AiModerationService,
       useFactory: () => AiModerationService.instance(),
     },
   ],
-  exports: [AiService, AiModerationService],
+  exports: [AiSeoService, AiModerationService],
 })
 export class AiModule { }

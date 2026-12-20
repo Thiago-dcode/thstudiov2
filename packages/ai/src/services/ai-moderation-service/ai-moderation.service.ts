@@ -81,7 +81,12 @@ export class AiModerationService {
    * @param url one image, or the frames sampled from one video — several frames still produce a
    * single verdict, a single usage record and a single moderation job.
    */
-  public async moderateContent(url: string | string[], meta: { user_id: number }, log: LogTraceCarrier = {}) {
+  public async moderateContent(
+    url: string | string[],
+    meta: { user_id: number; moderated_for?: string | null },
+    log: LogTraceCarrier = {},
+  ) {
+    const moderatedFor = meta.moderated_for?.trim().slice(0, 255) || null;
     try {
       this.logFor('moderate-content').warn('Starting to moderate content', {
         // Inline frames (an animated GIF's) are logged by size, not as kilobytes of base64.
@@ -97,6 +102,7 @@ export class AiModerationService {
         this.logFor('moderate-content')
           .warn('AI returned invalid JSON', {
             user_id: meta.user_id,
+            ...(moderatedFor ? { moderated_for: moderatedFor } : {}),
             response_text: text,
             error: parseError,
           });
@@ -120,6 +126,7 @@ export class AiModerationService {
       this.logFor('moderate-content')
         .info('Successfully moderated content', {
           user_id: meta.user_id,
+          ...(moderatedFor ? { moderated_for: moderatedFor } : {}),
           is_allowed: moderation.is_allowed,
           severity: moderation.severity,
           content_type: moderation.content_type,
@@ -133,6 +140,7 @@ export class AiModerationService {
         content_type: moderation.content_type ?? 'unknown',
         reason: moderation.reason ?? null,
         user_id: meta.user_id,
+        moderated_for: moderatedFor,
       }, log);
 
       return {

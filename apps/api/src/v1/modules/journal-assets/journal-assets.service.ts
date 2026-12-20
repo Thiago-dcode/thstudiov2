@@ -5,6 +5,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { DEFAULT_LANGUAGE } from '@repo/common-lib/constants/language';
 import {
   EDITOR_IMAGE_ALIGNMENTS,
   EDITOR_IMAGE_MAX_DISPLAY_PX,
@@ -13,7 +14,7 @@ import {
   JOURNAL_ASSET_MAX_PER_JOURNAL,
   MAX_JOURNAL_IMAGES,
 } from '@repo/common-lib/constants/limits';
-import type { JournalLinkedEditorAssetSchema } from '@repo/common-lib/schemas/journal-asset';
+import type { JournalLinkedEditorAssetWithAltSchema } from '@repo/common-lib/schemas/journal-asset';
 import type { EditorAsset } from '@repo/common-lib/types/editor-asset';
 import type { TiptapContent, TiptapNode } from '@repo/common-lib/types/journal';
 import type {
@@ -300,13 +301,15 @@ export class JournalAssetsService {
   }
 
   /**
-   * Resolves every `image` node of a journal's content for a read: `src` from the stored key and
-   * `width`/`height` (display size if set, else intrinsic). ONE pivot-joined query per journal;
+   * Resolves every `image` node of a journal's content for a read: `src` from the stored key,
+   * localized `alt` from `editor_asset_seo_translations` (requested language with `EN` fallback),
+   * and `width`/`height` (display size if set, else intrinsic). ONE pivot-joined query per journal;
    * nodes whose asset no longer exists are dropped (`dropped` counts them), never thrown.
    */
   async resolveContent(
     journalId: number,
     content: TiptapContent,
+    lang: string = DEFAULT_LANGUAGE,
   ): Promise<{ content: TiptapContent; dropped: number }> {
     const nodes = collectTiptapImageNodes(content);
     if (!nodes.length) {
@@ -314,8 +317,12 @@ export class JournalAssetsService {
     }
 
     const assetIds = [...new Set(nodes.map((node) => node.attrs?.asset_id).filter(isUuid))];
-    const rows = await this.journalAssetsRepository.findByJournalAndPublicIds(journalId, assetIds);
-    const byId = new Map<string, JournalLinkedEditorAssetSchema>(
+    const rows = await this.journalAssetsRepository.findByJournalAndPublicIdsWithAlt(
+      journalId,
+      assetIds,
+      lang,
+    );
+    const byId = new Map<string, JournalLinkedEditorAssetWithAltSchema>(
       rows.filter((row) => row.type === 'image').map((row) => [row.public_id, row]),
     );
     const urls = new Map<string, string>();
@@ -338,6 +345,7 @@ export class JournalAssetsService {
         asset_id: row.public_id,
         title: shortText(attrs.title) || null,
         src,
+        alt: row.alt_text ?? null,
         width: displayPx(attrs.width) ?? row.width ?? null,
         height: displayPx(attrs.height) ?? row.height ?? null,
         align: imageAlign(attrs.align) ?? null,

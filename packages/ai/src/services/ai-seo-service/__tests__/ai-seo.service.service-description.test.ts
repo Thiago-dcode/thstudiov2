@@ -1,24 +1,32 @@
 import { fakeLlm } from '../../__tests__/fake-llm';
-import { AiService } from '../ai.service';
-import type { FullCollection } from '@repo/common-lib/types/collection';
+import { AiSeoService } from '../ai-seo.service';
+import type { FullService } from '@repo/common-lib/types/service';
 
-const collection = (description: string | null) =>
-  ({ title: 'T', description, media: [] }) as unknown as FullCollection;
+const service = (description: string | null) =>
+  ({
+    title: 'T',
+    description,
+    features: [],
+    terms: [],
+    portfolio: null,
+    show_price: false,
+    price: null,
+  }) as unknown as FullService;
 
 const contextFor = async (description: string | null) => {
-  const service = AiService.instance(fakeLlm(vi.fn()));
+  const ai = AiSeoService.instance(fakeLlm(vi.fn()));
   const generate = vi
-    .spyOn(service as unknown as { generateEntityMetadata: (args: unknown) => Promise<unknown> }, 'generateEntityMetadata')
+    .spyOn(ai as unknown as { generateEntityMetadata: (args: unknown) => Promise<unknown> }, 'generateEntityMetadata')
     .mockResolvedValue({ translations: [] });
-  await service.generateCollectionMetadata(
-    collection(description),
+  await ai.generateServiceMetadata(
+    service(description),
     { display_name: 'Ana', profession: null } as never,
-    { collection_id: 1, user_id: 2 },
+    { service_id: 1, user_id: 2 },
   );
   return (generate.mock.calls[0][0] as { context: { description: string | null } }).context;
 };
 
-describe('AiService.generateCollectionMetadata description', () => {
+describe('AiSeoService.generateServiceMetadata description', () => {
   it('sends the rich-text description as plain text', async () => {
     expect((await contextFor('<p><strong>Bold</strong> &amp; text</p><ul><li>one</li></ul>')).description).toBe(
       'Bold & text one',

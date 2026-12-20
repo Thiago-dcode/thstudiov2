@@ -18,17 +18,17 @@ vi.mock('@repo/messaging/job-dispatcher', () => ({
     createMediaModerationJob: (...args: unknown[]) => createMediaModerationJob(...args),
   },
 }));
-import { AiService } from '../ai.service';
+import { AiSeoService } from '../ai-seo.service';
 
 const LOG = { id: 'TRACE-1' };
 const usage = { totalTokens: 42 };
 
 const setup = (text: string) => {
   const complete = vi.fn().mockResolvedValue({ text, usage });
-  return AiService.instance(fakeLlm(complete));
+  return AiSeoService.instance(fakeLlm(complete));
 };
 
-describe('AiService logs through lib loggers built per operation (AC-5)', () => {
+describe('AiSeoService logs through lib loggers built per operation (AC-5)', () => {
   beforeEach(() => {
     mockLibConfigs.length = 0;
     Object.values(mockLogger).forEach((fn) => fn.mockReset());
@@ -44,7 +44,7 @@ describe('AiService logs through lib loggers built per operation (AC-5)', () => 
   });
 });
 
-describe('AiService forwards the caller log config to the jobs it creates', () => {
+describe('AiSeoService forwards the caller log config to the jobs it creates', () => {
   beforeEach(() => {
     createLlmUsageJob.mockReset().mockResolvedValue(undefined);
     createMediaModerationJob.mockReset().mockResolvedValue(undefined);

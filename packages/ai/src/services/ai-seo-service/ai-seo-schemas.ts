@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import type { EnumType } from '@repo/common-lib/constants/enums';
 
 /**
- * The reply contract of every AiService call. `generateText` turns each schema into
+ * The reply contract of every AiSeoService call. `generateText` turns each schema into
  * the provider's strict JSON schema (every property required, no extra keys) and validates the
  * reply against the same schema, so the `.describe()` texts are what tells the model what to write.
  * Build them once and keep them stable: the provider caches the processed schema, and a new one
@@ -38,3 +39,29 @@ export const mediaMetadataSchema = z.object({
 export const entityMetadataSchema = z.object({
   translations: perLocale(z.object({ seo_title: SEO_TITLE, seo_description: SEO_DESCRIPTION })),
 });
+
+const imageAltTextSchemaCache = new Map<string, z.ZodObject<{ translations: z.ZodObject<Record<string, z.ZodString>> }>>();
+
+/**
+ * Cached strict JSON schema for {@link AiSeoService.generateImageAltText}. Keyed by the sorted
+ * requested language codes so OpenAI's schema cache stays warm across calls.
+ */
+export const buildImageAltTextSchema = (languages: readonly EnumType<'LANGUAGE_CODE'>[]) => {
+  const sorted = [...new Set(languages)].sort();
+  const key = sorted.join(',');
+  const cached = imageAltTextSchemaCache.get(key);
+  if (cached) return cached;
+
+  const shape: Record<string, z.ZodString> = {};
+  for (const lang of sorted) {
+    shape[lang] = z
+      .string()
+      .describe(`Plain, literal accessibility alt text of the visible image content, written in ${lang}.`);
+  }
+
+  const schema = z.object({
+    translations: z.object(shape),
+  });
+  imageAltTextSchemaCache.set(key, schema);
+  return schema;
+};

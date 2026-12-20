@@ -56,6 +56,7 @@ export class AboutPageService {
       const photoUrl = await this.helpers.getAsset(photoPath);
       const { moderation } = await this.aiModerationService.moderateContent(photoUrl, {
         user_id: userId,
+        moderated_for: 'about_page_photo',
       }, this.requestService.traceCarrier());
       if (!moderation.is_allowed) {
         await this.helpers.deleteAsset(photoPath);
@@ -95,6 +96,7 @@ export class AboutPageService {
       const photoUrl = await this.helpers.getAsset(newPhotoPath);
       const { moderation } = await this.aiModerationService.moderateContent(photoUrl, {
         user_id: aboutPage.user_id,
+        moderated_for: `about_page_photo_${aboutPage.id}`,
       }, this.requestService.traceCarrier());
       if (!moderation.is_allowed) {
         await this.helpers.deleteAsset(newPhotoPath);

@@ -39,7 +39,64 @@ describe('AiModerationService.moderateContent', () => {
 
     expect(result.moderation.is_allowed).toBe(false);
     expect(JobDispatcher.createMediaModerationJob).toHaveBeenCalledWith(
-      expect.objectContaining({ is_allowed: false, severity: 9 }),
+      expect.objectContaining({ is_allowed: false, severity: 9, moderated_for: null }),
+      {},
+    );
+  });
+
+  it('AC-4: forwards moderated_for to JobDispatcher.createMediaModerationJob when supplied', async () => {
+    const complete = vi.fn().mockResolvedValue({
+      text: JSON.stringify({ is_allowed: true, severity: 0, content_type: 'photograph', reason: '' }),
+      usage: undefined,
+    });
+    const service = AiModerationService.instance(fakeLlm(complete));
+
+    await service.moderateContent('https://cdn.example.test/m.jpg', {
+      user_id: 7,
+      moderated_for: 'user_avatar',
+    });
+
+    expect(JobDispatcher.createMediaModerationJob).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 7, moderated_for: 'user_avatar' }),
+      {},
+    );
+  });
+
+  it('AC-4: trims whitespace and truncates moderated_for to 255 characters', async () => {
+    const complete = vi.fn().mockResolvedValue({
+      text: JSON.stringify({ is_allowed: true, severity: 0, content_type: 'photograph', reason: '' }),
+      usage: undefined,
+    });
+    const service = AiModerationService.instance(fakeLlm(complete));
+    const longSlug = 'a'.repeat(300);
+
+    await service.moderateContent('https://cdn.example.test/m.jpg', {
+      user_id: 7,
+      moderated_for: `   ${longSlug}   `,
+    });
+
+    const payload = (JobDispatcher.createMediaModerationJob as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(payload.moderated_for).toBe('a'.repeat(255));
+    expect(payload.moderated_for.length).toBe(255);
+  });
+
+  it.each([
+    ['omitted', undefined],
+    ['null', null],
+    ['empty string', ''],
+    ['whitespace-only', '   \t\n  '],
+  ])('AC-4: defaults moderated_for to null when %s', async (_label, moderated_for) => {
+    const complete = vi.fn().mockResolvedValue({
+      text: JSON.stringify({ is_allowed: true, severity: 0, content_type: 'photograph', reason: '' }),
+      usage: undefined,
+    });
+    const service = AiModerationService.instance(fakeLlm(complete));
+    const meta = moderated_for === undefined ? { user_id: 7 } : { user_id: 7, moderated_for };
+
+    await service.moderateContent('https://cdn.example.test/m.jpg', meta);
+
+    expect(JobDispatcher.createMediaModerationJob).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 7, moderated_for: null }),
       {},
     );
   });

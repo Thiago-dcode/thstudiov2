@@ -105,7 +105,8 @@ const build = () => {
     isAdmin: vi.fn(() => false),
     canSeeHidden: vi.fn(async () => true),
   };
-  Object.defineProperty(h.requestService, 'language', { get: () => 'EN', configurable: true });
+  let currentLanguage = 'EN';
+  Object.defineProperty(h.requestService, 'language', { get: () => currentLanguage, configurable: true });
 
   const service = new JournalsService(
     journalsRepository as never,
@@ -118,7 +119,15 @@ const build = () => {
     h.service,
   );
 
-  return { ...h, journals: service, journalsRepository, journalRow };
+  return {
+    ...h,
+    journals: service,
+    journalsRepository,
+    journalRow,
+    setLanguage: (lang: string) => {
+      currentLanguage = lang;
+    },
+  };
 };
 
 let output: Line[] = [];
@@ -295,11 +304,12 @@ describe('JournalsService with body images (tiptap-image-upload)', () => {
       const nodes = imagesOf(content);
       expect(nodes).toHaveLength(2);
       const pathOf = (id: string) => t.db.editorAssets.find((r) => r.public_id === id)!.path;
-      // A legacy `alt` in stored content is not returned.
+      // A legacy `alt` in stored content is not returned; with no translation yet, `alt` is `null`.
       expect(nodes[0].attrs).toEqual({
         asset_id: a.id,
         title: null,
         src: `https://cdn.example.com/${pathOf(a.id)}`,
+        alt: null,
         width: 300,
         height: 200,
         align: 'center',
@@ -309,6 +319,7 @@ describe('JournalsService with body images (tiptap-image-upload)', () => {
         expect.objectContaining({
           asset_id: b.id,
           src: `https://cdn.example.com/${pathOf(b.id)}`,
+          alt: null,
           width: 1600,
           height: 900,
           align: null,
@@ -323,15 +334,16 @@ describe('JournalsService with body images (tiptap-image-upload)', () => {
     ])('AC-11: %s returns image nodes with src and size using ONE asset query', async (_label, read) => {
       const t = build();
       const { a, b } = await seedSaved(t);
-      t.journalAssetsRepository.findByJournalAndPublicIds.mockClear();
+      t.journalAssetsRepository.findByJournalAndPublicIdsWithAlt.mockClear();
 
       const result = await read(t);
 
       expectResolved((result as { content: unknown }).content, t, a, b);
-      expect(t.journalAssetsRepository.findByJournalAndPublicIds).toHaveBeenCalledTimes(1);
-      expect(t.journalAssetsRepository.findByJournalAndPublicIds).toHaveBeenCalledWith(
+      expect(t.journalAssetsRepository.findByJournalAndPublicIdsWithAlt).toHaveBeenCalledTimes(1);
+      expect(t.journalAssetsRepository.findByJournalAndPublicIdsWithAlt).toHaveBeenCalledWith(
         JOURNAL_ID,
         expect.arrayContaining([a.id, b.id]),
+        'EN',
       );
     });
 
@@ -374,6 +386,7 @@ describe('JournalsService with body images (tiptap-image-upload)', () => {
       t.journalRow(JOURNAL_ID)!.content = doc(para('only text'));
       await t.journals.findOneForOwner('my-slug');
       expect(t.journalAssetsRepository.findByJournalAndPublicIds).not.toHaveBeenCalled();
+      expect(t.journalAssetsRepository.findByJournalAndPublicIdsWithAlt).not.toHaveBeenCalled();
     });
   });
 
@@ -546,6 +559,85 @@ describe('JournalsService with body images (tiptap-image-upload)', () => {
       } as never);
       expect(journalExcerpt(result.content as never)).toBe('Hello world');
       expect(journalExcerpt(t.journalRow(JOURNAL_ID)!.content as never)).toBe('Hello world');
+    });
+  });
+
+  describe('AC-7: localized alt text hydration on journal reads', () => {
+    const seedWithTranslations = async (t: ReturnType<typeof build>) => {
+      const a = await t.upload(JOURNAL_ID);
+      const b = await t.upload(JOURNAL_ID);
+      const c = await t.upload(JOURNAL_ID);
+      const rowA = t.db.editorAssets.find((r) => r.public_id === a.id)!;
+      const rowB = t.db.editorAssets.find((r) => r.public_id === b.id)!;
+
+      t.db.editorAssetSeoTranslations.push(
+        { editor_asset_id: rowA.id, lang: 'EN', alt_text: 'English alt for A' },
+        { editor_asset_id: rowA.id, lang: 'ES', alt_text: 'Texto alternativo en español para A' },
+        { editor_asset_id: rowA.id, lang: 'PT', alt_text: 'Texto alternativo em português para A' },
+        // Asset B has only EN translation (tests EN fallback when ES/PT is missing)
+        { editor_asset_id: rowB.id, lang: 'EN', alt_text: 'English-only fallback for B' },
+      );
+      // Asset C has no translations at all, and carries a legacy `alt` in stored JSON
+
+      t.journalRow(JOURNAL_ID)!.content = doc(
+        img({ asset_id: a.id, alt: 'legacy-a' }),
+        img({ asset_id: b.id, alt: 'legacy-b' }),
+        img({ asset_id: c.id, alt: 'legacy-c' }),
+      );
+      return { a, b, c };
+    };
+
+    it.each([
+      ['findOneForOwner', (t: ReturnType<typeof build>) => t.journals.findOneForOwner('my-slug')],
+      ['findPublicBySlug', (t: ReturnType<typeof build>) => t.journals.findPublicBySlug('my-slug')],
+      ['findByUsernameAndSlug', (t: ReturnType<typeof build>) => t.journals.findByUsernameAndSlug('artist', 'my-slug')],
+    ])(
+      'AC-7: %s resolves ES, PT, EN localized alt with EN fallback, null when missing, ignores legacy alt, in ONE query',
+      async (_label, read) => {
+        const t = build();
+        await seedWithTranslations(t);
+
+        for (const [lang, expected] of [
+          ['ES', ['Texto alternativo en español para A', 'English-only fallback for B', null]],
+          ['PT', ['Texto alternativo em português para A', 'English-only fallback for B', null]],
+          ['EN', ['English alt for A', 'English-only fallback for B', null]],
+        ] as const) {
+          t.setLanguage(lang);
+          t.journalAssetsRepository.findByJournalAndPublicIdsWithAlt.mockClear();
+
+          const result = await read(t);
+          const alts = imagesOf((result as { content: unknown }).content).map((n) => n.attrs!.alt);
+          expect(alts).toEqual(expected);
+          expect(t.journalAssetsRepository.findByJournalAndPublicIdsWithAlt).toHaveBeenCalledTimes(1);
+          expect(t.journalAssetsRepository.findByJournalAndPublicIdsWithAlt).toHaveBeenCalledWith(
+            JOURNAL_ID,
+            expect.any(Array),
+            lang,
+          );
+        }
+      },
+    );
+
+    it('AC-7: update response resolves localized alt for the request language', async () => {
+      const t = build();
+      const { a, b, c } = await seedWithTranslations(t);
+      t.setLanguage('ES');
+      t.journalAssetsRepository.findByJournalAndPublicIdsWithAlt.mockClear();
+
+      const result = await t.journals.update(JOURNAL_ID, {
+        content: doc(
+          img({ asset_id: a.id, alt: 'client-supplied' }),
+          img({ asset_id: b.id }),
+          img({ asset_id: c.id }),
+        ),
+      } as never);
+
+      expect(imagesOf(result.content).map((n) => n.attrs!.alt)).toEqual([
+        'Texto alternativo en español para A',
+        'English-only fallback for B',
+        null,
+      ]);
+      expect(t.journalAssetsRepository.findByJournalAndPublicIdsWithAlt).toHaveBeenCalledTimes(1);
     });
   });
 });

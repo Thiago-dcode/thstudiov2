@@ -1,7 +1,7 @@
 import { Processor } from '@nestjs/bullmq';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Job } from 'bullmq';
-import { AiService } from '@repo/ai/services/ai-service';
+import { AiSeoService } from '@repo/ai/services/ai-seo-service';
 import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import {
   AI_MEDIA_QUEUE,
@@ -27,7 +27,7 @@ export class AiMediaProcessor extends GlobalProcessor {
   private readonly logger: ApiLogger;
 
   constructor(
-    private readonly aiService: AiService,
+    private readonly aiSeoService: AiSeoService,
     private readonly aiMediaService: AiMediaService,
     private readonly mediaService: MediaService,
     private readonly mediaRepository: MediaRepository,
@@ -109,7 +109,7 @@ export class AiMediaProcessor extends GlobalProcessor {
             : [asset.thumbnail]
           : [asset.url];
 
-      const metadata = await this.aiService.generateMediaMetadata(
+      const metadata = await this.aiSeoService.generateMediaMetadata(
         urls,
         categories,
         {
