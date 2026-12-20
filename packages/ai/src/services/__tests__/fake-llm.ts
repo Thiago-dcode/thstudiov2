@@ -4,7 +4,7 @@ import type { LlmUsage } from '../llm-reply';
 type RawReply = { text?: string; refusal?: string; incomplete?: boolean; usage?: LlmUsage };
 
 /**
- * A model for `AiService.instance(model)` whose reply is the test's `complete` mock. The service
+ * A model for `AiSeoService.instance(model)` whose reply is the test's `complete` mock. The service
  * runs the real `generateText`, so parsing, schema validation and the refusal / truncation
  * mapping behave as in production. `complete` receives what the model was asked: `messages` (our
  * shape), `responseFormat` (the JSON schema and its name), `maxTokens`.

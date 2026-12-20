@@ -18,7 +18,7 @@ description: High-level tech stack, project structure, and core principles. Use 
 - `packages/messaging` → `@repo/messaging`: message service ports and adapters (BullMQ), job trace helpers
 - `packages/media-compute` → `@repo/media-compute`: image/video compression (sharp, ffmpeg) and the local media compute
 - `packages/payments` → `@repo/payments`: Stripe and PayPal payment services
-- `packages/ai` → `@repo/ai`: AiService, AiModerationService and the AI model config (Vercel AI SDK: `ai` + `@ai-sdk/openai`), server-only
+- `packages/ai` → `@repo/ai`: AiSeoService, AiModerationService and the AI model config (Vercel AI SDK: `ai` + `@ai-sdk/openai`), server-only
 - `packages/ops` → `@repo/ops`: the `opscli` operations CLI (backup and restore, Stripe and S3 maintenance, media thumbnails, SEO requeue, seeds). `dbcli` (`@repo/database`) keeps migrations and `gen:*`
 - `packages/frontend-lib` → Frontend-only shared logic
 

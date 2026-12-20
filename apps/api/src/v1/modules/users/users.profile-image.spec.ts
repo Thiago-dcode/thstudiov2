@@ -33,26 +33,38 @@ const build = (moderation: { is_allowed: boolean; reason?: string }) => {
     {} as never, // userSessionsService
     tempUploads as never,
   );
-  const store = () =>
+  const store = (kind: 'avatar' | 'banner' = 'avatar') =>
     (service as unknown as {
       storeProfileImage: (args: unknown) => Promise<string>;
-    }).storeProfileImage({ user: USER, uploadId: UPLOAD, kind: 'avatar', nameParts: ['Paula'], targetSizeMb: 0.3 });
+    }).storeProfileImage({ user: USER, uploadId: UPLOAD, kind, nameParts: ['Paula'], targetSizeMb: 0.3 });
   return { store, helpers, aiService, optimized };
 };
 
 describe('UserService.storeProfileImage', () => {
-  it('moderates the re-encoded bytes inline, then stores them', async () => {
+  it('AC-5: moderates the re-encoded avatar bytes inline with moderated_for "user_avatar", then stores them', async () => {
     const { store, helpers, aiService, optimized } = build({ is_allowed: true });
 
-    const path = await store();
+    const path = await store('avatar');
 
     expect(aiService.moderateContent).toHaveBeenCalledWith(
       `data:image/webp;base64,${optimized.toString('base64')}`,
-      { user_id: USER.id },
+      { user_id: USER.id, moderated_for: 'user_avatar' },
       expect.objectContaining({ service: 'api' }),
     );
     expect(helpers.writeAssetFile).toHaveBeenCalledWith(expect.stringMatching(/profile\.webp$/), path);
     expect(path).toMatch(new RegExp(`^users/${USER.public_id}/.+avatar.+\.webp$`));
+  });
+
+  it('AC-5: moderates banner bytes inline with moderated_for "user_banner"', async () => {
+    const { store, aiService, optimized } = build({ is_allowed: true });
+
+    await store('banner');
+
+    expect(aiService.moderateContent).toHaveBeenCalledWith(
+      `data:image/webp;base64,${optimized.toString('base64')}`,
+      { user_id: USER.id, moderated_for: 'user_banner' },
+      expect.objectContaining({ service: 'api' }),
+    );
   });
 
   it('stores nothing when moderation rejects the image', async () => {

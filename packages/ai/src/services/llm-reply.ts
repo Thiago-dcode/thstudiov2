@@ -17,7 +17,7 @@ import { logService } from '@repo/logging/config/logging';
 import type { AiModel } from '../config/ai';
 
 /**
- * What `AiService` and `AiModerationService` share around their direct `generateText` calls:
+ * What `AiSeoService` and `AiModerationService` share around their direct `generateText` calls:
  * the call options every JSON call needs (`jsonCall`), the one log line per call and the mapping of
  * a refusal, a truncated reply, bad JSON or a schema mismatch to an `error` result (`readReply`).
  * The services call the SDK themselves.

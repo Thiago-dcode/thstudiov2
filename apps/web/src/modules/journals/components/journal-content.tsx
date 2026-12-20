@@ -252,6 +252,8 @@ function renderNode(node: TiptapNode, depth: number, key: string): ReactNode {
       const width = toImageDimension(node.attrs?.width);
       const height = toImageDimension(node.attrs?.height);
       const sized = width && height;
+      const alt =
+        typeof node.attrs?.alt === "string" ? node.attrs.alt.trim() : "";
       const align =
         node.attrs?.align === "center" || node.attrs?.align === "right"
           ? node.attrs.align
@@ -264,8 +266,7 @@ function renderNode(node: TiptapNode, depth: number, key: string): ReactNode {
         >
           <Image
             src={src}
-            // No alt text yet (it will be AI-generated); empty marks the image decorative.
-            alt=""
+            alt={alt}
             width={sized ? width : IMAGE_FALLBACK_SIZE.width}
             height={sized ? height : IMAGE_FALLBACK_SIZE.height}
             sizes="(min-width: 768px) 720px, 100vw"

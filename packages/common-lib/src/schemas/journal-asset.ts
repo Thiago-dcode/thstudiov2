@@ -16,3 +16,11 @@ export type JournalLinkedEditorAssetSchema = Pick<
   'id' | 'public_id' | 'user_id' | 'type' | 'path' | 'width' | 'height'
 > &
   Pick<JournalAssetSchema, 'journal_id'>;
+
+/**
+ * Same joined shape with the localized `alt_text` resolved via `COALESCE(t_req.alt_text, t_en.alt_text)`
+ * from `editor_asset_seo_translations` (null when no translation exists yet).
+ */
+export type JournalLinkedEditorAssetWithAltSchema = JournalLinkedEditorAssetSchema & {
+  alt_text: string | null;
+};

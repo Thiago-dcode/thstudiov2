@@ -210,8 +210,20 @@ describe('MediaProcessor video cover', () => {
                 { record: vi.fn().mockResolvedValue(false) } as any,
                 mediaCompute as any,
             );
-            return { processor, storageService, mediaCompute, video, mediaRepository };
+            return { processor, storageService, mediaCompute, video, mediaRepository, aiService };
         };
+
+        it('AC-5: moderates the new video cover frame with moderated_for "user_media_<id>_cover"', async () => {
+            const { processor, aiService } = build();
+
+            await processor.setVideoThumbnail();
+
+            expect(aiService.moderateContent).toHaveBeenCalledWith(
+                'https://cdn.test/cover',
+                { user_id: finishedVideo.user_id, moderated_for: `user_media_${finishedVideo.id}_cover` },
+                expect.objectContaining({ service: 'worker' }),
+            );
+        });
 
         it('swaps previews[0] for the new frame and keeps the byte sum honest', async () => {
             const { processor, storageService, video, mediaRepository } = build();

@@ -341,7 +341,7 @@ describe('moved files (AC-1 to AC-5)', () => {
     for (const p of ['services/ai-service', 'services/ai-moderation-service', 'services/llm-service', 'services/ai-usage.ts', 'services/__tests__/fake-llm.ts', 'config/llm.ts']) {
       expect(filesUnder(join(ROOT, BL, p)).map(rel), p).toEqual([]);
     }
-    for (const p of ['services/ai-service', 'services/ai-moderation-service', 'config/ai.ts']) {
+    for (const p of ['services/ai-seo-service', 'services/ai-moderation-service', 'config/ai.ts']) {
       expect(filesUnder(join(ROOT, 'packages/ai/src', p)).length, p).toBeGreaterThan(0);
     }
     expect(Object.keys(manifestOf('@repo/backend-lib').dependencies ?? {})).not.toContain('@repo/ai');

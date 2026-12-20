@@ -151,6 +151,7 @@ export class ServiceService {
       const thumbnailUrl = await this.helpers.getAsset(thumbnailPath);
       const { moderation } = await this.aiModerationService.moderateContent(thumbnailUrl, {
         user_id: request.user_id,
+        moderated_for: `service_thumbnail_${slug}`,
       }, this.requestService.traceCarrier());
 
       if (!moderation.is_allowed) {
@@ -245,6 +246,7 @@ export class ServiceService {
       const thumbnailUrl = await this.helpers.getAsset(thumbnailPath);
       const { moderation } = await this.aiModerationService.moderateContent(thumbnailUrl, {
         user_id: service.user_id,
+        moderated_for: `service_thumbnail_${id}`,
       }, this.requestService.traceCarrier());
 
       if (!moderation.is_allowed) {

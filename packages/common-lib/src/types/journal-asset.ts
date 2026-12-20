@@ -14,12 +14,13 @@ export type JournalImageNodeAttrs = {
   align?: EditorImageAlignment;
 };
 
-/** An `image` node as returned by journal reads: the canonical attrs plus the resolved `src`. */
+/** An `image` node as returned by journal reads: the canonical attrs plus the resolved `src` and localized `alt`. */
 export type ResolvedJournalImageNodeAttrs = Omit<
   JournalImageNodeAttrs,
   'width' | 'height' | 'align'
 > & {
   src: string;
+  alt: string | null;
   width: number | null;
   height: number | null;
   align: EditorImageAlignment | null;

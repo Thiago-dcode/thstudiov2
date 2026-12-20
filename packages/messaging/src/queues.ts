@@ -5,6 +5,7 @@ import {
     BACKUP_QUEUE,
     COMPLETE_ACCOUNT_INVITATION_QUEUE,
     EDGE_CACHE_QUEUE,
+    EDITOR_ASSETS_QUEUE,
     EMAIL_PREFERENCES_QUEUE,
     JOB_COMPUTE_USER_METRICS,
     JOB_CREATE_OR_UPDATE_LOCATION,
@@ -16,6 +17,7 @@ import {
     JOB_DELETE_USER_ACCOUNT,
     JOB_DELETE_USER_FOLDER,
     JOB_FLUSH_LOGS,
+    JOB_GENERATE_EDITOR_ASSET_ALT_TEXT,
     JOB_GENERATE_ENTITY_METADATA,
     JOB_GENERATE_MEDIA_METADATA,
     JOB_GENERATE_MEDIA_METADATA_AND_NOTIFY,
@@ -58,6 +60,7 @@ import type {
     GenerateSingleEntityMetadataPayload,
 } from '@repo/common-lib/types/ai';
 import type { PurgeArtistEdgeCacheJobInput, PurgeHomepageEdgeCacheJobInput } from '@repo/common-lib/types/edge-cache';
+import type { GenerateEditorAssetAltTextJobInput } from '@repo/common-lib/types/editor-asset';
 import type { CreateOrUpdateEmailPreferencePayload } from '@repo/common-lib/types/email-preferences';
 import type { CreateLlmTokensUsageInput } from '@repo/common-lib/types/llm-tokens-usage';
 import type { CreateOrUpdateLocationPayload } from '@repo/common-lib/types/location';
@@ -140,6 +143,11 @@ export type UserReviewsJobs = {
     [JOB_VALIDATE_USER_REVIEW]: ValidateUserReviewJobInput;
 };
 export const userReviewsQueue = defineQueue<UserReviewsJobs>(USER_REVIEWS_QUEUE);
+
+export type EditorAssetsJobs = {
+    [JOB_GENERATE_EDITOR_ASSET_ALT_TEXT]: GenerateEditorAssetAltTextJobInput;
+};
+export const editorAssetsQueue = defineQueue<EditorAssetsJobs>(EDITOR_ASSETS_QUEUE);
 
 export type UserNotificationsJobs = {
     [JOB_CREATE_OR_UPDATE_USER_NOTIFICATION]: CreateUserNotificationInput;

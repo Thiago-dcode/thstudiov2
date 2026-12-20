@@ -21,6 +21,7 @@ export class MediaModerationRepository extends BaseRepository {
     'media_moderations.content_type',
     'media_moderations.reason',
     'media_moderations.user_id',
+    'media_moderations.moderated_for',
     'media_moderations.created_at',
     'media_moderations.updated_at',
   ] as const;
@@ -130,6 +131,7 @@ export class MediaModerationRepository extends BaseRepository {
       content_type: result.content_type,
       reason: result.reason,
       user_id: result.user_id,
+      moderated_for: result.moderated_for,
       created_at: result.created_at,
       updated_at: result.updated_at,
     };

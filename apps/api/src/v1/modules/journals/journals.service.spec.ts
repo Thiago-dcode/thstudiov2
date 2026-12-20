@@ -917,7 +917,7 @@ describe('JournalsService', () => {
       expect(traceSpy).toHaveBeenCalledTimes(1);
       expect(aiModerationService.moderateContent).toHaveBeenCalledWith(
         `https://cdn.example.com/${setAssetArg.path}`,
-        { user_id: 7 },
+        { user_id: 7, moderated_for: 'journal_cover_studio-notes' },
         traceSpy.mock.results[0].value,
       );
 
@@ -1027,7 +1027,7 @@ describe('JournalsService', () => {
       expect(traceSpy).toHaveBeenCalledTimes(1);
       expect(aiModerationService.moderateContent).toHaveBeenCalledWith(
         `https://cdn.example.com/${newKey}`,
-        { user_id: 7 },
+        { user_id: 7, moderated_for: 'journal_cover_101' },
         traceSpy.mock.results[0].value,
       );
       expect(journalsRepository.updateForOwner).toHaveBeenCalledWith(

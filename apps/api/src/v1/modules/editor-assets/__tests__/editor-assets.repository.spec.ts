@@ -43,4 +43,28 @@ describe('EditorAssetsRepository (tiptap-image-upload)', () => {
     await expect(repository.deleteByIds([])).resolves.toBe(0);
     expect(Query.raw).not.toHaveBeenCalled();
   });
+
+  it('AC-6: upsertSeoTranslations runs a parameterized INSERT ... ON CONFLICT (editor_asset_id, lang) DO UPDATE', async () => {
+    await repository.upsertSeoTranslations(42, [
+      { lang: 'EN', alt_text: 'A ceramic vase' },
+      { lang: 'ES', alt_text: 'Un jarrón de cerámica' },
+    ]);
+
+    expect(Query.raw).toHaveBeenCalledTimes(1);
+    const [q, params] = (Query.raw as Mock).mock.calls[0];
+    const text = sql(q);
+    expect(text).toMatch(/INSERT INTO editor_asset_seo_translations/i);
+    expect(text).toMatch(/ON CONFLICT\s*\(\s*editor_asset_id\s*,\s*lang\s*\)\s*DO UPDATE/i);
+    expect(text).toMatch(/alt_text\s*=\s*EXCLUDED\.alt_text/i);
+    expect(text).toMatch(/updated_at\s*=\s*NOW\(\)/i);
+    // Ensure values are parameterized rather than interpolated into SQL
+    expect(text).not.toContain('A ceramic vase');
+    expect(text).not.toContain('Un jarrón de cerámica');
+    expect(params).toEqual([42, 'EN', 'A ceramic vase', 42, 'ES', 'Un jarrón de cerámica']);
+  });
+
+  it('AC-6: upsertSeoTranslations with an empty array is a no-op', async () => {
+    await repository.upsertSeoTranslations(42, []);
+    expect(Query.raw).not.toHaveBeenCalled();
+  });
 });

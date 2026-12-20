@@ -3,7 +3,7 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Job } from 'bullmq';
 import { LlmTokensUsageRepository } from './llm-tokens-usage.repository';
 import { MediaModerationRepository } from './media-moderation.repository';
-import { AiService } from '@repo/ai/services/ai-service';
+import { AiSeoService } from '@repo/ai/services/ai-seo-service';
 import { MailService } from '@repo/backend-lib/services/mail-service';
 import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { UserAiCreditsEndedMail } from '../user-extra-data/mails/user-metrics-ended';
@@ -64,7 +64,7 @@ export class AiProcessor extends GlobalProcessor {
     private readonly userAccountBannedMail: UserAccountBannedMail,
     private readonly userService: UserService,
     private readonly planSubscriptionsService: PlanSubscriptionsService,
-    private readonly aiService: AiService,
+    private readonly aiSeoService: AiSeoService,
     private readonly helpers: Helpers,
     private readonly portfolioRepository: PortfolioRepository,
     private readonly collectionRepository: CollectionRepository,
@@ -148,6 +148,7 @@ export class AiProcessor extends GlobalProcessor {
   private async handleMediaModeration(moderationData: CreateMediaModerationInput) {
     // Per-call operation and subject user: never the name builder on this shared logger.
     const fields = { operation: 'moderate-content' };
+    const moderatedFor = moderationData.moderated_for || null;
     // Only the insert may fail the job. Once the row exists, a BullMQ retry would insert it again
     // and count the same violation twice (a second strike, a second ban step), so failures after
     // this point are logged and the job completes.
@@ -157,7 +158,12 @@ export class AiProcessor extends GlobalProcessor {
     } catch (error) {
       this.logger.error(
         'Failed to record moderation',
-        { user_id: moderationData.user_id, error_message: error instanceof Error ? error.message : 'Unknown error', ...fields },
+        {
+          user_id: moderationData.user_id,
+          ...(moderatedFor ? { moderated_for: moderatedFor } : {}),
+          error_message: error instanceof Error ? error.message : 'Unknown error',
+          ...fields,
+        },
       );
       throw error;
     }
@@ -170,6 +176,7 @@ export class AiProcessor extends GlobalProcessor {
         moderation_id: moderation.id,
         is_allowed: moderation.is_allowed,
         severity: moderation.severity,
+        ...(moderatedFor ? { moderated_for: moderatedFor } : {}),
         ...(mediaId ? { media_id: mediaId } : {}),
         ...fields,
       },
@@ -186,7 +193,14 @@ export class AiProcessor extends GlobalProcessor {
         const totalStrikes = extraData.account_strikes + 1;
         this.logger.warn(
           'Content rejected by moderation',
-          { user_id: moderationData.user_id, moderation_id: moderation.id, severity: moderation.severity, account_strikes: totalStrikes, ...fields },
+          {
+            user_id: moderationData.user_id,
+            moderation_id: moderation.id,
+            severity: moderation.severity,
+            account_strikes: totalStrikes,
+            ...(moderatedFor ? { moderated_for: moderatedFor } : {}),
+            ...fields,
+          },
         );
 
         if (totalStrikes >= STRIKES_TO_BAN) {
@@ -309,7 +323,7 @@ export class AiProcessor extends GlobalProcessor {
             return { skipped: true };
           }
           const artist = this.buildArtistContext(await this.userRepository.getUserProfileById(user_id));
-          const { translations } = await this.aiService.generatePortfolioMetadata(portfolio, artist, {
+          const { translations } = await this.aiSeoService.generatePortfolioMetadata(portfolio, artist, {
             portfolio_id: id,
             user_id,
           }, apiTraceCarrier());
@@ -331,7 +345,7 @@ export class AiProcessor extends GlobalProcessor {
             return { skipped: true };
           }
           const artist = this.buildArtistContext(await this.userRepository.getUserProfileById(user_id));
-          const { translations } = await this.aiService.generateCollectionMetadata(collection, artist, {
+          const { translations } = await this.aiSeoService.generateCollectionMetadata(collection, artist, {
             collection_id: id,
             user_id,
           }, apiTraceCarrier());
@@ -353,7 +367,7 @@ export class AiProcessor extends GlobalProcessor {
             return { skipped: true };
           }
           const artist = this.buildArtistContext(await this.userRepository.getUserProfileById(user_id));
-          const { translations } = await this.aiService.generateServiceMetadata(service, artist, {
+          const { translations } = await this.aiSeoService.generateServiceMetadata(service, artist, {
             service_id: id,
             user_id,
           }, apiTraceCarrier());
@@ -376,7 +390,7 @@ export class AiProcessor extends GlobalProcessor {
             log.warn(`User profile [${id}] not found or missing name/profession, skipping`);
             return { skipped: true };
           }
-          const { translations } = await this.aiService.generateUserMetadata(profile, { user_id }, apiTraceCarrier());
+          const { translations } = await this.aiSeoService.generateUserMetadata(profile, { user_id }, apiTraceCarrier());
           if (!this.hasSeo(translations)) {
             log.warn(`No metadata generated for user [${id}], leaving unstamped to retry next run`);
             return { skipped: true };
@@ -420,7 +434,7 @@ export class AiProcessor extends GlobalProcessor {
 
   /**
    * Minimal artist signals passed to entity SEO generation. Whether the location is actually used is
-   * decided per entity inside `AiService` — services/profiles use it, portfolios/collections never do.
+   * decided per entity inside `AiSeoService` — services/profiles use it, portfolios/collections never do.
    */
   private buildArtistContext(profile: UserProfile | null) {
     return {

@@ -385,7 +385,7 @@ export class MediaProcessor {
     private async moderate(media: Media, input: string | string[]): Promise<ContentModerationFields> {
         const { moderation } = await this.aiModerationService.moderateContent(
             input,
-            { user_id: media.user_id },
+            { user_id: media.user_id, moderated_for: `user_media_${media.id}` },
             this.traceLog(),
         );
         return moderation;
@@ -1028,7 +1028,7 @@ export class MediaProcessor {
         try {
             const { moderation } = await this.aiModerationService.moderateContent(
                 await this.storageService.getUrl(newKey),
-                { user_id: media.user_id },
+                { user_id: media.user_id, moderated_for: `user_media_${media.id}_cover` },
                 this.traceLog(),
             );
             if (!moderation.is_allowed) {

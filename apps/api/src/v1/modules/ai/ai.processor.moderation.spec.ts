@@ -125,4 +125,92 @@ describe('AiProcessor moderation lines', () => {
       expect(line.message).not.toMatch(/\d/);
     }
   });
+
+  it('AC-3 & AC-6: persists moderated_for via mediaModerationRepository.create and includes it on "Moderation recorded" (info)', async () => {
+    const { processor, lines, deps } = build({ account_strikes: 0, ban_count: 0 }, { moderated_for: 'user_avatar' });
+    await processor.process(jobOf({ moderated_for: 'user_avatar' }));
+
+    expect(deps.mediaModerationRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ user_id: 9, moderated_for: 'user_avatar' }),
+    );
+    const [line] = named(lines, 'Moderation recorded');
+    expect(line.level).toBe('INFO');
+    expect(line.operation).toBe('moderate-content');
+    expect(line.extraInfo).toEqual({
+      user_id: 9,
+      moderation_id: 77,
+      is_allowed: true,
+      severity: 1,
+      media_id: 41,
+      moderated_for: 'user_avatar',
+    });
+    expect(JSON.stringify(line)).not.toMatch(/SECRETMODERATIONREASON|victim@example\.com|"reason"/);
+  });
+
+  it('AC-6: includes moderated_for on "Content rejected by moderation" (warn) without leaking reason or email', async () => {
+    const { processor, lines } = build(
+      { account_strikes: 0, ban_count: 0 },
+      { is_allowed: false, severity: 7, moderated_for: 'user_media_41' },
+    );
+    await processor.process(jobOf({ moderated_for: 'user_media_41' }));
+
+    const [line] = named(lines, 'Content rejected by moderation');
+    expect(line.level).toBe('WARN');
+    expect(line.operation).toBe('moderate-content');
+    expect(line.extraInfo).toEqual({
+      user_id: 9,
+      moderation_id: 77,
+      severity: 7,
+      account_strikes: 1,
+      moderated_for: 'user_media_41',
+    });
+    expect(JSON.stringify(line)).not.toMatch(/SECRETMODERATIONREASON|victim@example\.com|"reason"/);
+  });
+
+  it('AC-6: includes moderated_for on "Failed to record moderation" (error) with user_id and error_message, and omits when absent/null', async () => {
+    const withTarget = build({ account_strikes: 0, ban_count: 0 }, {});
+    withTarget.deps.mediaModerationRepository.create.mockRejectedValueOnce(new Error('db write failed'));
+
+    await expect(
+      withTarget.processor.process(jobOf({ moderated_for: 'portfolio_thumbnail_work', reason: REASON })),
+    ).rejects.toThrow('db write failed');
+
+    const [errLine] = named(withTarget.lines, 'Failed to record moderation');
+    expect(errLine.level).toBe('ERROR');
+    expect(errLine.operation).toBe('moderate-content');
+    expect(errLine.extraInfo).toEqual({
+      user_id: 9,
+      moderated_for: 'portfolio_thumbnail_work',
+      error_message: 'db write failed',
+    });
+    expect(JSON.stringify(errLine)).not.toMatch(/SECRETMODERATIONREASON|victim@example\.com|"reason"/);
+
+    // When moderated_for is null, key is omitted from extraInfo
+    const withoutTarget = build({ account_strikes: 0, ban_count: 0 }, {});
+    withoutTarget.deps.mediaModerationRepository.create.mockRejectedValueOnce(new Error('db write failed'));
+
+    await expect(
+      withoutTarget.processor.process(jobOf({ moderated_for: null })),
+    ).rejects.toThrow('db write failed');
+
+    const [omittedLine] = named(withoutTarget.lines, 'Failed to record moderation');
+    expect(omittedLine.extraInfo).toEqual({
+      user_id: 9,
+      error_message: 'db write failed',
+    });
+    expect(omittedLine.extraInfo).not.toHaveProperty('moderated_for');
+  });
+
+  it('AC-6: omits moderated_for from "Moderation recorded" and "Content rejected by moderation" when moderated_for is null', async () => {
+    const { processor, lines } = build(
+      { account_strikes: 0, ban_count: 0 },
+      { is_allowed: false, severity: 6, moderated_for: null },
+    );
+    await processor.process(jobOf({ moderated_for: null }));
+
+    const [recorded] = named(lines, 'Moderation recorded');
+    const [rejected] = named(lines, 'Content rejected by moderation');
+    expect(recorded.extraInfo).not.toHaveProperty('moderated_for');
+    expect(rejected.extraInfo).not.toHaveProperty('moderated_for');
+  });
 });

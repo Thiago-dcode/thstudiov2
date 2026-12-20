@@ -157,7 +157,7 @@ describe('EditorAssetsService (tiptap-image-upload)', () => {
       await h.service.confirm(confirmInput(h.putUpload(IMAGE_BYTES)));
       const [content, ctx, carrier] = h.moderation.moderateContent.mock.calls[0];
       expect(content.startsWith('data:image/webp;base64,')).toBe(true);
-      expect(ctx).toEqual({ user_id: USER.id });
+      expect(ctx).toEqual({ user_id: USER.id, moderated_for: 'editor_asset_journal_12' });
       expect(carrier).toEqual(expect.objectContaining({ service: 'api' }));
       // Nothing public existed while moderation ran: the store happens after.
       expect(h.publicStorage.uploadFile.mock.invocationCallOrder[0]).toBeGreaterThan(
@@ -219,6 +219,37 @@ describe('EditorAssetsService (tiptap-image-upload)', () => {
       await expect(h.service.confirm(confirmInput(h.putUpload(IMAGE_BYTES)))).rejects.toThrow('s3 down');
       expect(h.db.editorAssets).toHaveLength(0);
       expect(h.editorAssetsRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('AC-5: enqueues generate-editor-asset-alt-text right after inserting the editor_assets row with trace carrier', async () => {
+      const h = buildEditorAssets();
+      const uploadId = h.putUpload(IMAGE_BYTES);
+
+      const { row } = await h.service.confirm(confirmInput(uploadId));
+
+      expect(h.enqueueAltTextJob).toHaveBeenCalledTimes(1);
+      expect(h.enqueueAltTextJob).toHaveBeenCalledWith(
+        { editor_asset_id: row.id, user_id: USER.id },
+        expect.objectContaining({ service: 'api' }),
+      );
+      expect(h.enqueueAltTextJob.mock.invocationCallOrder[0]).toBeGreaterThan(
+        h.editorAssetsRepository.create.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('AC-5: if enqueueing the alt-text job throws, confirm still succeeds and returns { row, url }', async () => {
+      const h = buildEditorAssets();
+      const redisErr = new Error('redis unavailable');
+      redisErr.name = 'RedisConnectionError';
+      h.enqueueAltTextJob.mockRejectedValueOnce(redisErr);
+      const uploadId = h.putUpload(IMAGE_BYTES);
+
+      const { row, url } = await h.service.confirm(confirmInput(uploadId));
+
+      expect(h.db.editorAssets).toHaveLength(1);
+      expect(row.id).toBe(h.db.editorAssets[0].id);
+      expect(url).toBe(`https://cdn.example.com/${h.db.editorAssets[0].path}`);
+      expect(h.publicStorage.objects.has(h.db.editorAssets[0].path)).toBe(true);
     });
   });
 

@@ -431,7 +431,7 @@ export class UserService {
     const optimized = await readFile(outputPath);
     const { moderation } = await this.aiModerationService.moderateContent(
       `data:image/webp;base64,${optimized.toString('base64')}`,
-      { user_id: user.id },
+      { user_id: user.id, moderated_for: `user_${kind}` },
       this.requestService.traceCarrier(),
     );
     if (!moderation.is_allowed) {

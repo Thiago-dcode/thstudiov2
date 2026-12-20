@@ -83,12 +83,16 @@ export class JournalsService {
   }
 
   /**
-   * Resolves the body's `image` nodes (`src`, `width`/`height`) from their stored assets: one asset
-   * query per journal, none when the body has no image. A node whose asset is gone is dropped from
-   * the returned content (logged once per read), never thrown.
+   * Resolves the body's `image` nodes (`src`, localized `alt`, `width`/`height`) from their stored
+   * assets: one asset query per journal, none when the body has no image. A node whose asset is
+   * gone is dropped from the returned content (logged once per read), never thrown.
    */
-  private async resolveJournalContent(journalId: number, content: TiptapContent): Promise<TiptapContent> {
-    const resolved = await this.journalAssets.resolveContent(journalId, content);
+  private async resolveJournalContent(
+    journalId: number,
+    content: TiptapContent,
+    lang: string,
+  ): Promise<TiptapContent> {
+    const resolved = await this.journalAssets.resolveContent(journalId, content, lang);
     if (resolved.dropped > 0) {
       this.assetsSyncLog.warn('Journal asset dropped on read', {
         journal_id: journalId,
@@ -109,7 +113,7 @@ export class JournalsService {
       author?: { avatar: string | null };
       content?: TiptapContent;
     },
-  >(journal: T): Promise<T> {
+  >(journal: T, lang: string = this.resolveLanguage()): Promise<T> {
     const needsCover = this.isStoredAssetKey(journal.cover_image);
     const needsAvatar = this.isStoredAssetKey(journal.author?.avatar);
     const needsContent = journal.content !== undefined && typeof journal.id === 'number';
@@ -123,7 +127,7 @@ export class JournalsService {
         ? this.resolveAssetUrl(journal.author.avatar)
         : Promise.resolve(journal.author?.avatar ?? null),
       needsContent && journal.content && typeof journal.id === 'number'
-        ? this.resolveJournalContent(journal.id, journal.content)
+        ? this.resolveJournalContent(journal.id, journal.content, lang)
         : Promise.resolve(journal.content),
     ]);
 
@@ -184,6 +188,7 @@ export class JournalsService {
     file: Express.Multer.File,
     slug: string,
     user: { id: number; public_id?: string },
+    journalId?: number,
   ): Promise<string> {
     const ownerSegment = user.public_id ?? String(user.id);
     const coverPath = versionedAssetPath(
@@ -200,7 +205,7 @@ export class JournalsService {
     const coverUrl = await this.helpers.getAsset(storedPath);
     const { moderation } = await this.aiModerationService.moderateContent(
       coverUrl,
-      { user_id: user.id },
+      { user_id: user.id, moderated_for: journalId ? `journal_cover_${journalId}` : `journal_cover_${slug}` },
       this.requestService.traceCarrier(),
     );
 
@@ -335,7 +340,8 @@ export class JournalsService {
         await this.journalsRepository.syncCategories(created.id, categoryIds);
       }
 
-      const full = await this.journalsRepository.findFullById(created.id, this.resolveLanguage());
+      const lang = this.resolveLanguage();
+      const full = await this.journalsRepository.findFullById(created.id, lang);
       if (!full) {
         throw new NotFoundException('Journal not found');
       }
@@ -348,7 +354,7 @@ export class JournalsService {
         category_count: categoryIds.length,
       });
 
-      return await this.resolveJournalAssets(full);
+      return await this.resolveJournalAssets(full, lang);
     } catch (error) {
       if (uploadedCoverPath) {
         await this.helpers.deleteAsset(uploadedCoverPath).catch(() => undefined);
@@ -435,6 +441,7 @@ export class JournalsService {
           coverImageFile,
           existing.slug,
           user,
+          existing.id,
         );
         updateData.cover_image = uploadedCoverPath;
         shouldDeletePreviousCover = true;
@@ -482,7 +489,8 @@ export class JournalsService {
         }
       }
 
-      const full = await this.journalsRepository.findFullById(id, this.resolveLanguage());
+      const lang = this.resolveLanguage();
+      const full = await this.journalsRepository.findFullById(id, lang);
       if (!full) {
         throw new NotFoundException('Journal not found');
       }
@@ -493,7 +501,7 @@ export class JournalsService {
         category_count: full.categories.length,
       });
 
-      return await this.resolveJournalAssets(full);
+      return await this.resolveJournalAssets(full, lang);
     } catch (error) {
       if (uploadedCoverPath) {
         await this.helpers.deleteAsset(uploadedCoverPath).catch(() => undefined);
@@ -608,10 +616,11 @@ export class JournalsService {
       throw new UnauthorizedException('Not authorized');
     }
 
+    const lang = this.resolveLanguage();
     const journal = await this.journalsRepository.findByOwnerAndSlug(
       user.id,
       slug,
-      this.resolveLanguage(),
+      lang,
       { isOfficial: query?.is_official },
     );
 
@@ -619,7 +628,7 @@ export class JournalsService {
       throw new NotFoundException('Journal not found');
     }
 
-    return await this.resolveJournalAssets(journal);
+    return await this.resolveJournalAssets(journal, lang);
   }
 
   /** Public listing of active official platform journals (`GET /api/v1/journals`). */
@@ -671,7 +680,7 @@ export class JournalsService {
       throw new NotFoundException('Journal not found');
     }
 
-    const resolved = await this.resolveJournalAssets(journal);
+    const resolved = await this.resolveJournalAssets(journal, lang);
     if (!options?.withNeighbours) {
       return resolved;
     }
@@ -752,7 +761,7 @@ export class JournalsService {
       throw new NotFoundException('Journal not found');
     }
 
-    const resolved = await this.resolveJournalAssets(journal);
+    const resolved = await this.resolveJournalAssets(journal, lang);
     if (!options?.withNeighbours) {
       return resolved;
     }

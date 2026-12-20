@@ -28,3 +28,9 @@ export type CreateEditorAssetUploadUrlInput = {
 export type CreateEditorAssetInput = {
   upload_id: string;
 };
+
+/** Payload for `JOB_GENERATE_EDITOR_ASSET_ALT_TEXT` on `EDITOR_ASSETS_QUEUE`. */
+export type GenerateEditorAssetAltTextJobInput = {
+  editor_asset_id: number;
+  user_id: number;
+};

@@ -78,6 +78,17 @@ export type GenerateEntityMetadataResponse = {
     usage?: LLMUsage;
 };
 
+/** One locale's generated accessibility alt text for an image. */
+export type ImageAltTextTranslation = {
+    lang: EnumType<'LANGUAGE_CODE'>;
+    alt_text: string | null;
+};
+
+export type GenerateImageAltTextResponse = {
+    translations: ImageAltTextTranslation[];
+    usage?: LLMUsage;
+};
+
 /** Lean SEO payload returned by the per-entity `/metadata` endpoints for Next.js `generateMetadata`. */
 export type EntitySeoMetadata = {
     /**

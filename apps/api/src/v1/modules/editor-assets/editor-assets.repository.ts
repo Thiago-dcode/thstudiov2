@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { TABLES_ENUM } from '@repo/common-lib/constants/enums';
+import { type EnumType, TABLES_ENUM } from '@repo/common-lib/constants/enums';
 import type { EditorAssetSchema } from '@repo/common-lib/schemas/editor-asset';
 import { Query } from '@repo/database/facades';
 import { rawRows } from '@repo/database/repositories/user-milestones';
@@ -63,5 +63,34 @@ export class EditorAssetsRepository extends GeneratedEditorAssetsRepository {
       [ids],
     );
     return rawRows<{ id: number }>(result).length;
+  }
+
+  /**
+   * Upserts localized `alt_text` rows for one editor asset (`UNIQUE(editor_asset_id, lang)`).
+   * Deduplicates by `lang` (last write wins) so a single statement never hits the same conflict key twice.
+   */
+  async upsertSeoTranslations(
+    editorAssetId: number,
+    translations: { lang: EnumType<'LANGUAGE_CODE'>; alt_text: string }[],
+  ): Promise<void> {
+    if (!translations.length) return;
+    const deduped = new Map<EnumType<'LANGUAGE_CODE'>, string>();
+    for (const item of translations) {
+      deduped.set(item.lang, item.alt_text);
+    }
+    const entries = [...deduped.entries()];
+    const values: (string | number)[] = [];
+    const placeholders = entries.map(([lang, altText], index) => {
+      const base = index * 3;
+      values.push(editorAssetId, lang, altText);
+      return `($${base + 1}, $${base + 2}, $${base + 3})`;
+    });
+    await Query.raw(
+      `INSERT INTO ${TABLES_ENUM.EDITOR_ASSET_SEO_TRANSLATIONS} (editor_asset_id, lang, alt_text)
+       VALUES ${placeholders.join(', ')}
+       ON CONFLICT (editor_asset_id, lang)
+       DO UPDATE SET alt_text = EXCLUDED.alt_text, updated_at = NOW()`,
+      values,
+    );
   }
 }

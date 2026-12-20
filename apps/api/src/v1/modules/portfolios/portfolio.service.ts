@@ -294,6 +294,7 @@ export class PortfolioService {
       const thumbnailUrl = await this.helpers.getAsset(thumbnailPath);
       const { moderation } = await this.aiModerationService.moderateContent(thumbnailUrl, {
         user_id: request.user_id,
+        moderated_for: `portfolio_thumbnail_${slug}`,
       }, this.requestService.traceCarrier());
 
       // If not allowed → delete thumbnail and throw
@@ -440,6 +441,7 @@ export class PortfolioService {
       const thumbnailUrl = await this.helpers.getAsset(thumbnailPath);
       const { moderation } = await this.aiModerationService.moderateContent(thumbnailUrl, {
         user_id: portfolio.user_id,
+        moderated_for: `portfolio_thumbnail_${id}`,
       }, this.requestService.traceCarrier());
 
       // If not allowed → delete thumbnail and throw

@@ -9,6 +9,7 @@ export type MediaModerationSchema = {
   content_type: string;
   reason: string | null;
   user_id: number;
+  moderated_for: string | null;
   created_at: Date;
   updated_at: Date;
 };

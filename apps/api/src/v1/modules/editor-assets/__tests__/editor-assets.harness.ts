@@ -6,6 +6,9 @@
  * encoder (sharp) and the AI moderation provider. `EditorAssetsService`, `JournalAssetsService`,
  * `TempUploadService` and `Helpers` are the real classes.
  */
+import { ENUMS, type EnumType } from '@repo/common-lib/constants/enums';
+import { DEFAULT_LANGUAGE } from '@repo/common-lib/constants/language';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { readFile, writeFile } from 'node:fs/promises';
 import { consoleRequestService } from 'src/common/testing/console-logger';
 import { Helpers } from 'src/common/services/helpers.service';
@@ -30,17 +33,29 @@ export type EditorAssetDbRow = {
   width: number | null;
   height: number | null;
 };
+export type EditorAssetSeoTranslationDbRow = {
+  editor_asset_id: number;
+  lang: EnumType<'LANGUAGE_CODE'>;
+  alt_text: string;
+};
 export type JournalAssetDbRow = { id: number; journal_id: number; editor_asset_id: number };
 export type JournalDbRow = { id: number; user_id: number; slug: string; content: unknown };
 
 export type Db = {
   editorAssets: EditorAssetDbRow[];
+  editorAssetSeoTranslations: EditorAssetSeoTranslationDbRow[];
   journalAssets: JournalAssetDbRow[];
   journals: JournalDbRow[];
   seq: number;
 };
 
-export const newDb = (): Db => ({ editorAssets: [], journalAssets: [], journals: [], seq: 100 });
+export const newDb = (): Db => ({
+  editorAssets: [],
+  editorAssetSeoTranslations: [],
+  journalAssets: [],
+  journals: [],
+  seq: 100,
+});
 
 let uuidSeq = 0;
 export const uuid = (): string => {
@@ -49,12 +64,16 @@ export const uuid = (): string => {
   return `aaaaaaaa-bbbb-4ccc-8ddd-${hex}`;
 };
 
-/** In-memory `editor_assets` with the FK cascade to `journal_assets`. */
+/** In-memory `editor_assets` with the FK cascade to `journal_assets` and `editor_asset_seo_translations`. */
 export const fakeEditorAssetsRepository = (db: Db) => ({
   create: vi.fn(async (data: Omit<EditorAssetDbRow, 'id' | 'public_id'>) => {
     const row: EditorAssetDbRow = { id: ++db.seq, public_id: uuid(), ...data };
     db.editorAssets.push(row);
     return { ...row };
+  }),
+  findById: vi.fn(async (id: number) => {
+    const row = db.editorAssets.find((r) => r.id === id);
+    return row ? { ...row } : null;
   }),
   findByPublicIds: vi.fn(async (ids: string[]) =>
     db.editorAssets.filter((r) => ids.includes(r.public_id)).map((r) => ({ ...r })),
@@ -66,10 +85,34 @@ export const fakeEditorAssetsRepository = (db: Db) => ({
   deleteByIds: vi.fn(async (ids: number[]) => {
     const before = db.editorAssets.length;
     db.editorAssets = db.editorAssets.filter((r) => !ids.includes(r.id));
-    // ON DELETE CASCADE from editor_assets to journal_assets.
+    // ON DELETE CASCADE from editor_assets to journal_assets and editor_asset_seo_translations.
     db.journalAssets = db.journalAssets.filter((p) => !ids.includes(p.editor_asset_id));
+    db.editorAssetSeoTranslations = db.editorAssetSeoTranslations.filter(
+      (t) => !ids.includes(t.editor_asset_id),
+    );
     return before - db.editorAssets.length;
   }),
+  upsertSeoTranslations: vi.fn(
+    async (
+      editorAssetId: number,
+      translations: { lang: EnumType<'LANGUAGE_CODE'>; alt_text: string }[],
+    ) => {
+      for (const item of translations) {
+        const existing = db.editorAssetSeoTranslations.find(
+          (t) => t.editor_asset_id === editorAssetId && t.lang === item.lang,
+        );
+        if (existing) {
+          existing.alt_text = item.alt_text;
+        } else {
+          db.editorAssetSeoTranslations.push({
+            editor_asset_id: editorAssetId,
+            lang: item.lang,
+            alt_text: item.alt_text,
+          });
+        }
+      }
+    },
+  ),
 });
 
 /** In-memory `journal_assets` pivot with `UNIQUE(editor_asset_id)` and the joined lookups. */
@@ -107,6 +150,37 @@ export const fakeJournalAssetsRepository = (db: Db) => {
           height: ea.height,
           journal_id: p.journal_id,
         })),
+    ),
+    findByJournalAndPublicIdsWithAlt: vi.fn(
+      async (journalId: number, ids: string[], lang: string = DEFAULT_LANGUAGE) => {
+        const upper = (lang || DEFAULT_LANGUAGE).toUpperCase();
+        const normalizedLang: EnumType<'LANGUAGE_CODE'> = (
+          ENUMS.LANGUAGE_CODE as readonly string[]
+        ).includes(upper)
+          ? (upper as EnumType<'LANGUAGE_CODE'>)
+          : DEFAULT_LANGUAGE;
+        return joined(journalId)
+          .filter(({ ea }) => ids.includes(ea.public_id))
+          .map(({ ea, p }) => {
+            const reqRow = db.editorAssetSeoTranslations.find(
+              (t) => t.editor_asset_id === ea.id && t.lang === normalizedLang,
+            );
+            const enRow = db.editorAssetSeoTranslations.find(
+              (t) => t.editor_asset_id === ea.id && t.lang === DEFAULT_LANGUAGE,
+            );
+            return {
+              id: ea.id,
+              public_id: ea.public_id,
+              user_id: ea.user_id,
+              type: ea.type,
+              path: ea.path,
+              width: ea.width,
+              height: ea.height,
+              journal_id: p.journal_id,
+              alt_text: reqRow?.alt_text ?? enRow?.alt_text ?? null,
+            };
+          });
+      },
     ),
     findPathsByJournal: vi.fn(async (journalId: number) => joined(journalId).map(({ ea }) => ea.path)),
   };
@@ -210,6 +284,9 @@ export const buildEditorAssets = (opts: { db?: Db; user?: { id: number; public_i
   const helpers = new Helpers(requestService, publicStorage as never, compress as never, cache as never);
 
   const editorAssetsRepository = fakeEditorAssetsRepository(db);
+  const enqueueAltTextJob = vi
+    .spyOn(JobDispatcher, 'createGenerateEditorAssetAltTextJob')
+    .mockResolvedValue(undefined);
   const service = new EditorAssetsService(
     editorAssetsRepository as never,
     tempUploads,
@@ -236,6 +313,7 @@ export const buildEditorAssets = (opts: { db?: Db; user?: { id: number; public_i
     cache,
     moderation,
     editorAssetsRepository,
+    enqueueAltTextJob,
     putUpload,
     setUser: (u: { id: number; public_id: string } | null) => {
       currentUser = u;

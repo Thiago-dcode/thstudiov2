@@ -1,9 +1,9 @@
 import type { EnumType } from '@repo/common-lib/constants/enums';
 
 /**
- * Constants used by {@link AiService}: prompts, SEO length caps, Structured Outputs schemas and
+ * Constants used by {@link AiSeoService}: prompts, SEO length caps, Structured Outputs schemas and
  * the SEO quality word lists. Kept apart from the service so the prompts can be read and reviewed
- * on their own. Values only; the helper functions and types stay in ai.service.ts.
+ * on their own. Values only; the helper functions and types stay in ai-seo.service.ts.
  */
 
 

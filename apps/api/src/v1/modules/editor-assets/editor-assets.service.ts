@@ -9,6 +9,7 @@ import { AiModerationService } from '@repo/ai/services/ai-moderation-service';
 import { EDITOR_IMAGE_MAX_BYTES } from '@repo/common-lib/constants/limits';
 import type { CreateMediaUploadUrl } from '@repo/common-lib/types/media';
 import { withTempDir } from '@repo/media-compute/utils/temp-dir';
+import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MediaModerationException } from 'src/common/exceptions/media-moderation-exception';
@@ -141,7 +142,7 @@ export class EditorAssetsService {
         const bytes = await readFile(outputPath);
         const { moderation } = await this.aiModerationService.moderateContent(
           `data:${STORED_MIME_TYPE};base64,${bytes.toString('base64')}`,
-          { user_id: user.id },
+          { user_id: user.id, moderated_for: `editor_asset_${logContext.context_kind}_${logContext.context_id}` },
           this.requestService.traceCarrier(),
         );
         if (!moderation.is_allowed) {
@@ -177,6 +178,20 @@ export class EditorAssetsService {
       });
       // The row owns the object now: a later failure must not delete it.
       storedPath = null;
+
+      try {
+        await JobDispatcher.createGenerateEditorAssetAltTextJob(
+          { editor_asset_id: row.id, user_id: user.id },
+          this.requestService.traceCarrier(),
+        );
+      } catch (error) {
+        this.confirmLog.error('Editor asset alt text enqueue failed', {
+          ...ids,
+          editor_asset_id: row.public_id,
+          step: 'enqueue_alt_text',
+          error_name: editorAssetErrorName(error),
+        });
+      }
 
       const url = await this.resolveUrl(row.path);
 
