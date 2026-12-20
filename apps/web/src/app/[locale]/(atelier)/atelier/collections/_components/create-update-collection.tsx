@@ -16,7 +16,6 @@ import { Spinner } from "@repo/ui/components/shadcn/spinner";
 import { cn } from "@repo/ui/lib/utils";
 import { toast } from "@repo/ui/sonner";
 import { Image } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo } from "react";
 import { StickyFormFooter } from "@/app/[locale]/(atelier)/__components/sticky-form-footer";
@@ -40,11 +39,9 @@ export const CreateOrUpdateCollection = ({
 }) => {
   const t = useTranslations("atelier.collections");
   const tCard = useTranslations("atelier.common.moduleCard");
-  const router = useRouter();
   const {
     handleSubmit,
     isPending,
-    success,
     inputErrors,
     clear,
     setCollection,
@@ -79,13 +76,6 @@ export const CreateOrUpdateCollection = ({
   useEffect(() => {
     setShrinked(true);
   }, [setShrinked]);
-
-  useEffect(() => {
-    if (success) {
-      clear();
-      router.push("/atelier/collections");
-    }
-  }, [success, clear, router.push]);
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     deleteInputErrorProperty("title");
@@ -133,6 +123,9 @@ export const CreateOrUpdateCollection = ({
       ) : null}
       <FormComponent.Form
         onSubmit={async (e) => {
+          // Only this form's own submit: a nested dialog's form (portalled, but bubbling through
+          // React) must never save the whole entry.
+          if (e.target !== e.currentTarget) return;
           if (readOnly) {
             e.preventDefault();
             return;

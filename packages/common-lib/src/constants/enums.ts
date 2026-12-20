@@ -162,6 +162,8 @@ export const TABLES_ENUM = {
   JOURNALS: 'journals',
   JOURNAL_TRANSLATIONS: 'journal_translations',
   JOURNAL_CATEGORIES: 'journal_categories',
+  EDITOR_ASSETS: 'editor_assets',
+  JOURNAL_ASSETS: 'journal_assets',
 } as const;
 
 export const COUNTRY_TO_LANGUAGES: Record<string, string> = {

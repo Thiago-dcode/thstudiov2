@@ -144,6 +144,40 @@ export const MAX_CATEGORIES_PORTFOLIO =
 /** Categories a user can pick for their profile (disciplines and art styles share the budget). */
 export const MAX_CATEGORIES_USER = 3;
 /**
+ * Categories one journal entry must carry: at least the min, at most the max. The API validates it
+ * on create and on any update that sends `category_ids`, and the Atelier editor enforces the same
+ * range, so both import these and never hard-code the numbers.
+ */
+export const JOURNAL_MIN_CATEGORIES = 1;
+export const JOURNAL_MAX_CATEGORIES = 2;
+/**
+ * Images in a journal body (the Tiptap editor). Enforced in the browser, in the presign DTO and on
+ * the real uploaded object, so a rejection always carries the same number. GIF is excluded: the
+ * stored copy is re-encoded to WebP, which would flatten an animation to its first frame.
+ */
+export const EDITOR_IMAGE_MAX_MB = 10;
+export const EDITOR_IMAGE_MAX_BYTES = EDITOR_IMAGE_MAX_MB * 1024 * 1024;
+export const ALLOWED_EDITOR_IMAGE_FILE_TYPES: MimeTypes[] = ['image/jpeg', 'image/png', 'image/webp'];
+/** Longest `title` kept on a saved editor image node. */
+export const EDITOR_IMAGE_TITLE_MAX_CHARS = 250;
+/** Horizontal placement of an editor image node; no value renders left (the default). */
+export const EDITOR_IMAGE_ALIGNMENTS = ['left', 'center', 'right'] as const;
+export type EditorImageAlignment = (typeof EDITOR_IMAGE_ALIGNMENTS)[number];
+/** Largest display width/height (px) an author may set by resizing an image node. */
+export const EDITOR_IMAGE_MAX_DISPLAY_PX = 4096;
+/** Image nodes one journal body may hold. */
+export const MAX_JOURNAL_IMAGES = 30;
+/**
+ * `journal_assets` (pivot) rows one journal may hold: twice the body cap, leaving room for uploads
+ * that are not referenced yet (a save deletes the unreferenced ones).
+ */
+export const JOURNAL_ASSET_MAX_PER_JOURNAL = 60;
+/**
+ * Values of `editor_assets.type`. A plain varchar validated here, not a pg enum, so adding a type
+ * (video, file) is a code change only.
+ */
+export const EDITOR_ASSET_TYPES = ['image'] as const;
+/**
  * Disciplines, art styles and techniques an artist can pick for one media (one shared budget —
  * roughly a discipline or two, a style, and how it was shot). Tags are never picked: the AI
  * assigns those, see `MAX_TAGS_MEDIA`.

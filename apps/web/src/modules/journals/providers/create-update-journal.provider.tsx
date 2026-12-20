@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  JOURNAL_MAX_CATEGORIES,
+  JOURNAL_MIN_CATEGORIES,
+} from "@repo/common-lib/constants/limits";
 import type { CategoryBase } from "@repo/common-lib/types/category";
 import type {
   FullJournal,
@@ -25,7 +29,6 @@ import {
 import { useRouter } from "@/i18n/navigation";
 import type { UserAuth } from "@/modules/auth/auth.types";
 import { useHandleAction } from "@/modules/auth/hooks/useHandleAction";
-import { JOURNAL_MAX_CATEGORIES } from "../schemas/journal-schemas";
 import {
   createOrUpdateJournalAction,
   type JournalActionErrorFields,
@@ -55,7 +58,7 @@ function hasTextInNodes(nodes?: TiptapNode[]): boolean {
     if (typeof node.text === "string" && node.text.trim().length > 0) {
       return true;
     }
-    if (node.type === "horizontalRule") {
+    if (node.type === "horizontalRule" || node.type === "image") {
       return true;
     }
     if (hasTextInNodes(node.content)) {
@@ -148,6 +151,11 @@ type JournalContextType = {
   setJournalInput: Dispatch<SetStateAction<JournalDraftInput>>;
   inputErrors: Record<string, string> | undefined;
   isPending: boolean;
+  /**
+   * The saved journal whose update is in flight (`null` when idle or creating). Captured when
+   * the save starts, so it stays right even if the author opens another journal meanwhile.
+   */
+  updatingJournal: { id: number; slug: string; title: string } | null;
   success: boolean;
   journalResult: ActionReturn<
     FullJournal | null,
@@ -225,10 +233,20 @@ export const CreateUpdateJournalProvider = ({
     initialDraftRef.current,
   );
 
+  // The journal a running save was started for (see `updatingJournal`).
+  const [savingJournal, setSavingJournal] = useState<{
+    id: number;
+    slug: string;
+    title: string;
+  } | null>(null);
+
   // Ref to read latest journalInput inside action callback without stale closures.
   const journalInputRef = useRef(journalInput);
   journalInputRef.current = journalInput;
 
+  // A save that finished after the author opened another entry: its success belongs elsewhere,
+  // so the open form's Save button must not show it.
+  const [resultElsewhere, setResultElsewhere] = useState(false);
   const {
     result: journalResult,
     handleAction,
@@ -245,7 +263,38 @@ export const CreateUpdateJournalProvider = ({
         normalizeTiptapContent(draft.content),
       );
 
+      // Client-side guard (also repairs legacy entries with 0 or 3+ categories).
+      const categoryCount = draft.categories.length;
+      if (
+        categoryCount < JOURNAL_MIN_CATEGORIES ||
+        categoryCount > JOURNAL_MAX_CATEGORIES
+      ) {
+        return {
+          errors: [],
+          inputErrors: {
+            category_ids:
+              categoryCount < JOURNAL_MIN_CATEGORIES
+                ? t("atelier.journal.validation.minCategories", {
+                    min: JOURNAL_MIN_CATEGORIES,
+                  })
+                : t("atelier.journal.validation.maxCategories", {
+                    max: JOURNAL_MAX_CATEGORIES,
+                  }),
+          },
+          data: null,
+        };
+      }
+
       const formData = new FormData();
+      setSavingJournal(
+        currentJournal
+          ? {
+              id: currentJournal.id,
+              slug: currentJournal.slug,
+              title: currentJournal.title,
+            }
+          : null,
+      );
 
       if (currentJournal) {
         if (draft.title !== initial.title) {
@@ -296,7 +345,15 @@ export const CreateUpdateJournalProvider = ({
         }
       } else if (result.data) {
         const saved = result.data;
-        if (currentJournal) {
+        setResultElsewhere(
+          Boolean(currentJournal && currentJournal.id !== saved.id),
+        );
+        // `currentJournal` here is the latest render's: if the author opened another journal
+        // while this save ran, don't write this journal's data into that draft.
+        if (currentJournal && currentJournal.id !== saved.id) {
+          router.refresh();
+          toast.success(t("atelier.journal.toastUpdated"));
+        } else if (currentJournal) {
           // Keep the user's current editor content reference intact while updating the saved snapshot.
           const syncedDraft: JournalDraftInput = {
             ...buildJournalInput(saved),
@@ -466,6 +523,12 @@ export const CreateUpdateJournalProvider = ({
     return true;
   }, [journalInput.title, currentJournal, hasFormChanged]);
 
+  // The provider lives in the atelier layout, so this survives leaving the edit page: the journal
+  // list uses it to mark the card whose save is still running.
+  const updatingJournal = isPending ? savingJournal : null;
+
+  const visibleSuccess = success && !resultElsewhere;
+
   const contextValue = useMemo<JournalContextType>(
     () => ({
       user,
@@ -479,7 +542,8 @@ export const CreateUpdateJournalProvider = ({
       setJournalInput,
       inputErrors,
       isPending,
-      success,
+      updatingJournal,
+      success: visibleSuccess,
       journalResult,
       hasFormChanged,
       hasUnsavedWork,
@@ -507,7 +571,8 @@ export const CreateUpdateJournalProvider = ({
       journalInput,
       inputErrors,
       isPending,
-      success,
+      updatingJournal,
+      visibleSuccess,
       journalResult,
       hasFormChanged,
       hasUnsavedWork,

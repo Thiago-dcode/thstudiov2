@@ -22,6 +22,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { requestMilestoneClaim } from "@/lib/analytics/milestones";
 import { toastErrorThrottled } from "@/lib/utils/throttled-toast";
 import type { UserAuth } from "@/modules/auth/auth.types";
@@ -89,6 +90,13 @@ type CollectionContextType = {
   reset: () => void;
   clear: () => void;
   currentCollection: FullCollection | undefined;
+  /** The open collection has edits that aren't saved yet. */
+  hasFormChanged: boolean;
+  /**
+   * The saved collection whose update is in flight; `null` when idle or while creating. It
+   * outlives the editor page, so the list can show it saving.
+   */
+  updatingCollection: { id: number; slug: string; title: string } | null;
   setCollection: (collection: FullCollection) => void;
   mediaItemLimit: number;
   isMediaLimitReached: boolean;
@@ -114,6 +122,8 @@ export const CollectionProvider = ({
   user,
 }: CollectionProviderProps) => {
   const t = useTranslations("atelier.collections");
+  const router = useRouter();
+  const pathname = usePathname();
   const [currentCollection, setCurrentCollection] = useState<
     FullCollection | undefined
   >(undefined);
@@ -122,14 +132,16 @@ export const CollectionProvider = ({
     buildCollectionInput(user),
   );
 
-  const setCollection = useCallback(
-    (collection: FullCollection) => {
-      setCurrentCollection(collection);
-      setCollectionInput(buildCollectionInput(user, collection));
-    },
-    [user],
-  );
+  // The collection a running save was started for (see `updatingCollection`); `null` for a create.
+  const [savingCollection, setSavingCollection] = useState<{
+    id: number;
+    slug: string;
+    title: string;
+  } | null>(null);
 
+  // A save that finished after the author opened another entry: its success belongs elsewhere,
+  // so the open form's Save button must not show it.
+  const [resultElsewhere, setResultElsewhere] = useState(false);
   const {
     handleAction,
     isPending,
@@ -139,6 +151,15 @@ export const CollectionProvider = ({
     reset,
   } = useHandleAction({
     action: async () => {
+      setSavingCollection(
+        currentCollection
+          ? {
+              id: currentCollection.id,
+              slug: currentCollection.slug,
+              title: currentCollection.title,
+            }
+          : null,
+      );
       const media = collectionInput.media.map((m, idx) => ({
         id: m.id,
         position: idx + 1,
@@ -161,17 +182,45 @@ export const CollectionProvider = ({
           toast.error(error);
         }
       } else if (result.data) {
+        const saved = result.data;
+        const wasCreate = savingCollection === null;
+        // `currentCollection` here is the latest render's: if the author opened another
+        // collection (or the create page) while this save ran, don't clear what is open now.
+        const stillOpen = wasCreate
+          ? !currentCollection
+          : currentCollection?.id === saved.id;
+        setResultElsewhere(!stillOpen);
         requestMilestoneClaim();
-        clear();
-        toast.success(
-          currentCollection ? t("toastUpdated") : t("toastCreated"),
-        );
+        if (stillOpen) {
+          clear();
+          toast.success(wasCreate ? t("toastCreated") : t("toastUpdated"));
+          // Only from a collection editor: elsewhere the author already moved on.
+          if (pathname.startsWith("/atelier/collections/")) {
+            router.push("/atelier/collections");
+          } else {
+            // Landed while the author is on the list (or elsewhere): show the saved data.
+            router.refresh();
+          }
+        } else {
+          router.refresh();
+          toast.success(wasCreate ? t("toastCreated") : t("toastUpdated"));
+        }
       }
     },
     beforeAction: async () => {
       reset();
     },
   });
+
+  const setCollection = useCallback(
+    (collection: FullCollection) => {
+      setCurrentCollection(collection);
+      setCollectionInput(buildCollectionInput(user, collection));
+      // The previous collection's save result must not show as this one's.
+      reset();
+    },
+    [user, reset],
+  );
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
@@ -305,6 +354,8 @@ export const CollectionProvider = ({
     reset();
   }, [user, reset]);
 
+  const visibleSuccess = success && !resultElsewhere;
+
   const contextValue: CollectionContextType = {
     user,
     handleSubmit,
@@ -319,12 +370,14 @@ export const CollectionProvider = ({
     mediaEditing,
     inputErrors,
     isPending,
-    success,
+    success: visibleSuccess,
     canSubmit,
     deleteInputErrorProperty,
     reset,
     clear,
     currentCollection,
+    hasFormChanged,
+    updatingCollection: isPending ? savingCollection : null,
     setCollection,
     mediaItemLimit: MAX_COLLECTION_ITEMS,
     isMediaLimitReached,

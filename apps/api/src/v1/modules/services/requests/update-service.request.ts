@@ -1,6 +1,6 @@
-import { DESCRIPTION_MAX_CHARS } from '@repo/common-lib/constants/validation';
+import { DESCRIPTION_MAX_CHARS, ENTITY_TITLE_MAX_LENGTH } from '@repo/common-lib/constants/validation';
 import { MaxRichText } from 'src/common/decorators/max-rich-text.decorator';
-import { IsNotEmpty, IsOptional, IsString, IsArray, ValidateNested } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, IsArray, ValidateNested, MaxLength } from 'class-validator';
 import { Type } from 'class-transformer';
 import { SERVICE_DESCRIPTION_ALLOWED_TAGS } from '@repo/common-lib/constants/rich-text';
 import { ModelExist } from 'src/common/validators/model-exist.validtor';
@@ -27,6 +27,7 @@ export class UpdateServiceRequest {
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(ENTITY_TITLE_MAX_LENGTH)
   title?: string;
 
   @IsOptional()

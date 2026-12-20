@@ -143,3 +143,31 @@
 .journal-prose mark[data-color="var(--color-text)"] {
   color: var(--color-bg);
 }
+
+/* Images: a block figure, never wider than the column. */
+.journal-prose figure {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/* Author's alignment (left is the default). The figure shrinks to the image (its inline max-width
+   is the display width when one is set), so auto margins place it within the column. */
+.journal-prose figure[data-align] {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.journal-prose figure[data-align="center"] {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.journal-prose figure[data-align="right"] {
+  margin-left: auto;
+}
+
+.journal-prose figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}

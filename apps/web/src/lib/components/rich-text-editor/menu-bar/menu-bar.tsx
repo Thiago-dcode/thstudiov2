@@ -7,10 +7,12 @@ import { Blocks } from "./blocks";
 import { HighlightControl, TextColorControl } from "./colors";
 import { MenuBarContext } from "./context";
 import { Divider } from "./divider";
+import { ImageButton } from "./image";
 import { LinkControl } from "./link";
 import { Lists } from "./lists";
 import { BoldButton, ItalicButton, StrikeButton } from "./marks";
 import { SimpleStarter } from "./simple-starter";
+import { Spacer } from "./spacer";
 import { HighlightToggle, HorizontalRuleButton, QuoteButton } from "./toggles";
 
 // Labels are keys under `richTextEditor` in the i18n messages.
@@ -51,6 +53,7 @@ const MenuBarRoot = ({
 export const MenuBar = Object.assign(MenuBarRoot, {
   Blocks,
   Divider,
+  Spacer,
   Bold: BoldButton,
   Italic: ItalicButton,
   Strike: StrikeButton,
@@ -59,6 +62,8 @@ export const MenuBar = Object.assign(MenuBarRoot, {
   TextColor: TextColorControl,
   Lists,
   Alignment: AlignmentControl,
+  /** Image picker; journal body only (needs `useEditorImageUpload`). */
+  Image: ImageButton,
   HighlightToggle,
   Quote: QuoteButton,
   HorizontalRule: HorizontalRuleButton,

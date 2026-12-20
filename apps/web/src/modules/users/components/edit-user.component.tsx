@@ -156,6 +156,7 @@ export default function EditUserComponent() {
           alt={t("banner.alt")}
           src={user.banner || fallbackBanner}
           fill
+          sizes="(max-width: 896px) 100vw, 896px"
           className="object-cover"
         />
         <Dialog

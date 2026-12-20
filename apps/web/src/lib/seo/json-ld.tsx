@@ -33,6 +33,7 @@ import { countWords, tiptapToPlainText } from "@repo/common-lib/utils/tiptap";
 import { serverEnv } from "@/env/server";
 import { ORGANIZATION_SAME_AS } from "@/lib/config";
 import { localizedUrl, resolveLocale, SITE_NAME } from "@/lib/seo/core";
+import { officialJournalsPath } from "@/modules/journals/journal.paths";
 
 /**
  * Schema.org builders. Every node is part of ONE connected graph:
@@ -860,20 +861,24 @@ export function buildJournalJsonLd(
 }
 
 /**
- * CollectionPage + ItemList + breadcrumb for the platform journal index (`/journals`).
+ * CollectionPage + ItemList + breadcrumb for a platform journal list: the index (`/journals`) or a
+ * category (`/journals/{category}`). `path` is the page itself; `parents` are the crumbs above it
+ * (the category page passes the journal index), so the trail ends with this page.
  */
 export function buildOfficialJournalsListJsonLd(
   locale: string,
   list: {
     name: string;
     description?: string;
+    path: string;
+    parents?: { name: string; path: string }[];
     items: { name: string; path: string; image?: string | null }[];
   },
 ) {
   return graph([
     {
       "@type": "CollectionPage",
-      ...pageBase(locale, "/journals"),
+      ...pageBase(locale, list.path),
       name: list.name,
       description: list.description,
       publisher: { "@id": ORGANIZATION_ID() },
@@ -891,12 +896,16 @@ export function buildOfficialJournalsListJsonLd(
         ),
       },
     },
-    breadcrumb(locale, [{ name: list.name, path: "/journals" }]),
+    breadcrumb(locale, [
+      ...(list.parents ?? []),
+      { name: list.name, path: list.path },
+    ]),
   ]);
 }
 
 /**
- * BlogPosting + breadcrumb for a public official platform journal entry (`/journals/{slug}`).
+ * BlogPosting + breadcrumb for a public official platform journal entry. `path` is its primary
+ * URL (`/journals/{category}/{slug}`), the same one the page canonicalizes to.
  * Credits the real author as `Person` (linked via `personRef` only when `is_share_ready === true`,
  * so crawlers are never pointed at an incomplete `noindex` profile) and A11STUDIO (`ORGANIZATION_ID`)
  * as `publisher`.
@@ -905,8 +914,10 @@ export function buildOfficialJournalJsonLd(
   journal: FullJournal,
   locale: string,
   listName: string,
+  path: string,
+  /** The category the entry is viewed through; omitted for a bare list > entry trail. */
+  category?: { name: string; path: string },
 ) {
-  const path = `/journals/${encodeURIComponent(journal.slug)}`;
   const plainText = tiptapToPlainText(journal.content);
   const wordCount = countWords(plainText);
   const description =
@@ -950,7 +961,8 @@ export function buildOfficialJournalJsonLd(
       wordCount: wordCount > 0 ? wordCount : undefined,
     },
     breadcrumb(locale, [
-      { name: listName, path: "/journals" },
+      { name: listName, path: officialJournalsPath() },
+      ...(category ? [category] : []),
       { name: journal.title, path },
     ]),
   ]);

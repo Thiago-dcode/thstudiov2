@@ -290,6 +290,69 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       });
     });
 
+    it('AC-7: findPage selects a bounded excerpt_source only for blank descriptions and no bare content', async () => {
+      await repository.findPage({
+        lang: 'EN',
+        userId: 7,
+        pagination: { paginated: true, page: 1, per_page: 4 },
+      });
+
+      const select = sql(queryBuilder.rawSelect.mock.calls[0]?.[0] as string);
+      expect(select).toContain('CASE WHEN NULLIF(btrim(COALESCE(journal_translations.seo_description, journals.seo_description, \'\')), \'\') IS NULL');
+      expect(select).toContain('COALESCE(journal_translations.content, journals.content)');
+      expect(select).toContain("'$.content[0 to 11]'");
+      expect(select).toContain('AS excerpt_source');
+      expect(select).not.toMatch(/journals\.content(?!\))/);
+      expect(select).not.toMatch(/AS content\b/);
+    });
+
+    it('AC-1/AC-2/AC-4: findPage maps excerpt from seo_description or body and drops content/excerpt_source', async () => {
+      const row = (id: number, seo: string | null, source: TiptapContent | null) => ({
+        id,
+        user_id: 7,
+        title: 'T',
+        slug: `s-${id}`,
+        cover_image: null,
+        is_official: false,
+        is_active: true,
+        published_at: null,
+        seo_title: null,
+        seo_description: seo,
+        excerpt_source: source,
+        created_at: new Date(),
+        updated_at: new Date(),
+        u_id: 7,
+        username: 'u',
+        name: 'N',
+        surname: null,
+        avatar: null,
+        profession: null,
+      });
+      queryBuilder.get.mockResolvedValue([
+        row(1, '  Written description  ', null),
+        row(2, '   ', {
+          type: 'doc',
+          content: [
+            { type: 'paragraph', content: [{ type: 'text', text: 'Body   text' }] },
+            { type: 'codeBlock', content: [{ type: 'text', text: 'skip me' }] },
+          ],
+        }),
+        row(3, null, null),
+      ]);
+
+      const { rows } = await repository.findPage({
+        lang: 'EN',
+        userId: 7,
+        pagination: { paginated: true, page: 1, per_page: 4 },
+      });
+
+      expect(rows.map((r) => r.excerpt)).toEqual(['Written description', 'Body text', '']);
+      for (const r of rows) {
+        expect(r).not.toHaveProperty('content');
+        expect(r).not.toHaveProperty('excerpt_source');
+      }
+    });
+
     it('AC-2: findPage aligns list ordering with COALESCE(published_at, created_at) DESC, created_at DESC, id DESC and projects surname/profession', async () => {
       await repository.findPage({
         lang: 'EN',
@@ -549,11 +612,13 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
         rows: [
           {
             slug: 'platform-launch',
+            category_slug: 'news',
             updated_at: '2026-12-14T10:00:00.000Z',
             cover_image: 'users/pub-1/journals/launch/cover.webp',
           },
           {
             slug: 'text-only-update',
+            category_slug: 'guides',
             updated_at: '2026-12-13T10:00:00.000Z',
             cover_image: undefined,
           },
@@ -565,11 +630,13 @@ describe('JournalsRepository (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       expect(rows).toEqual([
         {
           slug: 'platform-launch',
+          category_slug: 'news',
           updated_at: '2026-12-14T10:00:00.000Z',
           cover_image: 'users/pub-1/journals/launch/cover.webp',
         },
         {
           slug: 'text-only-update',
+          category_slug: 'guides',
           updated_at: '2026-12-13T10:00:00.000Z',
           cover_image: null,
         },

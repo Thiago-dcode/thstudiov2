@@ -31,7 +31,6 @@ import {
   useInputFile,
 } from "@repo/ui/contexts/file.provider";
 import { usePreviewUrls } from "@repo/ui/hooks/usePreviewUrls";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef } from "react";
 import { StickyFormFooter } from "@/app/[locale]/(atelier)/__components/sticky-form-footer";
@@ -52,14 +51,12 @@ export const CreateOrUpdateService = ({
   portfolios: Portfolio[];
 }) => {
   const t = useTranslations("atelier.services.form");
-  const router = useRouter();
   const {
     currentService,
     setService,
     clear,
     handleSubmit,
     isPending,
-    success,
     inputErrors,
     deleteInputErrorProperty,
     readOnly,
@@ -90,14 +87,6 @@ export const CreateOrUpdateService = ({
   useEffect(() => {
     setShrinked(true);
   }, [setShrinked]);
-
-  useEffect(() => {
-    if (success) {
-      clear();
-      router.push("/atelier/services");
-      router.refresh();
-    }
-  }, [clear, router, success]);
 
   return (
     <FormComponent.Container>

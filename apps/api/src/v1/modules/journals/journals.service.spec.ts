@@ -45,7 +45,7 @@ const makeFullJournal = (overrides: Partial<FullJournal> = {}): FullJournal => (
 
 const makeListItem = (overrides: Partial<JournalListItem> = {}): JournalListItem => {
   const { content: _content, ...rest } = makeFullJournal();
-  return { ...rest, ...overrides };
+  return { ...rest, excerpt: '', ...overrides };
 };
 
 const build = (options?: {
@@ -162,6 +162,13 @@ const build = (options?: {
     helpers as never,
     aiModerationService as never,
     categoriesService as never,
+    {
+      canonicalizeContent: vi.fn(async (_id: unknown, _userId: unknown, content: unknown) => content),
+      resolveContent: vi.fn(async (_id: unknown, content: unknown) => ({ content, dropped: 0 })),
+      findByJournal: vi.fn().mockResolvedValue([]),
+      deleteUnreferenced: vi.fn().mockResolvedValue({ removed: 0, failures: [] }),
+      removeAll: vi.fn().mockResolvedValue({ removed: 0, failures: [] }),
+    } as never,
   );
 
   const journalLines = () => lines.filter((l) => l.channel === 'journals');
@@ -226,6 +233,7 @@ describe('JournalsService', () => {
       await service.create({
         title: 'No Cover Post',
         content: SAMPLE_CONTENT,
+        category_ids: [],
       });
 
       expect(journalsRepository.createJournal).toHaveBeenCalledWith(
@@ -241,7 +249,7 @@ describe('JournalsService', () => {
         async (candidate: string) => candidate === 'studio-notes',
       );
 
-      await service.create({ title: 'Studio Notes', content: SAMPLE_CONTENT });
+      await service.create({ title: 'Studio Notes', content: SAMPLE_CONTENT, category_ids: [] });
       expect(journalsRepository.createJournal).toHaveBeenCalledWith(
         expect.objectContaining({ slug: 'studio-notes-2' }),
       );
@@ -249,7 +257,7 @@ describe('JournalsService', () => {
       journalsRepository.slugExists.mockResolvedValue(false);
       journalsRepository.createJournal.mockClear();
 
-      await service.create({ title: 'Привет', content: SAMPLE_CONTENT });
+      await service.create({ title: 'Привет', content: SAMPLE_CONTENT, category_ids: [] });
       expect(journalsRepository.createJournal).toHaveBeenCalledWith(
         expect.objectContaining({ slug: 'journal' }),
       );
@@ -267,7 +275,7 @@ describe('JournalsService', () => {
         .mockRejectedValueOnce(new DbUniqueViolationException('duplicate key'))
         .mockResolvedValueOnce({ id: 102, slug: 'studio-notes-2' });
 
-      await service.create({ title: 'Studio Notes', content: SAMPLE_CONTENT });
+      await service.create({ title: 'Studio Notes', content: SAMPLE_CONTENT, category_ids: [] });
 
       expect(journalsRepository.createJournal).toHaveBeenCalledTimes(2);
       expect(journalsRepository.createJournal).toHaveBeenNthCalledWith(
@@ -282,6 +290,7 @@ describe('JournalsService', () => {
       await service.create({
         title: 'Published Post',
         content: SAMPLE_CONTENT,
+        category_ids: [],
         is_active: true,
       });
 
@@ -297,6 +306,7 @@ describe('JournalsService', () => {
         service.create({
           title: 'Official Announcement',
           content: SAMPLE_CONTENT,
+          category_ids: [],
           is_official: true,
         }),
       ).rejects.toBeInstanceOf(ForbiddenException);
@@ -310,6 +320,7 @@ describe('JournalsService', () => {
       await service.create({
         title: 'Platform Update',
         content: SAMPLE_CONTENT,
+        category_ids: [],
         is_official: true,
       });
 
@@ -348,7 +359,7 @@ describe('JournalsService', () => {
       const { service } = build({ user: null });
 
       await expect(
-        service.create({ title: 'Post', content: SAMPLE_CONTENT }),
+        service.create({ title: 'Post', content: SAMPLE_CONTENT, category_ids: [] }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
   });
@@ -655,7 +666,7 @@ describe('JournalsService', () => {
       );
 
       await expect(
-        service.create({ title: SECRET_TITLE, content: SAMPLE_CONTENT }),
+        service.create({ title: SECRET_TITLE, content: SAMPLE_CONTENT, category_ids: [] }),
       ).rejects.toThrow(TypeError);
 
       const errorLines = journalLines().filter((l) => l.level === 'ERROR');
@@ -674,7 +685,7 @@ describe('JournalsService', () => {
       // 4xx rejection should NOT emit an error log
       const forbiddenCtx = build({ user: { id: 7 }, isAdmin: false });
       await expect(
-        forbiddenCtx.service.create({ title: 'X', content: SAMPLE_CONTENT, is_official: true }),
+        forbiddenCtx.service.create({ title: 'X', content: SAMPLE_CONTENT, category_ids: [], is_official: true }),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(forbiddenCtx.journalLines().filter((l) => l.level === 'ERROR')).toHaveLength(0);
     });
@@ -892,7 +903,7 @@ describe('JournalsService', () => {
         return makeFullJournal({ cover_image: createdArg.cover_image });
       });
 
-      const result = await service.create({ title: 'Studio Notes', content: SAMPLE_CONTENT }, file);
+      const result = await service.create({ title: 'Studio Notes', content: SAMPLE_CONTENT, category_ids: [] }, file);
 
       expect(helpers.setAsset).toHaveBeenCalledTimes(1);
       const setAssetArg = helpers.setAsset.mock.calls[0][0];
@@ -921,7 +932,7 @@ describe('JournalsService', () => {
       const pdfFile = makeImageFile({ mimetype: 'application/pdf', originalname: 'doc.pdf' });
 
       await expect(
-        service.create({ title: 'Studio Notes', content: SAMPLE_CONTENT }, pdfFile),
+        service.create({ title: 'Studio Notes', content: SAMPLE_CONTENT, category_ids: [] }, pdfFile),
       ).rejects.toBeInstanceOf(BadRequestException);
 
       expect(helpers.setAsset).not.toHaveBeenCalled();
@@ -937,7 +948,7 @@ describe('JournalsService', () => {
       });
 
       await expect(
-        service.create({ title: 'Studio Notes', content: SAMPLE_CONTENT }, makeImageFile()),
+        service.create({ title: 'Studio Notes', content: SAMPLE_CONTENT, category_ids: [] }, makeImageFile()),
       ).rejects.toBeInstanceOf(MediaModerationException);
 
       const uploadedPath = helpers.setAsset.mock.calls[0][0].path;
@@ -953,7 +964,7 @@ describe('JournalsService', () => {
       journalsRepository.createJournal.mockRejectedValue(new Error('insert failed'));
 
       await expect(
-        service.create({ title: 'Studio Notes', content: SAMPLE_CONTENT }, makeImageFile()),
+        service.create({ title: 'Studio Notes', content: SAMPLE_CONTENT, category_ids: [] }, makeImageFile()),
       ).rejects.toThrow('insert failed');
 
       const uploadedPath = helpers.setAsset.mock.calls[0][0].path;
@@ -971,7 +982,7 @@ describe('JournalsService', () => {
       helpers.setAsset.mockRejectedValue(new Error('S3 timeout secret@example.com'));
 
       await expect(
-        service.create({ title: SECRET_TITLE, content: SAMPLE_CONTENT }, makeImageFile()),
+        service.create({ title: SECRET_TITLE, content: SAMPLE_CONTENT, category_ids: [] }, makeImageFile()),
       ).rejects.toThrow('S3 timeout');
 
       const errLines = journalLines().filter((l) => l.level === 'ERROR');

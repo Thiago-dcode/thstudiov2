@@ -35,9 +35,11 @@ export interface SitemapEntityItem {
   images: string[];
 }
 
-/** An official platform journal URL (`/journals/{slug}`), with no artist username prefix. */
+/** An official platform journal URL (`/journals/{category_slug}/{slug}`), with no artist username prefix. */
 export interface SitemapOfficialJournalItem {
   slug: string;
+  /** The journal's primary public category (journals without one are not listed). */
+  category_slug: string;
   updated_at: string;
   /** Cover image for the image-sitemap extension. */
   images: string[];

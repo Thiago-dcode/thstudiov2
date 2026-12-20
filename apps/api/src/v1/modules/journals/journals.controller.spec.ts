@@ -187,6 +187,7 @@ describe('JournalsController (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
         title: 'Null Cover',
         content: { type: 'doc', content: [] },
         cover_image: null,
+        category_ids: [1],
       });
       expect(await validate(withNullCover)).toHaveLength(0);
     });
@@ -258,12 +259,13 @@ describe('JournalsController (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       expect(await validate(repeatedCats)).toHaveLength(0);
       expect(repeatedCats.category_ids).toEqual([3, 4]);
 
+      // Empty category_ids now fails: a journal needs 1 to 2 categories.
       const emptyCats = plainToInstance(CreateJournalRequest, {
         title: 'Empty Cats',
         content: JSON.stringify({ type: 'doc', content: [] }),
         category_ids: '',
       });
-      expect(await validate(emptyCats)).toHaveLength(0);
+      expect((await validate(emptyCats)).some((e) => e.property === 'category_ids')).toBe(true);
       expect(emptyCats.category_ids).toEqual([]);
 
       // Invalid JSON string for content fails validation
@@ -289,7 +291,7 @@ describe('JournalsController (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       const fromMultipart = plainToInstance(UpdateJournalRequest, {
         title: '  Updated Multipart  ',
         content: JSON.stringify({ type: 'doc', content: [{ type: 'paragraph' }] }),
-        category_ids: '[]',
+        category_ids: '[2]',
         is_active: 'false',
         is_official: 'true',
         seo_title: '',
@@ -299,7 +301,7 @@ describe('JournalsController (AC-2, AC-3, AC-4, AC-6, AC-7)', () => {
       expect(await validate(fromMultipart)).toHaveLength(0);
       expect(fromMultipart.title).toBe('Updated Multipart');
       expect(fromMultipart.content).toEqual({ type: 'doc', content: [{ type: 'paragraph' }] });
-      expect(fromMultipart.category_ids).toEqual([]);
+      expect(fromMultipart.category_ids).toEqual([2]);
       expect(fromMultipart.is_active).toBe(false);
       expect(fromMultipart.is_official).toBe(true);
       expect(fromMultipart.seo_title).toBeNull();

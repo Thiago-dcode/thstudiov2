@@ -63,7 +63,7 @@ const STATIC_PATHS: ReadonlySet<string> = new Set([
 ]);
 
 const DISCIPLINE_PATH = /^\/for\/([^/.]+)$/;
-const OFFICIAL_JOURNAL_PATH = /^\/journals\/[^/.]+$/;
+const OFFICIAL_JOURNAL_PATH = /^\/journals\/[^/.]+(?:\/[^/.]+)?$/;
 /** Segments after the username (slugs, media ids): non-empty and dot-free, so file-like paths never qualify. */
 const ARTIST_SUB_SEGMENT = /^[^/.]+$/;
 
@@ -85,7 +85,7 @@ const isArtistPath = (pathname: string): boolean => {
 
 /**
  * Whether `pathname` is one of the public pages whose anonymous render is identical for every
- * visitor: home, the platform journal (`/journals` and `/journals/:slug`), the discipline landings,
+ * visitor: home, the platform journal (`/journals`, `/journals/:category` and `/journals/:category/:slug`), the discipline landings,
  * about, FAQs, legal pages and artist pages, unprefixed (English) or under `/es` / `/pt`. Unknown
  * disciplines are excluded so their 404 keeps today's cookies; other 404s and redirects are
  * filtered by nginx on status.
@@ -120,6 +120,8 @@ export const isEdgeCacheableRequest = (req: NextRequest): boolean => {
   if (searchParams.has("_rsc") || searchParams.has(REDIRECT_TO_QUERY_PARAM)) {
     return false;
   }
+  // Journal filter views (`?q=`, `?category=`) are an unbounded set of URLs: never cache them at the edge.
+  if (searchParams.has("q") || searchParams.has("category")) return false;
   if (AUTH_COOKIE_NAMES.some((name) => req.cookies.has(name))) return false;
   if (!isEdgeCacheablePath(pathname)) return false;
 

@@ -1,6 +1,7 @@
 import type {
   CreateJournalInput,
   FullJournal,
+  JournalCategoryFilterItem,
   JournalIndexRequest,
   JournalListItem,
   PublicFullJournal,
@@ -26,6 +27,15 @@ class JournalService extends BaseService {
     return await this.fetchApi.get({
       resource: request ? queryParamBuilder("", request) : "",
     });
+  }
+
+  /**
+   * Lists the categories that have at least one public official journal, for the index tabs.
+   */
+  async findPublicCategories(): Promise<
+    ApiResponse<JournalCategoryFilterItem[]>
+  > {
+    return await this.fetchApi.get({ resource: "/categories" });
   }
 
   /**

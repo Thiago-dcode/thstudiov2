@@ -140,7 +140,7 @@ const encodePathSegment = (segment: string): string => {
 export type PageSearchParams = Record<string, string | string[] | undefined>;
 
 /** `?a=1&b=2` from a page's `searchParams` (repeated keys kept), or "" when there are none. */
-const toQueryString = (searchParams?: PageSearchParams): string => {
+export const toQueryString = (searchParams?: PageSearchParams): string => {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(searchParams ?? {})) {
     for (const v of Array.isArray(value) ? value : [value]) {

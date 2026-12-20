@@ -36,7 +36,7 @@ export const PROFESSION_MAX_LENGTH = 80;
 /** Max length of a user's short biography. */
 export const SHORT_BIOGRAPHY_MAX_LENGTH = 250;
 
-/** Max length of a portfolio, collection or service title. */
+/** Max length of a portfolio, collection, service or journal title. */
 export const ENTITY_TITLE_MAX_LENGTH = 120;
 
 /** Max length of a service feature or term bullet item. */

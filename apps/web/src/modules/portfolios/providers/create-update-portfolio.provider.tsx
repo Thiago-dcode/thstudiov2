@@ -26,7 +26,6 @@ import {
 } from "@repo/common-lib/utils/portfolio";
 import { isSameRichText } from "@repo/common-lib/utils/rich-text";
 import { toast } from "@repo/ui/sonner";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   createContext,
@@ -40,6 +39,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { requestMilestoneClaim } from "@/lib/analytics/milestones";
 import { trackEvent } from "@/lib/analytics/track";
 import { toastErrorThrottled } from "@/lib/utils/throttled-toast";
@@ -158,6 +158,13 @@ type PortfolioContextType = {
   reset: () => void;
   clear: () => void;
   currentPortfolio: FullPortfolio | undefined;
+  /** The open portfolio has edits that aren't saved yet. */
+  hasFormChanged: boolean;
+  /**
+   * The saved portfolio whose update is in flight; `null` when idle or while creating. It
+   * outlives the editor page, so the list can show it saving.
+   */
+  updatingPortfolio: { id: number; slug: string; title: string } | null;
   setPortfolio: (portfolio: FullPortfolio) => void;
   /** Replaces `currentPortfolio` with the server's copy; the draft input is left as is. */
   syncSavedPortfolio: (portfolio: FullPortfolio) => void;
@@ -218,6 +225,7 @@ export const PortfolioProvider = ({
   defaultPortfolio,
 }: PortfolioProviderProps) => {
   const router = useRouter();
+  const pathname = usePathname();
   const t = useTranslations();
   const { refresh: refreshMetrics } = useUserData();
   const [isHydrated, setIsHydrated] = useState(false);
@@ -236,14 +244,19 @@ export const PortfolioProvider = ({
 
   const currentStep = portfolioInput.currentStep;
 
-  const setPortfolio = useCallback(
-    (portfolio: FullPortfolio) => {
-      setCurrentPorfolio(portfolio);
-      initialPortfolioInput.current = buildPortfolioInput(user, portfolio);
-      setPortfolioInput(initialPortfolioInput.current);
-    },
-    [user],
-  );
+  // The portfolio a running save was started for (see `updatingPortfolio`); `null` for a create.
+  const [savingPortfolio, setSavingPortfolio] = useState<{
+    id: number;
+    slug: string;
+    title: string;
+  } | null>(null);
+  // What the analytics describe: the draft as it was when the save started, not when it lands.
+  const saveSnapshotRef = useRef<{
+    wasCreate: boolean;
+    wasActive: boolean;
+    artworkCount: number;
+    hasPublicMedia: boolean;
+  } | null>(null);
 
   /**
    * Takes the server's copy after a save (`router.refresh`) without touching the draft, so
@@ -285,6 +298,9 @@ export const PortfolioProvider = ({
     setPortfolioInput((prev) => ({ ...prev, layout }));
   }, []);
 
+  // A save that finished after the author opened another entry: its success belongs elsewhere,
+  // so the open form's Save button must not show it.
+  const [resultElsewhere, setResultElsewhere] = useState(false);
   const {
     result: portfolioResult,
     handleAction,
@@ -295,6 +311,31 @@ export const PortfolioProvider = ({
     reset,
   } = useHandleAction({
     action: async () => {
+      const wasCreate = !currentPortfolio;
+      saveSnapshotRef.current = {
+        wasCreate,
+        wasActive: currentPortfolio?.is_active ?? false,
+        artworkCount: portfolioInput.portfolioItems.length,
+        // An empty portfolio is a 404, so switching it on publishes nothing (the server
+        // milestone skips it too). Judged from the draft: it is what the API stores.
+        hasPublicMedia: hasVisibleMedia({
+          media: portfolioInput.portfolioItems.filter(
+            (row) => row.item === "media",
+          ),
+          collections: portfolioInput.portfolioItems.filter(
+            (row) => row.item === "collection",
+          ),
+        }),
+      };
+      setSavingPortfolio(
+        currentPortfolio
+          ? {
+              id: currentPortfolio.id,
+              slug: currentPortfolio.slug,
+              title: currentPortfolio.title,
+            }
+          : null,
+      );
       const media: { id: number; position: number }[] = [];
       const collections: { id: number; position: number }[] = [];
       const items = portfolioInput.portfolioItems;
@@ -343,32 +384,23 @@ export const PortfolioProvider = ({
           toast.error(error);
         }
       } else if (result.data) {
+        const saved = result.data;
+        const snapshot = saveSnapshotRef.current;
         // From the saved row, not the draft: the API decides what is live.
-        const artworkCount = portfolioInput.portfolioItems.length;
-        // An empty portfolio is a 404, so switching it on publishes nothing (the server milestone
-        // skips it too). Judged from the saved draft: it is what the API just stored.
-        const hasPublicMedia = hasVisibleMedia({
-          media: portfolioInput.portfolioItems.filter(
-            (row) => row.item === "media",
-          ),
-          collections: portfolioInput.portfolioItems.filter(
-            (row) => row.item === "collection",
-          ),
-        });
+        const artworkCount = snapshot?.artworkCount ?? 0;
         const isPublished =
-          result.data.is_active && !result.data.blocked_at && hasPublicMedia;
-        if (currentPortfolio) {
-          if (isPublished && !currentPortfolio.is_active) {
-            trackEvent("portfolio_published", {
-              artwork_count: artworkCount,
-              publish_source: "edit",
-            });
-          }
-          requestMilestoneClaim();
-          // Update: keep the just-saved values on screen and revalidate the
-          // server-rendered `defaultPortfolio` instead of clearing to a draft.
-          router.refresh();
-        } else {
+          saved.is_active &&
+          !saved.blocked_at &&
+          (snapshot?.hasPublicMedia ?? false);
+        const wasCreate = snapshot?.wasCreate ?? false;
+        // `currentPortfolio` here is the latest render's: if the author opened another portfolio
+        // (or the create page) while this save ran, don't touch what is open now.
+        const stillOpen = wasCreate
+          ? !currentPortfolio
+          : currentPortfolio?.id === saved.id;
+        setResultElsewhere(!stillOpen);
+
+        if (wasCreate) {
           trackEvent("portfolio_created", {
             artwork_count: artworkCount,
             is_published: isPublished,
@@ -380,20 +412,52 @@ export const PortfolioProvider = ({
             });
           }
           requestMilestoneClaim();
-          clear();
-          await refreshMetrics();
+          if (stillOpen) {
+            clear();
+            await refreshMetrics();
+            toast.success(t("portfolios.toastCreated"));
+            // Only from the create page: elsewhere the author already moved on.
+            if (pathname === "/atelier/portfolios/create") {
+              router.push(`/atelier/portfolios/edit/${saved.slug}`);
+            } else {
+              // Landed while the author is on the list (or elsewhere): show the new card.
+              router.refresh();
+            }
+          } else {
+            toast.success(t("portfolios.toastCreated"));
+            await refreshMetrics();
+            router.refresh();
+          }
+        } else {
+          if (isPublished && !snapshot?.wasActive) {
+            trackEvent("portfolio_published", {
+              artwork_count: artworkCount,
+              publish_source: "edit",
+            });
+          }
+          requestMilestoneClaim();
+          // Update: keep the just-saved values on screen and revalidate the
+          // server-rendered `defaultPortfolio` instead of clearing to a draft.
+          router.refresh();
+          toast.success(t("portfolios.toastUpdated"));
         }
-        toast.success(
-          currentPortfolio
-            ? t("portfolios.toastUpdated")
-            : t("portfolios.toastCreated"),
-        );
       }
     },
     beforeAction: async () => {
       reset();
     },
   });
+
+  const setPortfolio = useCallback(
+    (portfolio: FullPortfolio) => {
+      setCurrentPorfolio(portfolio);
+      initialPortfolioInput.current = buildPortfolioInput(user, portfolio);
+      setPortfolioInput(initialPortfolioInput.current);
+      // The previous portfolio's save result must not show as this one's.
+      reset();
+    },
+    [user, reset],
+  );
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
@@ -593,6 +657,8 @@ export const PortfolioProvider = ({
     reset();
   }, [user, reset]);
 
+  const visibleSuccess = success && !resultElsewhere;
+
   const contextValue: PortfolioContextType = {
     user,
     handleSubmit,
@@ -605,7 +671,7 @@ export const PortfolioProvider = ({
     setPortfolioInput,
     inputErrors,
     isPending,
-    success,
+    success: visibleSuccess,
     portfolioResult,
     canGoNextStep,
     canSubmit,
@@ -614,6 +680,8 @@ export const PortfolioProvider = ({
     reset,
     clear,
     currentPortfolio,
+    hasFormChanged,
+    updatingPortfolio: isPending ? savingPortfolio : null,
     setPortfolio,
     syncSavedPortfolio,
     portfolioItemCount,

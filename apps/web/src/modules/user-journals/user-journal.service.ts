@@ -1,5 +1,6 @@
 import type {
   FullJournal,
+  JournalCategoryFilterItem,
   JournalIndexRequest,
   JournalListItem,
   PublicFullJournal,
@@ -21,6 +22,15 @@ class UserJournalService extends BaseService {
     const base = `/${encodeURIComponent(username)}/journals`;
     return await this.fetchApi.get({
       resource: request ? queryParamBuilder(base, request) : base,
+    });
+  }
+
+  /** The artist's public categories (those with at least one public journal). */
+  async getCategoriesByUsername(
+    username: string,
+  ): Promise<ApiResponse<JournalCategoryFilterItem[]>> {
+    return await this.fetchApi.get({
+      resource: `/${encodeURIComponent(username)}/journal-categories`,
     });
   }
 

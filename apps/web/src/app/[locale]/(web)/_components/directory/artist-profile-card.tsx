@@ -90,6 +90,7 @@ export async function ArtistProfileCard({
             // The name, not "": the link has its own aria-label, but Google Images reads the alt.
             alt={name}
             fill
+            sizes="288px"
             className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
           />
         ) : (

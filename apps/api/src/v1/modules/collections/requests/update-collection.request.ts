@@ -1,6 +1,6 @@
-import { DESCRIPTION_MAX_CHARS } from '@repo/common-lib/constants/validation';
+import { DESCRIPTION_MAX_CHARS, ENTITY_TITLE_MAX_LENGTH } from '@repo/common-lib/constants/validation';
 import { MaxRichText } from 'src/common/decorators/max-rich-text.decorator';
-import { IsNotEmpty, IsNumber, IsOptional, IsString, IsArray, ValidateNested, ArrayMaxSize } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsOptional, IsString, IsArray, ValidateNested, ArrayMaxSize, MaxLength } from 'class-validator';
 import { Type } from 'class-transformer';
 import { MAX_COLLECTION_ITEMS } from '@repo/common-lib/constants/limits';
 import { COLLECTION_DESCRIPTION_ALLOWED_TAGS } from '@repo/common-lib/constants/rich-text';
@@ -27,6 +27,7 @@ export class UpdateCollectionRequest {
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(ENTITY_TITLE_MAX_LENGTH)
   title?: string;
 
   @IsOptional()

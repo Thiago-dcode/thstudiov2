@@ -1,5 +1,6 @@
 import "server-only";
 import { APP_TOKEN_HEADER } from "@repo/common-lib/constants/headers";
+import type { JournalCategoryFilterItem } from "@repo/common-lib/types/journal";
 import type {
   SitemapArtistItem,
   SitemapCounts,
@@ -237,6 +238,13 @@ export function getSitemapJournals(
     `/sitemap/journals?page=${page}&per_page=${perPage}`,
     [],
   );
+}
+
+/** The public journal categories, one `/journals/<category>` URL each in the static shard. */
+export function getSitemapJournalCategories(): Promise<
+  JournalCategoryFilterItem[]
+> {
+  return getData<JournalCategoryFilterItem[]>("/journals/categories", []);
 }
 
 export function getSitemapOfficialJournals(

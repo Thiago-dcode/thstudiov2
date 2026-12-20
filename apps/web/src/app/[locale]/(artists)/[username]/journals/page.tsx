@@ -3,14 +3,11 @@ import {
   artistListPath,
 } from "@repo/common-lib/utils/artist-path";
 import { normalizeUsername } from "@repo/common-lib/utils/username";
-import { AppPagination } from "@repo/ui/components/custom/app-pagination";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { buildArtistListMetadata } from "@/app/[locale]/(artists)/__components/artist-list-metadata";
 import Artist from "@/app/[locale]/(artists)/__components/artist-page.component";
-import { JOURNAL_GRID_CLASS } from "@/app/[locale]/(artists)/__components/artist-sections.constants";
 import { getContactSubject } from "@/app/[locale]/(artists)/__components/contact-subject";
-import { Link } from "@/i18n/navigation";
 import { localePrefix } from "@/i18n/routing";
 import {
   type PageSearchParams,
@@ -23,21 +20,18 @@ import {
   JsonLd,
 } from "@/lib/seo/json-ld";
 import { JournalCard } from "@/modules/journals/components/journal-card";
-import userJournalService from "@/modules/user-journals/user-journal.service";
+import { JournalsList } from "@/modules/journals/components/journals-list";
+import { journalListHref } from "@/modules/journals/journal-list.query";
+import {
+  getArtistJournalsPage,
+  resolveArtistJournalsView,
+} from "@/modules/user-journals/get-artist-journals";
 import { getArtistProfile } from "@/modules/users/get-artist-share-ready";
-
-const JOURNALS_PER_PAGE = 12;
 
 type Props = {
   params: Promise<{ locale: string; username: string }>;
   searchParams: Promise<PageSearchParams>;
 };
-
-function parsePage(raw: string | string[] | undefined): number {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  const parsed = value ? Number.parseInt(value, 10) : 1;
-  return Number.isFinite(parsed) && parsed > 1 ? parsed : 1;
-}
 
 export async function generateMetadata({
   params,
@@ -46,18 +40,15 @@ export async function generateMetadata({
   const { locale, username: rawUsername } = await params;
   await resolveUsername(locale, rawUsername, "/journals", searchParams);
   const username = normalizeUsername(rawUsername);
-  const qp = await searchParams;
-  const page = parsePage(qp.page);
+  const { categoryParam, category, invalidCategory, search, page } =
+    await resolveArtistJournalsView(username, await searchParams);
 
-  const { data: journals } = await userJournalService.getAllByUsername(
-    username,
-    {
-      paginated: true,
-      is_active: true,
-      page,
-      per_page: JOURNALS_PER_PAGE,
-    },
-  );
+  // An unknown category has nothing to list: skip the call.
+  const { data: journals } = invalidCategory
+    ? { data: [] }
+    : await getArtistJournalsPage(username, page, category?.slug ?? "", search);
+
+  const filtered = Boolean(search || categoryParam);
 
   return buildArtistListMetadata({
     kind: "journals",
@@ -65,7 +56,8 @@ export async function generateMetadata({
     username,
     count: journals?.length ?? 0,
     image: journals?.[0]?.cover_image,
-    canonicalQuery: page > 1 ? `?page=${page}` : undefined,
+    canonicalQuery: page > 1 && !filtered ? `?page=${page}` : undefined,
+    filtered,
   });
 }
 
@@ -74,56 +66,78 @@ export default async function Page({ params, searchParams }: Props) {
   // Repeated from `generateMetadata` on purpose: see `resolveUsername`.
   await resolveUsername(locale, rawUsername, "/journals", searchParams);
   const username = normalizeUsername(rawUsername);
-  const qp = await searchParams;
-  const page = parsePage(qp.page);
+  const { categories, category, categoryParam, invalidCategory, search, page } =
+    await resolveArtistJournalsView(username, await searchParams);
 
-  const [t, tPagination, response, profile] = await Promise.all([
+  const [t, tJournals, response, profile] = await Promise.all([
     getTranslations("artists.journals"),
-    getTranslations("search.pagination"),
-    userJournalService.getAllByUsername(username, {
-      paginated: true,
-      is_active: true,
-      page,
-      per_page: JOURNALS_PER_PAGE,
-    }),
+    getTranslations("journals"),
+    invalidCategory
+      ? Promise.resolve(null)
+      : getArtistJournalsPage(username, page, category?.slug ?? "", search),
     getArtistProfile(username),
   ]);
 
-  const journals = response.data || [];
-  const pagination = !response.error
-    ? (response.pagination ?? undefined)
-    : undefined;
+  const journals = response?.data ?? [];
+  const pagination =
+    response && !response.error
+      ? (response.pagination ?? undefined)
+      : undefined;
   const name = profile ? artistDisplayName(profile) : `@${username}`;
   const contactSubject = await getContactSubject("journals", name);
 
-  const listBasePath = `${localePrefix(resolveLocale(locale))}${artistListPath(username, "journals")}`;
-  const buildPaginationHref = (targetPage: number) =>
-    targetPage <= 1 ? listBasePath : `${listBasePath}?page=${targetPage}`;
+  const listPath = artistListPath(username, "journals");
+  const prefixedListPath = `${localePrefix(resolveLocale(locale))}${listPath}`;
+  const isFiltered = Boolean(categoryParam || search || page > 1);
+
+  const tabs =
+    categories.length > 0
+      ? [
+          {
+            key: "all",
+            label: tJournals("all"),
+            href: journalListHref(listPath, { q: search }),
+            active: !categoryParam,
+          },
+          ...categories.map((c) => ({
+            key: c.slug,
+            label: c.name,
+            href: journalListHref(listPath, { category: c.slug, q: search }),
+            active: c.slug === category?.slug,
+          })),
+        ]
+      : [];
 
   return (
     <Artist.Container>
-      {profile?.is_share_ready && journals.length > 0 && (
-        <JsonLd
-          data={buildArtistListJsonLd({ username, name }, locale, {
-            path: artistListPath(username, "journals"),
-            name: t("listTitle", { name }),
-            items: journals.map((j) => ({
-              name: j.title,
-              path: artistJournalPath(username, j.slug),
-              image: j.cover_image,
-            })),
-          })}
-        />
-      )}
+      {profile?.is_share_ready &&
+        journals.length > 0 &&
+        !search &&
+        !categoryParam && (
+          <JsonLd
+            data={buildArtistListJsonLd({ username, name }, locale, {
+              path: listPath,
+              name: t("listTitle", { name }),
+              items: journals.map((j) => ({
+                name: j.title,
+                path: artistJournalPath(username, j.slug),
+                image: j.cover_image,
+              })),
+            })}
+          />
+        )}
 
       <Artist.Breadcrumbs
         username={username}
         items={[
           {
-            url: artistListPath(username, "journals"),
+            url: listPath,
             title: t("pageTitle"),
-            isActive: true,
+            isActive: !category,
           },
+          ...(category
+            ? [{ url: listPath, title: category.name, isActive: true }]
+            : []),
         ]}
       />
 
@@ -134,38 +148,32 @@ export default async function Page({ params, searchParams }: Props) {
         }}
       />
 
-      {journals.length > 0 ? (
-        <div className="flex flex-col gap-12">
-          <section className={JOURNAL_GRID_CLASS}>
-            {journals.map((journal) => (
-              <Link
-                key={journal.id}
-                href={artistJournalPath(username, journal.slug)}
-                className="block w-full min-w-0"
-              >
-                <JournalCard journal={journal} locale={locale} headingAs="h2" />
-              </Link>
-            ))}
-          </section>
-
-          {pagination && pagination.last_page > 1 ? (
-            <AppPagination
-              pagination={pagination}
-              buildHref={buildPaginationHref}
-              labels={{
-                previous: tPagination("previous"),
-                next: tPagination("next"),
-                previousAria: tPagination("previousAria"),
-                nextAria: tPagination("nextAria"),
-              }}
-            />
-          ) : null}
-        </div>
-      ) : (
-        <div className="flex min-h-[40vh] items-center justify-center border-t border-border font-serif text-lg italic text-text-muted">
-          {t("empty")}
-        </div>
-      )}
+      <JournalsList
+        journals={journals}
+        pagination={pagination}
+        tabs={tabs}
+        search={search}
+        isFiltered={isFiltered || invalidCategory}
+        showSearch={journals.length > 0 || isFiltered || invalidCategory}
+        searchAction={prefixedListPath}
+        searchHiddenFields={category ? { category: category.slug } : undefined}
+        clearSearchHref={journalListHref(listPath, {
+          category: category?.slug,
+        })}
+        showAllHref={listPath}
+        buildPageHref={(targetPage) =>
+          journalListHref(prefixedListPath, {
+            category: category?.slug,
+            q: search,
+            page: targetPage,
+          })
+        }
+        itemHref={(journal) => artistJournalPath(username, journal.slug)}
+        renderCard={(journal) => (
+          <JournalCard journal={journal} locale={locale} headingAs="h2" />
+        )}
+        emptyText={t("empty")}
+      />
 
       <Artist.Footer contactSubject={contactSubject} />
     </Artist.Container>

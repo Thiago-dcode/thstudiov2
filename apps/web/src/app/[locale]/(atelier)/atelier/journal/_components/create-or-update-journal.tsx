@@ -3,6 +3,8 @@
 import type { EnumType } from "@repo/common-lib/constants/enums";
 import {
   ALLOWED_IMAGE_FILE_TYPES,
+  JOURNAL_MAX_CATEGORIES,
+  JOURNAL_MIN_CATEGORIES,
   MAX_IMAGE_UPLOAD_BYTES,
 } from "@repo/common-lib/constants/limits";
 import type {
@@ -30,6 +32,10 @@ import { StickyFormFooter } from "@/app/[locale]/(atelier)/__components/sticky-f
 import { SubmitJournalButton } from "@/app/[locale]/(atelier)/__components/submit-journal-button";
 import { Link } from "@/i18n/navigation";
 import FormComponent from "@/lib/components/form-component";
+import { AppImage } from "@/lib/components/rich-text-editor/extensions/app-image";
+import { ImageDetailsPanel } from "@/lib/components/rich-text-editor/image-upload/image-details-panel";
+import { ImageUploadStatus } from "@/lib/components/rich-text-editor/image-upload/image-upload-status";
+import { useEditorImageUpload } from "@/lib/components/rich-text-editor/image-upload/use-editor-image-upload";
 import { MenuBar } from "@/lib/components/rich-text-editor/menu-bar/menu-bar";
 import { useAppEditor } from "@/lib/components/rich-text-editor/use-app-editor";
 import CategoryCombobox from "@/modules/categories/components/category-combobox";
@@ -38,10 +44,7 @@ import {
   normalizeTiptapContent,
   useJournal,
 } from "@/modules/journals/providers/create-update-journal.provider";
-import {
-  JOURNAL_MAX_CATEGORIES,
-  JOURNAL_TITLE_MAX_CHARS,
-} from "@/modules/journals/schemas/journal-schemas";
+import { JOURNAL_TITLE_MAX_CHARS } from "@/modules/journals/schemas/journal-schemas";
 
 const JOURNAL_PICKABLE_TYPES = [
   "JOURNAL",
@@ -162,11 +165,14 @@ const CoverImageInput = () => {
 
 const JournalBodyEditor = ({
   initialContent,
+  journalId,
   disabled,
   error,
   onChange,
 }: {
   initialContent: TiptapContent;
+  /** The saved journal's id; null on an unsaved one, where images are disabled. */
+  journalId: number | null;
   disabled: boolean;
   error?: string;
   onChange: (content: TiptapContent) => void;
@@ -177,8 +183,11 @@ const JournalBodyEditor = ({
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
+  const imageUpload = useEditorImageUpload({ journalId, disabled });
+
   const editor = useAppEditor({
     preset: "full",
+    extensions: [AppImage, ...imageUpload.extensions],
     content: normalizeTiptapContent(initialContent),
     ariaLabel: t("entryAria"),
     placeholder: t("form.contentPlaceholder"),
@@ -197,6 +206,12 @@ const JournalBodyEditor = ({
     editor?.setEditable(!disabled, false);
   }, [editor, disabled]);
 
+  const { bindEditor } = imageUpload;
+  useEffect(() => {
+    bindEditor(editor);
+    return () => bindEditor(null);
+  }, [editor, bindEditor]);
+
   return (
     <FormComponent.Field>
       <div className="flex items-center gap-1.5">
@@ -212,8 +227,17 @@ const JournalBodyEditor = ({
 
       <div className="input-surface w-full">
         {editor ? (
-          <fieldset disabled={disabled} className="min-w-0">
+          // Sticky inside the page's scroll area: the toolbar (and the upload status / image panel
+          // under it) stays reachable while writing a long entry. Opaque so text doesn't show
+          // through; under the saving overlay (z-10). The negative top cancels the scroll
+          // container's padding (AdminPageContainer `p-4 sm:p-6`), which sticky offsets by, so it
+          // pins flush to the top edge with no gap for text to scroll through.
+          <fieldset
+            disabled={disabled}
+            className="sticky -top-4 z-[5] min-w-0 bg-fg sm:-top-6"
+          >
             <MenuBar editor={editor}>
+              {/* <MenuBar.Spacer /> */}
               <MenuBar.Blocks blocks={["paragraph", 1, 2, 3]} />
               <MenuBar.Divider />
               <MenuBar.Bold />
@@ -227,8 +251,16 @@ const JournalBodyEditor = ({
               <MenuBar.Lists />
               <MenuBar.Alignment />
               <MenuBar.Divider />
+              <MenuBar.Image upload={imageUpload} />
               <MenuBar.HorizontalRule />
+              {/* <MenuBar.Spacer /> */}
             </MenuBar>
+            <ImageUploadStatus upload={imageUpload} />
+            <ImageDetailsPanel
+              editor={editor}
+              upload={imageUpload}
+              disabled={disabled}
+            />
           </fieldset>
         ) : (
           <div className="h-12 border-b border-border" />
@@ -327,6 +359,7 @@ export const CreateOrUpdateJournal = ({
             <JournalBodyEditor
               key={editorKey}
               initialContent={normalizeTiptapContent(journalInput.content)}
+              journalId={defaultJournal?.id ?? null}
               disabled={isPending}
               error={inputErrors?.content}
               onChange={(content) => {
@@ -344,7 +377,8 @@ export const CreateOrUpdateJournal = ({
           <div className="w-full max-w-xl space-y-2">
             <div className="flex items-center gap-2">
               <Label className="text-xs tracking-wide text-text-muted">
-                {t("categoriesLabel")}
+                {t("categoriesLabel")}{" "}
+                <span className="span-label text-red-500">*</span>
               </Label>
               <InfoTooltip
                 content={<p className="text-sm">{t("categoriesInfo")}</p>}
@@ -352,8 +386,11 @@ export const CreateOrUpdateJournal = ({
               <span
                 className={cn(
                   "text-xs text-text-muted tabular-nums",
-                  journalInput.categories.length >= JOURNAL_MAX_CATEGORIES &&
+                  journalInput.categories.length === JOURNAL_MAX_CATEGORIES &&
                     "text-text",
+                  (journalInput.categories.length < JOURNAL_MIN_CATEGORIES ||
+                    journalInput.categories.length > JOURNAL_MAX_CATEGORIES) &&
+                    "text-error",
                 )}
               >
                 {journalInput.categories.length}/{JOURNAL_MAX_CATEGORIES}
@@ -368,8 +405,14 @@ export const CreateOrUpdateJournal = ({
               includeInternalOnly={isAdmin}
             >
               <CategoryCombobox
-                selectCategory={setCategorySelected}
-                removeCategory={removeCategorySelected}
+                selectCategory={(category) => {
+                  deleteInputErrorProperty("category_ids");
+                  setCategorySelected(category);
+                }}
+                removeCategory={(category) => {
+                  deleteInputErrorProperty("category_ids");
+                  removeCategorySelected(category);
+                }}
               />
             </GetCategoriesProvider>
             {inputErrors?.category_ids ? (

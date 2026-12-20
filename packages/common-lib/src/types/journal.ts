@@ -38,25 +38,43 @@ export type JournalCategoryItem = {
   type?: EnumType<'CATEGORY_TYPE'>;
 };
 
+/** A category tab on the public `/journals` index (only categories with a public journal). */
+export type JournalCategoryFilterItem = {
+  id: number;
+  name: string;
+  slug: string;
+  journal_count: number;
+};
+
 export type Journal = Omit<JournalSchema, 'content'> & {
   content: TiptapContent;
 };
 
 export type JournalListItem = Omit<Journal, 'content'> & {
+  /** `seo_description` when non-blank, else a plain-text excerpt (<=160 chars) of the body. */
+  excerpt: string;
   author: JournalAuthor;
   categories: JournalCategoryItem[];
+  /** Lowest-id public JOURNAL category slug; null when none (no public URL). Official reads only. */
+  primary_category_slug?: string | null;
 };
 
+/** Single-journal read: the full body, no list `excerpt`. */
 export type FullJournal = Journal & {
   author: JournalAuthor;
   categories: JournalCategoryItem[];
+  /** Lowest-id public JOURNAL category slug; null when none (no public URL). Official reads only. */
+  primary_category_slug?: string | null;
 };
 
 /** The journal before/after one in its artist's public list, for prev/next links. */
 export type JournalNeighbour = Pick<
   JournalSchema,
   'id' | 'slug' | 'title' | 'cover_image'
->;
+> & {
+  /** Set on official neighbours only. */
+  primary_category_slug?: string | null;
+};
 
 export type JournalNeighbours = {
   next: JournalNeighbour | null;
@@ -72,7 +90,7 @@ export type CreateJournalInput = {
   cover_image?: string | null;
   seo_title?: string | null;
   seo_description?: string | null;
-  category_ids?: number[];
+  category_ids: number[];
   is_official?: boolean;
   is_active?: boolean;
 };
@@ -81,6 +99,8 @@ export type UpdateJournalInput = Partial<CreateJournalInput>;
 
 export type JournalIndexRequest = OffsetPaginationRequest & {
   category_id?: number;
+  category_slug?: string;
+  q?: string;
   is_official?: boolean;
   is_active?: boolean;
 };

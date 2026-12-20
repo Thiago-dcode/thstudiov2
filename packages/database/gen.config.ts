@@ -33,5 +33,7 @@ export default defineGen({
     media: { tables: ['media', 'media_translations'], module: false },
     'batch-media-update': { tables: ['batch_media_updates'], module: 'batch-media-updates' },
     journal: { tables: ['journals', 'journal_translations', 'journal_categories'], module: 'journals' },
+    'editor-asset': { tables: ['editor_assets'], module: 'editor-assets' },
+    'journal-asset': { tables: ['journal_assets'], module: 'journal-assets' },
   },
 });

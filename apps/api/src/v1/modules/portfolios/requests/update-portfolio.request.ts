@@ -1,6 +1,6 @@
-import { DESCRIPTION_MAX_CHARS } from '@repo/common-lib/constants/validation';
+import { DESCRIPTION_MAX_CHARS, ENTITY_TITLE_MAX_LENGTH } from '@repo/common-lib/constants/validation';
 import { MaxRichText } from 'src/common/decorators/max-rich-text.decorator';
-import { IsNotEmpty, IsOptional, IsString, IsArray, ValidateNested, ArrayMaxSize } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, IsArray, ValidateNested, ArrayMaxSize, MaxLength } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { MAX_CATEGORIES_PORTFOLIO } from '@repo/common-lib/constants/limits';
 import { PORTFOLIO_DESCRIPTION_ALLOWED_TAGS } from '@repo/common-lib/constants/rich-text';
@@ -42,6 +42,7 @@ export class UpdatePortfolioRequest {
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(ENTITY_TITLE_MAX_LENGTH)
   title?: string;
 
   @IsOptional()
