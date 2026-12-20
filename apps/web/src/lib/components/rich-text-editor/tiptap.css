@@ -68,6 +68,30 @@
   margin-top: 0.25em;
 }
 
+/*
+ * Aligned list items: the alignment lives on the item's paragraph, but the bullet or number
+ * belongs to the item and would stay pinned at the left edge. Put the marker inline with the
+ * text and align the item itself, so marker and text move together.
+ */
+.tiptap li:has(> p[style*="text-align: center"]),
+.tiptap li:has(> p[style*="text-align:center"]) {
+  list-style-position: inside;
+  text-align: center;
+}
+
+.tiptap li:has(> p[style*="text-align: right"]),
+.tiptap li:has(> p[style*="text-align:right"]) {
+  list-style-position: inside;
+  text-align: right;
+}
+
+.tiptap li > p[style*="text-align: center"],
+.tiptap li > p[style*="text-align:center"],
+.tiptap li > p[style*="text-align: right"],
+.tiptap li > p[style*="text-align:right"] {
+  display: inline;
+}
+
 /* Links: underlined text colour, not accent (accent is rationed to CTAs). */
 .tiptap a {
   color: var(--color-text);

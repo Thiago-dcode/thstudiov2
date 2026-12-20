@@ -30,7 +30,7 @@ export function JournalSearchForm({
       role="search"
       method="get"
       action={action}
-      className="relative mb-3 flex min-h-11 w-full shrink-0 items-center border border-border bg-fg tablet:mb-3 tablet:w-64"
+      className="relative flex min-h-11 w-full shrink-0 items-center border border-border bg-fg tablet:w-64"
     >
       {hiddenFields
         ? Object.entries(hiddenFields).map(([name, value]) => (
