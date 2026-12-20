@@ -205,6 +205,21 @@ if [[ "$SKIP_PULL" == false ]]; then
   # only addressable with the profile on.
   if $COMPOSE --profile ops pull ops; then
     success "ops image pulled."
+    # The deploy action exports DOCKER_IMAGE_TAG=sha-<commit>, so the pull above fetched that tag.
+    # opscli-prod.sh runs later from a plain shell, where compose reads the tag from .env (usually
+    # `main`) and `compose run` never pulls an image that already exists. Without this retag the
+    # `:main` ops image stays frozen at the first one ever pulled and opscli runs stale code (e.g.
+    # an old db:seed). Point the .env tag at the image we just pulled.
+    ops_ref="$($COMPOSE --profile ops config --images 2>/dev/null | grep "/a11studio-$TARGET-ops:" | head -n1 || true)"
+    env_tag="$(grep -E '^DOCKER_IMAGE_TAG=' "$REPO_ROOT/.env" | tail -n1 | cut -d= -f2- | tr -d "\"' \r" || true)"
+    env_tag="${env_tag:-$IMAGE_TAG_DEFAULT}"
+    if [[ -n "$ops_ref" && "${ops_ref##*:}" != "$env_tag" ]]; then
+      if docker image tag "$ops_ref" "${ops_ref%:*}:$env_tag"; then
+        success "ops image tagged ${ops_ref%:*}:$env_tag (what opscli-prod.sh runs)."
+      else
+        warn "Could not tag the ops image as :$env_tag — opscli-prod.sh may run a stale image."
+      fi
+    fi
   else
     warn "Could not pull the ops image (a11studio-prod-ops). The deploy continues, but"
     warn "opscli-prod.sh will run the previous ops image (or none) until a pull succeeds."

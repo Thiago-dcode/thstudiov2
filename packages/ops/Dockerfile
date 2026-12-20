@@ -75,6 +75,10 @@ COPY --from=builder /workspace/packages/media-compute/dist ./packages/media-comp
 COPY --from=builder /workspace/packages/payments/dist ./packages/payments/dist
 COPY --from=builder /workspace/packages/database/dist ./packages/database/dist
 
+# Category thumbnails: categories.ts reads them from `process.cwd()/src/seeds/categories-images`.
+# tsc does not copy .jpg files into dist, and compose does not mount this folder (it is tracked).
+COPY --from=builder /workspace/packages/ops/src/seeds/categories-images ./packages/ops/src/seeds/categories-images
+
 # Seeds load `dist/src/seeds/*.js` and read their assets from `process.cwd()/src/seeds/...`
 # (mounted by compose), so the CLI runs from the package directory.
 WORKDIR /workspace/packages/ops
