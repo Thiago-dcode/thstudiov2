@@ -23,7 +23,7 @@
   "dependencies": {
     "@repo/common-lib": "workspace:*",
     "@repo/logging": "workspace:*",
-    "bullmq": "^6.7.13"
+    "bullmq": "^6.7.15"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

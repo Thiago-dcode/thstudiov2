@@ -18,7 +18,7 @@
     "@repo/common-lib": "workspace:*",
     "@repo/database": "workspace:*",
     "@repo/logging": "workspace:*",
-    "ai": "^7.1.8",
+    "ai": "^7.1.14",
     "dotenv": "^18.0.10",
     "hono": "^5.0.3",
     "ioredis": "^5.11.1",
@@ -29,8 +29,8 @@
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^26.6.12",
-    "eslint": "^10.16.0",
-    "tsx": "^4.23.15",
+    "eslint": "^10.17.0",
+    "tsx": "^4.23.16",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }
