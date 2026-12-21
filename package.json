@@ -26,9 +26,9 @@
     "@repo/typescript-config": "workspace:*",
     "@types/node": "^26.6.12",
     "i": "^0.3.7",
-    "prettier": "^3.10.2",
-    "rimraf": "^6.1.4",
-    "turbo": "^2.11.14",
+    "prettier": "^3.10.3",
+    "rimraf": "^6.1.5",
+    "turbo": "^2.11.17",
     "typescript": "^7.0.2"
   },
   "packageManager": "pnpm@12.15.0",

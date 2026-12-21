@@ -17,11 +17,11 @@
     "./services/*": "./dist/src/services/*/index.js"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^4.0.137",
+    "@ai-sdk/openai": "^4.0.140",
     "@repo/common-lib": "workspace:*",
     "@repo/logging": "workspace:*",
     "@repo/messaging": "workspace:*",
-    "ai": "^7.1.8",
+    "ai": "^7.1.14",
     "zod": "^4.6.7"
   },
   "devDependencies": {

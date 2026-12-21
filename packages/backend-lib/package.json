@@ -20,8 +20,8 @@
     "./services/*": "./dist/src/services/*/index.js"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1189.0",
-    "@aws-sdk/s3-request-presigner": "3.1189.0",
+    "@aws-sdk/client-s3": "3.1193.0",
+    "@aws-sdk/s3-request-presigner": "3.1193.0",
     "@repo/common-lib": "workspace:*",
     "@repo/logging": "workspace:*",
     "@repo/media-compute": "workspace:*",
@@ -29,15 +29,15 @@
     "@types/ejs": "^3.1.5",
     "@types/multer": "^2.3.0",
     "@types/pug": "^2.0.10",
-    "bullmq": "^6.7.13",
+    "bullmq": "^6.7.15",
     "dotenv": "^18.0.10",
     "ejs": "^7.0.2",
     "googleapis": "^190.0.0",
     "install": "^0.13.0",
-    "nodemailer": "^10.6.6",
+    "nodemailer": "^10.6.7",
     "pug": "^3.0.4",
     "redis": "^6.4.0",
-    "resend": "^6.43.2",
+    "resend": "^6.48.0",
     "uuid": "^14.0.3",
     "zod": "^4.6.7"
   },
@@ -46,7 +46,7 @@
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@swc/cli": "^0.8.2",
-    "@swc/core": "^1.16.30",
+    "@swc/core": "^1.16.31",
     "@types/node": "^26.6.12",
     "typescript": "^6.0.3",
     "vitest": "5.1.2"
