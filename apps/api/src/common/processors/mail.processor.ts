@@ -1,17 +1,16 @@
-import { Processor } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
+import { Injectable } from '@nestjs/common';
 import { MailService, EmailDriverOptions } from '@repo/backend-lib/services/mail-service';
 import { ViewService } from '@repo/backend-lib/services/view-service';
 import {
-  MAIL_QUEUE,
   JOB_SEND_MAIL,
   JOB_SEND_BATCH_EMAIL,
   JOB_ERROR_500_MAIL,
 } from '@repo/common-lib/constants/queues';
 import type { Error500MailPayload } from '@repo/common-lib/types/mail';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { mailQueue, type MailJobs } from '@repo/messaging/queues';
+import type { JobHandlers, MessageJob } from '@repo/messaging/services/message-service';
 import { maskEmailAddresses } from '@repo/logging/services/log-service';
-import { isFinalAttempt } from '@repo/messaging/utils';
 import { apiLogger } from 'src/common/services/request.service';
 import { Error500Mail } from 'src/common/mails/error-500.mail';
 
@@ -28,8 +27,9 @@ const mailErrorFields = (error: unknown) => ({
   error_message: maskEmailAddresses(error instanceof Error ? error.message : String(error)).slice(0, 300),
 });
 
-@Processor(MAIL_QUEUE)
-export class MailProcessor extends GlobalProcessor {
+@Injectable()
+export class MailProcessor extends QueueConsumer<MailJobs> {
+  readonly queue = mailQueue;
   /** Final send failures log `critical` (admin alert); a failed alert mail logs `error` only (no recursion). */
   private readonly logger = apiLogger('mail');
 
@@ -40,21 +40,11 @@ export class MailProcessor extends GlobalProcessor {
     super();
   }
 
-  async process(job: Job): Promise<any> {
-    switch (job.name) {
-      case JOB_SEND_MAIL:
-        return await this.sendMail(job.data, job);
-
-      case JOB_SEND_BATCH_EMAIL:
-        return await this.sendBatchMail(job.data, job);
-
-      case JOB_ERROR_500_MAIL:
-        return await this.sendError500Mail(job.data);
-
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<MailJobs> = {
+    [JOB_SEND_MAIL]: (job) => this.sendMail(job.payload, job),
+    [JOB_SEND_BATCH_EMAIL]: (job) => this.sendBatchMail(job.payload, job),
+    [JOB_ERROR_500_MAIL]: (job) => this.sendError500Mail(job.payload),
+  };
 
   private async sendError500Mail(data: Error500MailPayload) {
     const startedAt = Date.now();
@@ -79,7 +69,7 @@ export class MailProcessor extends GlobalProcessor {
     }
   }
 
-  private async sendMail(data: EmailDriverOptions, job: Job) {
+  private async sendMail(data: EmailDriverOptions, job: MessageJob) {
     const startedAt = Date.now();
     try {
       const result = await this.mailService.sendRaw(data);
@@ -96,10 +86,10 @@ export class MailProcessor extends GlobalProcessor {
     }
   }
 
-  private async sendBatchMail(data: EmailDriverOptions[], job: Job) {
+  private async sendBatchMail(data: readonly EmailDriverOptions[], job: MessageJob) {
     const startedAt = Date.now();
     try {
-      const result = await this.mailService.sendBatchRaw(data);
+      const result = await this.mailService.sendBatchRaw([...data]);
       this.logger.info('Batch mail sent', {
         count: data.length,
         duration_ms: Date.now() - startedAt,
@@ -117,8 +107,8 @@ export class MailProcessor extends GlobalProcessor {
   }
 
   /** Alerts on the final attempt only; earlier attempts are retried and logged `error`. */
-  private logSendFailure(job: Job, operation: string, fields: Record<string, unknown>) {
-    if (isFinalAttempt(job)) {
+  private logSendFailure(job: MessageJob, operation: string, fields: Record<string, unknown>) {
+    if (job.isFinalAttempt) {
       this.logger.critical('Mail send failed permanently', { ...fields, will_retry: false, operation });
     } else {
       this.logger.error('Mail send failed', { ...fields, will_retry: true, operation });

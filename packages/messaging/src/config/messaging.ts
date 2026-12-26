@@ -8,6 +8,7 @@ import {
     type MessageServiceConfig,
     type MessageServiceDriverType,
     type QueueAdmin,
+    type QueueInspector,
 } from '../services/message-service';
 
 /**
@@ -15,7 +16,7 @@ import {
  * caller of `FactoryMessageService.create`. It knows no queue; each domain declares its own with
  * `defineQueue` (`@repo/messaging/services/message-service`).
  *
- * A new adapter: implement the four ports under `services/message-service/adapters/<name>/`, add it
+ * A new adapter: implement the five ports under `services/message-service/adapters/<name>/`, add it
  * to `FactoryMessageService` and to `messagingConfig` below, run the conformance suite against it,
  * then switch this line (see `services/message-service/README.md`).
  */
@@ -67,18 +68,19 @@ export const jobProducer = (): JobProducer => messaging().producer;
 export const jobConsumer = (): JobConsumer => messaging().consumer;
 export const jobScheduler = (): JobScheduler => messaging().scheduler;
 export const queueAdmin = (): QueueAdmin => messaging().admin;
+export const queueInspector = (): QueueInspector => messaging().inspector;
 
 /**
- * Graceful shutdown: consumers first (running jobs finish), then the producer, the scheduler and
- * the admin. Every port is closed even when an earlier one throws; the first error is rethrown
- * after all four. Safe to call twice; a no-op when nothing was built.
+ * Graceful shutdown: consumers first (running jobs finish), then the producer, the scheduler, the
+ * admin and the inspector. Every port is closed even when an earlier one throws; the first error is
+ * rethrown after all five. Safe to call twice; a no-op when nothing was built.
  */
 export async function closeMessaging(): Promise<void> {
     const service = holder[MESSAGING_KEY];
     if (!service) return;
     delete holder[MESSAGING_KEY];
     const errors: unknown[] = [];
-    for (const port of [service.consumer, service.producer, service.scheduler, service.admin]) {
+    for (const port of [service.consumer, service.producer, service.scheduler, service.admin, service.inspector]) {
         try {
             await port.close();
         } catch (error) {

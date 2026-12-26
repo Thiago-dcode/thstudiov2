@@ -1,6 +1,4 @@
-import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
-import { MEDIA_UPDATE_QUEUE } from '@repo/common-lib/constants/queues';
 import { UserModule } from '../users/users.module';
 import { AuthCoreModule } from '../auth/auth-core.module';
 import { LocationModule } from '../locations/location.module';
@@ -26,7 +24,6 @@ import { MediaService } from './media.service';
     LocationModule,
     // `PublicArtistGuard` resolves the owner's token on hidden accounts.
     AuthCoreModule,
-    BullModule.registerQueue({ name: MEDIA_UPDATE_QUEUE }),
   ],
   // MediaRepository is exported for SitemapModule, which reads the public-media predicate directly
   // (same pattern as the other feature modules the sitemap depends on).

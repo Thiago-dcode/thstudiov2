@@ -185,8 +185,11 @@ export interface ConsumerHandle {
     /** Stop taking jobs, abort the running ones' `signal`, wait for them, release the connection. */
     close(): Promise<void>;
     /**
-     * Resolves only after a real round trip on the consumer's own connection; rejects when it is
-     * not usable or the handle is closed. No timeout of its own: the caller bounds it.
+     * Resolves only when the consumer can actually take jobs: a real round trip on its own
+     * connection, and (BullMQ) its blocking connection ready too, since commands can answer while
+     * the connection that waits for jobs is down. Rejects when either is not usable or the handle
+     * is closed. A reconnect in progress may reject, so probe again before acting on one failure.
+     * There is no timeout of its own: the caller bounds it. Whether the consumer is running or paused is `isRunning()`.
      */
     ping(): Promise<void>;
 }
@@ -254,10 +257,64 @@ export interface QueueAdmin {
     close(): Promise<void>;
 }
 
-/** The four ports of the message service, from `FactoryMessageService.create`. */
+/** Where a job is in its life, in driver-neutral terms. */
+export type QueueJobState = 'waiting' | 'delayed' | 'active' | 'completed' | 'failed';
+
+/** How many jobs of a queue sit in each state. */
+export type QueueCounts = Record<QueueJobState, number>;
+
+/** A read-only view of one job, for health checks and housekeeping. Never the driver's job object. */
+export type InspectedJob = {
+    id: string;
+    name: string;
+    state: QueueJobState;
+    /** When the job was first enqueued (epoch ms). */
+    enqueuedAt: number;
+    attemptsMade: number;
+    /** `waiting` jobs: when it (re)entered the waiting set (epoch ms). */
+    waitingSince?: number;
+    /** `delayed` jobs: when it becomes runnable (epoch ms), exact where the driver can say. */
+    dueAt?: number;
+    /** `completed` and `failed` jobs: when the last attempt finished (epoch ms). */
+    finishedAt?: number;
+    /** `failed` jobs. */
+    failedReason?: string;
+    /** Only with `{ withPayload: true }`. May hold personal data: never log it. */
+    payload?: unknown;
+};
+
+/**
+ * Looks at the jobs of a queue without consuming them. Depend on this, never on a driver.
+ * Payloads are left out unless asked for, so a health check never reads customer data.
+ */
+export interface QueueInspector {
+    /** Jobs per state. Jobs the driver holds back (paused, waiting for children) count as `waiting`. */
+    counts(queue: QueueDefinition<JobMap>): Promise<QueueCounts>;
+
+    /** One job by id, in any state, or `null` when the queue has no such job. */
+    getJob(queue: QueueDefinition<JobMap>, jobId: string, options?: { withPayload?: boolean }): Promise<InspectedJob | null>;
+
+    /**
+     * Jobs in the given states. Oldest first for `waiting` (by `waitingSince`) and `delayed` (by
+     * `dueAt`), newest first for `failed` and `completed` (by `finishedAt`); `active` in no set
+     * order. States are listed one after the other in the order given, each ordered as above.
+     * `limit` applies per state.
+     */
+    listJobs(
+        queue: QueueDefinition<JobMap>,
+        states: QueueJobState | readonly QueueJobState[],
+        options?: { limit?: number; withPayload?: boolean },
+    ): Promise<InspectedJob[]>;
+
+    /** Release every connection the inspector opened. */
+    close(): Promise<void>;
+}
+
+/** The five ports of the message service, from `FactoryMessageService.create`. */
 export type MessageService = {
     producer: JobProducer;
     consumer: JobConsumer;
     scheduler: JobScheduler;
     admin: QueueAdmin;
+    inspector: QueueInspector;
 };

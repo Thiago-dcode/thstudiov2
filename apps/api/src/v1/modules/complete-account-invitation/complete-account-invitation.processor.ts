@@ -1,20 +1,19 @@
-import { Processor } from '@nestjs/bullmq';
+import { Injectable } from '@nestjs/common';
 import { MailService } from '@repo/backend-lib/services/mail-service';
-import { isFinalAttempt } from '@repo/messaging/utils';
 import {
   COMPLETE_ACCOUNT_INVITATION_MIN_GAP_DAYS,
   COMPLETE_ACCOUNT_INVITATION_STEP_DAYS,
 } from '@repo/common-lib/constants/limits';
 import {
-  COMPLETE_ACCOUNT_INVITATION_QUEUE,
   JOB_SEND_COMPLETE_ACCOUNT_INVITATION,
 } from '@repo/common-lib/constants/queues';
 import {
   CompleteAccountInvitationJobInput,
   CompleteAccountInvitationStep,
 } from '@repo/common-lib/types/user';
-import { Job } from 'bullmq';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { completeAccountInvitationQueue, type CompleteAccountInvitationJobs } from '@repo/messaging/queues';
+import type { JobHandlers, MessageJob } from '@repo/messaging/services/message-service';
 import { RequestService } from 'src/common/services/request.service';
 import type { ApiLogger } from 'src/common/services/request.service';
 import { UserRepository } from '../users/users.repository';
@@ -43,8 +42,9 @@ export type CompleteAccountInvitationResult =
 /** The step that ends the sequence for good. */
 const FINAL_STEP = COMPLETE_ACCOUNT_INVITATION_STEP_DAYS.length;
 
-@Processor(COMPLETE_ACCOUNT_INVITATION_QUEUE)
-export class CompleteAccountInvitationProcessor extends GlobalProcessor {
+@Injectable()
+export class CompleteAccountInvitationProcessor extends QueueConsumer<CompleteAccountInvitationJobs> {
+  readonly queue = completeAccountInvitationQueue;
   private readonly logger: ApiLogger;
 
   constructor(
@@ -59,14 +59,9 @@ export class CompleteAccountInvitationProcessor extends GlobalProcessor {
     });
   }
 
-  async process(job: Job<CompleteAccountInvitationJobInput>): Promise<unknown> {
-    switch (job.name) {
-      case JOB_SEND_COMPLETE_ACCOUNT_INVITATION:
-        return await this.send(job.data.user_id, job.data.step, job);
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<CompleteAccountInvitationJobs> = {
+    [JOB_SEND_COMPLETE_ACCOUNT_INVITATION]: (job) => this.send(job.payload.user_id, job.payload.step, job),
+  };
 
   /** Every early return is logged: "why didn't they get it" is the usual question. */
   private skip(
@@ -90,7 +85,7 @@ export class CompleteAccountInvitationProcessor extends GlobalProcessor {
   private async send(
     userId: number,
     step: CompleteAccountInvitationStep,
-    job: Job<CompleteAccountInvitationJobInput>,
+    job: MessageJob<string, CompleteAccountInvitationJobInput>,
   ): Promise<CompleteAccountInvitationResult> {
     const state = await this.userRepository.getCompleteAccountInvitationState(
       userId,
@@ -134,7 +129,7 @@ export class CompleteAccountInvitationProcessor extends GlobalProcessor {
         step: 'enqueue-mail',
         released,
         error_name: error instanceof Error ? error.name : typeof error,
-        will_retry: !isFinalAttempt(job),
+        will_retry: !job.isFinalAttempt,
       });
       throw error;
     }

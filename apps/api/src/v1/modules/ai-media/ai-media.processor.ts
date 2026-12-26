@@ -1,16 +1,16 @@
-import { Processor } from '@nestjs/bullmq';
+import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Job } from 'bullmq';
 import { AiSeoService } from '@repo/ai/services/ai-seo-service';
 import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import {
-  AI_MEDIA_QUEUE,
   JOB_GENERATE_MEDIA_METADATA,
   JOB_GENERATE_MEDIA_METADATA_AND_NOTIFY,
 } from '@repo/common-lib/constants/queues';
 import { GenerateMediaMetadataInput } from '@repo/common-lib/types/ai';
 import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT } from '@repo/common-lib/constants/events';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { aiMediaQueue, type AiMediaJobs } from '@repo/messaging/queues';
+import type { JobHandlers } from '@repo/messaging/services/message-service';
 import { CategoriesService } from '../categories/categories.service';
 import { CollectionRepository } from '../collections/collection.repository';
 import { LocationService } from '../locations/location.service';
@@ -22,8 +22,9 @@ import { AiMediaService } from './ai-media.service';
 import { RequestService } from 'src/common/services/request.service';
 import type { ApiLogger } from 'src/common/services/request.service';
 
-@Processor(AI_MEDIA_QUEUE)
-export class AiMediaProcessor extends GlobalProcessor {
+@Injectable()
+export class AiMediaProcessor extends QueueConsumer<AiMediaJobs> {
+  readonly queue = aiMediaQueue;
   private readonly logger: ApiLogger;
 
   constructor(
@@ -42,16 +43,10 @@ export class AiMediaProcessor extends GlobalProcessor {
     this.logger = this.requestService.log('ai-media');
   }
 
-  async process(job: Job): Promise<unknown> {
-    switch (job.name) {
-      case JOB_GENERATE_MEDIA_METADATA:
-        return await this.generateMediaMetadata(job.data);
-      case JOB_GENERATE_MEDIA_METADATA_AND_NOTIFY:
-        return await this.generateMediaMetadataAndNotify(job.data);
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<AiMediaJobs> = {
+    [JOB_GENERATE_MEDIA_METADATA]: (job) => this.generateMediaMetadata(job.payload),
+    [JOB_GENERATE_MEDIA_METADATA_AND_NOTIFY]: (job) => this.generateMediaMetadataAndNotify(job.payload),
+  };
 
   private async generateMediaMetadataAndNotify(request: GenerateMediaMetadataInput) {
     return this.aiMediaService.generateMediaMetadataAndNotify(request);

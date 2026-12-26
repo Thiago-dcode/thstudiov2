@@ -1,6 +1,4 @@
-import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
-import { EDGE_CACHE_QUEUE } from '@repo/common-lib/constants/queues';
 import { UsernameHistoryModule } from '../username-history/username-history.module';
 import { UserRepository } from '../users/users.repository';
 import { EdgeCacheProcessor } from './edge-cache.processor';
@@ -14,7 +12,6 @@ import { EdgePurgeLedger } from './edge-purge-ledger';
  */
 @Module({
   imports: [
-    BullModule.registerQueue({ name: EDGE_CACHE_QUEUE }),
     UsernameHistoryModule,
   ],
   providers: [

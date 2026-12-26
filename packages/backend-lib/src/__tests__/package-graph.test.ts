@@ -237,10 +237,11 @@ describe('backend-lib manifest (AC-6)', () => {
     expect(Object.keys(allDeps)).not.toContain(dep);
   });
 
-  it('AC-6: backend-lib lists @repo/logging, @repo/messaging, @repo/media-compute and still lists bullmq', () => {
-    for (const dep of ['@repo/logging', '@repo/messaging', '@repo/media-compute', 'bullmq']) {
+  it('AC-6: backend-lib lists @repo/logging, @repo/messaging, @repo/media-compute and no longer lists bullmq (the driver lives in @repo/messaging)', () => {
+    for (const dep of ['@repo/logging', '@repo/messaging', '@repo/media-compute']) {
       expect(Object.keys(backendLib.dependencies ?? {}), dep).toContain(dep);
     }
+    expect(Object.keys(backendLib.dependencies ?? {})).not.toContain('bullmq');
   });
 
   it('AC-6: the moved heavy dependencies now live in their new packages', () => {

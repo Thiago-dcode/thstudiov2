@@ -1,27 +1,22 @@
-import { Processor } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
-import {
-  EMAIL_PREFERENCES_QUEUE,
-  JOB_UPSERT_EMAIL_PREFERENCE_BY_EMAIL,
-} from '@repo/common-lib/constants/queues';
+import { Injectable } from '@nestjs/common';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { JOB_UPSERT_EMAIL_PREFERENCE_BY_EMAIL } from '@repo/common-lib/constants/queues';
+import { emailPreferencesQueue, type EmailPreferencesJobs } from '@repo/messaging/queues';
+import type { JobHandlers } from '@repo/messaging/services/message-service';
 import { EmailPreferencesService } from './email-preferences.service';
 
-@Processor(EMAIL_PREFERENCES_QUEUE)
-export class EmailPreferencesProcessor extends GlobalProcessor {
+@Injectable()
+export class EmailPreferencesProcessor extends QueueConsumer<EmailPreferencesJobs> {
+  readonly queue = emailPreferencesQueue;
+
   constructor(
     private readonly emailPreferencesService: EmailPreferencesService,
   ) {
     super();
   }
 
-  async process(job: Job): Promise<unknown> {
-    switch (job.name) {
-      case JOB_UPSERT_EMAIL_PREFERENCE_BY_EMAIL:
-        return await this.emailPreferencesService.createOrUpdateByEmail(job.data);
-
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<EmailPreferencesJobs> = {
+    [JOB_UPSERT_EMAIL_PREFERENCE_BY_EMAIL]: async (job) =>
+      await this.emailPreferencesService.createOrUpdateByEmail(job.payload),
+  };
 }

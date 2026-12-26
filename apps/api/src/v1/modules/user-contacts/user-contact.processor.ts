@@ -1,20 +1,21 @@
-import { Processor } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
+import { Injectable } from '@nestjs/common';
 import { UserContactsRepository } from './user-contacts.repository';
 import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { CreateUserContactInput } from '@repo/common-lib/types/user-contact';
 import {
   JOB_CREATE_USER_CONTACT,
-  USER_CONTACTS_QUEUE,
 } from '@repo/common-lib/constants/queues';
 import { UserService } from '../users/users.service';
 import { MailService } from '@repo/backend-lib/services/mail-service';
 import { NewContactMail } from './mails/new-contact.mail';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { userContactsQueue, type UserContactsJobs } from '@repo/messaging/queues';
+import type { JobHandlers } from '@repo/messaging/services/message-service';
 import { apiLogger, apiTraceCarrier } from 'src/common/services/request.service';
 
-@Processor(USER_CONTACTS_QUEUE)
-export class UserContactProcessor extends GlobalProcessor {
+@Injectable()
+export class UserContactProcessor extends QueueConsumer<UserContactsJobs> {
+  readonly queue = userContactsQueue;
   constructor(
     private readonly userContactsRepository: UserContactsRepository,
     private readonly userService: UserService,
@@ -26,15 +27,9 @@ export class UserContactProcessor extends GlobalProcessor {
 
   // ==================== JOB PROCESSOR ====================
 
-  async process(job: Job): Promise<any> {
-    switch (job.name) {
-      case JOB_CREATE_USER_CONTACT:
-        return await this.createUserContact(job.data);
-
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<UserContactsJobs> = {
+    [JOB_CREATE_USER_CONTACT]: (job) => this.createUserContact(job.payload),
+  };
 
   // ==================== JOB HANDLERS ====================
 

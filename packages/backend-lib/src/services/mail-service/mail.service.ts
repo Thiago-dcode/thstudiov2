@@ -1,25 +1,24 @@
-import { Queue, JobsOptions } from "bullmq";
-import {
-  JOB_SEND_MAIL,
-  JOB_SEND_BATCH_EMAIL,
-} from "@repo/common-lib/constants/queues";
+import { JOB_SEND_MAIL, JOB_SEND_BATCH_EMAIL } from "@repo/common-lib/constants/queues";
 import { EmailDriver } from "./email-drivers/email-driver";
 import { Content, EmailDriverOptions, Envelop } from "./types";
-import { enqueueJob } from "@repo/messaging/utils/job-trace";
+import { mailQueue } from "@repo/messaging/queues";
+import type { EnqueueOptions, JobProducer } from "@repo/messaging/services/message-service";
 import type { LogConfig } from "@repo/logging/services/log-service";
 
-const DEFAULT_MAIL_JOB_OPTIONS: JobsOptions = {
+/** Options of a mail job. `removeOnFail` was the queue-wide default (5000) the raw `Queue` supplied. */
+const DEFAULT_MAIL_JOB_OPTIONS: Omit<EnqueueOptions, 'trace'> = {
     priority: 10,
     removeOnComplete: true,
+    removeOnFail: 5000,
     attempts: 3,
-    backoff: { type: 'exponential', delay: 1000 },
+    backoff: { type: 'exponential', delayMs: 1000 },
 };
 
 export class MailService {
 
     constructor(
         protected readonly emailDriver: EmailDriver,
-        protected readonly queue?: Queue,
+        protected readonly producer?: JobProducer,
     ) { }
 
     public async send(mailable: Mailable): Promise<any> {
@@ -60,13 +59,13 @@ export class MailService {
     }
 
     /**
-     * Queues the mailable for async delivery via BullMQ.
-     * Requires a Queue instance passed in the constructor. `log` is the caller's log config: the
+     * Queues the mailable for async delivery through the message service.
+     * Requires a `JobProducer` passed in the constructor. `log` is the caller's log config: the
      * job carries its trace id.
      */
-    public async sendAsync(mailable: Mailable, jobOptions?: JobsOptions, log: Partial<LogConfig> = {}): Promise<any> {
-        if (!this.queue) {
-            throw new Error('MailService: a BullMQ Queue is required for sendAsync. Pass it in the constructor.');
+    public async sendAsync(mailable: Mailable, jobOptions?: Omit<EnqueueOptions, 'trace'>, log: Partial<LogConfig> = {}): Promise<any> {
+        if (!this.producer) {
+            throw new Error('MailService: a producer is required for sendAsync. Pass it in the constructor.');
         }
 
         const { from, to, subject, cc, replyTo } = await mailable.envelope();
@@ -77,26 +76,22 @@ export class MailService {
 
         const payload: EmailDriverOptions = { from, to, subject, text, html, cc, replyTo, headers };
 
-        return await enqueueJob(this.queue,
-            JOB_SEND_MAIL,
-            payload,
-            {
-                ...DEFAULT_MAIL_JOB_OPTIONS,
-                jobId: `mail-${Date.now()}`,
-                ...jobOptions,
-            },
-            log,
-        );
+        return await this.producer.enqueue(mailQueue, JOB_SEND_MAIL, payload, {
+            ...DEFAULT_MAIL_JOB_OPTIONS,
+            jobId: `mail-${Date.now()}`,
+            ...jobOptions,
+            trace: log,
+        });
     }
 
     /**
-     * Queues a batch of mailables for async delivery via BullMQ.
-     * Requires a Queue instance passed in the constructor. `log` is the caller's log config: the
+     * Queues a batch of mailables for async delivery through the message service.
+     * Requires a `JobProducer` passed in the constructor. `log` is the caller's log config: the
      * job carries its trace id.
      */
-    public async sendBatchAsync(mailables: Mailable[], jobOptions?: JobsOptions, log: Partial<LogConfig> = {}): Promise<any> {
-        if (!this.queue) {
-            throw new Error('MailService: a BullMQ Queue is required for sendBatchAsync. Pass it in the constructor.');
+    public async sendBatchAsync(mailables: Mailable[], jobOptions?: Omit<EnqueueOptions, 'trace'>, log: Partial<LogConfig> = {}): Promise<any> {
+        if (!this.producer) {
+            throw new Error('MailService: a producer is required for sendBatchAsync. Pass it in the constructor.');
         }
 
         const payloads = await Promise.all(
@@ -115,16 +110,12 @@ export class MailService {
             return null;
         }
 
-        return await enqueueJob(this.queue,
-            JOB_SEND_BATCH_EMAIL,
-            sendablePayloads,
-            {
-                ...DEFAULT_MAIL_JOB_OPTIONS,
-                jobId: `batch-mail-${Date.now()}`,
-                ...jobOptions,
-            },
-            log,
-        );
+        return await this.producer.enqueue(mailQueue, JOB_SEND_BATCH_EMAIL, sendablePayloads, {
+            ...DEFAULT_MAIL_JOB_OPTIONS,
+            jobId: `batch-mail-${Date.now()}`,
+            ...jobOptions,
+            trace: log,
+        });
     }
 
     private hasContent({ text, html }: Content): boolean {

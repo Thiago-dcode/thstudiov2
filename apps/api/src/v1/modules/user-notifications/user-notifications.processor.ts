@@ -1,22 +1,23 @@
-import { Processor } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
+import { Injectable } from '@nestjs/common';
 import {
   JOB_CREATE_OR_UPDATE_USER_NOTIFICATION,
-  USER_NOTIFICATIONS_QUEUE,
 } from '@repo/common-lib/constants/queues';
 import type {
   CreateUserNotificationInput,
   UserNotificationRow,
 } from '@repo/common-lib/types/user-notification';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { userNotificationsQueue, type UserNotificationsJobs } from '@repo/messaging/queues';
+import type { JobHandlers } from '@repo/messaging/services/message-service';
 import { UserNotificationsRepository } from './user-notifications.repository';
 import { UserNotificationsService } from './user-notifications.service';
 import { UserNotificationsGateway } from './user-notifications.gateway';
 import { RequestService } from 'src/common/services/request.service';
 import { withMediaNotificationSerialization } from 'src/common/utils/media-notification-serialization';
 
-@Processor(USER_NOTIFICATIONS_QUEUE)
-export class UserNotificationsProcessor extends GlobalProcessor {
+@Injectable()
+export class UserNotificationsProcessor extends QueueConsumer<UserNotificationsJobs> {
+  readonly queue = userNotificationsQueue;
   constructor(
     private readonly userNotificationsRepository: UserNotificationsRepository,
     private readonly userNotificationsService: UserNotificationsService,
@@ -26,16 +27,9 @@ export class UserNotificationsProcessor extends GlobalProcessor {
     super();
   }
 
-  async process(job: Job<CreateUserNotificationInput>): Promise<unknown> {
-
-    switch (job.name) {
-      case JOB_CREATE_OR_UPDATE_USER_NOTIFICATION:
-        return await this.createOrUpdateUserNotification(job.data);
-
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<UserNotificationsJobs> = {
+    [JOB_CREATE_OR_UPDATE_USER_NOTIFICATION]: (job) => this.createOrUpdateUserNotification(job.payload),
+  };
 
   private async createOrUpdateUserNotification(data: CreateUserNotificationInput) {
     const log = this.requestService.log('user-notifications', {

@@ -1,29 +1,26 @@
-import { Processor } from '@nestjs/bullmq';
-import { JOB_DELETE_USER_FOLDER, USER_FOLDERS_QUEUE } from '@repo/common-lib/constants/queues';
+import { Injectable } from '@nestjs/common';
+import { JOB_DELETE_USER_FOLDER } from '@repo/common-lib/constants/queues';
 import type { DeleteUserFolderJobInput } from '@repo/common-lib/types/user-folder';
-import { Job } from 'bullmq';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { userFoldersQueue, type UserFoldersJobs } from '@repo/messaging/queues';
+import type { JobHandlers } from '@repo/messaging/services/message-service';
 import { UserFoldersService } from './user-folders.service';
 
-@Processor(USER_FOLDERS_QUEUE)
-export class UserFoldersProcessor extends GlobalProcessor {
+@Injectable()
+export class UserFoldersProcessor extends QueueConsumer<UserFoldersJobs> {
+  readonly queue = userFoldersQueue;
   constructor(
     private readonly userFoldersService: UserFoldersService,
   ) {
     super();
   }
 
-  async process(job: Job<DeleteUserFolderJobInput>): Promise<unknown> {
-    switch (job.name) {
-      case JOB_DELETE_USER_FOLDER:
-        return await this.deleteFolder(job);
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<UserFoldersJobs> = {
+    [JOB_DELETE_USER_FOLDER]: (job) => this.deleteFolder(job.payload),
+  };
 
   /** Never throws: the batch row records the outcome (see `removeFolderInJob`). */
-  private async deleteFolder(job: Job<DeleteUserFolderJobInput>) {
-    return await this.userFoldersService.removeFolderInJob(job.data);
+  private async deleteFolder(payload: DeleteUserFolderJobInput) {
+    return await this.userFoldersService.removeFolderInJob(payload);
   }
 }

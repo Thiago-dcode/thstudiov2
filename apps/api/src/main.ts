@@ -1,7 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
-import { checkPortOrGetNext, withTimeout } from '@repo/backend-lib/utils';
+import { checkPortOrGetNext } from '@repo/backend-lib/utils';
 import { init } from '@repo/database';
 import { useContainer } from 'class-validator';
 import { spawn } from 'child_process';
@@ -9,6 +9,8 @@ import { API_ERROR_CHANNEL, logBuffer, setLogProcessService } from '@repo/loggin
 import { installCriticalAlertMail } from '@repo/backend-lib/utils/critical-alert-mail';
 import { closeMessaging } from '@repo/messaging/config/messaging';
 import { RedisIoAdapter } from './common/adapters/redis-io.adapter';
+import { ConsumerRegistry } from './common/messaging/consumer-registry';
+import { shutdownApi } from './common/messaging/shutdown';
 import { ApiHealthService } from './common/health/api-health.service';
 import { apiLogger } from './common/services/request.service';
 
@@ -16,9 +18,6 @@ import { apiLogger } from './common/services/request.service';
 // The service is read per line, so loggers built at import time pick it up too.
 setLogProcessService('api');
 installCriticalAlertMail();
-
-/** Upper bound for settling the log buffer on shutdown, so a stuck push can't hold the exit. */
-const SETTLE_LOGS_TIMEOUT_MS = 5000;
 
 const bootstrapLogger = apiLogger('api.bootstrap');
 
@@ -89,42 +88,40 @@ async function bootstrap() {
   // emit is consumed by whichever replica BullMQ hands it to. Without this, emits from
   // the "wrong" replica are silently dropped. See common/adapters/redis-io.adapter.ts.
   const redisUrl = configService.get<string>('redis.url');
+  let redisIoAdapter: RedisIoAdapter | undefined;
   if (redisUrl) {
-    const redisIoAdapter = new RedisIoAdapter(app, redisUrl);
+    redisIoAdapter = new RedisIoAdapter(app, redisUrl);
     await redisIoAdapter.connectToRedis();
     app.useWebSocketAdapter(redisIoAdapter);
-
-    // Close the two Redis connections on container stop. Deliberately NOT using
-    // app.enableShutdownHooks(): that changes Nest's lifecycle globally (every
-    // onModuleDestroy / onApplicationShutdown starts firing on signals, which would
-    // alter how the BullMQ processors in this app shut down). A targeted handler keeps
-    // the blast radius to this adapter.
-    //
-    // The explicit process.exit() is required, not tidiness: installing a SIGTERM or
-    // SIGINT listener REMOVES Node's default termination behaviour, so without it the
-    // process would run the cleanup and then sit there ignoring the signal until Docker
-    // gave up on the stop grace period and SIGKILLed it — turning every deploy into a
-    // forced kill of both API replicas. This was verified on linux/node:22.
-    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-      process.once(signal, () => {
-        void redisIoAdapter
-          .disconnectFromRedis()
-          // The shared message producer (cover-change jobs) holds its own Redis connections.
-          .then(() => closeMessaging())
-          // Never a flush: the worker writes the lines. Settle so in-flight pushes and the
-          // critical mail land before exit.
-          .then(() => withTimeout(logBuffer.settle(), SETTLE_LOGS_TIMEOUT_MS, 'settle logs'))
-          .catch((error) => console.error('Shutdown cleanup failed:', error))
-          .finally(() => process.exit(0));
-      });
-    }
-
     bootstrapLogger.info('WebSocket Redis adapter: enabled');
   } else {
     // Single-process local runs still work on the default in-memory adapter.
     bootstrapLogger.warn(
       'WebSocket Redis adapter: DISABLED (REDIS_URL unset) — safe only with a single API instance',
     );
+  }
+
+  // Deliberately NOT app.enableShutdownHooks(): that changes Nest's lifecycle globally (every
+  // onModuleDestroy / onApplicationShutdown starts firing on signals). A targeted handler instead,
+  // installed whatever the adapter or REDIS_URL: the queue consumers must close on every stop.
+  //
+  // The explicit process.exit() is required, not tidiness: installing a SIGTERM or SIGINT listener
+  // REMOVES Node's default termination behaviour, so without it the process would run the cleanup
+  // and then sit there ignoring the signal until Docker gave up on the stop grace period and
+  // SIGKILLed it, turning every deploy into a forced kill of both API replicas. This was verified
+  // on linux/node:22. Each step is bounded and caught on its own (see shutdownApi); never a log
+  // flush: the worker writes the lines, and the settle only lets in-flight pushes land.
+  const consumers = app.get(ConsumerRegistry);
+  const adapter = redisIoAdapter;
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.once(signal, () => {
+      void shutdownApi({
+        disconnectAdapter: adapter ? () => adapter.disconnectFromRedis() : undefined,
+        consumers,
+        closeMessaging,
+        settleLogs: () => logBuffer.settle(),
+      }).finally(() => process.exit(0));
+    });
   }
 
   //CORS

@@ -41,7 +41,7 @@ import { PortfolioModule } from './v1/modules/portfolios/portfolio.module';
 import { UserPortfolioModule } from './v1/modules/user-portfolios/user-portfolio.module';
 import { CollectionModule } from './v1/modules/collections/collection.module';
 import { UserCollectionModule } from './v1/modules/user-collections/user-collection.module';
-import { BullModule } from '@nestjs/bullmq';
+import { MessagingModule } from './common/messaging/messaging.module';
 import { UserExtraDataModule } from './v1/modules/user-extra-data/user-extra-data.module';
 import { UserOauthProvidersModule } from './v1/modules/user-oauth-providers/user-oauth-providers.module';
 import { AiProcessorModule } from './v1/modules/ai/ai-processor.module';
@@ -188,25 +188,9 @@ const ALL_APP_MODULES = [
         limit: 150,
       },
     ]),
-    BullModule.forRootAsync({
-      // This allows the use of process.env or ConfigService
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        connection: {
-          url: configService.get('redis.url')
-        },
-        // Global job settings (optional but recommended)
-        defaultJobOptions: {
-          removeOnComplete: 1000, // Keep last 1000 jobs in history
-          removeOnFail: 5000,     // Keep failed jobs longer for debugging
-          attempts: 3,
-          backoff: {
-            type: 'exponential',
-            delay: 1000,
-          },
-        },
-      }),
-    }),
+    // The message-service ports (`JOB_CONSUMER`, `JOB_PRODUCER`, `QUEUE_INSPECTOR`) and the consumer
+    // registry; the driver is chosen in `@repo/messaging/config/messaging`.
+    MessagingModule,
     JwtModule.registerAsync({
       useFactory: (configService: ConfigService) => ({
         global: true,

@@ -77,7 +77,7 @@ Order: parallel | api-builder → web-builder
 - channel: <LOG_CHANNELS value> · operation: <kebab-case flow>
 - lines: <message · level · extraInfo ids> per milestone and failure
 - trace: <how the id crosses web → api → queue → worker, or "request only">
-- not logged here: <already covered by access line / exception filter / GlobalProcessor>
+- not logged here: <already covered by access line / exception filter / QueueConsumer lifecycle lines>
 
 ## Test plan
 - <spec file path>: covers AC-1, AC-3

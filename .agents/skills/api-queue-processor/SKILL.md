@@ -1,56 +1,43 @@
 ---
 name: api-queue-processor
 description: >-
-  Add a BullMQ queue, job, QueueHelper method, and NestJS processor. Use when the
-  user asked for a processor, a job, async side effects, retries, or deferred
-  persistence — not because a module or HTTP endpoint exists.
+  Add a queue, job, JobDispatcher method, and a consumer on the message service
+  (api `QueueConsumer` or worker handler). Use when the user asked for a
+  processor, a job, async side effects, retries, or deferred persistence — not
+  because a module or HTTP endpoint exists.
 ---
 
-# API Recipe: Queue + Processor (BullMQ)
+# API Recipe: Queue + Consumer (message service)
 
 Use when the user asked for a processor, a job, or async side effects (email, retries, deferred persistence). Do **not** add a queue because a module or HTTP endpoint exists.
 
+Ports and adapters: code depends on the ports (`@repo/messaging/services/message-service`, `@repo/messaging/config/messaging`, `@repo/messaging/queues`), never on `bullmq`, `@nestjs/bullmq`, `ioredis` or an adapter path. BullMQ is one adapter under `packages/messaging/src/services/message-service/adapters/bullmq/`; an in-memory adapter backs tests. The driver is chosen in exactly one place, `packages/messaging/src/config/messaging.ts`. `apps/api/src/common/messaging/__tests__/no-bullmq-imports.spec.ts` fails the build if api code names a driver.
+
 Canonical references:
 
-- `packages/backend-lib/src/utils/queue-helper.ts`
-- `apps/api/src/v1/modules/wait-list/wait-list.processor.ts`
+- `packages/messaging/src/queues.ts` (queue handles and job maps)
+- `packages/messaging/src/job-dispatcher.ts` (producer helpers)
+- `apps/api/src/common/messaging/queue-consumer.ts` (api consumer base class)
+- `apps/api/src/v1/modules/wait-list/wait-list.processor.ts` (a consumer with several jobs)
+- `apps/api/src/v1/modules/edge-cache/edge-cache.processor.ts` (concurrency option, `DeferJobError`)
 - `packages/common-lib/src/constants/queues.ts`
-- `apps/api/src/common/processors/global.processor.ts`
 
-Redis is already configured in `apps/api/src/app.module.ts` (`BullModule.forRootAsync`). Register only this module's queue name.
+Flow: **service enqueues through `JobDispatcher` (or the injected `JOB_PRODUCER`) -> a consumer handles the job**. Never open a queue or call `queue.add()`: there is no queue object in api code.
 
-Flow: **service enqueues via `QueueHelper` → processor handles the job**.
+**Two paths, by who consumes the job:**
 
-Never call `queue.add()` from a service or processor. Add a `QueueHelper` static method and use that.
+- **The worker consumes it** (media, backups, logs, anything heavy): see "Worker job" below.
+- **An api module consumes it**: see "Api consumer" below.
 
-**Two paths — pick by who consumes the job:**
+## Contract (both paths)
 
-- **The worker consumes it** (media, backups, logs, anything heavy): use the message service, not this BullMQ recipe. See "Worker job (message service)" below.
-- **An api module consumes it** (legacy, until the api is migrated): the `QueueHelper` + `@nestjs/bullmq` recipe in the rest of this file.
+1. Constants in `packages/common-lib/src/constants/queues.ts`: `export const <ENTITY>_QUEUE = '<kebab-entity>' as const;` and `export const JOB_<ACTION> = '<kebab-action>' as const;` (reuse the existing queue when the module has one). Queue names, job names, payload shapes and job ids are the wire format shared by replicas: never rename them casually.
+2. Declare the queue once with its job map: `export const xQueue = defineQueue<XJobs>(X_QUEUE)` in `packages/messaging/src/queues.ts` (worker-only queues: `apps/worker/src/jobs/queues.ts`). Job names and payloads are type-checked from the handle; a name can not be paired with another job's payload.
+3. Payload type in `packages/common-lib/src/types/<entity>.ts` only if the consumer needs fields the public HTTP DTO does not have (wait-list: `CreateWaitListJobInput` adds `language`).
 
-## Worker job (message service)
+## Producer (both paths)
 
-Ports and adapters: code depends on the ports (`@repo/messaging/services/message-service`, `@repo/messaging/config/messaging`), never on `bullmq`. BullMQ is one adapter under `packages/messaging/src/services/message-service/adapters/bullmq/`; an in-memory adapter backs tests.
-
-1. **Contract**: queue/job constants in `common-lib` `constants/queues.ts`; declare the queue once with its job map, `export const xQueue = defineQueue<{ [JOB_X]: XPayload }>(X_QUEUE)` (worker: `jobs/queues.ts`; shared with a producer in backend-lib: `utils/<x>-queue.ts`, like `media-thumbnail-queue.ts`). Job names and payloads are type-checked from the handle; a name can't be paired with another job's payload.
-2. **Producer**: `await jobProducer().enqueue(xQueue, JOB_X, payload, { jobId, attempts, backoff, ... })` (wrap it in a `QueueHelper` method if callers already go through it, keeping the trailing `carrier`). Same `jobId` rules as below.
-3. **Handler**: add the job to the queue's `JobHandlers<...>` map in `apps/worker/src/jobs/job-registry.ts` (the map is exhaustive: a missing job name is a type error). The handler receives a `MessageJob` (`payload`, `attempt`, `isFinalAttempt`, `traceId`) and returns the result. Throw `UnrecoverableJobError` to skip retries, `DeferJobError(ms)` to run later without using an attempt. Media jobs: wrap with `lockedPerMedia(...)`.
-4. **Consumer and limits**: register the queue in `jobs/message-consumers.ts` and give it a row in `QUEUE_LIMITS` (`core/queue/concurrency.ts`); repeatable jobs go in `jobs/schedules.ts` through `jobScheduler()`.
-5. **Logs**: `runJobWithLogs` / `logPermanentJobFailure` from `@repo/messaging/utils` already log start, completion, retries and the final failure; log only the handler's own milestones (`workerLogger(channel, job, { operation })`).
-6. **Tests**: drive the handler through the in-memory adapter (`apps/worker/src/__tests__/memory-messaging.ts`, `message-job.ts`), never a real Redis. A new adapter must pass the conformance suite (`packages/messaging/.../__tests__/contract`).
-
-## Constants and payload
-
-In `packages/common-lib/src/constants/queues.ts`:
-
-- Queue: `export const <ENTITY>_QUEUE = '<kebab-entity>' as const;` (reuse the existing queue if the module already has one).
-- Job: `export const JOB_<ACTION> = '<kebab-action>' as const;`
-
-Job payload type in `packages/common-lib/src/types/<entity>.ts` only if the worker needs fields the public HTTP DTO does not have. Wait-list: `CreateWaitListJobInput` adds `language`.
-
-## QueueHelper method
-
-Add a static method on `QueueHelper` that takes a trailing `carrier?: LogTraceCarrier` (`@repo/messaging/utils`) and forwards it to `enqueueJob(queue, name, data, opts, carrier)`, so the job carries the caller's trace id and context. Default options unless `queue-helper.ts` documents a special case:
+Add a static method on `JobDispatcher` (`packages/messaging/src/job-dispatcher.ts`) taking a trailing `log: LogTraceCarrier` and calling `enqueueJob(...)` / `jobProducer().enqueue(...)` with it, so the job carries the caller's trace id and context. Callers pass `this.requestService.traceCarrier()` (`apiTraceCarrier()` outside DI). Default options unless the file documents a special case:
 
 ```ts
 {
@@ -58,61 +45,64 @@ Add a static method on `QueueHelper` that takes a trailing `carrier?: LogTraceCa
   priority: 10,
   removeOnComplete: true,
   attempts: 3,
-  backoff: { type: 'exponential', delay: 1000 },
+  backoff: { type: 'exponential', delayMs: 1000 },
 }
 ```
+
+Code that injects the producer itself (`@Inject(JOB_PRODUCER) producer: JobProducer`, token in `src/common/messaging/messaging.tokens.ts`) uses `producer.enqueue(xQueue, JOB_X, payload, options)`. Set `removeOnFail` explicitly where failed jobs should stay for inspection (the stuck-jobs check reads them): the producer has no hidden default.
 
 `jobId` rules:
 
-- **Deterministic (no timestamp)** — one pending job per key; BullMQ rejects a duplicate id. Wait-list create: `wait-list-create-${email}`. SEO: `single-entity-metadata-${entity}-${id}`. Also set `removeOnFail: true` so a failed job does not block a later enqueue.
-- **Unique (include `Date.now()`)** — every enqueue runs (metrics, LLM usage).
+- **Deterministic (no timestamp)**: one pending job per key; a duplicate id is dropped. Wait-list create: `wait-list-create-${email}`. SEO: `single-entity-metadata-${entity}-${id}`. Also set `removeOnFail: true` so a failed job does not block a later enqueue.
+- **Unique (include `Date.now()` and a random part)**: every enqueue runs (metrics, LLM usage).
 - Batch / fire-and-forget may omit `jobId` (wait-list invite batch).
 
-If the service uses a deterministic `jobId`, treat “job already exists” as success (`WaitListService.create`).
+If the service uses a deterministic `jobId`, treat "job already exists" as success (`WaitListService.create`).
 
-## Module wiring
+## Api consumer
 
-```ts
-imports: [
-  BullModule.registerQueue(
-    { name: <ENTITY>_QUEUE },
-    // plus any other queues this processor/service enqueues into
-  ),
-],
-providers: [
-  <Entity>Processor,
-],
-```
-
-There is no logger provider: inject `RequestService` and build the logger in the method, `const log = this.requestService.log('<channel>', { operation: JOB_<ACTION> })` (channel from `LOG_CHANNELS`). Inside a job it reads the job's trace id (the enqueuer's) per line. No log queue to register: the worker flushes the shared log buffer (see the `logging` skill). If the module already registers the queue, only add the new job constant, helper method, and `switch` case.
-
-## Enqueue and consume
-
-Service: `@InjectQueue(<ENTITY>_QUEUE)`, call the helper, return immediately.
+Extend `QueueConsumer<XJobs>` (`src/common/messaging/queue-consumer`), set `readonly queue = xQueue`, and give an exhaustive `JobHandlers` map. A missing job name is a type error. The class starts itself on application bootstrap and registers its handle in `ConsumerRegistry` (health and the watchdog read it); it closes on destroy.
 
 ```ts
-@InjectQueue(WAIT_LIST_QUEUE) private readonly waitListQueue: Queue
+@Injectable()
+export class WaitListProcessor extends QueueConsumer<WaitListJobs> {
+  readonly queue = waitListQueue;
 
-await QueueHelper.createWaitListEntryJob({ email, language }, this.requestService.traceCarrier());
-```
-
-Processor: `@Processor(<ENTITY>_QUEUE)`, extend `GlobalProcessor`, `switch (job.name)`, rethrow so BullMQ retries. Unknown job names throw. Never flush logs (no `finally` for it): `GlobalProcessor` runs the job in its own trace (the enqueuer's id) with start/completed lines, and the worker writes the lines. For a final-attempt check use `isFinalAttempt(job)` (`@repo/messaging/utils`).
-
-```ts
-@Processor(WAIT_LIST_QUEUE)
-export class WaitListProcessor extends GlobalProcessor {
-  async process(job: Job): Promise<unknown> {
-    switch (job.name) {
-      case JOB_CREATE_WAIT_LIST_ENTRY:
-        return await this.createWaitListEntry(job.data);
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<WaitListJobs> = {
+    [JOB_CREATE_WAIT_LIST_ENTRY]: (job) => this.createWaitListEntry(job.payload),
+    [JOB_INVITE_WAIT_LIST_BATCH]: (job) => this.inviteBatch(job.payload),
+  };
 }
 ```
 
-`GlobalProcessor` already logs job start, completion, each retry and the permanent failure. Do not duplicate that: don't log `started`/`completed` for the job itself, and don't `log.error(...)` and rethrow just to report the failure. Log the processor's own milestones (a side effect done, a branch taken, a skipped step) with ids in the options. The processor owns persistence races, emails, and other side effects.
+- Handlers receive a `MessageJob` (`payload`, `attempt`, `maxAttempts`, `isFinalAttempt`, `traceId`, `enqueuedAt`, `signal`) and return the result. Throw to retry. `UnrecoverableJobError` skips the remaining retries; `DeferJobError(delayMs)` runs the job again later without spending an attempt (rate limits).
+- Options: `override readonly options: ConsumerOptions = { concurrency: 1 }` (default concurrency is the adapter's). No `@Processor`, no `WorkerHost`, no `GlobalProcessor`, no `BullModule.registerQueue`, no `@InjectQueue`.
+- Unknown job names retry (the adapter's `unknownJobs: 'retry'`), as before: a replica on an older release must not fail a job a newer one added.
+- Module wiring: only `providers: [<Entity>Processor]`. `MessagingModule` is global; do not import a queue module.
+- The glue runs each job under its own trace (the enqueuer's id, else `job:<queue>:<id>`) and logs `Job started`, `Job completed`, each retry and the permanent failure. Do not duplicate that: don't log `started`/`completed` for the job itself, and don't `log.error(...)` and rethrow just to report the failure. Log the processor's own milestones (a side effect done, a branch taken, a skipped step) with ids in the options. The processor owns persistence races, emails and other side effects.
+- Logger: there is no logger provider. Inject `RequestService` and build `this.requestService.log('<channel>', { operation })` (channel from `LOG_CHANNELS`); inside a job it reads the job's trace id per line. Never flush logs; the worker writes the lines (see the `logging` skill).
+- Final-attempt checks use `job.isFinalAttempt`.
+
+## Worker job
+
+1. **Handler**: add the job to the queue's `JobHandlers<...>` map in `apps/worker/src/jobs/job-registry.ts` (exhaustive). Media jobs: wrap with `lockedPerMedia(...)`.
+2. **Consumer and limits**: register the queue in `jobs/message-consumers.ts` and give it a row in `QUEUE_LIMITS` (`core/queue/concurrency.ts`); repeatable jobs go in `jobs/schedules.ts` through `jobScheduler()`.
+3. **Logs**: `runJobWithLogs` / `logPermanentJobFailure` from `@repo/messaging/utils` already log start, completion, retries and the final failure; log only the handler's own milestones (`workerLogger(channel, job, { operation })`).
+
+## Inspecting a queue
+
+Health checks and cleanup that must look at jobs (counts, a job by id, waiting/delayed/failed lists) use the `QueueInspector` port (`@Inject(QUEUE_INSPECTOR)`), never a queue object. Payloads are returned only with `{ withPayload: true }`; never log them (they can hold personal data).
+
+## Tests
+
+Drive consumers through the in-memory adapter, never a real Redis:
+
+- Handler logic: `runHandler(consumer, { name, data, ... })` from `src/common/testing/message-job.ts`.
+- The full path (start, retries, lifecycle and permanent-failure lines, `DeferJobError`): `createMemoryMessaging()`, `startQueueConsumer(...)`, `eventually(...)`, `storedJob(...)` or `runViaAdapter(...)` from `src/common/testing/memory-messaging.ts`.
+- Nest DI specs that need the ports: `memoryMessagingTestModule()`.
+- Worker: `apps/worker/src/__tests__/memory-messaging.ts`, `message-job.ts`. A new adapter must pass the conformance suite (`packages/messaging/.../__tests__/contract`).
+
+Specs go in a `__tests__/` folder beside the code they cover.
 
 ## Races
 
@@ -120,14 +110,16 @@ export class WaitListProcessor extends GlobalProcessor {
 - Re-read the row before committing: it may have been marked deleted, moved or changed while the job waited.
 - Write only the columns the job owns (a media job never writes `folder_id`).
 
-## Processor-only checklist
+## Checklist
 
-- [ ] Queue + job constants (new job on an existing queue is enough)
+- [ ] Queue + job constants (a new job on an existing queue is enough)
+- [ ] Queue handle and job map in `packages/messaging/src/queues.ts`
 - [ ] Job payload type if needed
-- [ ] `QueueHelper` method with a trailing `carrier?: LogTraceCarrier` (never raw `queue.add`); callers pass `requestService.traceCarrier()` (`apiTraceCarrier()` outside DI)
-- [ ] Processor on `GlobalProcessor` with a `job.name` case
-- [ ] Module `registerQueue` + processor provider (skip if already present); the processor logs through `requestService.log(channel, { operation })`, no logger provider
-- [ ] An enqueue call only if something must produce the job (service, task, or another processor)
+- [ ] `JobDispatcher` method with a trailing `log: LogTraceCarrier` (never a raw queue); callers pass `requestService.traceCarrier()`
+- [ ] Consumer extends `QueueConsumer<XJobs>` with a handler per job name (no `@Processor`, `GlobalProcessor`, `BullModule`, `@InjectQueue`)
+- [ ] Provider added to the module (skip if already present); logs through `requestService.log(channel, { operation })`
+- [ ] An enqueue call only if something must produce the job (service, task, or another consumer)
+- [ ] Spec in `__tests__/` on the in-memory adapter
 
 ## After implementing
 
@@ -137,6 +129,6 @@ If this is a middle change (not a typo fix), follow `.agents/skills/api-verifica
 
 - `.agents/skills/api-service/SKILL.md` — enqueue from the request path
 - `.agents/skills/api-schema-types/SKILL.md` — job payload types
-- `.agents/skills/api-mail/SKILL.md` — email side effects from the processor
-- `.agents/skills/api-nest-module/SKILL.md` — register the queue and processor
+- `.agents/skills/api-mail/SKILL.md` — email side effects from the consumer
+- `.agents/skills/api-nest-module/SKILL.md` — register the consumer
 - `.agents/skills/full-api-module/SKILL.md` — composing this recipe with others

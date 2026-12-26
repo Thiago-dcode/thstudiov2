@@ -1,8 +1,8 @@
 import type { EnqueueOptions, RetentionPolicy, ScheduleJobOptions, ScheduleRepeat } from '../../ports';
 
 /**
- * The state one in-memory message service shares between its producer, consumer, scheduler and
- * admin (the factory builds one store per service for `driver: 'memory'`).
+ * The state one in-memory message service shares between its producer, consumer, scheduler,
+ * admin and inspector (the factory builds one store per service for `driver: 'memory'`).
  *
  * Limits, on purpose (it is for tests and local runs, never production; `messagingDriver` stays
  * `'bullmq'`):
@@ -47,6 +47,12 @@ export type StoredJob = {
     readonly seq: number;
     state: InMemoryJobState;
     attemptsMade: number;
+    /** When the job becomes runnable, set when it is delayed. */
+    dueAt?: number;
+    /** When the job (re)entered the waiting set. */
+    waitingSince?: number;
+    /** When the job completed or failed. */
+    finishedAt?: number;
     returnvalue?: unknown;
     failedReason?: string;
     timer?: ReturnType<typeof setTimeout>;
@@ -134,6 +140,7 @@ export class InMemoryStore {
             seq: ++this.seq,
             state: 'waiting',
             attemptsMade: 0,
+            waitingSince: Date.now(),
         };
         record.jobs.set(job.id, job);
         if (opts.delay && opts.delay > 0) this.delay(job, opts.delay);
@@ -144,11 +151,13 @@ export class InMemoryStore {
     /** Parks `job` in `delayed` for `ms`, then makes it runnable again. */
     delay(job: StoredJob, ms: number): void {
         job.state = 'delayed';
+        job.dueAt = Date.now() + ms;
         if (job.timer) clearTimeout(job.timer);
         job.timer = setTimeout(() => {
             job.timer = undefined;
             if (job.state !== 'delayed') return;
             job.state = 'waiting';
+            job.waitingSince = Date.now();
             this.queues.get(job.queue)?.wake?.();
         }, ms);
         // A pending delay never keeps the process alive on its own.
@@ -175,17 +184,20 @@ export class InMemoryStore {
     /** Puts a job back to waiting (an active job whose consumer could not finish it). */
     requeue(job: StoredJob): void {
         job.state = 'waiting';
+        job.waitingSince = Date.now();
         this.queues.get(job.queue)?.wake?.();
     }
 
     complete(job: StoredJob, result: unknown): void {
         job.state = 'completed';
+        job.finishedAt = Date.now();
         job.returnvalue = result;
         this.retain(job.queue, 'completed', job.opts.removeOnComplete);
     }
 
     fail(job: StoredJob, reason: string): void {
         job.state = 'failed';
+        job.finishedAt = Date.now();
         job.failedReason = reason;
         this.retain(job.queue, 'failed', job.opts.removeOnFail);
     }
@@ -201,6 +213,11 @@ export class InMemoryStore {
 
     getJob(queue: string, id: string): StoredJob | undefined {
         return this.queues.get(queue)?.jobs.get(id);
+    }
+
+    /** Every job the queue still holds, in insertion order. */
+    jobsOf(queue: string): StoredJob[] {
+        return [...(this.queues.get(queue)?.jobs.values() ?? [])];
     }
 
     setWake(queue: string, wake: (() => void) | undefined): void {

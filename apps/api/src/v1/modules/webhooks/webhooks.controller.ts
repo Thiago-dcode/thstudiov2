@@ -4,22 +4,21 @@ import {
   Req,
   Headers,
   BadRequestException,
+  Inject,
 } from '@nestjs/common';
 import {
   stripe,
   stripeWebhookSecret,
 } from '@repo/payments/services/payment-service/stripe';
-import { enqueueJob } from '@repo/messaging/utils';
+import type { StripeWebhookJobInput } from '@repo/common-lib/types/stripe-webhook';
+import { stripeWebhooksQueue } from '@repo/messaging/queues';
+import type { JobProducer, QueueInspector } from '@repo/messaging/services/message-service';
+import { JOB_PRODUCER, QUEUE_INSPECTOR } from 'src/common/messaging/messaging.tokens';
 import type Stripe from 'stripe';
 import { StripeService } from 'src/common/services/stripe.service';
 import { stripeEventRefs } from './stripe-event-refs';
 import { Public } from 'src/common/decorators/public.decorator';
-import { InjectQueue } from '@nestjs/bullmq';
-import { Queue } from 'bullmq';
-import {
-  STRIPE_WEBHOOKS_QUEUE,
-  JOB_STRIPE_WEBHOOK,
-} from '@repo/common-lib/constants/queues';
+import { JOB_STRIPE_WEBHOOK } from '@repo/common-lib/constants/queues';
 import { Throttle } from '@nestjs/throttler';
 import { currentRequestId } from 'src/common/services/request-storage';
 import { apiLogger, apiTraceCarrier } from 'src/common/services/request.service';
@@ -34,7 +33,8 @@ export class WebhooksController {
   private readonly logger = apiLogger('webhooks', { operation: 'receive-stripe-webhook' });
 
   constructor(
-    @InjectQueue(STRIPE_WEBHOOKS_QUEUE) private stripeQueue: Queue,
+    @Inject(JOB_PRODUCER) private readonly producer: JobProducer,
+    @Inject(QUEUE_INSPECTOR) private readonly inspector: QueueInspector,
   ) { }
 
   @Public()
@@ -85,8 +85,8 @@ export class WebhooksController {
     const log = apiLogger('webhooks', { operation: 'receive-stripe-webhook', traceId });
 
     const jobId = `stripe-${event.id}`;
-    // Stripe retries deliveries; BullMQ would silently drop the duplicate add, so say so.
-    if (await this.stripeQueue.getJob(jobId)) {
+    // Stripe retries deliveries; the queue would silently drop the duplicate add, so say so.
+    if (await this.inspector.getJob(stripeWebhooksQueue, jobId)) {
       log.info('Stripe webhook duplicate ignored', { ...refs.ids, reason: 'already_queued', job_id: jobId });
       return { received: true };
     }
@@ -99,13 +99,15 @@ export class WebhooksController {
       webhook_request_id: webhookRequestId,
     });
 
-    await enqueueJob(this.stripeQueue, JOB_STRIPE_WEBHOOK, event, {
+    await this.producer.enqueue(stripeWebhooksQueue, JOB_STRIPE_WEBHOOK, event as unknown as StripeWebhookJobInput, {
       jobId,
       priority: 1,
       removeOnComplete: true,
+      removeOnFail: 5000,
       attempts: 5,
-      backoff: { type: 'exponential', delay: 1000 },
-    }, apiTraceCarrier(traceId));
+      backoff: { type: 'exponential', delayMs: 1000 },
+      trace: apiTraceCarrier(traceId),
+    });
 
     return { received: true };
   }

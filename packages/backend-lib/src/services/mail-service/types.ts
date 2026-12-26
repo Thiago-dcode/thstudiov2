@@ -8,25 +8,4 @@ export type MailConfig= {
 }
 export type MailServiceDriver = 'nodemailer' | 'resend';
 
-export type Envelop= {
-    from: string,
-    to: string | string[],
-    subject: string,
-    cc?: string | string[],
-    replyTo?: string,
-}
-export type Content={
-    text?: string,
-    html?: string,
-    headers?: Record<string, string>,
-}
-export type EmailDriverOptions={
-    from: string ,
-    to: string | string[],
-    subject: string,
-    text?: string,
-    html?: string,
-    cc?: string | string[],
-    replyTo?: string,
-    headers?: Record<string, string>,
-}
+export type { Content, EmailDriverOptions, Envelop } from '@repo/common-lib/types/mail';

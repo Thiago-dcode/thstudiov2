@@ -1,8 +1,6 @@
-import { Processor } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
+import { Injectable } from '@nestjs/common';
 import {
   JOB_CREATE_OR_UPDATE_LOCATION,
-  LOCATION_QUEUE,
 } from '@repo/common-lib/constants/queues';
 import type {
   City,
@@ -11,26 +9,23 @@ import type {
   State,
 } from '@repo/common-lib/types/location';
 import { LocationService } from './location.service';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { locationQueue, type LocationJobs } from '@repo/messaging/queues';
+import type { JobHandlers } from '@repo/messaging/services/message-service';
 import { apiLogger } from 'src/common/services/request.service';
 
-@Processor(LOCATION_QUEUE)
-export class LocationProcessor extends GlobalProcessor {
+@Injectable()
+export class LocationProcessor extends QueueConsumer<LocationJobs> {
+  readonly queue = locationQueue;
   constructor(
     private readonly locationService: LocationService,
   ) {
     super();
   }
 
-  async process(job: Job): Promise<unknown> {
-    switch (job.name) {
-      case JOB_CREATE_OR_UPDATE_LOCATION:
-        return await this.createOrUpdateLocation(job.data);
-
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<LocationJobs> = {
+    [JOB_CREATE_OR_UPDATE_LOCATION]: (job) => this.createOrUpdateLocation(job.payload),
+  };
 
   private async createOrUpdateLocation(data: CreateOrUpdateLocationPayload): Promise<{
     country: Country;

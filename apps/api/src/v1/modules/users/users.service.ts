@@ -1285,7 +1285,7 @@ export class UserService {
         // Rendered now and delivered after the delay, so a name saved meanwhile is not in it; without
         // a name the mail uses its nameless greeting, never the random username.
         await this.mailService.sendAsync(this.notifyNewUserMail.setUser(profile, profile.language), {
-          delay: 3 * 60 * 1000
+          delayMs: 3 * 60 * 1000
         }, this.requestService.traceCarrier());
       }
       this.logService.info('New user onboarding completed', { user_id: event.user.id, ...fields });

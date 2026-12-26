@@ -50,7 +50,7 @@ description: Strict architecture boundaries, package responsibilities, and impor
 
 ## packages/backend-lib / frontend-lib
 
-- **backend-lib**: Services, domain logic (storage, mail, view, backup, the legacy `QueueHelper`, the critical-alert mail). No direct DB access. **Server-side only**: Node APIs are fine (fs, crypto, Redis), but it is imported by api, worker *and* the web server, so keep import-time side effects out of modules the web app loads. Can import `@repo/common-lib`, `@repo/logging`, `@repo/messaging`, `@repo/media-compute` (type-only, `CompressConfig`).
+- **backend-lib**: Services, domain logic (storage, mail, view, backup, the critical-alert mail). No direct DB access. **Server-side only**: Node APIs are fine (fs, crypto, Redis), but it is imported by api, worker *and* the web server, so keep import-time side effects out of modules the web app loads. Can import `@repo/common-lib`, `@repo/logging`, `@repo/messaging`, `@repo/media-compute` (type-only, `CompressConfig`).
 - **frontend-lib**: Hooks, formatters, state helpers. No API route definitions.
 
 ## Server packages split out of backend-lib

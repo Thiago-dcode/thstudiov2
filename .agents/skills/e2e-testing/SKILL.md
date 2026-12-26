@@ -11,7 +11,7 @@ description: >-
 # End-to-end testing (local stack, real auth, Postgres MCP)
 
 Unit specs mock the repositories, the queue and the clock. This skill proves the real wiring:
-HTTP -> guards -> service -> BullMQ -> processor -> Postgres -> notification payload as the web reads it.
+HTTP -> guards -> service -> queue (message service) -> consumer -> Postgres -> notification payload as the web reads it.
 
 ## Hard rules
 
@@ -34,7 +34,7 @@ HTTP -> guards -> service -> BullMQ -> processor -> Postgres -> notification pay
 
 ```bash
 # API up? (processors for the user-folder jobs run inside the API process; no worker needed.
-# For any other queue, grep where its @Processor lives: apps/api or apps/worker.)
+# For any other queue, grep where its `QueueConsumer` (api) or handler map (`apps/worker/src/jobs/job-registry.ts`) lives.)
 curl -s -m 5 http://localhost:8080/            # {"status":"ok"}
 
 # If not: start it in the background and wait for readiness

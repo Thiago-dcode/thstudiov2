@@ -55,7 +55,7 @@ Hard rules (always):
 - Never hand-edit a `generated/` directory (`packages/common-lib/src/schemas/generated/`, `apps/api/src/v1/modules/<module>/generated/`). It is written by `gen:all` from the migrated DB; regenerate after any column change. `make:types` is only an alias of `gen:types`.
 - Done criteria for anything touching a table: `pnpm --filter @repo/database dbcli gen:all --check` exits 0.
 - Create and run migrations only through `dbcli`. Never hand-author files in `packages/database/src/migrations/`, and never run a `.ts` migration directly.
-- Every service method or processor with a side effect logs its milestones and failures (load `.agents/skills/logging/SKILL.md`): `requestService.log(channel, { operation })` built once, ids in the options, `traceCarrier()` on every `QueueHelper` call. Don't log what the framework already logs (access line, exception filter, job start/completed) and don't log-then-throw the same 4xx.
+- Every service method or processor with a side effect logs its milestones and failures (load `.agents/skills/logging/SKILL.md`): `requestService.log(channel, { operation })` built once, ids in the options, `traceCarrier()` on every `JobDispatcher` call. Don't log what the framework already logs (access line, exception filter, job start/completed) and don't log-then-throw the same 4xx.
 - If it is a middle change, not just a typo fix, it must run test, lint, and build and pass all of them. Follow `.agents/skills/api-verification/SKILL.md`.
 
 Reference module: `apps/api/src/v1/modules/wait-list/`. Copy structure from it; do not copy unused files (processor, mails, tasks) unless that recipe was requested.

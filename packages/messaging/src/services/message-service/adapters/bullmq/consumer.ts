@@ -159,6 +159,19 @@ export class BullMqConsumer implements JobConsumer {
                 const client = await worker.backend.client;
                 if (client.status !== 'ready') throw new Error(`redis connection is "${client.status}"`);
                 await client.get(HEALTH_PROBE_KEY);
+                // The blocking connection is what waits for jobs. Commands can answer while it is
+                // down, leaving the consumer deaf: a job would sit waiting with nothing logged. A
+                // reconnect in progress rejects too: callers tolerate a brief one by probing again
+                // (the api watchdog needs several failing ticks). Before the first connect the
+                // getter waits, bounded by the caller's own timeout. Absent until the worker has started
+                // (and while it is paused or closed, which `isRunning` already reports).
+                const blocking = worker.backend.blockingClient;
+                if (blocking) {
+                    const blockingClient = await blocking;
+                    if (blockingClient.status !== 'ready') {
+                        throw new Error(`blocking redis connection is "${blockingClient.status}"`);
+                    }
+                }
             },
         };
     }

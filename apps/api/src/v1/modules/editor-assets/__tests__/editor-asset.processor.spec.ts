@@ -6,6 +6,7 @@ import {
 import { consoleRequestService } from 'src/common/testing/console-logger';
 import { EditorAssetProcessor } from '../editor-asset.processor';
 import { captureConsole, find, type Line } from './editor-assets.harness';
+import { runHandler } from 'src/common/testing/message-job';
 
 const SIGNED_URL =
   'https://cdn.example.com/users/11111111-1111-4111-8111-111111111111/journals/my-slug/assets/img-1.webp?X-Amz-Signature=SECRETSIG';
@@ -110,7 +111,7 @@ describe('EditorAssetProcessor (AC-6, AC-9)', () => {
   it('AC-6 / AC-9: fetches asset, resolves URL, calls AiSeoService for all LANGUAGE_CODE values with trace carrier, upserts translations, and logs success', async () => {
     const { processor, editorAssetsRepository, editorAssetsService, aiSeoService } = build();
 
-    await processor.process(makeJob());
+    await runHandler(processor, makeJob());
 
     expect(editorAssetsRepository.findById).toHaveBeenCalledWith(42);
     expect(editorAssetsService.resolveUrl).toHaveBeenCalledWith(STORAGE_PATH);
@@ -135,7 +136,7 @@ describe('EditorAssetProcessor (AC-6, AC-9)', () => {
     expect(find(saved[0].entry, 'editor_asset_id')).toBe(42);
     expect(find(saved[0].entry, 'user_id')).toBe(7);
     expect(find(saved[0].entry, 'count')).toBe(3);
-    // Does not duplicate GlobalProcessor start/completed/failed lines
+    // Does not duplicate the QueueConsumer start/completed/failed lines
     expect(lines).toHaveLength(1);
     expectNoSecrets(lines);
   });
@@ -145,7 +146,7 @@ describe('EditorAssetProcessor (AC-6, AC-9)', () => {
       asset: null,
     });
 
-    await processor.process(makeJob());
+    await runHandler(processor, makeJob());
 
     expect(editorAssetsService.resolveUrl).not.toHaveBeenCalled();
     expect(aiSeoService.generateImageAltText).not.toHaveBeenCalled();
@@ -163,7 +164,7 @@ describe('EditorAssetProcessor (AC-6, AC-9)', () => {
   it('AC-6 / AC-9: skips with warn when resolved URL is empty', async () => {
     const { processor, aiSeoService, editorAssetsRepository } = build({ url: '' });
 
-    await processor.process(makeJob());
+    await runHandler(processor, makeJob());
 
     expect(aiSeoService.generateImageAltText).not.toHaveBeenCalled();
     expect(editorAssetsRepository.upsertSeoTranslations).not.toHaveBeenCalled();
@@ -189,7 +190,7 @@ describe('EditorAssetProcessor (AC-6, AC-9)', () => {
       },
     });
 
-    await processor.process(makeJob());
+    await runHandler(processor, makeJob());
 
     expect(editorAssetsRepository.upsertSeoTranslations).not.toHaveBeenCalled();
 
@@ -208,7 +209,7 @@ describe('EditorAssetProcessor (AC-6, AC-9)', () => {
     });
     const { processor } = build({ upsertError: fkError });
 
-    await expect(processor.process(makeJob())).resolves.toBeDefined();
+    await expect(runHandler(processor, makeJob())).resolves.toBeDefined();
 
     const lines = processorLines();
     expect(lines).toHaveLength(1);
@@ -223,7 +224,7 @@ describe('EditorAssetProcessor (AC-6, AC-9)', () => {
     const aiErr = new Error('OpenAI 503');
     const { processor, editorAssetsRepository } = build({ aiError: aiErr });
 
-    await expect(processor.process(makeJob())).rejects.toBe(aiErr);
+    await expect(runHandler(processor, makeJob())).rejects.toBe(aiErr);
     expect(editorAssetsRepository.upsertSeoTranslations).not.toHaveBeenCalled();
   });
 
@@ -231,13 +232,13 @@ describe('EditorAssetProcessor (AC-6, AC-9)', () => {
     const dbErr = Object.assign(new Error('connection reset'), { code: '57P01' });
     const { processor } = build({ upsertError: dbErr });
 
-    await expect(processor.process(makeJob())).rejects.toBe(dbErr);
+    await expect(runHandler(processor, makeJob())).rejects.toBe(dbErr);
   });
 
   it('AC-6: throws on unknown job names', async () => {
     const { processor } = build();
 
-    await expect(processor.process(makeJob('unknown-job-name', {}))).rejects.toThrow(
+    await expect(runHandler(processor, makeJob('unknown-job-name', {}))).rejects.toThrow(
       /not recognized/i,
     );
   });

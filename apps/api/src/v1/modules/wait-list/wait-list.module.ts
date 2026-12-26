@@ -1,6 +1,4 @@
-import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
-import { WAIT_LIST_QUEUE } from '@repo/common-lib/constants/queues';
 import { BenefitsModule } from '../benefits/benefits.module';
 import { InvitationLinkModule } from '../invitation-links/invitation-link.module';
 import { PlansModule } from '../plans/plans.module';
@@ -25,7 +23,6 @@ import { UserAuthDevicesModule } from '../user-auth-devices/user-auth-devices.mo
     BenefitsModule,
     PlansModule,
     UserAuthDevicesModule,
-    BullModule.registerQueue({ name: WAIT_LIST_QUEUE }),
   ],
   controllers: [WaitListController],
   providers: [

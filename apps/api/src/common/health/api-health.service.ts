@@ -1,6 +1,6 @@
-import { WorkerHost } from '@nestjs/bullmq';
-import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import { DiscoveryService } from '@nestjs/core';
+import { Injectable } from '@nestjs/common';
+import type { ConsumerHandle } from '@repo/messaging/services/message-service';
+import { ConsumerRegistry } from '../messaging/consumer-registry';
 import { apiLogger } from '../services/request.service';
 import { withTimeout } from '@repo/backend-lib/utils';
 import { getClient } from '@repo/database';
@@ -22,42 +22,29 @@ export type ApiHealthChecks = Record<'redis' | 'database' | 'workers', HealthChe
 export type ApiHealthResult = { healthy: boolean; checks: ApiHealthChecks };
 
 /**
- * What a replica needs to do its job: Redis, Postgres and every BullMQ consumer it hosts.
+ * What a replica needs to do its job: Redis, Postgres and every queue consumer it hosts.
  * Same shape as the worker's `/health`: checks are `ok | fail` only. Failure detail (queue names,
  * error messages) goes to the `health` log channel, never into the response.
  */
 @Injectable()
-export class ApiHealthService implements OnApplicationBootstrap {
+export class ApiHealthService {
   private readonly logger = apiLogger('health');
-  private consumers: WorkerHost[] = [];
 
-  constructor(private readonly discovery: DiscoveryService) {}
-
-  /**
-   * Every `@Processor` class is a `WorkerHost`, so discovery finds them all, including ones added
-   * later: no hand-maintained list to forget. Their workers are created in `onModuleInit`, before
-   * this hook runs.
-   */
-  onApplicationBootstrap(): void {
-    const hosts = this.discovery
-      .getProviders()
-      .map((wrapper) => wrapper.instance as unknown)
-      .filter((instance): instance is WorkerHost => instance instanceof WorkerHost);
-    // A provider imported into several modules is listed once per module but is one worker.
-    this.consumers = [...new Set(hosts)];
-  }
+  /** Read at check time, never at bootstrap: every `QueueConsumer` registers itself as it starts. */
+  constructor(private readonly registry: ConsumerRegistry) {}
 
   /** Every consumer this replica hosts (the watchdog closes the healthy ones before exiting). */
-  consumerHosts(): readonly WorkerHost[] {
-    return this.consumers;
+  consumerHandles(): readonly ConsumerHandle[] {
+    return this.registry.handles();
   }
 
   /** The consumers that cannot pull jobs right now. Empty when all are fine. */
   async checkConsumers(): Promise<ConsumerStatus[]> {
-    if (this.consumers.length === 0) {
-      return [{ queue: '*', ok: false, reason: 'no BullMQ consumers discovered' }];
+    const handles = this.registry.handles();
+    if (handles.length === 0) {
+      return [{ queue: '*', ok: false, reason: 'no queue consumers registered' }];
     }
-    return failingConsumers(this.consumers);
+    return failingConsumers(handles, HEALTH_CHECK_TIMEOUT_MS);
   }
 
   /** Whether Redis answers, on the process-wide lock client so it does not depend on a worker connection. */

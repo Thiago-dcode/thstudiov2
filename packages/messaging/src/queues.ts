@@ -17,6 +17,11 @@ import {
     JOB_DELETE_USER_ACCOUNT,
     JOB_DELETE_USER_FOLDER,
     JOB_FLUSH_LOGS,
+    JOB_ERROR_500_MAIL,
+    JOB_ON_SUBSCRIPTION_CHANGES,
+    JOB_SEND_BATCH_EMAIL,
+    JOB_SEND_MAIL,
+    JOB_STRIPE_WEBHOOK,
     JOB_GENERATE_EDITOR_ASSET_ALT_TEXT,
     JOB_GENERATE_ENTITY_METADATA,
     JOB_GENERATE_MEDIA_METADATA,
@@ -45,7 +50,9 @@ import {
     MEDIA_THUMBNAIL_QUEUE,
     MEDIA_UPDATE_QUEUE,
     MEDIA_VIDEO_QUEUE,
+    PLAN_SUBSCRIPTIONS_QUEUE,
     PROFILE_STATUS_QUEUE,
+    STRIPE_WEBHOOKS_QUEUE,
     STORAGE_REQUESTS_QUEUE,
     USER_CONTACTS_QUEUE,
     USER_FOLDERS_QUEUE,
@@ -64,7 +71,7 @@ import type { GenerateEditorAssetAltTextJobInput } from '@repo/common-lib/types/
 import type { CreateOrUpdateEmailPreferencePayload } from '@repo/common-lib/types/email-preferences';
 import type { CreateLlmTokensUsageInput } from '@repo/common-lib/types/llm-tokens-usage';
 import type { CreateOrUpdateLocationPayload } from '@repo/common-lib/types/location';
-import type { MailJob } from '@repo/common-lib/types/mail';
+import type { EmailDriverOptions, Error500MailPayload } from '@repo/common-lib/types/mail';
 import type {
     InvalidateMediaSeoCacheJobInput,
     MediaJobDto,
@@ -72,6 +79,8 @@ import type {
     UpdateMediaJobInput,
 } from '@repo/common-lib/types/media';
 import type { CreateMediaModerationInput } from '@repo/common-lib/types/media-moderation';
+import type { SubscriptionChangesJobData } from '@repo/common-lib/types/plan-subscription';
+import type { StripeWebhookJobInput } from '@repo/common-lib/types/stripe-webhook';
 import type { UpdateProfileStatusJobInput } from '@repo/common-lib/types/profile-status';
 import type { AccountDeletionJobInput, CompleteAccountInvitationJobInput } from '@repo/common-lib/types/user';
 import type { CreateUserContactInput } from '@repo/common-lib/types/user-contact';
@@ -109,7 +118,9 @@ export const completeAccountInvitationQueue = defineQueue<CompleteAccountInvitat
 );
 
 export type MailJobs = {
-    [K in MailJob['name']]: Extract<MailJob, { name: K }>['payload'];
+    [JOB_SEND_MAIL]: EmailDriverOptions;
+    [JOB_SEND_BATCH_EMAIL]: EmailDriverOptions[];
+    [JOB_ERROR_500_MAIL]: Error500MailPayload;
 };
 export const mailQueue = defineQueue<MailJobs>(MAIL_QUEUE);
 
@@ -226,3 +237,13 @@ export type LogJobs = {
     [JOB_FLUSH_LOGS]: Record<string, never>;
 };
 export const logQueue = defineQueue<LogJobs>(LOG_QUEUE);
+
+export type StripeWebhookJobs = {
+    [JOB_STRIPE_WEBHOOK]: StripeWebhookJobInput;
+};
+export const stripeWebhooksQueue = defineQueue<StripeWebhookJobs>(STRIPE_WEBHOOKS_QUEUE);
+
+export type PlanSubscriptionsJobs = {
+    [JOB_ON_SUBSCRIPTION_CHANGES]: SubscriptionChangesJobData;
+};
+export const planSubscriptionsQueue = defineQueue<PlanSubscriptionsJobs>(PLAN_SUBSCRIPTIONS_QUEUE);

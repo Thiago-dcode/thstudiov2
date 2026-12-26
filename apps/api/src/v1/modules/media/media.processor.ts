@@ -1,25 +1,23 @@
-import { Processor } from '@nestjs/bullmq';
+import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Job } from 'bullmq';
 import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import {
   JOB_INVALIDATE_MEDIA_SEO_CACHE,
   JOB_UPDATE_MEDIA,
-  MEDIA_UPDATE_QUEUE,
 } from '@repo/common-lib/constants/queues';
-import {
-  InvalidateMediaSeoCacheJobInput,
-  UpdateMediaJobInput,
-} from '@repo/common-lib/types/media';
+import { UpdateMediaJobInput } from '@repo/common-lib/types/media';
 import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT } from '@repo/common-lib/constants/events';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { mediaUpdateQueue, type MediaUpdateJobs } from '@repo/messaging/queues';
+import type { JobHandlers } from '@repo/messaging/services/message-service';
 import { ArtistPublicPagesChangedEvent } from '../edge-cache/events/artist-public-pages-changed.event';
 import { MediaRepository } from './media.repository';
 import { MediaService } from './media.service';
 import { RequestService } from 'src/common/services/request.service';
 
-@Processor(MEDIA_UPDATE_QUEUE)
-export class MediaProcessor extends GlobalProcessor {
+@Injectable()
+export class MediaProcessor extends QueueConsumer<MediaUpdateJobs> {
+  readonly queue = mediaUpdateQueue;
   constructor(
     private readonly mediaService: MediaService,
     private readonly mediaRepository: MediaRepository,
@@ -29,19 +27,11 @@ export class MediaProcessor extends GlobalProcessor {
     super();
   }
 
-  async process(job: Job): Promise<unknown> {
-    switch (job.name) {
-      case JOB_UPDATE_MEDIA:
-        return await this.handleUpdateMedia(job.data);
-      case JOB_INVALIDATE_MEDIA_SEO_CACHE:
-        // Sent by the worker after it changed a media's cover: `og:image` is cached by path.
-        return await this.mediaService.invalidateSeoCache(
-          (job.data as InvalidateMediaSeoCacheJobInput).public_id,
-        );
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<MediaUpdateJobs> = {
+    [JOB_UPDATE_MEDIA]: (job) => this.handleUpdateMedia(job.payload),
+    // Sent by the worker after it changed a media's cover: `og:image` is cached by path.
+    [JOB_INVALIDATE_MEDIA_SEO_CACHE]: (job) => this.mediaService.invalidateSeoCache(job.payload.public_id),
+  };
 
   private async handleUpdateMedia(input: UpdateMediaJobInput) {
     const log = this.requestService.log('media', { operation: JOB_UPDATE_MEDIA });
