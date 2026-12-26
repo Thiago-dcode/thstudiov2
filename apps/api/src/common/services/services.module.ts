@@ -14,9 +14,8 @@ import { FactoryStorageService } from '@repo/backend-lib/services/storage-servic
 import { compressConfig, s3StorageConfig } from '@repo/backend-lib/config/storage';
 import { CompressService } from '@repo/media-compute/services/compress-service';
 import { FactoryCompressService } from '@repo/media-compute/services/compress-service';
-import { BullModule, getQueueToken } from '@nestjs/bullmq';
-import { MAIL_QUEUE } from '@repo/common-lib/constants/queues';
-import { Queue } from 'bullmq';
+import type { JobProducer } from '@repo/messaging/services/message-service';
+import { JOB_PRODUCER } from 'src/common/messaging/messaging.tokens';
 import { MailProcessor } from 'src/common/processors/mail.processor';
 import { LogRetentionTask } from './log-retention.task';
 import KeyvRedis from '@keyv/redis';
@@ -37,7 +36,6 @@ import { requestStorage } from './request-storage';
     TempUploadService,
     TurnstileService,
     AsyncLocalStorage,
-    BullModule,
   ],
   providers: [
     RequestService,
@@ -87,18 +85,17 @@ import { requestStorage } from './request-storage';
     },
     {
       provide: MailService,
-      useFactory: (mailQueue: Queue) => {
+      useFactory: (producer: JobProducer) => {
         return FactoryMailService.createMailService(
           mailingDriver,
           mailingConfig,
-          mailQueue,
+          producer,
         );
       },
-      inject: [getQueueToken(MAIL_QUEUE)],
+      inject: [JOB_PRODUCER],
     },
   ],
   imports: [
-    BullModule.registerQueue({ name: MAIL_QUEUE }),
     CacheModule.registerAsync({
       isGlobal: true,
       inject: [ConfigService],

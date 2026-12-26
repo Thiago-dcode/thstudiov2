@@ -27,6 +27,7 @@ describeMessageServiceContract('in-memory', async (): Promise<ContractHarness> =
             await service.producer.close();
             await service.scheduler.close();
             await service.admin.close();
+            await service.inspector.close();
         },
     };
 });

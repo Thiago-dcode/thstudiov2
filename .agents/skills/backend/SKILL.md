@@ -20,18 +20,18 @@ description: Backend rules for NestJS, Database, Queues (BullMQ), Security, and 
 
 ## Services (packages)
 
-- Logging → `@repo/logging` (`config/logging`, `services/log-service`); messaging and job tracing → `@repo/messaging` (`config/messaging`, `services/message-service`, `utils`); media compression and compute → `@repo/media-compute`; Stripe and PayPal → `@repo/payments`. AI (`AiSeoService`, `AiModerationService`, `getAiModel()`) → `@repo/ai`. Storage, mail, view and the legacy `QueueHelper` stay in `@repo/backend-lib`.
+- Logging → `@repo/logging` (`config/logging`, `services/log-service`); messaging and job tracing → `@repo/messaging` (`config/messaging`, `services/message-service`, `utils`); media compression and compute → `@repo/media-compute`; Stripe and PayPal → `@repo/payments`. AI (`AiSeoService`, `AiModerationService`, `getAiModel()`) → `@repo/ai`. Storage, mail, view and the legacy `JobDispatcher` stay in `@repo/backend-lib`.
 - Operational CLI (backups, seeds, Stripe/S3 maintenance, thumbnails) → `@repo/ops` (`opscli`); `dbcli` in `@repo/database` is migrations and `gen:*` only.
 
-## Events & Queues (BullMQ)
+## Events & Queues (message service)
 
 - **Pattern**: Event → Queue → Processor.
 - **Services emit events** (via `EventEmitter2`), heavy work happens in processors.
-- **Processors**: Handle persistence, retries, and side effects (e.g., `AiProcessor`).
+- **Consumers (api `*.processor.ts`)**: extend `QueueConsumer<Jobs>` (`src/common/messaging/queue-consumer`) with an exhaustive handler map; they handle persistence, retries and side effects (e.g., `AiProcessor`). Recipe: `api-queue-processor`.
 - **Message service (ports and adapters)**: new queue code declares its contract once with `defineQueue<Jobs>(name)` (`@repo/messaging/services/message-service`) and uses the ports from `@repo/messaging/config/messaging`: `jobProducer()`, `jobConsumer()`, `jobScheduler()`, `queueAdmin()`. Handlers get a driver-neutral `MessageJob` (`payload`, `attempt`, `isFinalAttempt`, `traceId`), return the job result, throw `UnrecoverableJobError` to skip retries and `DeferJobError(ms)` to run later without consuming an attempt.
-- **BullMQ lives only in `packages/messaging/src/services/message-service/adapters/bullmq/`**. Nothing else imports `bullmq` for new code; adding an adapter follows the checklist in the message service's `README.md` and must pass the conformance suite. Legacy exception, until migrated: backend-lib's `QueueHelper` (`utils/queue-helper.ts`) and mail-service still import `bullmq` directly.
+- **BullMQ lives only in `packages/messaging/src/services/message-service/adapters/bullmq/`**. Nothing else imports `bullmq` for new code; adding an adapter follows the checklist in the message service's `README.md` and must pass the conformance suite. Neither the api, the worker nor backend-lib imports `bullmq`, `@nestjs/bullmq` or `ioredis`; api producers use `JobDispatcher` or the injected `JOB_PRODUCER`, inspection goes through the `QueueInspector` port (`QUEUE_INSPECTOR`).
 - **The worker runs every queue through `jobConsumer()`** (`apps/worker/src/jobs/message-consumers.ts`, handlers in `jobs/job-registry.ts`, schedules in `jobs/schedules.ts`); it never imports `bullmq` (guarded by `apps/worker/src/__tests__/ports-and-adapters.spec.ts`).
-- **Legacy, until migrated**: the api's `QueueHelper` producers and its `@nestjs/bullmq` processors still use BullMQ directly. Keep their queue names, job names, payloads and `opts.telemetry` carrier unchanged; the consumer exposes that carrier as `MessageJob.traceId`.
+- **The api runs its 21 consumers through `QueueConsumer`** (`apps/api/src/common/messaging/`: global `MessagingModule` with the `JOB_CONSUMER` / `JOB_PRODUCER` / `QUEUE_INSPECTOR` tokens, `ConsumerRegistry` read by health and the watchdog), guarded by `common/messaging/__tests__/no-bullmq-imports.spec.ts`. Keep queue names, job names, payloads, job ids and the `opts.telemetry` carrier unchanged: replicas of two releases share the same Redis. The consumer exposes the carrier as `MessageJob.traceId`. Shutdown: `main.ts` closes the messaging ports on SIGTERM bounded by `CONSUMER_CLOSE_TIMEOUT_MS`.
 
 ## Worker (`apps/worker`)
 

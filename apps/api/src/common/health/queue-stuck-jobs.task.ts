@@ -1,23 +1,19 @@
-import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { getConfigValue } from '@repo/common-lib/config/utils';
-import {
-  PLAN_SUBSCRIPTIONS_QUEUE,
-  STRIPE_WEBHOOKS_QUEUE,
-} from '@repo/common-lib/constants/queues';
+import { planSubscriptionsQueue, stripeWebhooksQueue } from '@repo/messaging/queues';
+import type { InspectedJob, QueueCounts, QueueInspector } from '@repo/messaging/services/message-service';
 import { maskEmailAddresses } from '@repo/logging/services/log-service';
 import { apiLogger } from '../services/request.service';
-import { Job, JobType, Queue } from 'bullmq';
+import { QUEUE_INSPECTOR } from '../messaging/messaging.tokens';
 import { displayHost } from '../utils';
 import { CRON_LOCK_TTL, getLockClient, runCronExclusive } from '../utils/cron-lock';
 
 /**
  * Queues whose jobs must never sit unprocessed: a stuck `stripe-webhooks` or `plan-subscriptions`
- * job is a paid subscription not applied. Adding a queue here also registers it in `HealthModule`;
- * inject it in the task's constructor too.
+ * job is a paid subscription not applied.
  */
-export const MONITORED_QUEUES = [STRIPE_WEBHOOKS_QUEUE, PLAN_SUBSCRIPTIONS_QUEUE] as const;
+export const MONITORED_QUEUES = [stripeWebhooksQueue, planSubscriptionsQueue] as const;
 
 /** A pending job older than this, or a delayed job this far past due, means nobody is consuming. */
 export const STUCK_AFTER_MS = 120_000;
@@ -30,26 +26,19 @@ const JOB_SAMPLE_SIZE = 50;
 const MAX_LISTED_JOBS = 5;
 const FAILED_REASON_MAX_LENGTH = 300;
 
-/**
- * `prioritized` is not optional: both queues enqueue with a `priority`, and in BullMQ 6 such jobs
- * sit in `prioritized`, never in `wait`. Reading `wait` alone would never see them.
- * There is no `paused` state in BullMQ 6: a paused queue keeps its jobs in `wait`/`prioritized`.
- */
-const PENDING_STATES: JobType[] = ['wait', 'prioritized'];
-const COUNTED_STATES: JobType[] = ['wait', 'prioritized', 'delayed', 'active', 'failed'];
+type MonitoredQueue = (typeof MONITORED_QUEUES)[number];
 
 export const stuckAlertKey = (queue: string) => `queue-health:alert:${queue}:stuck`;
 export const failedWatermarkKey = (queue: string) => `queue-health:failed-watermark:${queue}`;
 
-type PendingJob = Pick<Job, 'id' | 'timestamp'> & Partial<Pick<Job, 'delay' | 'processedOn' | 'attemptsMade'>>;
-/** `dueAt` is the exact due time from the delayed set's score; without it the hash fields are used. */
-type DelayedJob = Pick<Job, 'id' | 'timestamp' | 'delay'> &
-  Partial<Pick<Job, 'processedOn' | 'attemptsMade'>> & { dueAt?: number };
-type FailedJob = Pick<Job, 'id' | 'name' | 'finishedOn' | 'failedReason' | 'attemptsMade'>;
+/** A waiting job, aged from when it (re)entered the waiting set (computed by the adapter). */
+type PendingJob = { id: string; waitingSince: number };
+/** A delayed job and when it becomes runnable (computed by the adapter). */
+type DelayedJob = { id: string; dueAt: number };
 
 export type QueueSnapshot = {
   queue: string;
-  counts: Record<string, number>;
+  counts: Partial<QueueCounts>;
   pending: PendingJob[];
   delayed: DelayedJob[];
 };
@@ -64,48 +53,20 @@ export type QueueEvaluation = {
   stuckJobIds: string[];
 };
 
-/**
- * BullMQ 6 scores the delayed set as `dueAt * 0x1000 + counter` (`getDelayedScore.lua`), so the
- * due time is exact even for a retry, whose `timestamp` is still the creation time.
- */
-export const DELAYED_SCORE_FACTOR = 0x1000;
-export const delayedDueAt = (score: number) => Math.floor(score / DELAYED_SCORE_FACTOR);
-
-/**
- * When a job (re)entered `wait`/`prioritized`. `timestamp` is the creation time and never moves,
- * so a job retried after a backoff would look as old as its first attempt. A retry re-enters at
- * about `processedOn` (start of the last attempt) + `delay` (the backoff, which BullMQ writes to
- * `delay`); a stalled job moved back re-enters after `processedOn`. A delayed first enqueue enters
- * at `timestamp + delay`. A retry really re-enters at failure time + backoff, so this overstates
- * its age by the last attempt's duration (seconds for these queues, far under `STUCK_AFTER_MS`).
- */
-export function pendingSince(job: PendingJob): number {
-  const delay = job.delay ?? 0;
-  const lastAttempt = job.processedOn ? job.processedOn + ((job.attemptsMade ?? 0) > 0 ? delay : 0) : 0;
-  return Math.max(job.timestamp + delay, lastAttempt);
-}
-
-/** Due time of a delayed job: the score when known, else the same estimate as `pendingSince`. */
-export function delayedJobDueAt(job: DelayedJob): number {
-  if (job.dueAt !== undefined) return job.dueAt;
-  const delay = job.delay ?? 0;
-  return Math.max(job.timestamp, job.processedOn ?? 0) + delay;
-}
-
 /** Pure: whether a queue has jobs nobody is picking up. */
 export function evaluateQueue(snapshot: QueueSnapshot, now: number): QueueEvaluation {
   const overdue: { id: string; by: number }[] = [];
 
   let oldestPendingAgeMs: number | null = null;
   for (const job of snapshot.pending) {
-    const age = now - pendingSince(job);
+    const age = now - job.waitingSince;
     if (oldestPendingAgeMs === null || age > oldestPendingAgeMs) oldestPendingAgeMs = age;
     if (age > STUCK_AFTER_MS) overdue.push({ id: String(job.id), by: age });
   }
 
   let oldestDelayedOverdueMs: number | null = null;
   for (const job of snapshot.delayed) {
-    const pastDue = Math.max(0, now - delayedJobDueAt(job));
+    const pastDue = Math.max(0, now - job.dueAt);
     if (oldestDelayedOverdueMs === null || pastDue > oldestDelayedOverdueMs) oldestDelayedOverdueMs = pastDue;
     if (pastDue > STUCK_AFTER_MS) overdue.push({ id: String(job.id), by: pastDue });
   }
@@ -122,38 +83,10 @@ export function evaluateQueue(snapshot: QueueSnapshot, now: number): QueueEvalua
 }
 
 /** Pure: failed jobs that finished after the watermark, newest first. */
-export function newFailedJobs<T extends Pick<Job, 'finishedOn'>>(failed: T[], watermark: number): T[] {
+export function newFailedJobs<T extends Pick<InspectedJob, 'finishedAt'>>(failed: T[], watermark: number): T[] {
   return failed
-    .filter((job) => (job.finishedOn ?? 0) > watermark)
-    .sort((a, b) => (b.finishedOn ?? 0) - (a.finishedOn ?? 0));
-}
-
-/** Only the fields `evaluateQueue` reads: the snapshot never carries job `data`. */
-const pick = (job: Job): DelayedJob => ({
-  id: job.id,
-  timestamp: job.timestamp,
-  delay: job.delay,
-  processedOn: job.processedOn,
-  attemptsMade: job.attemptsMade,
-});
-
-/**
- * Job id -> due time for the earliest-due delayed jobs, from the delayed set's scores. Empty when
- * it cannot be read; the hash-based estimate in `delayedJobDueAt` then applies.
- */
-async function readDelayedDueTimes(queue: Queue): Promise<Map<string, number>> {
-  const dueTimes = new Map<string, number>();
-  try {
-    const client = await queue.backend.client;
-    const flat = await client.zrange(queue.keys.delayed, 0, JOB_SAMPLE_SIZE - 1, { WITHSCORES: true });
-    for (let i = 0; i + 1 < flat.length; i += 2) {
-      const score = Number(flat[i + 1]);
-      if (Number.isFinite(score)) dueTimes.set(flat[i], delayedDueAt(score));
-    }
-  } catch {
-    // Estimate instead.
-  }
-  return dueTimes;
+    .filter((job) => (job.finishedAt ?? 0) > watermark)
+    .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
 }
 
 const toSeconds = (ms: number | null) => (ms === null ? null : Math.round(ms / 1000));
@@ -169,14 +102,9 @@ const toSeconds = (ms: number | null) => (ms === null ? null : Math.round(ms / 1
 @Injectable()
 export class QueueStuckJobsTask {
   private readonly logger = apiLogger('queue-health');
-  private readonly queues: Queue[];
+  private readonly queues = MONITORED_QUEUES;
 
-  constructor(
-    @InjectQueue(STRIPE_WEBHOOKS_QUEUE) stripeWebhooksQueue: Queue,
-    @InjectQueue(PLAN_SUBSCRIPTIONS_QUEUE) planSubscriptionsQueue: Queue,
-  ) {
-    this.queues = [stripeWebhooksQueue, planSubscriptionsQueue];
-  }
+  constructor(@Inject(QUEUE_INSPECTOR) private readonly inspector: QueueInspector) {}
 
   /** Seam for specs. */
   protected now(): number {
@@ -205,21 +133,18 @@ export class QueueStuckJobsTask {
     }
   }
 
-  private async checkStuck(queue: Queue): Promise<void> {
-    const [counts, pending, delayed, dueTimes] = await Promise.all([
-      queue.getJobCounts(...COUNTED_STATES),
-      queue.getJobs(PENDING_STATES, 0, JOB_SAMPLE_SIZE - 1, true),
-      queue.getDelayed(0, JOB_SAMPLE_SIZE - 1),
-      readDelayedDueTimes(queue),
+  private async checkStuck(queue: MonitoredQueue): Promise<void> {
+    // No `withPayload`: Stripe events carry customer PII and a job's data is never read here.
+    const [counts, pending, delayed] = await Promise.all([
+      this.inspector.counts(queue),
+      this.inspector.listJobs(queue, 'waiting', { limit: JOB_SAMPLE_SIZE }),
+      this.inspector.listJobs(queue, 'delayed', { limit: JOB_SAMPLE_SIZE }),
     ]);
-    // A job removed between the id read and the hash read comes back empty.
     const snapshot: QueueSnapshot = {
       queue: queue.name,
       counts,
-      pending: pending.filter(Boolean),
-      delayed: delayed
-        .filter(Boolean)
-        .map((job) => ({ ...pick(job), dueAt: dueTimes.get(String(job.id)) })),
+      pending: pending.map((job) => ({ id: job.id, waitingSince: job.waitingSince ?? job.enqueuedAt })),
+      delayed: delayed.map((job) => ({ id: job.id, dueAt: job.dueAt ?? job.enqueuedAt })),
     };
     const evaluation = evaluateQueue(snapshot, this.now());
     if (!evaluation.stuck) return;
@@ -267,7 +192,7 @@ export class QueueStuckJobsTask {
    * already reported; without Redis there is no watermark, so this is skipped rather than
    * re-alerting the same failures every minute.
    */
-  private async checkFailed(queue: Queue): Promise<void> {
+  private async checkFailed(queue: MonitoredQueue): Promise<void> {
     const client = await getLockClient();
     if (!client) return;
 
@@ -279,11 +204,11 @@ export class QueueStuckJobsTask {
       return;
     }
 
-    const failed: FailedJob[] = (await queue.getFailed(0, JOB_SAMPLE_SIZE - 1)).filter(Boolean);
+    const failed = await this.inspector.listJobs(queue, 'failed', { limit: JOB_SAMPLE_SIZE });
     const fresh = newFailedJobs(failed, stored);
     if (fresh.length === 0) return;
 
-    await client.set(key, String(fresh[0].finishedOn ?? stored));
+    await client.set(key, String(fresh[0].finishedAt ?? stored));
     this.logger.critical(
       `Queue "${queue.name}" has new failed jobs (${hostLabel()})`,
       {
@@ -293,7 +218,7 @@ export class QueueStuckJobsTask {
           id: job.id,
           name: job.name,
           attempts_made: job.attemptsMade,
-          finished_on: job.finishedOn ? new Date(job.finishedOn).toISOString() : null,
+          finished_on: job.finishedAt ? new Date(job.finishedAt).toISOString() : null,
           failed_reason: maskEmailAddresses(String(job.failedReason ?? '')).slice(0, FAILED_REASON_MAX_LENGTH),
         })),
         ...environment(),

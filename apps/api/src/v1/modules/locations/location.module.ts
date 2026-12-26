@@ -1,6 +1,4 @@
 import { Module } from '@nestjs/common';
-import { BullModule } from '@nestjs/bullmq';
-import { LOCATION_QUEUE } from '@repo/common-lib/constants/queues';
 import { LocationController } from './location.controller';
 import { LocationService } from './location.service';
 import { LocationProcessor } from './location.processor';
@@ -11,7 +9,6 @@ import { LocationRepository } from './location.repository';
 
 @Module({
   imports: [
-    BullModule.registerQueue({ name: LOCATION_QUEUE }),
   ],
   controllers: [LocationController],
   providers: [

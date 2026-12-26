@@ -1,6 +1,4 @@
-import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
-import { AI_MEDIA_QUEUE } from '@repo/common-lib/constants/queues';
 import { AiConsumptionGuard } from 'src/common/guards/ai-consumption.guard';
 import { AddressModule } from '../addresses/address.module';
 import { AiModule } from '../ai/ai.module';
@@ -33,7 +31,6 @@ import { AiMediaService } from './ai-media.service';
     PortfolioModule,
     CollectionModule,
     LocationModule,
-    BullModule.registerQueue({ name: AI_MEDIA_QUEUE }),
   ],
 })
 export class AiMediaModule {}

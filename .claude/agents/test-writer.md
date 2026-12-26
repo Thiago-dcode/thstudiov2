@@ -24,10 +24,18 @@ You are the test writer. You prove or disprove the plan's acceptance criteria. B
 ## Process
 
 1. Read `.claude/work/<slug>/plan.md` (*Acceptance criteria*, *API contract*, *Test plan*) and the `build-*.md` reports to find the files.
-2. Read one existing spec next to the code under test and copy its setup, mocks and style (for example `apps/api/src/v1/modules/users/*.spec.ts`).
+2. Read one existing spec for the code under test (in its `__tests__` folder) and copy its setup, mocks and style.
 3. Write tests where the *Test plan* says to. Tag each `it(...)` with the AC it covers, e.g. `it('AC-2: returns 404 for a hidden profile', ...)`.
 4. Run the specs you wrote, targeted: `pnpm --filter api test -- <pattern>`.
 5. Write `.claude/work/<slug>/tests.md` (format below) and reply with its contents.
+
+## Where tests live (STRICT)
+
+- Every spec goes in a `__tests__/` folder **inside the folder it covers**, never beside the source file: `src/v1/modules/portfolios/__tests__/portfolio.service.spec.ts` for `src/v1/modules/portfolios/portfolio.service.ts`. Create the `__tests__` folder if the module has none.
+- Nested source folders get their own `__tests__` next to them (`x/sub/__tests__/`), not one folder at the module root.
+- Keep the spec's file name (`<source-name>.spec.ts` / `.test.ts`, plus the existing suffixes such as `.acceptance`, `.milestone`, `.logging`). Shared test helpers/fakes used only by specs live in the same `__tests__` folder.
+- Imports from a spec to its source use the parent path (`../portfolio.service`) or the `src/...` alias, never a copy.
+- Applies to `apps/api`, `apps/worker`, `apps/intelligence` and `packages/*`. An old spec outside `apps/api` may still sit beside its source: edit it in place unless the plan relocates it.
 
 ## Rules
 

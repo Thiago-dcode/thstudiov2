@@ -1,13 +1,14 @@
-import { InjectQueue, Processor } from '@nestjs/bullmq';
-import { HttpException, HttpStatus } from '@nestjs/common';
-import { Job, Queue } from 'bullmq';
+import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type { Checkout as StripeCheckout } from 'stripe-types/checkout';
 import type { Event as StripeEvent } from 'stripe-types/Events';
 import type { Invoice as StripeInvoice } from 'stripe-types/Invoices';
 import type { PaymentIntent as StripePaymentIntent } from 'stripe-types/PaymentIntents';
 import type { PaymentMethod as StripePaymentMethod } from 'stripe-types/PaymentMethods';
 import type { Subscription as StripeSubscription } from 'stripe-types/Subscriptions';
-import { enqueueJob, isFinalAttempt } from '@repo/messaging/utils';
+import { stripeWebhooksQueue, planSubscriptionsQueue, type StripeWebhookJobs } from '@repo/messaging/queues';
+import type { JobHandlers, JobProducer, MessageJob } from '@repo/messaging/services/message-service';
+import { JOB_PRODUCER } from 'src/common/messaging/messaging.tokens';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
 import { RequestService } from 'src/common/services/request.service';
 import type { ApiLogger } from 'src/common/services/request.service';
 import { runWithTraceId } from 'src/common/services/request-storage';
@@ -22,16 +23,13 @@ import { Helpers } from 'src/common/services/helpers.service';
 import { paypal } from '@repo/payments/services/payment-service/paypal';
 import { PlanSubscription } from '@repo/common-lib/types/plan-subscription';
 import {
-  STRIPE_WEBHOOKS_QUEUE,
   JOB_STRIPE_WEBHOOK,
-  PLAN_SUBSCRIPTIONS_QUEUE,
   JOB_ON_SUBSCRIPTION_CHANGES,
 } from '@repo/common-lib/constants/queues';
 import {
   CACHE_KEY_ACTIVE_SUBSCRIPTION,
   CACHE_KEY_ACTIVE_PLAN,
 } from '@repo/common-lib/constants/cache';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
 import { UserBenefitService } from '../user-benefit/user-benefit.service';
 import { UserMilestonesService } from '../user-milestones/user-milestones.service';
 import type { MilestoneBillingCycle } from '@repo/common-lib/types/user-milestone';
@@ -54,8 +52,9 @@ const withIds = (logger: ApiLogger, ids: StripeEventRefIds): EventLog => ({
   with: (more) => withIds(logger, { ...ids, ...more }),
 });
 
-@Processor(STRIPE_WEBHOOKS_QUEUE)
-export class WebhookProcessor extends GlobalProcessor {
+@Injectable()
+export class WebhookProcessor extends QueueConsumer<StripeWebhookJobs> {
+  readonly queue = stripeWebhooksQueue;
   private readonly logger: ApiLogger;
 
   constructor(
@@ -65,17 +64,20 @@ export class WebhookProcessor extends GlobalProcessor {
     private readonly userBenefitService: UserBenefitService,
     private readonly helpers: Helpers,
     private readonly requestService: RequestService,
-    @InjectQueue(PLAN_SUBSCRIPTIONS_QUEUE) private readonly subscriptionQueue: Queue,
     private readonly userMilestonesService: UserMilestonesService,
+    @Inject(JOB_PRODUCER) private readonly producer: JobProducer,
   ) {
     super();
     // Keeps the operation the module-provided logger used to carry.
     this.logger = this.requestService.log('webhooks', { operation: 'stripe-webhook' });
   }
 
-  async process(job: Job<StripeEvent>): Promise<void> {
-    const event = job.data;
+  readonly handlers: JobHandlers<StripeWebhookJobs> = {
+    [JOB_STRIPE_WEBHOOK]: (job) => this.processEvent(job),
+  };
 
+  private async processEvent(job: MessageJob<string, StripeWebhookJobs[typeof JOB_STRIPE_WEBHOOK]>): Promise<void> {
+    const event = job.payload as unknown as StripeEvent;
 
     // Recomputed from the event: the request that caused it, when the object carries a fresh
     // trace id (also covers jobs queued before the controller enqueued with it), else the job's.
@@ -86,16 +88,10 @@ export class WebhookProcessor extends GlobalProcessor {
     const traceId = StripeService.traceIdFromMetadata(refs.metadata, event?.created);
     const handle = () => this.handleStripeEvent(job, event, log);
 
-    switch (job.name) {
-      case JOB_STRIPE_WEBHOOK:
-        return await (traceId ? runWithTraceId(traceId, handle) : handle());
-
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
+    return await (traceId ? runWithTraceId(traceId, handle) : handle());
   }
 
-  private async handleStripeEvent(job: Job<StripeEvent>, event: StripeEvent, log: EventLog): Promise<void> {
+  private async handleStripeEvent(job: MessageJob, event: StripeEvent, log: EventLog): Promise<void> {
     try {
       switch (event.type) {
         case 'checkout.session.completed':
@@ -154,7 +150,7 @@ export class WebhookProcessor extends GlobalProcessor {
         stack: err instanceof Error ? err.stack : undefined,
       };
       // BullMQ retries 5x; only the last failure needs a human.
-      if (isFinalAttempt(job)) {
+      if (job.isFinalAttempt) {
         log.critical('Stripe webhook processing failed permanently', { ...failure, will_retry: false });
       } else {
         log.error('Stripe webhook processing failed', { ...failure, will_retry: true });
@@ -383,13 +379,15 @@ export class WebhookProcessor extends GlobalProcessor {
         CACHE_KEY_ACTIVE_SUBSCRIPTION(user.id),
         CACHE_KEY_ACTIVE_PLAN(user.id),
       ]),
-      enqueueJob(this.subscriptionQueue, JOB_ON_SUBSCRIPTION_CHANGES, subscriptionChangeJobPayload, {
+      this.producer.enqueue(planSubscriptionsQueue, JOB_ON_SUBSCRIPTION_CHANGES, subscriptionChangeJobPayload, {
         jobId: `plan-subscription-${internalSubscription.user_id}-${Date.now()}`,
         priority: 10,
         removeOnComplete: true,
+        removeOnFail: 5000,
         attempts: 3,
-        backoff: { type: 'exponential', delay: 1000 },
-      }, this.requestService.traceCarrier())])
+        backoff: { type: 'exponential', delayMs: 1000 },
+        trace: this.requestService.traceCarrier(),
+      })])
   }
 
   /**
@@ -432,13 +430,15 @@ export class WebhookProcessor extends GlobalProcessor {
         prevPlanName: internalSubscription.plan_price.plan.name,
         prevPlanBasePrice: internalSubscription.plan_price.plan.base_price,
       };
-      await enqueueJob(this.subscriptionQueue, JOB_ON_SUBSCRIPTION_CHANGES, subscriptionChangeJobPayload, {
+      await this.producer.enqueue(planSubscriptionsQueue, JOB_ON_SUBSCRIPTION_CHANGES, subscriptionChangeJobPayload, {
         jobId: `plan-subscription-${internalSubscription.user_id}-${Date.now()}`,
         priority: 10,
         removeOnComplete: true,
+        removeOnFail: 5000,
         attempts: 3,
-        backoff: { type: 'exponential', delay: 1000 },
-      }, this.requestService.traceCarrier());
+        backoff: { type: 'exponential', delayMs: 1000 },
+        trace: this.requestService.traceCarrier(),
+      });
     } else {
       log.info('Stripe webhook event ignored', { reason: 'not_current_subscription' });
     }

@@ -68,10 +68,10 @@ describe('message-service layout', () => {
     });
 
     it('AC-38: each adapter has its files', () => {
-        for (const file of ['producer', 'consumer', 'scheduler', 'admin', 'defer', 'options', 'config']) {
+        for (const file of ['producer', 'consumer', 'scheduler', 'admin', 'inspector', 'defer', 'options', 'config']) {
             expect(fs.existsSync(path.join(SERVICE_DIR, 'adapters', 'bullmq', `${file}.ts`))).toBe(true);
         }
-        for (const file of ['producer', 'consumer', 'scheduler', 'admin', 'store', 'config']) {
+        for (const file of ['producer', 'consumer', 'scheduler', 'admin', 'inspector', 'store', 'config']) {
             expect(fs.existsSync(path.join(SERVICE_DIR, 'adapters', 'in-memory', `${file}.ts`))).toBe(true);
         }
     });

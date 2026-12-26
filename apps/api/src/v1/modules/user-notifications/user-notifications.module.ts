@@ -1,6 +1,4 @@
 import { Module } from '@nestjs/common';
-import { BullModule } from '@nestjs/bullmq';
-import { USER_NOTIFICATIONS_QUEUE } from '@repo/common-lib/constants/queues';
 import { UserNotificationsController } from './user-notifications.controller';
 import { UserNotificationsProcessor } from './user-notifications.processor';
 import { UserNotificationsRepository } from './user-notifications.repository';
@@ -19,7 +17,6 @@ import { BatchMediaUpdatesModule } from '../batch-media-updates/batch-media-upda
     UserContactsModule,
     // The batch rows that `BATCH_MEDIA_UPDATE` notifications read their payload from.
     BatchMediaUpdatesModule,
-    BullModule.registerQueue({ name: USER_NOTIFICATIONS_QUEUE }),
   ],
   controllers: [UserNotificationsController],
   providers: [

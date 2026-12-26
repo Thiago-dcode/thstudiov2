@@ -1,6 +1,5 @@
-import { Processor } from '@nestjs/bullmq';
+import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Job } from 'bullmq';
 import { LlmTokensUsageRepository } from './llm-tokens-usage.repository';
 import { MediaModerationRepository } from './media-moderation.repository';
 import { AiSeoService } from '@repo/ai/services/ai-seo-service';
@@ -32,7 +31,6 @@ import {
 } from '@repo/common-lib/constants/limits';
 import { AiCreditsHelper } from '@repo/common-lib/utils/ai-credits';
 import {
-  AI_QUEUE,
   JOB_RECORD_LLM_USAGE,
   JOB_RECORD_MEDIA_MODERATION,
   JOB_GENERATE_ENTITY_METADATA,
@@ -44,15 +42,18 @@ import {
   CACHE_KEY_SERVICE_SEO,
 } from '@repo/common-lib/constants/cache';
 import { Helpers } from 'src/common/services/helpers.service';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { aiQueue, type AiJobs } from '@repo/messaging/queues';
+import type { JobHandlers } from '@repo/messaging/services/message-service';
 import { UserExtraDataService } from '../user-extra-data/user-extra-data.service';
 import { ARTIST_PUBLIC_PAGES_CHANGED_EVENT } from '@repo/common-lib/constants/events';
 import { ArtistPublicPagesChangedEvent } from '../edge-cache/events/artist-public-pages-changed.event';
 import { apiLogger, apiTraceCarrier } from 'src/common/services/request.service';
 import type { ApiLogger } from 'src/common/services/request.service';
 
-@Processor(AI_QUEUE)
-export class AiProcessor extends GlobalProcessor {
+@Injectable()
+export class AiProcessor extends QueueConsumer<AiJobs> {
+  readonly queue = aiQueue;
   private readonly logger = apiLogger('ai');
 
   constructor(
@@ -77,20 +78,12 @@ export class AiProcessor extends GlobalProcessor {
 
   // ==================== JOB PROCESSOR ====================
 
-  async process(job: Job): Promise<any> {
-    switch (job.name) {
-      case JOB_RECORD_LLM_USAGE:
-        return await this.recordLlmUsage(job.data);
-      case JOB_RECORD_MEDIA_MODERATION:
-        return await this.handleMediaModeration(job.data);
-      case JOB_GENERATE_ENTITY_METADATA:
-        return await this.generateDueEntityMetadata(job.data);
-      case JOB_GENERATE_SINGLE_ENTITY_METADATA:
-        return await this.generateSingleEntityMetadata(job.data);
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<AiJobs> = {
+    [JOB_RECORD_LLM_USAGE]: (job) => this.recordLlmUsage(job.payload),
+    [JOB_RECORD_MEDIA_MODERATION]: (job) => this.handleMediaModeration(job.payload),
+    [JOB_GENERATE_ENTITY_METADATA]: (job) => this.generateDueEntityMetadata(job.payload),
+    [JOB_GENERATE_SINGLE_ENTITY_METADATA]: (job) => this.generateSingleEntityMetadata(job.payload),
+  };
 
   // ==================== JOB HANDLERS ====================
 

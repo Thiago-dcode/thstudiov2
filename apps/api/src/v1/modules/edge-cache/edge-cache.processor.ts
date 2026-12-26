@@ -1,10 +1,7 @@
-import { InjectQueue, Processor } from '@nestjs/bullmq';
-import { HttpException, HttpStatus } from '@nestjs/common';
-import { Job, Queue, Worker } from 'bullmq';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CACHE_KEY_FEATURED_PORTFOLIO } from '@repo/common-lib/constants/cache';
 import { EDGE_HTML_MAX_STALE_MS } from '@repo/common-lib/constants/edge-cache';
 import {
-  EDGE_CACHE_QUEUE,
   JOB_PURGE_ARTIST_EDGE_CACHE,
   JOB_PURGE_HOMEPAGE_EDGE_CACHE,
 } from '@repo/common-lib/constants/queues';
@@ -12,7 +9,9 @@ import type {
   PurgeArtistEdgeCacheJobInput,
   PurgeHomepageEdgeCacheJobInput,
 } from '@repo/common-lib/types/edge-cache';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { edgeCacheQueue, type EdgeCacheJobs } from '@repo/messaging/queues';
+import { DeferJobError, type ConsumerOptions, type JobHandlers, type MessageJob } from '@repo/messaging/services/message-service';
 import { Helpers } from 'src/common/services/helpers.service';
 import { UsernameHistoryRepository } from '../username-history/username-history.repository';
 import { UserRepository } from '../users/users.repository';
@@ -30,23 +29,25 @@ export type PurgeHomepageEdgeCacheResult =
   | { purged: true; files: number; requests: number };
 
 /**
- * One job at a time per replica. Deliberately no BullMQ `limiter`: it would count every job,
+ * One job at a time per replica. Deliberately no queue rate limit: it would count every job,
  * including the skips that never reach Cloudflare. The rate is enforced on real calls only, by
  * `EdgePurgeLedger.takeSlots` (4 per sliding minute across every replica, which leaves room in the
  * account's purge budget for the deploy's hostname purge).
  */
-export const EDGE_CACHE_PROCESSOR_OPTIONS = {
+export const EDGE_CACHE_PROCESSOR_OPTIONS: ConsumerOptions = {
   concurrency: 1,
 };
 
 /**
- * Margin for clock skew between the process that enqueued a job (`job.timestamp`) and the one that
+ * Margin for clock skew between the process that enqueued a job (`job.enqueuedAt`) and the one that
  * stamped the last purge. A job this close to that purge is purged again rather than risk a miss.
  */
 export const EDGE_PURGE_COVER_SKEW_MS = 1_000;
 
-@Processor(EDGE_CACHE_QUEUE, EDGE_CACHE_PROCESSOR_OPTIONS)
-export class EdgeCacheProcessor extends GlobalProcessor {
+@Injectable()
+export class EdgeCacheProcessor extends QueueConsumer<EdgeCacheJobs> {
+  readonly queue = edgeCacheQueue;
+  override readonly options = EDGE_CACHE_PROCESSOR_OPTIONS;
   private readonly logger: ApiLogger;
 
   constructor(
@@ -55,30 +56,21 @@ export class EdgeCacheProcessor extends GlobalProcessor {
     private readonly usernameHistoryRepository: UsernameHistoryRepository,
     private readonly requestService: RequestService,
     private readonly ledger: EdgePurgeLedger,
-    @InjectQueue(EDGE_CACHE_QUEUE) private readonly queue: Queue,
     private readonly helpers: Helpers,
   ) {
     super();
     this.logger = this.requestService.log('edge-cache');
   }
 
-  async process(
-    job: Job<PurgeArtistEdgeCacheJobInput> | Job<PurgeHomepageEdgeCacheJobInput>,
-  ): Promise<unknown> {
-    switch (job.name) {
-      case JOB_PURGE_ARTIST_EDGE_CACHE:
-        return await this.purgeArtist(job as Job<PurgeArtistEdgeCacheJobInput>);
-      case JOB_PURGE_HOMEPAGE_EDGE_CACHE:
-        return await this.purgeHomepage(job as Job<PurgeHomepageEdgeCacheJobInput>);
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<EdgeCacheJobs> = {
+    [JOB_PURGE_ARTIST_EDGE_CACHE]: (job) => this.purgeArtist(job),
+    [JOB_PURGE_HOMEPAGE_EDGE_CACHE]: (job) => this.purgeHomepage(job),
+  };
 
   private async purgeArtist(
-    job: Job<PurgeArtistEdgeCacheJobInput>,
+    job: MessageJob<string, PurgeArtistEdgeCacheJobInput>,
   ): Promise<PurgeArtistEdgeCacheResult> {
-    const userId = job.data.user_id;
+    const userId = job.payload.user_id;
     // Per-call operation: never the name builder on this shared logger. The user id is on every line.
     const op = { operation: 'purge' };
     const log = {
@@ -94,7 +86,7 @@ export class EdgeCacheProcessor extends GlobalProcessor {
 
     // Queued past the edge TTL (held back by the rate limit): those pages have refreshed already,
     // so the request would only spend rate budget.
-    if (Date.now() - job.timestamp > EDGE_HTML_MAX_STALE_MS) {
+    if (Date.now() - job.enqueuedAt > EDGE_HTML_MAX_STALE_MS) {
       log.info('Edge purge skipped', { reason: 'stale' });
       return { purged: false, reason: 'stale' };
     }
@@ -103,14 +95,14 @@ export class EdgeCacheProcessor extends GlobalProcessor {
     // this one is already done. This is what collapses a backlog for one artist (a bulk upload whose
     // items finish seconds apart) into a single call, and it costs no rate budget.
     const lastPurgedAt = await this.ledger.lastPurgedAt(userId);
-    if (lastPurgedAt !== null && lastPurgedAt >= job.timestamp + EDGE_PURGE_COVER_SKEW_MS) {
+    if (lastPurgedAt !== null && lastPurgedAt >= job.enqueuedAt + EDGE_PURGE_COVER_SKEW_MS) {
       log.info('Edge purge skipped', { reason: 'covered' });
       return { purged: false, reason: 'covered' };
     }
 
     // Before the names are read: everything written before this instant is in what gets purged.
     const startedAt = Date.now();
-    const names = await this.resolveUsernames(job.data);
+    const names = await this.resolveUsernames(job.payload);
     const {
       chunks,
       names: nameCount,
@@ -126,11 +118,10 @@ export class EdgeCacheProcessor extends GlobalProcessor {
 
     const slot = await this.ledger.takeSlots(chunks.length);
     if ('retryInMs' in slot) {
-      // Back to the FRONT of the queue, without spending an attempt, and this worker pauses until
-      // a slot frees up. It runs again then, and may by then be covered by another purge.
+      // Delayed without spending an attempt: it runs again when a slot frees up, and may by then
+      // be covered by another purge.
       log.info('Edge purge deferred for a slot', { retry_in_s: Math.ceil(slot.retryInMs / 1000) });
-      await this.queue.rateLimit(slot.retryInMs);
-      throw Worker.RateLimitError();
+      throw new DeferJobError(slot.retryInMs);
     }
 
     let cfRay: string | null = null;
@@ -155,10 +146,10 @@ export class EdgeCacheProcessor extends GlobalProcessor {
    * Same stale / covered / slot steps as `purgeArtist`, under the ledger scope `homepage`.
    */
   private async purgeHomepage(
-    job: Job<PurgeHomepageEdgeCacheJobInput>,
+    job: MessageJob<string, PurgeHomepageEdgeCacheJobInput>,
   ): Promise<PurgeHomepageEdgeCacheResult> {
     // Per-call operation, as in `purgeArtist`. The portfolio id is on every line.
-    const extras = { portfolio_id: job.data?.portfolio_id, operation: 'homepage-purge' };
+    const extras = { portfolio_id: job.payload?.portfolio_id, operation: 'homepage-purge' };
     const log = {
       info: (message: string, extra?: Record<string, unknown>) => this.logger.info(message, { ...extra, ...extras }),
       error: (message: string, extra?: Record<string, unknown>) => this.logger.error(message, { ...extra, ...extras }),
@@ -183,13 +174,13 @@ export class EdgeCacheProcessor extends GlobalProcessor {
       return { purged: false, reason: target.skip };
     }
 
-    if (Date.now() - job.timestamp > EDGE_HTML_MAX_STALE_MS) {
+    if (Date.now() - job.enqueuedAt > EDGE_HTML_MAX_STALE_MS) {
       log.info('Homepage edge purge skipped', { reason: 'stale' });
       return { purged: false, reason: 'stale' };
     }
 
     const lastPurgedAt = await this.ledger.lastPurgedAt('homepage');
-    if (lastPurgedAt !== null && lastPurgedAt >= job.timestamp + EDGE_PURGE_COVER_SKEW_MS) {
+    if (lastPurgedAt !== null && lastPurgedAt >= job.enqueuedAt + EDGE_PURGE_COVER_SKEW_MS) {
       log.info('Homepage edge purge skipped', { reason: 'covered' });
       return { purged: false, reason: 'covered' };
     }
@@ -199,8 +190,7 @@ export class EdgeCacheProcessor extends GlobalProcessor {
     const slot = await this.ledger.takeSlots(1);
     if ('retryInMs' in slot) {
       log.info('Homepage edge purge deferred for a slot', { retry_in_s: Math.ceil(slot.retryInMs / 1000) });
-      await this.queue.rateLimit(slot.retryInMs);
-      throw Worker.RateLimitError();
+      throw new DeferJobError(slot.retryInMs);
     }
 
     const files = this.edgeCacheService.buildHomepageUrls(target.host);

@@ -1,6 +1,4 @@
-import { Processor } from '@nestjs/bullmq';
-import { Inject } from '@nestjs/common';
-import { Job } from 'bullmq';
+import { Inject, Injectable } from '@nestjs/common';
 import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager';
 import { UserExtraDataRepository } from './user-extra-data.repository';
 import { CACHE_KEY_USER_EXTRA_DATA } from '@repo/common-lib/constants/cache';
@@ -11,10 +9,11 @@ import { CREDIT_CONSUMING_LLM_USAGE_TYPES } from '@repo/common-lib/constants/lim
 import { AiCreditsHelper } from '@repo/common-lib/utils/ai-credits';
 import { LlmTokensUsageSchema } from '@repo/common-lib/schemas/llm-tokens-usage';
 import {
-  USER_METRICS_QUEUE,
   JOB_COMPUTE_USER_METRICS,
 } from '@repo/common-lib/constants/queues';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { userMetricsQueue, type UserMetricsJobs } from '@repo/messaging/queues';
+import type { JobHandlers } from '@repo/messaging/services/message-service';
 import { apiLogger } from 'src/common/services/request.service';
 
 /** Everything {@link MediaHelper.storageBytes} needs, and nothing else, per media row. */
@@ -23,8 +22,9 @@ type MediaStorageRow = Pick<
   'id' | 'bytes' | 'thumbnail_bytes' | 'previews_bytes' | 'video_preview_bytes'
 >;
 
-@Processor(USER_METRICS_QUEUE)
-export class UserExtraDataProcessor extends GlobalProcessor {
+@Injectable()
+export class UserExtraDataProcessor extends QueueConsumer<UserMetricsJobs> {
+  readonly queue = userMetricsQueue;
   constructor(
     private readonly userExtraDataRepository: UserExtraDataRepository,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
@@ -32,16 +32,9 @@ export class UserExtraDataProcessor extends GlobalProcessor {
     super();
   }
 
-  async process(job: Job<{ userId: number }>): Promise<any> {
-
-    switch (job.name) {
-      case JOB_COMPUTE_USER_METRICS:
-        return await this.computeUserMetrics(job.data.userId);
-
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<UserMetricsJobs> = {
+    [JOB_COMPUTE_USER_METRICS]: (job) => this.computeUserMetrics(job.payload.userId),
+  };
 
   private async computeUserMetrics(userId: number) {
     const log = apiLogger('user-extra-data', { operation: 'metrics' });

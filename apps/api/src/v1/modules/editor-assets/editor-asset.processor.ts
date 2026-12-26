@@ -1,13 +1,13 @@
-import { Processor } from '@nestjs/bullmq';
+import { Injectable } from '@nestjs/common';
 import { AiSeoService } from '@repo/ai/services/ai-seo-service';
 import { ENUMS, type EnumType } from '@repo/common-lib/constants/enums';
 import {
-  EDITOR_ASSETS_QUEUE,
   JOB_GENERATE_EDITOR_ASSET_ALT_TEXT,
 } from '@repo/common-lib/constants/queues';
 import type { GenerateEditorAssetAltTextJobInput } from '@repo/common-lib/types/editor-asset';
-import { Job } from 'bullmq';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { editorAssetsQueue, type EditorAssetsJobs } from '@repo/messaging/queues';
+import type { JobHandlers } from '@repo/messaging/services/message-service';
 import {
   apiTraceCarrier,
   RequestService,
@@ -21,8 +21,9 @@ import { EditorAssetsService } from './editor-assets.service';
  * them in `editor_asset_seo_translations`. AI/DB failures propagate so BullMQ retries them;
  * missing or deleted-in-flight assets skip cleanly.
  */
-@Processor(EDITOR_ASSETS_QUEUE)
-export class EditorAssetProcessor extends GlobalProcessor {
+@Injectable()
+export class EditorAssetProcessor extends QueueConsumer<EditorAssetsJobs> {
+  readonly queue = editorAssetsQueue;
   private readonly logger: ApiLogger;
 
   constructor(
@@ -37,14 +38,9 @@ export class EditorAssetProcessor extends GlobalProcessor {
     });
   }
 
-  async process(job: Job): Promise<unknown> {
-    switch (job.name) {
-      case JOB_GENERATE_EDITOR_ASSET_ALT_TEXT:
-        return await this.generateAltText(job.data as GenerateEditorAssetAltTextJobInput);
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<EditorAssetsJobs> = {
+    [JOB_GENERATE_EDITOR_ASSET_ALT_TEXT]: (job) => this.generateAltText(job.payload),
+  };
 
   private async generateAltText({
     editor_asset_id,

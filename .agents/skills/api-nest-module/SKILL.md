@@ -26,7 +26,7 @@ This scaffolds `<module>.module.ts` (`@Module({ providers: [<Module>Repository] 
 
 - `<module>.controller.ts` / `requests/*.request.ts` — HTTP recipe
 - `<module>.service.ts` — service recipe
-- `<module>.processor.ts` / `mails/*` — queue / mail recipes
+- `<module>.processor.ts` (a `QueueConsumer`, no queue module import) / `mails/*` — queue / mail recipes
 
 Module rules:
 

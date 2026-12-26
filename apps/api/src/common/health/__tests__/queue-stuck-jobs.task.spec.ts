@@ -1,0 +1,438 @@
+import type { Mock } from 'vitest';
+const mockLog = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), critical: vi.fn() };
+const redisStore = new Map<string, string>();
+let redisDown = false;
+let lockClient: unknown;
+const mockRunCron = vi.fn();
+let appConfig: { env: string; url: string };
+
+vi.mock('@repo/logging/config/logging', async () => {
+  // Patch the real factories so backend-lib's internal loggers see the mock too.
+  const actual = (await vi.importActual<any>('@repo/logging/config/logging'));
+  const create = () => mockLog;
+  const factory = (service: string | null) => (overrides: Record<string, unknown> = {}) =>
+    (create as (buffer: unknown, cfg: any) => unknown)(undefined, { service, ...overrides });
+  // Patch only once `logService` exists, so a module that is still loading is returned as is.
+  // (No import cycle needs this any more: @repo/logging no longer imports the critical-alert mail.)
+  if (actual.logService) {
+    Object.assign(actual.logService, {
+      api: factory('api'), worker: factory('worker'), dbcli: factory('dbcli'), web: factory('web'), lib: factory(null),
+    });
+  }
+  return actual;
+});
+vi.mock('@repo/common-lib/config/utils', () => ({ getConfigValue: () => appConfig }));
+vi.mock('../../utils/cron-lock', () => ({
+  CRON_LOCK_TTL: { minute: 50_000 },
+  getLockClient: async () => {
+    if (redisDown) throw new Error('redis down');
+    return lockClient;
+  },
+  runCronExclusive: (...args: unknown[]) => mockRunCron(...args),
+}));
+
+import { logBuffer } from '@repo/logging/config/logging';
+import {
+  evaluateQueue,
+  failedWatermarkKey,
+  MONITORED_QUEUES,
+  newFailedJobs,
+  QueueStuckJobsTask,
+  STUCK_ALERT_COOLDOWN_MS,
+  STUCK_AFTER_MS,
+  stuckAlertKey,
+} from '../queue-stuck-jobs.task';
+
+const NOW = 1_700_000_000_000;
+const MIN = 60_000;
+
+/** Fixtures state each job the way the adapter reports it. `timestamp` is when it started waiting. */
+type FakeJob = { id: string; timestamp?: number; delay?: number; dueAt?: number; finishedOn?: number; [key: string]: unknown };
+type FakeQueueState = {
+  wait?: FakeJob[];
+  prioritized?: FakeJob[];
+  delayed?: FakeJob[];
+  failed?: FakeJob[];
+};
+
+const toInspected = (state: string, job: FakeJob) => ({
+  id: job.id,
+  name: (job.name as string | undefined) ?? 'job',
+  state,
+  enqueuedAt: job.timestamp ?? 0,
+  attemptsMade: (job.attemptsMade as number | undefined) ?? 0,
+  ...(state === 'waiting' ? { waitingSince: job.timestamp } : {}),
+  ...(state === 'delayed' ? { dueAt: job.dueAt ?? (job.timestamp ?? 0) + (job.delay ?? 0) } : {}),
+  ...(state === 'failed' ? { finishedAt: job.finishedOn, failedReason: job.failedReason } : {}),
+  // A real inspector only returns the payload when asked; the task must never ask.
+  ...(job.data ? { payload: job.data } : {}),
+});
+
+const makeInspector = (states: Record<string, FakeQueueState>) => {
+  const listJobs = vi.fn(async (queue: { name: string }, wanted: string | string[], options?: { withPayload?: boolean }) => {
+    const state = states[queue.name] ?? {};
+    const list = (kind: string) =>
+      (kind === 'waiting' ? [...(state.wait ?? []), ...(state.prioritized ?? [])] : (state as Record<string, FakeJob[] | undefined>)[kind] ?? [])
+        .filter(Boolean)
+        .map((job) => {
+          const inspected = toInspected(kind, job);
+          if (!options?.withPayload) delete (inspected as { payload?: unknown }).payload;
+          return inspected;
+        });
+    return (Array.isArray(wanted) ? wanted : [wanted]).flatMap(list);
+  });
+  const counts = vi.fn(async () => ({ waiting: 0, delayed: 0, active: 0, failed: 0, completed: 0 }));
+  return { listJobs, counts, getJob: vi.fn() };
+};
+
+class TestTask extends QueueStuckJobsTask {
+  protected now() {
+    return NOW;
+  }
+}
+
+const build = (stripe: FakeQueueState = {}, plans: FakeQueueState = {}) => {
+  const inspector = makeInspector({ 'stripe-webhooks': stripe, 'plan-subscriptions': plans });
+  const task = new TestTask(inspector as never);
+  return { task, inspector };
+};
+
+const seedWatermark = (queue: string, value = NOW - 10 * MIN) =>
+  redisStore.set(failedWatermarkKey(queue), String(value));
+
+const allLogCalls = () => Object.values(mockLog).flatMap((fn) => fn.mock.calls);
+
+describe('evaluateQueue', () => {
+  const snap = (over: Partial<Parameters<typeof evaluateQueue>[0]>) => ({
+    queue: 'stripe-webhooks',
+    counts: {},
+    pending: [],
+    delayed: [],
+    ...over,
+  });
+
+  it('AC-15: threshold is 2 minutes', () => {
+    expect(STUCK_AFTER_MS).toBe(120_000);
+  });
+
+  it('AC-15: a pending job 90 s old is not stuck', () => {
+    const result = evaluateQueue(snap({ pending: [{ id: '1', waitingSince: NOW - 90_000 }] }), NOW);
+    expect(result.stuck).toBe(false);
+    expect(result.oldestPendingAgeMs).toBe(90_000);
+  });
+
+  it('AC-15: a pending job exactly 2 min old is not yet stuck, 2 min + 1 ms is', () => {
+    expect(evaluateQueue(snap({ pending: [{ id: '1', waitingSince: NOW - 120_000 }] }), NOW).stuck).toBe(false);
+    expect(evaluateQueue(snap({ pending: [{ id: '1', waitingSince: NOW - 120_001 }] }), NOW).stuck).toBe(true);
+  });
+
+  it('AC-15: the oldest of several pending jobs decides', () => {
+    const result = evaluateQueue(
+      snap({
+        pending: [
+          { id: 'new', waitingSince: NOW - 5_000 },
+          { id: 'old', waitingSince: NOW - 5 * MIN },
+        ],
+      }),
+      NOW,
+    );
+    expect(result.stuck).toBe(true);
+    expect(result.oldestPendingAgeMs).toBe(5 * MIN);
+    expect(result.stuckJobIds).toEqual(['old']);
+  });
+
+  it('AC-15: delayed job 3 min overdue is stuck; 1 min overdue or not yet due is not', () => {
+    const overdue = evaluateQueue(snap({ delayed: [{ id: 'd', dueAt: NOW - 3 * MIN }] }), NOW);
+    expect(overdue.stuck).toBe(true);
+    expect(overdue.oldestDelayedOverdueMs).toBe(3 * MIN);
+
+    expect(evaluateQueue(snap({ delayed: [{ id: 'd', dueAt: NOW - MIN }] }), NOW).stuck).toBe(false);
+    const notDue = evaluateQueue(snap({ delayed: [{ id: 'd', dueAt: NOW + 10 * MIN }] }), NOW);
+    expect(notDue.stuck).toBe(false);
+    expect(notDue.oldestDelayedOverdueMs).toBe(0);
+  });
+
+  it('AC-15: a long delay on an old job is not mistaken for a stuck pending job', () => {
+    // enqueued 1 h ago with a 59 min delay: due 1 min ago (the adapter reports the due time, not the age)
+    const result = evaluateQueue(snap({ delayed: [{ id: 'd', dueAt: NOW - MIN }] }), NOW);
+    expect(result.stuck).toBe(false);
+  });
+
+  it('AC-15: nothing pending -> not stuck, null ages', () => {
+    expect(evaluateQueue(snap({}), NOW)).toEqual({
+      stuck: false,
+      oldestPendingAgeMs: null,
+      oldestDelayedOverdueMs: null,
+      stuckJobIds: [],
+    });
+  });
+
+  it('AC-15: lists at most 5 job ids', () => {
+    const pending = Array.from({ length: 9 }, (_, i) => ({ id: String(i), waitingSince: NOW - (10 + i) * MIN }));
+    expect(evaluateQueue(snap({ pending }), NOW).stuckJobIds).toHaveLength(5);
+  });
+});
+
+describe('retried jobs', () => {
+  // The adapter decodes the delayed-set score and the retry timestamps (covered in
+  // packages/messaging bull-mq-inspector.test.ts); here only what the task does with them.
+  const retried = { id: 'evt-retry', timestamp: NOW - 10 * MIN, attemptsMade: 2 };
+
+  it('AC-15: a retried job whose due time is in the future raises no alert, however old its creation time', async () => {
+    const { task } = build({ delayed: [{ ...retried, dueAt: NOW + 2_000 }] });
+    await task.run();
+    expect(mockLog.critical).not.toHaveBeenCalled();
+  });
+});
+
+describe('newFailedJobs', () => {
+  it('AC-17: keeps only jobs finished after the watermark, newest first', () => {
+    const jobs = [{ finishedAt: 100 }, { finishedAt: 300 }, { finishedAt: 200 }, { finishedAt: undefined }];
+    expect(newFailedJobs(jobs, 150).map((j) => j.finishedAt)).toEqual([300, 200]);
+  });
+
+  it('AC-17: a job finished exactly at the watermark is not new', () => {
+    expect(newFailedJobs([{ finishedAt: 150 }], 150)).toEqual([]);
+  });
+});
+
+describe('QueueStuckJobsTask', () => {
+  beforeEach(() => {
+    redisStore.clear();
+    redisDown = false;
+    appConfig = { env: 'production', url: 'https://a11studio.com' };
+    Object.values(mockLog).forEach((fn) => fn.mockReset());
+    mockRunCron.mockReset().mockImplementation(async (_n: string, _t: number, job: () => Promise<void>) => {
+      await job();
+      return true;
+    });
+    lockClient = {
+      get: vi.fn(async (key: string) => redisStore.get(key) ?? null),
+      set: vi.fn(async (key: string, value: string, opts?: { condition?: string }) => {
+        if (opts?.condition === 'NX' && redisStore.has(key)) return null;
+        redisStore.set(key, value);
+        return 'OK';
+      }),
+    };
+    seedWatermark('stripe-webhooks');
+    seedWatermark('plan-subscriptions');
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('AC-14: monitors exactly stripe-webhooks and plan-subscriptions', () => {
+    expect(MONITORED_QUEUES.map((q) => q.name)).toEqual(['stripe-webhooks', 'plan-subscriptions']);
+  });
+
+  it('AC-13: the cron runs under runCronExclusive("queue-stuck-jobs", 50 s, ..., { audit: false })', async () => {
+    const { task } = build();
+    await task.handleQueueStuckJobs();
+    expect(mockRunCron).toHaveBeenCalledTimes(1);
+    const [name, ttl, , options] = mockRunCron.mock.calls[0];
+    expect(name).toBe('queue-stuck-jobs');
+    expect(ttl).toBe(50_000);
+    expect(options).toEqual({ audit: false });
+  });
+
+  it('AC-14: reads counts, waiting and delayed jobs of both queues, bounded to 50, never with payloads', async () => {
+    const { task, inspector } = build();
+    await task.run();
+    expect(inspector.counts).toHaveBeenCalledTimes(2);
+    for (const name of ['stripe-webhooks', 'plan-subscriptions']) {
+      const calls = inspector.listJobs.mock.calls.filter(([queue]) => queue.name === name);
+      expect(calls.map(([, state]) => state)).toEqual(expect.arrayContaining(['waiting', 'delayed', 'failed']));
+      for (const [, , options] of calls) {
+        expect(options).toMatchObject({ limit: 50 });
+        expect(options).not.toHaveProperty('withPayload');
+      }
+    }
+  });
+
+  it('AC-14/AC-15: a job stuck only in the prioritized state raises a critical (priority-trap regression)', async () => {
+    const { task } = build({ prioritized: [{ id: 'evt-1', timestamp: NOW - 3 * MIN, data: { customer: 'a@b.com' } }] });
+    await task.run();
+    expect(mockLog.critical).toHaveBeenCalledTimes(1);
+    const [message, extra] = mockLog.critical.mock.calls[0];
+    expect(message).toBe('Queue "stripe-webhooks" has stuck jobs (a11studio.com)');
+    expect(extra).toMatchObject({ operation: 'stuck-jobs' });
+    expect(extra).toMatchObject({
+      queue: 'stripe-webhooks',
+      oldest_pending_age_s: 180,
+      app_url: 'https://a11studio.com',
+      app_env: 'production',
+      job_ids: ['evt-1'],
+    });
+    expect(extra.counts).toBeDefined();
+  });
+
+  it('AC-15: the stuck alert never carries job data (Stripe PII)', async () => {
+    const { task } = build({ prioritized: [{ id: 'evt-1', timestamp: NOW - 3 * MIN, data: { email: 'pii@example.com' } }] });
+    await task.run();
+    expect(JSON.stringify(allLogCalls())).not.toContain('pii@example.com');
+  });
+
+  it('AC-15: the critical message is constant (no counts, ages or ids) so dedup fingerprints stay stable', async () => {
+    const a = build({ wait: [{ id: 'x1', timestamp: NOW - 3 * MIN }] });
+    await a.task.run();
+    redisStore.delete(stuckAlertKey('stripe-webhooks'));
+    const b = build({ wait: [{ id: 'x2', timestamp: NOW - 9 * MIN }, { id: 'x3', timestamp: NOW - 8 * MIN }] });
+    await b.task.run();
+    const messages = mockLog.critical.mock.calls.map((c) => c[0]);
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toBe(messages[1]);
+  });
+
+  it('AC-20: the message names the environment host (dev vs prod are distinguishable)', async () => {
+    appConfig = { env: 'production', url: 'https://dev.a11studio.com' };
+    const { task } = build({ wait: [{ id: 'x', timestamp: NOW - 3 * MIN }] });
+    await task.run();
+    expect(mockLog.critical.mock.calls[0][0]).toContain('dev.a11studio.com');
+  });
+
+  it('AC-15: a delayed job 3 min overdue raises a critical', async () => {
+    const { task } = build({}, { delayed: [{ id: 'd1', timestamp: NOW - 13 * MIN, delay: 10 * MIN }] });
+    await task.run();
+    expect(mockLog.critical).toHaveBeenCalledTimes(1);
+    expect(mockLog.critical.mock.calls[0][0]).toContain('"plan-subscriptions"');
+    expect(mockLog.critical.mock.calls[0][1]).toMatchObject({ oldest_delayed_overdue_s: 180 });
+  });
+
+  it('AC-15: a retried job genuinely overdue in delayed IS stuck', async () => {
+    const { task } = build({ delayed: [{ id: 'evt-retry', timestamp: NOW - 10 * MIN, attemptsMade: 2, dueAt: NOW - 3 * MIN }] });
+    await task.run();
+    expect(mockLog.critical).toHaveBeenCalledTimes(1);
+    expect(mockLog.critical.mock.calls[0][1]).toMatchObject({ oldest_delayed_overdue_s: 180, job_ids: ['evt-retry'] });
+  });
+
+  it('AC-15: a 90 s old job logs nothing', async () => {
+    const { task } = build({ prioritized: [{ id: 'x', timestamp: NOW - 90_000 }] });
+    await task.run();
+    expect(mockLog.critical).not.toHaveBeenCalled();
+  });
+
+  it('AC-16: first stuck tick takes SET queue-health:alert:<queue>:stuck NX PX 30 min', async () => {
+    const { task } = build({ wait: [{ id: 'x', timestamp: NOW - 3 * MIN }] });
+    await task.run();
+    expect(STUCK_ALERT_COOLDOWN_MS).toBe(1_800_000);
+    expect((lockClient as { set: Mock }).set).toHaveBeenCalledWith('queue-health:alert:stripe-webhooks:stuck', '1', {
+      condition: 'NX',
+      expiration: { type: 'PX', value: 1_800_000 },
+    });
+  });
+
+  it('AC-16: cooldown held -> warn and no critical; repeated ticks send one mail', async () => {
+    const { task } = build({ wait: [{ id: 'x', timestamp: NOW - 3 * MIN }] });
+    await task.run();
+    await task.run();
+    await task.run();
+    expect(mockLog.critical).toHaveBeenCalledTimes(1);
+    expect(mockLog.warn).toHaveBeenCalledTimes(2);
+    expect(mockLog.warn.mock.calls[0][0]).toBe('Queue still stuck; alert in cooldown');
+  });
+
+  it('AC-16: two replicas ticking in the same minute alert once', async () => {
+    const stuck = { wait: [{ id: 'x', timestamp: NOW - 3 * MIN }] };
+    await build(stuck).task.run();
+    await build(stuck).task.run();
+    expect(mockLog.critical).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-16: cooldown is per queue', async () => {
+    const stuck = { wait: [{ id: 'x', timestamp: NOW - 3 * MIN }] };
+    await build(stuck, stuck).task.run();
+    expect(mockLog.critical).toHaveBeenCalledTimes(2);
+  });
+
+  it('AC-16: Redis down -> fails open with a critical', async () => {
+    redisDown = true;
+    const { task } = build({ wait: [{ id: 'x', timestamp: NOW - 3 * MIN }] });
+    await expect(task.run()).resolves.toBeUndefined();
+    expect(mockLog.critical).toHaveBeenCalledTimes(1);
+    expect(mockLog.critical.mock.calls[0][0]).toContain('has stuck jobs');
+  });
+
+  it('AC-16: null lock client -> fails open with a critical', async () => {
+    lockClient = null;
+    const { task } = build({ wait: [{ id: 'x', timestamp: NOW - 3 * MIN }] });
+    await task.run();
+    expect(mockLog.critical).toHaveBeenCalledTimes(1);
+  });
+
+  it('AC-17: watermark missing -> set to now, no alert even with failed jobs', async () => {
+    redisStore.clear();
+    const { task } = build({ failed: [{ id: 'f1', name: 'x', finishedOn: NOW - MIN, failedReason: 'boom' }] });
+    await task.run();
+    expect(mockLog.critical).not.toHaveBeenCalled();
+    expect(redisStore.get(failedWatermarkKey('stripe-webhooks'))).toBe(String(NOW));
+    expect(redisStore.get(failedWatermarkKey('plan-subscriptions'))).toBe(String(NOW));
+  });
+
+  it('AC-17: a failed job older than the watermark is ignored', async () => {
+    const { task } = build({ failed: [{ id: 'f1', name: 'x', finishedOn: NOW - 20 * MIN, failedReason: 'old' }] });
+    await task.run();
+    expect(mockLog.critical).not.toHaveBeenCalled();
+  });
+
+  it('AC-17: a new failed job -> one critical with ids, masked reason and no data; watermark advances', async () => {
+    const finishedOn = NOW - MIN;
+    const { task } = build({
+      failed: [
+        {
+          id: 'f1',
+          name: 'checkout.session.completed',
+          finishedOn,
+          failedReason: 'No such customer: jane.doe@example.com',
+          attemptsMade: 3,
+          data: { secret: 'PII-PAYLOAD' },
+        },
+      ],
+    });
+    await task.run();
+
+    expect(mockLog.critical).toHaveBeenCalledTimes(1);
+    const [message, extra] = mockLog.critical.mock.calls[0];
+    expect(message).toBe('Queue "stripe-webhooks" has new failed jobs (a11studio.com)');
+    expect(extra).toMatchObject({ operation: 'failed-jobs' });
+    expect(extra.count).toBe(1);
+    expect(extra.jobs[0]).toMatchObject({ id: 'f1', name: 'checkout.session.completed' });
+    const serialized = JSON.stringify(allLogCalls());
+    expect(serialized).not.toContain('PII-PAYLOAD');
+    expect(serialized).not.toContain('jane.doe@example.com');
+    expect(redisStore.get(failedWatermarkKey('stripe-webhooks'))).toBe(String(finishedOn));
+
+    // The same failure does not alert again on the next tick.
+    mockLog.critical.mockClear();
+    await task.run();
+    expect(mockLog.critical).not.toHaveBeenCalled();
+  });
+
+  it('AC-17: only the newest 5 failed jobs are listed, with the total count', async () => {
+    const failed = Array.from({ length: 8 }, (_, i) => ({ id: `f${i}`, name: 'n', finishedOn: NOW - (i + 1) * 1000, failedReason: 'x' }));
+    const { task } = build({ failed });
+    await task.run();
+    const extra = mockLog.critical.mock.calls[0][1];
+    expect(extra.count).toBe(8);
+    expect(extra.jobs).toHaveLength(5);
+  });
+
+  it('AC-18: healthy queues write zero log lines', async () => {
+    const { task } = build({ wait: [{ id: 'x', timestamp: NOW - 10_000 }] });
+    await task.run();
+    expect(allLogCalls()).toHaveLength(0);
+  });
+
+  it('AC-12/robustness: one queue erroring is logged and does not stop the other', async () => {
+    const { task, inspector } = build({}, { wait: [{ id: 'x', timestamp: NOW - 3 * MIN }] });
+    inspector.counts.mockRejectedValueOnce(new Error('redis timeout'));
+    await expect(task.run()).resolves.toBeUndefined();
+    expect(mockLog.error).toHaveBeenCalledTimes(1);
+    expect(mockLog.critical).toHaveBeenCalledTimes(1);
+    expect(mockLog.critical.mock.calls[0][0]).toContain('"plan-subscriptions"');
+  });
+
+  it('AC-18: never flushes at the end of a run (the worker writes the lines)', async () => {
+    const { task } = build();
+    const flush = vi.spyOn(logBuffer, 'flush');
+    await task.run();
+    expect(flush).not.toHaveBeenCalled();
+  });
+});

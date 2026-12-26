@@ -1,20 +1,19 @@
-import { Processor } from '@nestjs/bullmq';
+import { Injectable } from '@nestjs/common';
 import { MailService } from '@repo/backend-lib/services/mail-service';
-import { isFinalAttempt } from '@repo/messaging/utils';
+import { accountDeletionQueue, type AccountDeletionJobs } from '@repo/messaging/queues';
+import type { JobHandlers, MessageJob } from '@repo/messaging/services/message-service';
 import { getConfigValue } from '@repo/common-lib/config/utils';
 import {
   ACCOUNT_DELETION_GRACE_DAYS,
   ACCOUNT_DELETION_WARNING_DAYS_BEFORE,
 } from '@repo/common-lib/constants/limits';
 import {
-  ACCOUNT_DELETION_QUEUE,
   JOB_DELETE_USER_ACCOUNT,
   JOB_SEND_ACCOUNT_DELETION_WARNING,
 } from '@repo/common-lib/constants/queues';
 import { AccountDeletionJobInput, User } from '@repo/common-lib/types/user';
 import { accountDeletionDate } from '@repo/common-lib/utils/account-deletion';
-import { Job } from 'bullmq';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
 import { AccountDeletionWarningMail } from '../users/mails/account-deletion-warning.mail';
 import { UserRepository } from '../users/users.repository';
 import { UserService } from '../users/users.service';
@@ -24,8 +23,9 @@ import type { ApiLogger } from 'src/common/services/request.service';
 /** URL prefix per user language — the web uses `localePrefix: "as-needed"` (EN has none). */
 const LOCALE_PREFIX: Record<string, string> = { EN: '', ES: '/es', PT: '/pt' };
 
-@Processor(ACCOUNT_DELETION_QUEUE)
-export class AccountDeletionProcessor extends GlobalProcessor {
+@Injectable()
+export class AccountDeletionProcessor extends QueueConsumer<AccountDeletionJobs> {
+  readonly queue = accountDeletionQueue;
   private readonly logger: ApiLogger;
 
   constructor(
@@ -39,25 +39,23 @@ export class AccountDeletionProcessor extends GlobalProcessor {
     this.logger = this.requestService.log('account-deletion');
   }
 
-  async process(job: Job<AccountDeletionJobInput>): Promise<unknown> {
+  readonly handlers: JobHandlers<AccountDeletionJobs> = {
+    [JOB_SEND_ACCOUNT_DELETION_WARNING]: (job) => this.run(job, () => this.sendWarning(job.payload.user_id)),
+    [JOB_DELETE_USER_ACCOUNT]: (job) => this.run(job, () => this.userService.deleteAccount(job.payload.user_id)),
+  };
+
+  private async run(job: MessageJob<string, AccountDeletionJobInput>, work: () => Promise<unknown>): Promise<unknown> {
     try {
-      switch (job.name) {
-        case JOB_SEND_ACCOUNT_DELETION_WARNING:
-          return await this.sendWarning(job.data.user_id);
-        case JOB_DELETE_USER_ACCOUNT:
-          return await this.userService.deleteAccount(job.data.user_id);
-        default:
-          throw new Error(`Job name "${job.name}" not recognized`);
-      }
+      return await work();
     } catch (error) {
       const failure = {
-        user_id: job.data?.user_id,
+        user_id: job.payload?.user_id,
         error_name: error instanceof Error ? error.name : typeof error,
         error_message: error instanceof Error ? error.message : 'Unknown error',
         stack: error instanceof Error ? error.stack : undefined,
       };
       // A missed legal deletion needs a human, but only once retries are exhausted.
-      if (isFinalAttempt(job)) {
+      if (job.isFinalAttempt) {
         this.logger.critical('Account deletion job failed permanently', { ...failure, will_retry: false });
       } else {
         this.logger.error('Account deletion job failed', { ...failure, will_retry: true });

@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { BullModule } from '@nestjs/bullmq';
 import { AiProcessor } from './ai.processor';
 import { AiTask } from './ai.task';
 import { AiModule } from './ai.module';
@@ -16,11 +15,9 @@ import { PortfolioModule } from '../portfolios/portfolio.module';
 import { CollectionModule } from '../collections/collection.module';
 import { ServiceModule } from '../services/service.module';
 import { AddressModule } from '../addresses/address.module';
-import { AI_QUEUE } from '@repo/common-lib/constants/queues';
 
 @Module({
   imports: [
-    BullModule.registerQueue({ name: AI_QUEUE }),
     UserExtraDataModule,
     PlansModule,
     UserModule,

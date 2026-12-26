@@ -63,8 +63,8 @@ Never put ids, emails or numbers in `message` or `channel`. `service` is the run
 
 - **`api.access`**: one line per HTTP request when it finishes (`route`, `status_code`, `duration_ms`, `aborted`), including guard rejections, unknown routes and aborts. Never log "request received/completed".
 - **`api.error`**: the exception filter logs every error reaching it: 4xx `warn`, **every 5xx `critical`** (admin mail). An unknown-route 404 is not logged by it. So **don't `log.warn/error` and then `throw` an `HttpException`** with the same message (double line, one trace). Log before a throw only when it adds something the client message can't: a different internal reason, or state the request doesn't carry.
-- **Jobs**: `GlobalProcessor` and the worker's job runner log start, completion, each retry and the permanent failure. A processor doesn't, and doesn't `log.error` + rethrow just to report failure.
-- **Queue**: `QueueHelper`/`enqueueJob` log the enqueue on channel `queue`.
+- **Jobs**: the api's `QueueConsumer` glue and the worker's job runner log start, completion, each retry and the permanent failure. A processor doesn't, and doesn't `log.error` + rethrow just to report failure.
+- **Queue**: `JobDispatcher`/`enqueueJob` and the producer port log the enqueue on channel `queue`.
 
 ## Levels
 
@@ -99,7 +99,7 @@ Secrets, tokens, cookies, passwords, full request bodies, job payloads, whole DB
 - [ ] `message` is a stable event; ids and values go in options
 - [ ] Logger comes from the service's builder, built once; shared loggers read trace id and context through functions
 - [ ] Flow logs started → steps → `success`/failure naming the `step`
-- [ ] Jobs enqueued via `QueueHelper`/`enqueueJob` with the trace carrier as trailing argument
+- [ ] Jobs enqueued via `JobDispatcher`/the producer port with the trace carrier (`traceCarrier()`) as trailing argument
 - [ ] `flush()` only in the worker's `JOB_FLUSH_LOGS`; an exiting process awaits `logBuffer.settle()`
 - [ ] `critical` only per the rules above
 - [ ] No duplicate of framework lines, no PII or secrets; `*.logging.spec.ts` still pass

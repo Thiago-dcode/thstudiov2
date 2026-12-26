@@ -138,6 +138,7 @@ describe.skipIf(!url)('BullMQ adapter on real Redis', () => {
                 await service.producer.close();
                 await service.scheduler.close();
                 await service.admin.close();
+            await service.inspector.close();
                 for (const handle of handles.values()) await handle.close();
                 await proxy.stop();
                 // Every key of this run, probed queues or not: the prefix is unique to it.

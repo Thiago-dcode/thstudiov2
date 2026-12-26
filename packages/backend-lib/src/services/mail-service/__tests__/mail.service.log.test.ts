@@ -11,36 +11,35 @@ class TestMail extends Mailable {
 }
 
 const setup = () => {
-  const add = vi.fn().mockResolvedValue({ id: 'j1' });
-  const queue = { add, name: 'mail' };
-  const service = new MailService({} as EmailDriver, queue as never);
-  return { service, add };
+  const enqueue = vi.fn().mockResolvedValue({ id: 'j1', queue: 'mail', name: 'send-mail' });
+  const service = new MailService({} as EmailDriver, { enqueue } as never);
+  return { service, enqueue };
 };
 
 describe('MailService trace propagation', () => {
-  it('AC-19: sendAsync(m, undefined, { id: "R" }) enqueues with {"v":1,"id":"R"} as trace metadata', async () => {
-    const { service, add } = setup();
+  it('AC-19: sendAsync(m, undefined, { id: "R" }) enqueues with the log config as the trace carrier', async () => {
+    const { service, enqueue } = setup();
     await service.sendAsync(new TestMail(), undefined, { id: 'R' });
-    expect(add).toHaveBeenCalledTimes(1);
-    expect(add.mock.calls[0][2].telemetry.metadata).toBe('{"v":1,"id":"R"}');
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(enqueue.mock.calls[0][3].trace).toEqual({ id: 'R' });
   });
 
-  it('AC-19: sendBatchAsync(ms, undefined, { id: "R" }) enqueues with {"v":1,"id":"R"} as trace metadata', async () => {
-    const { service, add } = setup();
+  it('AC-19: sendBatchAsync(ms, undefined, { id: "R" }) enqueues with the log config as the trace carrier', async () => {
+    const { service, enqueue } = setup();
     await service.sendBatchAsync([new TestMail(), new TestMail()], undefined, { id: 'R' });
-    expect(add).toHaveBeenCalledTimes(1);
-    expect(add.mock.calls[0][2].telemetry.metadata).toBe('{"v":1,"id":"R"}');
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(enqueue.mock.calls[0][3].trace).toEqual({ id: 'R' });
   });
 
-  it('AC-19: without a log config the job carries no trace', async () => {
-    const { service, add } = setup();
+  it('AC-19: without a log config the trace carrier is empty', async () => {
+    const { service, enqueue } = setup();
     await service.sendAsync(new TestMail());
-    expect(add.mock.calls[0][2].telemetry).toBeUndefined();
+    expect(enqueue.mock.calls[0][3].trace).toEqual({});
   });
 
-  it('AC-19: an explicit jobOptions.telemetry is not overridden by the log id', async () => {
-    const { service, add } = setup();
-    await service.sendAsync(new TestMail(), { telemetry: { metadata: 'own' } } as never, { id: 'R' });
-    expect(add.mock.calls[0][2].telemetry.metadata).toBe('own');
+  it('AC-19: a caller option wins over the defaults, the log config stays the trace', async () => {
+    const { service, enqueue } = setup();
+    await service.sendAsync(new TestMail(), { priority: 1 }, { id: 'R' });
+    expect(enqueue.mock.calls[0][3]).toMatchObject({ priority: 1, trace: { id: 'R' } });
   });
 });

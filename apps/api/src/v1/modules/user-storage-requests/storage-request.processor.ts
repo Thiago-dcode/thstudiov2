@@ -1,16 +1,17 @@
-import { Processor } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
+import { Injectable } from '@nestjs/common';
 import { UserStorageRequestRepository } from './user-storage-request.repository';
 import { CreateUserStorageRequestInput } from '@repo/common-lib/types/user-storage-request';
 import {
-  STORAGE_REQUESTS_QUEUE,
   JOB_CREATE_STORAGE_REQUEST,
 } from '@repo/common-lib/constants/queues';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { storageRequestsQueue, type StorageRequestsJobs } from '@repo/messaging/queues';
+import type { JobHandlers } from '@repo/messaging/services/message-service';
 import { apiLogger } from 'src/common/services/request.service';
 
-@Processor(STORAGE_REQUESTS_QUEUE)
-export class StorageRequestProcessor extends GlobalProcessor {
+@Injectable()
+export class StorageRequestProcessor extends QueueConsumer<StorageRequestsJobs> {
+  readonly queue = storageRequestsQueue;
   constructor(
     private readonly userStorageRequestRepository: UserStorageRequestRepository,
   ) {
@@ -19,16 +20,9 @@ export class StorageRequestProcessor extends GlobalProcessor {
 
   // ==================== JOB PROCESSOR ====================
 
-  async process(job: Job): Promise<any> {
-
-    switch (job.name) {
-      case JOB_CREATE_STORAGE_REQUEST:
-        return await this.createStorageRequest(job.data);
-
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<StorageRequestsJobs> = {
+    [JOB_CREATE_STORAGE_REQUEST]: (job) => this.createStorageRequest(job.payload),
+  };
 
   // ==================== JOB HANDLERS ====================
 

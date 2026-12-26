@@ -1,6 +1,4 @@
-import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
-import { COMPLETE_ACCOUNT_INVITATION_QUEUE } from '@repo/common-lib/constants/queues';
 import { EmailPreferencesModule } from '../email-preferences/email-preferences.module';
 import { UserModule } from '../users/users.module';
 import { CompleteAccountInvitationProcessor } from './complete-account-invitation.processor';
@@ -17,7 +15,6 @@ import { CompleteAccountInvitationMail } from './mails/complete-account-invitati
     EmailPreferencesModule,
     // `UserRepository`: the drip's eligibility, claim and release queries.
     UserModule,
-    BullModule.registerQueue({ name: COMPLETE_ACCOUNT_INVITATION_QUEUE }),
   ],
   providers: [
     CompleteAccountInvitationTask,

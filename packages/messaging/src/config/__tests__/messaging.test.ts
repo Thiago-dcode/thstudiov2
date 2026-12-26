@@ -19,11 +19,12 @@ vi.mock('bullmq', () => ({
     }),
 }));
 
-import { closeMessaging, jobConsumer, jobProducer, jobScheduler, messaging, messagingDriver, queueAdmin } from '../messaging';
+import { closeMessaging, jobConsumer, jobProducer, jobScheduler, messaging, messagingDriver, queueAdmin, queueInspector } from '../messaging';
 import { BullMqConsumer } from '../../services/message-service/adapters/bullmq/consumer';
 import { BullMqProducer } from '../../services/message-service/adapters/bullmq/producer';
 import { BullMqScheduler } from '../../services/message-service/adapters/bullmq/scheduler';
 import { BullMqQueueAdmin } from '../../services/message-service/adapters/bullmq/admin';
+import { BullMqQueueInspector } from '../../services/message-service/adapters/bullmq/inspector';
 
 const MESSAGING_KEY = Symbol.for('@repo/backend-lib/messaging');
 
@@ -45,11 +46,13 @@ describe('config/messaging', () => {
         expect(first.consumer).toBeInstanceOf(BullMqConsumer);
         expect(first.scheduler).toBeInstanceOf(BullMqScheduler);
         expect(first.admin).toBeInstanceOf(BullMqQueueAdmin);
+        expect(first.inspector).toBeInstanceOf(BullMqQueueInspector);
         expect(messaging()).toBe(first);
         expect(jobProducer()).toBe(first.producer);
         expect(jobConsumer()).toBe(first.consumer);
         expect(jobScheduler()).toBe(first.scheduler);
         expect(queueAdmin()).toBe(first.admin);
+        expect(queueInspector()).toBe(first.inspector);
         expect((globalThis as Record<symbol, unknown>)[MESSAGING_KEY]).toBe(first);
     });
 
@@ -58,13 +61,14 @@ describe('config/messaging', () => {
         expect(() => messaging()).toThrow('REDIS_URL');
     });
 
-    it('AC-40: closeMessaging closes consumer, producer, scheduler, admin in that order, resets the singleton and is safe to call twice', async () => {
+    it('AC-40: closeMessaging closes consumer, producer, scheduler, admin, inspector in that order, resets the singleton and is safe to call twice', async () => {
         const first = messaging();
         const closes = [
             vi.spyOn(first.consumer, 'close'),
             vi.spyOn(first.producer, 'close'),
             vi.spyOn(first.scheduler, 'close'),
             vi.spyOn(first.admin, 'close'),
+            vi.spyOn(first.inspector, 'close'),
         ];
 
         await closeMessaging();
@@ -76,7 +80,7 @@ describe('config/messaging', () => {
         expect(messaging()).not.toBe(first);
     });
 
-    it('AC-40 (fix round 1): when consumer.close() throws, producer, scheduler and admin still close in order and the first error is rethrown', async () => {
+    it('AC-40 (fix round 1): when consumer.close() throws, producer, scheduler, admin and inspector still close in order and the first error is rethrown', async () => {
         const first = messaging();
         const order: string[] = [];
         const consumerError = new Error('consumer close failed');
@@ -91,10 +95,11 @@ describe('config/messaging', () => {
             throw schedulerError;
         });
         vi.spyOn(first.admin, 'close').mockImplementation(async () => void order.push('admin'));
+        vi.spyOn(first.inspector, 'close').mockImplementation(async () => void order.push('inspector'));
 
         await expect(closeMessaging()).rejects.toBe(consumerError);
 
-        expect(order).toEqual(['consumer', 'producer', 'scheduler', 'admin']);
+        expect(order).toEqual(['consumer', 'producer', 'scheduler', 'admin', 'inspector']);
         // The singleton is gone: a second close is a no-op, and the next call builds a fresh service.
         await expect(closeMessaging()).resolves.toBeUndefined();
         expect(messaging()).not.toBe(first);
@@ -108,6 +113,7 @@ describe('config/messaging', () => {
             vi.spyOn(first.producer, 'close').mockResolvedValue(undefined),
             vi.spyOn(first.scheduler, 'close').mockResolvedValue(undefined),
             vi.spyOn(first.admin, 'close').mockRejectedValue(adminError),
+            vi.spyOn(first.inspector, 'close').mockResolvedValue(undefined),
         ];
 
         await expect(closeMessaging()).rejects.toBe(adminError);

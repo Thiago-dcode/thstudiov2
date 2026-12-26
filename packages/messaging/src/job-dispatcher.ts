@@ -127,15 +127,6 @@ export class JobDispatcher {
     }
 
     /**
-     * Outside Nest DI: same Redis URL shape as `BullModule.forRootAsync`.
-     * Retained for queue inspection (`getJob` / `getJobs` in `MediaCleanupTask`), which is not part
-     * of `JobProducer`.
-     */
-    static createQueue(name: string): Queue {
-        return new Queue(name, { connection: { url: config().redis.url } });
-    }
-
-    /**
      * Runs one database backup now and waits for it, resolving with the worker's return value.
      *
      * Queued rather than called directly: only the worker image ships `pg_dump`. Same job name as

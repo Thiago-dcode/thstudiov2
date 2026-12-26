@@ -19,18 +19,22 @@ const signalHandler = (source: string) => {
 };
 
 describe('AC-33: closeMessaging in the shutdown paths', () => {
-  it('AC-33: the api SIGTERM/SIGINT handler runs disconnectFromRedis -> closeMessaging -> logBuffer.settle -> process.exit, inside the existing .catch', () => {
+  it('AC-33: the api SIGTERM/SIGINT handler is installed outside the REDIS_URL branch and runs shutdownApi, then process.exit', () => {
     const main = read('apps/api/src/main.ts');
     expect(main).toMatch(/import \{ closeMessaging \} from '@repo\/messaging\/config\/messaging'/);
     const handler = signalHandler(main);
-    const order = ['disconnectFromRedis()', 'closeMessaging()', 'logBuffer.settle()', '.catch(', 'process.exit(0)'].map((token) =>
+    const order = ['shutdownApi(', 'consumers,', 'closeMessaging,', 'logBuffer.settle()', 'process.exit(0)'].map((token) =>
       handler.indexOf(token),
     );
     order.forEach((index) => expect(index).toBeGreaterThan(-1));
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    // Chained with .then, so a failure falls into the one .catch and exit still runs (.finally).
-    expect(handler).toMatch(/\.then\(\(\) => closeMessaging\(\)\)/);
     expect(handler).toMatch(/\.finally\(\(\) => process\.exit\(0\)$/);
+    // Not inside `if (redisUrl) { ... }`: consumers close on every stop, whatever the adapter.
+    const signalAt = main.indexOf("for (const signal of ['SIGTERM', 'SIGINT']");
+    const branchAt = main.indexOf('if (redisUrl) {');
+    const elseAt = main.indexOf('} else {', branchAt);
+    const closesAt = main.indexOf('\n  }\n', elseAt);
+    expect(signalAt).toBeGreaterThan(closesAt);
   });
 
   it.each(['generate-user-thumbnails.ts', 'generate-media-thumbnail.ts'])(

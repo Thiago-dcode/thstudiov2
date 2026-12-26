@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
     queues: [] as any[],
     workers: [] as any[],
     client: { status: 'ready', get: vi.fn(async () => null) } as any,
+    /** The blocking connection; `undefined` = the worker has none (yet). */
+    blocking: { status: 'ready' } as any,
     upsertError: undefined as Error | undefined,
 }));
 
@@ -37,7 +39,10 @@ vi.mock('bullmq', async () => {
                 processor,
                 opts,
                 listeners,
-                backend: { get client() { return Promise.resolve(state.client); } },
+                backend: {
+                    get client() { return Promise.resolve(state.client); },
+                    get blockingClient() { return state.blocking === undefined ? undefined : Promise.resolve(state.blocking); },
+                },
                 on: vi.fn((event: string, fn: (...args: any[]) => void) => (listeners[event] = fn)),
                 close: vi.fn(async () => undefined),
                 pause: vi.fn(async () => undefined),
@@ -131,6 +136,30 @@ describe('BullMqConsumer: Amendment 1', () => {
         state.client = { status: 'reconnecting', get: vi.fn() };
         await expect(handle.ping()).rejects.toThrow('redis connection is "reconnecting"');
         expect(state.client.get).not.toHaveBeenCalled();
+    });
+
+    it('AC-46: ping rejects when the blocking connection is not ready, even though commands answer', async () => {
+        const handle = create().consumer.consume(backupQueue, { 'database-backup': async () => undefined, other: async () => undefined });
+        state.blocking = { status: 'reconnecting' };
+        await expect(handle.ping()).rejects.toThrow('blocking redis connection is "reconnecting"');
+        state.blocking = { status: 'end' };
+        await expect(handle.ping()).rejects.toThrow('blocking redis connection is "end"');
+    });
+
+    it('AC-46: ping passes with no blocking connection yet, and once it is ready again', async () => {
+        const handle = create().consumer.consume(backupQueue, { 'database-backup': async () => undefined, other: async () => undefined });
+        state.blocking = undefined;
+        await expect(handle.ping()).resolves.toBeUndefined();
+        state.blocking = { status: 'ready' };
+        await expect(handle.ping()).resolves.toBeUndefined();
+    });
+
+    it('AC-46: a paused or not started consumer is reported by isRunning, not by a blocking-connection failure', async () => {
+        const handle = create().consumer.consume(backupQueue, { 'database-backup': async () => undefined, other: async () => undefined });
+        await handle.pause();
+        expect(handle.isRunning()).toBe(false);
+        state.blocking = undefined;
+        await expect(handle.ping()).resolves.toBeUndefined();
     });
 
     it('AC-46: ping rejects when the GET fails, and after close', async () => {

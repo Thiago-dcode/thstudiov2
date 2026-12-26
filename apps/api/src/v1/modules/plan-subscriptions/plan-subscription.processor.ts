@@ -1,19 +1,18 @@
-import { Processor } from '@nestjs/bullmq';
+import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Job } from 'bullmq';
-import { isFinalAttempt } from '@repo/messaging/utils';
 import { MailService } from '@repo/backend-lib/services/mail-service';
 import {
   JOB_ON_SUBSCRIPTION_CHANGES,
-  PLAN_SUBSCRIPTIONS_QUEUE,
 } from '@repo/common-lib/constants/queues';
 import {
   CACHE_KEY_ACTIVE_PLAN,
   CACHE_KEY_ACTIVE_SUBSCRIPTION,
   CACHE_KEY_USER_EXTRA_DATA,
 } from '@repo/common-lib/constants/cache';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
-import { BaseUser } from '@repo/common-lib/types/user';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { planSubscriptionsQueue, type PlanSubscriptionsJobs } from '@repo/messaging/queues';
+import type { JobHandlers, MessageJob } from '@repo/messaging/services/message-service';
+import type { SubscriptionChangesJobData } from '@repo/common-lib/types/plan-subscription';
 import { Media } from '@repo/common-lib/types/media';
 import { MediaHelper } from '@repo/common-lib/utils/media';
 import { UserExtraDataService } from '../user-extra-data/user-extra-data.service';
@@ -28,12 +27,7 @@ import { ArtistPublicPagesChangedEvent } from '../edge-cache/events/artist-publi
 import { RequestService } from 'src/common/services/request.service';
 import type { ApiLogger } from 'src/common/services/request.service';
 
-/** Job payload enriched by the webhook processor with the previous plan's identity, used to detect upgrade vs downgrade. */
-export type SubscriptionChangesJobData = BaseUser & {
-  prevPlanId: number | null;
-  prevPlanName: string | null;
-  prevPlanBasePrice: number | null;
-};
+export type { SubscriptionChangesJobData };
 
 /** Everything {@link MediaHelper.storageBytes} needs, and nothing else, per media row. */
 const MEDIA_STORAGE_COLUMNS = [
@@ -52,8 +46,9 @@ const rowsChanged = (result: unknown): boolean => {
   return typeof rowCount === 'number' ? rowCount > 0 : true;
 };
 
-@Processor(PLAN_SUBSCRIPTIONS_QUEUE)
-export class PlanSubscriptionProcessor extends GlobalProcessor {
+@Injectable()
+export class PlanSubscriptionProcessor extends QueueConsumer<PlanSubscriptionsJobs> {
+  readonly queue = planSubscriptionsQueue;
   private readonly logger: ApiLogger;
 
   constructor(
@@ -71,21 +66,14 @@ export class PlanSubscriptionProcessor extends GlobalProcessor {
 
   // ==================== JOB PROCESSOR ====================
 
-  async process(job: Job): Promise<any> {
-    // Start/finish lines and the trace come from GlobalProcessor; the logger's default operation names the op.
-    switch (job.name) {
-      case JOB_ON_SUBSCRIPTION_CHANGES:
-        return await this.onSubscriptionChanges(job);
-
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<PlanSubscriptionsJobs> = {
+    [JOB_ON_SUBSCRIPTION_CHANGES]: (job) => this.onSubscriptionChanges(job),
+  };
 
   // ==================== JOB HANDLERS ====================
 
-  private async onSubscriptionChanges(job: Job<SubscriptionChangesJobData>) {
-    const data = job.data;
+  private async onSubscriptionChanges(job: MessageJob<string, SubscriptionChangesJobData>) {
+    const data = job.payload;
     const { id: userId } = data;
     try {
       // Never `data` itself: it is the user row (name, email, ...). The user id goes on every line.
@@ -323,7 +311,7 @@ export class PlanSubscriptionProcessor extends GlobalProcessor {
         stack: error instanceof Error ? error.stack : undefined,
       };
       // Retries of a transient failure are not a human-now event; the last one is.
-      if (isFinalAttempt(job)) {
+      if (job.isFinalAttempt) {
         this.logger.critical('Subscription change processing failed permanently', { user_id: userId, ...failure, will_retry: false });
       } else {
         this.logger.error('Subscription change processing failed', { user_id: userId, ...failure, will_retry: true });

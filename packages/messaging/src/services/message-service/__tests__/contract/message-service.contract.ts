@@ -319,6 +319,123 @@ export function describeMessageServiceContract(label: string, createHarness: () 
             await expect(handle.ping()).rejects.toThrow();
         });
 
+        /**
+         * One job per state on `queue`: `waiting-1` (waiting, then active once a consumer starts),
+         * `delayed-1`, `failed-1`, `completed-1`. `startConsumer` returns the gate that frees `waiting-1`.
+         */
+        const seedWaitingAndDelayed = async (queue: QueueDefinition<Jobs>) => {
+            const { producer } = harness.service;
+            await producer.enqueue(queue, 'work', { n: 1 }, { jobId: 'waiting-1' });
+            await producer.enqueue(queue, 'work', { n: 2 }, { jobId: 'delayed-1', delayMs: 60_000 });
+        };
+        const startConsumer = async (queue: QueueDefinition<Jobs>) => {
+            const { producer, consumer } = harness.service;
+            let release!: () => void;
+            const gate = new Promise<void>((resolve) => (release = resolve));
+            let entered = false;
+            consumer.consume(
+                queue,
+                handlersWith(async (job) => {
+                    if (job.payload.n === 1) {
+                        entered = true;
+                        await gate;
+                    }
+                    if (job.payload.n === 3) throw new UnrecoverableJobError('inspect failure');
+                }),
+                { concurrency: 3 },
+            );
+            await producer.enqueue(queue, 'work', { n: 3 }, { jobId: 'failed-1', removeOnFail: false });
+            await producer.enqueue(queue, 'work', { n: 4 }, { jobId: 'completed-1', removeOnComplete: false });
+            await waitFor(() => entered, { label: 'inspect active' });
+            await waitFor(async () => (await harness.probe.jobState(queue.name, 'failed-1')) === 'failed', { label: 'inspect failed' });
+            await waitFor(async () => (await harness.probe.jobState(queue.name, 'completed-1')) === 'completed', { label: 'inspect completed' });
+            return release;
+        };
+
+        it('C15: inspector.counts reports each state, and zeros for an unknown queue', async () => {
+            const queue = uniqueQueue('c15');
+            const { inspector } = harness.service;
+            expect(await inspector.counts(uniqueQueue('c15-empty'))).toEqual({ waiting: 0, delayed: 0, active: 0, failed: 0, completed: 0 });
+
+            await seedWaitingAndDelayed(queue);
+            expect(await inspector.counts(queue)).toEqual({ waiting: 1, delayed: 1, active: 0, failed: 0, completed: 0 });
+
+            const release = await startConsumer(queue);
+            expect(await inspector.counts(queue)).toEqual({ waiting: 0, delayed: 1, active: 1, failed: 1, completed: 1 });
+            release();
+        });
+
+        it('C16: inspector.getJob finds a job in any state, null for an unknown id, payload only when asked', async () => {
+            const queue = uniqueQueue('c16');
+            const { inspector } = harness.service;
+            const before = Date.now();
+            await seedWaitingAndDelayed(queue);
+
+            const waiting = await inspector.getJob(queue, 'waiting-1');
+            expect(waiting).toMatchObject({ id: 'waiting-1', name: 'work', state: 'waiting', attemptsMade: 0 });
+            expect(waiting?.waitingSince).toBeGreaterThanOrEqual(before - 1_000);
+            expect(waiting?.waitingSince).toBeLessThanOrEqual(Date.now() + 1_000);
+            expect(waiting?.enqueuedAt).toBeGreaterThanOrEqual(before - 1_000);
+            expect(waiting).not.toHaveProperty('payload');
+
+            const delayed = await inspector.getJob(queue, 'delayed-1');
+            expect(delayed).toMatchObject({ id: 'delayed-1', state: 'delayed' });
+            expect(Math.abs((delayed?.dueAt ?? 0) - (before + 60_000))).toBeLessThan(5_000);
+
+            const release = await startConsumer(queue);
+            expect(await inspector.getJob(queue, 'waiting-1')).toMatchObject({ state: 'active' });
+            const failed = await inspector.getJob(queue, 'failed-1');
+            expect(failed).toMatchObject({ state: 'failed', failedReason: expect.stringContaining('inspect failure') });
+            expect(failed?.finishedAt).toBeGreaterThanOrEqual(before - 1_000);
+            const completed = await inspector.getJob(queue, 'completed-1');
+            expect(completed).toMatchObject({ state: 'completed', attemptsMade: 1 });
+            expect(completed?.finishedAt).toBeGreaterThanOrEqual(before - 1_000);
+
+            expect(await inspector.getJob(queue, 'no-such-job')).toBeNull();
+            expect(await inspector.getJob(queue, 'delayed-1', { withPayload: true })).toMatchObject({ payload: { n: 2 } });
+            expect(await inspector.getJob(queue, 'delayed-1', { withPayload: false })).not.toHaveProperty('payload');
+            release();
+        });
+
+        it('C17: inspector.listJobs filters by state, orders oldest-first / newest-first, honours limit and withPayload', async () => {
+            const queue = uniqueQueue('c17');
+            const { producer, inspector } = harness.service;
+            for (const n of [1, 2, 3]) {
+                await producer.enqueue(queue, 'work', { n: 100 + n }, { jobId: `w${n}` });
+                await sleep(15);
+            }
+            await producer.enqueue(queue, 'work', { n: 201 }, { jobId: 'd-late', delayMs: 90_000 });
+            await producer.enqueue(queue, 'work', { n: 202 }, { jobId: 'd-soon', delayMs: 30_000 });
+
+            expect((await inspector.listJobs(queue, 'waiting')).map((job) => job.id)).toEqual(['w1', 'w2', 'w3']);
+            expect((await inspector.listJobs(queue, 'waiting', { limit: 2 })).map((job) => job.id)).toEqual(['w1', 'w2']);
+            expect((await inspector.listJobs(queue, 'delayed')).map((job) => job.id)).toEqual(['d-soon', 'd-late']);
+            expect((await inspector.listJobs(queue, ['waiting', 'delayed'], { limit: 1 })).map((job) => job.id)).toEqual(['w1', 'd-soon']);
+            expect(await inspector.listJobs(queue, 'active')).toEqual([]);
+            expect(await inspector.listJobs(queue, 'failed')).toEqual([]);
+            for (const job of await inspector.listJobs(queue, 'waiting')) expect(job).not.toHaveProperty('payload');
+            const withPayload = await inspector.listJobs(queue, 'waiting', { limit: 1, withPayload: true });
+            expect(withPayload).toMatchObject([{ id: 'w1', payload: { n: 101 } }]);
+            const delayed = await inspector.listJobs(queue, 'delayed');
+            expect(delayed.every((job) => typeof job.dueAt === 'number')).toBe(true);
+
+            // Finished jobs, newest first.
+            const finished = uniqueQueue('c17-done');
+            await producer.enqueue(finished, 'work', { n: 1 }, { jobId: 'done-1', removeOnComplete: false });
+            await producer.enqueue(finished, 'work', { n: 2 }, { jobId: 'bad-1', removeOnFail: false });
+            await producer.enqueue(finished, 'work', { n: 3 }, { jobId: 'done-2', removeOnComplete: false, delayMs: 60 });
+            harness.service.consumer.consume(
+                finished,
+                handlersWith(async (job) => {
+                    if (job.payload.n === 2) throw new UnrecoverableJobError('nope');
+                }),
+            );
+            await waitFor(async () => (await harness.probe.jobState(finished.name, 'done-2')) === 'completed', { label: 'C17 done-2' });
+            expect((await inspector.listJobs(finished, 'completed')).map((job) => job.id)).toEqual(['done-2', 'done-1']);
+            expect((await inspector.listJobs(finished, 'completed', { limit: 1 })).map((job) => job.id)).toEqual(['done-2']);
+            expect((await inspector.listJobs(finished, 'failed')).map((job) => job.id)).toEqual(['bad-1']);
+        });
+
         it('C14: one consumer per queue; close aborts and waits; isRunning; pause/resume; enqueue after producer close rejects', async () => {
             const queue = uniqueQueue('c14');
             const { consumer, producer } = harness.service;

@@ -1,9 +1,10 @@
-import { Processor } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
+import { Injectable } from '@nestjs/common';
 import { AiModerationService } from '@repo/ai/services/ai-moderation-service';
-import { JOB_VALIDATE_USER_REVIEW, USER_REVIEWS_QUEUE } from '@repo/common-lib/constants/queues';
+import { JOB_VALIDATE_USER_REVIEW } from '@repo/common-lib/constants/queues';
 import type { ValidateUserReviewJobInput } from '@repo/common-lib/types/user-review';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { userReviewsQueue, type UserReviewsJobs } from '@repo/messaging/queues';
+import type { JobHandlers } from '@repo/messaging/services/message-service';
 import { apiTraceCarrier, RequestService, type ApiLogger } from 'src/common/services/request.service';
 import { UserReviewsRepository } from './user-reviews.repository';
 
@@ -11,8 +12,9 @@ import { UserReviewsRepository } from './user-reviews.repository';
  * Checks a stored review with the AI and marks it valid when it passes. A failed AI call throws, so
  * BullMQ retries it; the review stays not valid until a verdict is recorded.
  */
-@Processor(USER_REVIEWS_QUEUE)
-export class UserReviewsProcessor extends GlobalProcessor {
+@Injectable()
+export class UserReviewsProcessor extends QueueConsumer<UserReviewsJobs> {
+  readonly queue = userReviewsQueue;
   private readonly logger: ApiLogger;
 
   constructor(
@@ -24,14 +26,9 @@ export class UserReviewsProcessor extends GlobalProcessor {
     this.logger = this.requestService.log('user-reviews', { operation: 'validate-user-review' });
   }
 
-  async process(job: Job): Promise<unknown> {
-    switch (job.name) {
-      case JOB_VALIDATE_USER_REVIEW:
-        return await this.validateReview(job.data as ValidateUserReviewJobInput);
-      default:
-        throw new Error(`Job name "${job.name}" not recognized`);
-    }
-  }
+  readonly handlers: JobHandlers<UserReviewsJobs> = {
+    [JOB_VALIDATE_USER_REVIEW]: (job) => this.validateReview(job.payload),
+  };
 
   private async validateReview({ review_id, user_id }: ValidateUserReviewJobInput) {
     const review = await this.userReviewsRepository.findById(review_id);

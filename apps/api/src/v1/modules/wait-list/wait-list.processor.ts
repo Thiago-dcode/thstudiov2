@@ -1,11 +1,10 @@
-import { Processor } from '@nestjs/bullmq';
+import { Injectable } from '@nestjs/common';
 import { MailService } from '@repo/backend-lib/services/mail-service';
 import { maskEmail } from '@repo/logging/services/log-service';
 import {
   JOB_CREATE_WAIT_LIST_ENTRY,
   JOB_INVITE_WAIT_LIST_BATCH,
   JOB_SEND_WAIT_LIST_VALIDATED_EMAIL,
-  WAIT_LIST_QUEUE,
 } from '@repo/common-lib/constants/queues';
 import { EnumType } from '@repo/common-lib/constants/enums';
 import type { InvitationLink } from '@repo/common-lib/types/invitation-link';
@@ -16,12 +15,13 @@ import {
 } from '@repo/common-lib/types/wait-list';
 import { generateUUID } from '@repo/common-lib/utils/uuid';
 import { getBenefitMonths, getWaitListBenefitType } from '@repo/common-lib/utils/wait-list';
-import { Job } from 'bullmq';
 import { addDays } from 'date-fns';
 import { getConfigValue } from '@repo/common-lib/config/utils';
 import { DbUniqueViolationException } from '@repo/database/exceptions';
 import { mailingAdmins } from '@repo/backend-lib/config/mailling';
-import { GlobalProcessor } from 'src/common/processors/global.processor';
+import { QueueConsumer } from 'src/common/messaging/queue-consumer';
+import { waitListQueue, type WaitListJobs } from '@repo/messaging/queues';
+import type { JobHandlers, MessageJob } from '@repo/messaging/services/message-service';
 import { BenefitRepository } from '../benefits/benefit.repository';
 import { InvitationLinkService } from '../invitation-links/invitation-link.service';
 import { PlansService } from '../plans/plans.service';
@@ -41,8 +41,9 @@ type PreparedWaitListInvite = {
   mailable: WaitListWelcomeMail;
 };
 
-@Processor(WAIT_LIST_QUEUE)
-export class WaitListProcessor extends GlobalProcessor {
+@Injectable()
+export class WaitListProcessor extends QueueConsumer<WaitListJobs> {
+  readonly queue = waitListQueue;
   private static readonly INVITATION_EXPIRES_IN_DAYS = 7;
 
   private readonly logger: ApiLogger;
@@ -63,24 +64,16 @@ export class WaitListProcessor extends GlobalProcessor {
     this.logger = this.requestService.log('wait-list');
   }
 
-  async process(job: Job): Promise<unknown> {
+  readonly handlers: JobHandlers<WaitListJobs> = {
+    [JOB_CREATE_WAIT_LIST_ENTRY]: (job) => this.run(job, () => this.createWaitListEntry(job.payload)),
+    [JOB_INVITE_WAIT_LIST_BATCH]: (job) => this.run(job, () => this.inviteWaitListBatch(job.payload)),
+    [JOB_SEND_WAIT_LIST_VALIDATED_EMAIL]: (job) => this.run(job, () => this.sendValidatedEmail(job.payload)),
+  };
+
+  private async run(job: MessageJob, work: () => Promise<unknown>): Promise<unknown> {
     try {
       this.logger.info(`Processing wait list job: ${job.name}`, { job_id: job.id });
-
-      switch (job.name) {
-        case JOB_CREATE_WAIT_LIST_ENTRY:
-          return await this.createWaitListEntry(job.data);
-
-        case JOB_INVITE_WAIT_LIST_BATCH:
-          return await this.inviteWaitListBatch(job.data);
-
-        case JOB_SEND_WAIT_LIST_VALIDATED_EMAIL:
-          return await this.sendValidatedEmail(job.data);
-
-        default:
-          this.logger.error(`Unrecognized wait list job name: ${job.name}`);
-          throw new Error(`Job name "${job.name}" not recognized`);
-      }
+      return await work();
     } catch (error) {
       this.logger.error(
         `Wait list job failed: ${job.name} - ${error instanceof Error ? error.message : 'Unknown error'}`,

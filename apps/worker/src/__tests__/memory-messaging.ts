@@ -21,6 +21,7 @@ export const memoryMessagingModule = (holder: { service: MessageService | undefi
         jobConsumer: () => service().consumer,
         jobScheduler: () => service().scheduler,
         queueAdmin: () => service().admin,
+        queueInspector: () => service().inspector,
         closeMessaging: async () => {
             const current = holder.service;
             if (!current) return;
@@ -28,6 +29,7 @@ export const memoryMessagingModule = (holder: { service: MessageService | undefi
             await current.producer.close();
             await current.scheduler.close();
             await current.admin.close();
+            await current.inspector.close();
         },
     };
 };

@@ -1,20 +1,22 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import {
-  AI_MEDIA_QUEUE,
+  aiMediaQueue,
+  mediaQueue,
+  mediaThumbnailQueue,
+  mediaUpdateQueue,
+  mediaVideoQueue,
+} from '@repo/messaging/queues';
+import type { QueueInspector, QueueJobState } from '@repo/messaging/services/message-service';
+import { QUEUE_INSPECTOR } from 'src/common/messaging/messaging.tokens';
+import {
   JOB_GENERATE_MEDIA_METADATA,
   JOB_GENERATE_MEDIA_METADATA_AND_NOTIFY,
   JOB_PROCESS_MEDIA,
   JOB_REGENERATE_MEDIA_THUMBNAIL,
   JOB_SET_VIDEO_THUMBNAIL,
   JOB_UPDATE_MEDIA,
-  MEDIA_QUEUE,
-  MEDIA_THUMBNAIL_QUEUE,
-  MEDIA_UPDATE_QUEUE,
-  MEDIA_VIDEO_QUEUE,
 } from '@repo/common-lib/constants/queues';
-import type { JobType, Queue } from 'bullmq';
 import { CRON_LOCK_TTL, runCronExclusive } from 'src/common/utils/cron-lock';
 import { RequestService } from 'src/common/services/request.service';
 import { MediaRepository } from './media.repository';
@@ -24,17 +26,17 @@ import { MediaService } from './media.service';
  * Every deterministic job id that can still be working on a media. All of them are keyed by the
  * media id alone, so a lookup by id finds the job if one exists.
  */
-const MEDIA_JOB_IDS: { queue: string; jobId: (mediaId: number) => string }[] = [
-  { queue: MEDIA_QUEUE, jobId: (id) => `process-media-${id}` },
-  { queue: MEDIA_VIDEO_QUEUE, jobId: (id) => `process-media-${id}` },
-  { queue: MEDIA_UPDATE_QUEUE, jobId: (id) => `update-media-${id}` },
-  { queue: AI_MEDIA_QUEUE, jobId: (id) => `generate-media-metadata-${id}` },
-  { queue: AI_MEDIA_QUEUE, jobId: (id) => `generate-media-metadata-and-notify-${id}` },
-  { queue: MEDIA_THUMBNAIL_QUEUE, jobId: (id) => `regenerate-media-thumbnail-${id}` },
+const MEDIA_JOB_IDS: { queue: MediaJobQueue; jobId: (mediaId: number) => string }[] = [
+  { queue: mediaQueue, jobId: (id) => `process-media-${id}` },
+  { queue: mediaVideoQueue, jobId: (id) => `process-media-${id}` },
+  { queue: mediaUpdateQueue, jobId: (id) => `update-media-${id}` },
+  { queue: aiMediaQueue, jobId: (id) => `generate-media-metadata-${id}` },
+  { queue: aiMediaQueue, jobId: (id) => `generate-media-metadata-and-notify-${id}` },
+  { queue: mediaThumbnailQueue, jobId: (id) => `regenerate-media-thumbnail-${id}` },
 ];
 
 /** States in which a job may still write to its media. `completed` / `failed` are settled. */
-const LIVE_JOB_STATES = new Set(['waiting', 'active', 'delayed', 'paused', 'prioritized', 'waiting-children']);
+const LIVE_JOB_STATES: readonly QueueJobState[] = ['waiting', 'delayed', 'active'];
 
 const MEDIA_WRITE_JOB_NAMES: ReadonlySet<string> = new Set([
   JOB_PROCESS_MEDIA,
@@ -45,13 +47,9 @@ const MEDIA_WRITE_JOB_NAMES: ReadonlySet<string> = new Set([
   JOB_SET_VIDEO_THUMBNAIL,
 ]);
 
-const MEDIA_JOB_QUEUES = [
-  MEDIA_QUEUE,
-  MEDIA_VIDEO_QUEUE,
-  MEDIA_UPDATE_QUEUE,
-  AI_MEDIA_QUEUE,
-  MEDIA_THUMBNAIL_QUEUE,
-];
+const MEDIA_JOB_QUEUES = [mediaQueue, mediaVideoQueue, mediaUpdateQueue, aiMediaQueue, mediaThumbnailQueue];
+
+type MediaJobQueue = (typeof MEDIA_JOB_QUEUES)[number];
 
 /**
  * Hourly removal of first uploads that will never finish.
@@ -78,6 +76,7 @@ export class MediaCleanupTask {
     private readonly mediaRepository: MediaRepository,
     private readonly mediaService: MediaService,
     private readonly requestService: RequestService,
+    @Inject(QUEUE_INSPECTOR) private readonly inspector: QueueInspector,
   ) {
     this.deleteLog = this.requestService.log('media', { operation: 'media-delete-cleanup' });
   }
@@ -85,9 +84,8 @@ export class MediaCleanupTask {
   @Cron(CronExpression.EVERY_HOUR, { name: 'stale-media-cleanup', timeZone: 'UTC' })
   async handleStaleMediaCleanup() {
     await runCronExclusive('stale-media-cleanup', CRON_LOCK_TTL.hourly, async () => {
-      const queues = new Map<string, Queue>();
       try {
-        await this.removeStaleMedia(queues);
+        await this.removeStaleMedia();
       } catch (error) {
         this.requestService
           .log('media', { operation: 'stale-media-cleanup' })
@@ -95,76 +93,69 @@ export class MediaCleanupTask {
             `Stale media cleanup failed - ${error instanceof Error ? error.message : 'Unknown error'}`,
             error,
           );
-      } finally {
-        await Promise.all([...queues.values()].map((queue) => queue.close()));
       }
     });
   }
 
   @Cron('0 2 * * *', { name: 'media-delete-cleanup', timeZone: 'UTC' })
   async handleMediaDeleteCleanup() {
-    const queues = new Map<string, Queue>();
-    try {
-      await runCronExclusive('media-delete-cleanup', CRON_LOCK_TTL.daily, async () => {
-        const candidates = await this.mediaRepository.findDueDeletionCandidates(
-          MediaCleanupTask.MAX_PER_RUN,
-        );
-        this.deleteLog.info('Media delete cleanup started', { batch_count: candidates.length });
-        if (!candidates.length) {
-          this.deleteLog.success('Media delete cleanup batch completed', {
-            batch_count: 0,
-            deleted_count: 0,
-            failed_count: 0,
-            skipped_count: 0,
-          });
-          return;
-        }
+    await runCronExclusive('media-delete-cleanup', CRON_LOCK_TTL.daily, async () => {
+      const candidates = await this.mediaRepository.findDueDeletionCandidates(
+        MediaCleanupTask.MAX_PER_RUN,
+      );
+      this.deleteLog.info('Media delete cleanup started', { batch_count: candidates.length });
+      if (!candidates.length) {
+        this.deleteLog.success('Media delete cleanup batch completed', {
+          batch_count: 0,
+          deleted_count: 0,
+          failed_count: 0,
+          skipped_count: 0,
+        });
+        return;
+      }
 
-        const livePayloadMediaIds = await this.findLiveWriteMediaIds(queues);
-        let deleted = 0;
-        let failed = 0;
-        let skipped = 0;
-        for (const media of candidates) {
-          if (livePayloadMediaIds.has(media.id) || await this.hasLiveJob(media.id, queues)) {
-            skipped++;
-            try {
-              const advanced = await this.mediaRepository.touchDeleteLastAttemptAt(media.id);
-              if (advanced) {
-                this.deleteLog.info('Media delete cleanup candidate rotated after live-job skip', {
-                  step: 'live-job-skip',
-                  user_id: media.user_id,
-                  media_id: media.id,
-                  delete_tries: media.delete_tries,
-                });
-              }
-            } catch (error) {
-              this.deleteLog.error('Media delete cleanup candidate rotation failed', {
+      const livePayloadMediaIds = await this.findLiveWriteMediaIds();
+      let deleted = 0;
+      let failed = 0;
+      let skipped = 0;
+      for (const media of candidates) {
+        if (livePayloadMediaIds.has(media.id) || await this.hasLiveJob(media.id)) {
+          skipped++;
+          try {
+            const advanced = await this.mediaRepository.touchDeleteLastAttemptAt(media.id);
+            if (advanced) {
+              this.deleteLog.info('Media delete cleanup candidate rotated after live-job skip', {
                 step: 'live-job-skip',
                 user_id: media.user_id,
                 media_id: media.id,
                 delete_tries: media.delete_tries,
-                error_name: error instanceof Error ? error.name : 'Unknown error',
               });
             }
-            continue;
+          } catch (error) {
+            this.deleteLog.error('Media delete cleanup candidate rotation failed', {
+              step: 'live-job-skip',
+              user_id: media.user_id,
+              media_id: media.id,
+              delete_tries: media.delete_tries,
+              error_name: error instanceof Error ? error.name : 'Unknown error',
+            });
           }
-          const outcome = await this.mediaService.hardDeleteTombstone(media);
-          if (outcome === 'deleted') deleted++;
-          else if (outcome === 'failed') failed++;
+          continue;
         }
-        this.deleteLog.success('Media delete cleanup batch completed', {
-          batch_count: candidates.length,
-          deleted_count: deleted,
-          failed_count: failed,
-          skipped_count: skipped,
-        });
+        const outcome = await this.mediaService.hardDeleteTombstone(media);
+        if (outcome === 'deleted') deleted++;
+        else if (outcome === 'failed') failed++;
+      }
+      this.deleteLog.success('Media delete cleanup batch completed', {
+        batch_count: candidates.length,
+        deleted_count: deleted,
+        failed_count: failed,
+        skipped_count: skipped,
       });
-    } finally {
-      await Promise.all([...queues.values()].map((queue) => queue.close()));
-    }
+    });
   }
 
-  private async removeStaleMedia(queues: Map<string, Queue>) {
+  private async removeStaleMedia() {
     const log = this.requestService.log('media', { operation: 'stale-media-cleanup' });
     const candidates = await this.mediaRepository.findStaleProcessing(
       MediaCleanupTask.STALE_AFTER_HOURS,
@@ -176,7 +167,7 @@ export class MediaCleanupTask {
     const kept: number[] = [];
     for (const media of candidates) {
       try {
-        if (await this.hasLiveJob(media.id, queues)) {
+        if (await this.hasLiveJob(media.id)) {
           kept.push(media.id);
           continue;
         }
@@ -200,32 +191,22 @@ export class MediaCleanupTask {
     });
   }
 
-  private async hasLiveJob(mediaId: number, queues: Map<string, Queue>): Promise<boolean> {
-    for (const { queue: name, jobId } of MEDIA_JOB_IDS) {
-      let queue = queues.get(name);
-      if (!queue) {
-        queue = JobDispatcher.createQueue(name);
-        queues.set(name, queue);
-      }
-      const job = await queue.getJob(jobId(mediaId));
-      if (job && LIVE_JOB_STATES.has(await job.getState())) return true;
+  private async hasLiveJob(mediaId: number): Promise<boolean> {
+    for (const { queue, jobId } of MEDIA_JOB_IDS) {
+      const job = await this.inspector.getJob(queue, jobId(mediaId));
+      if (job && LIVE_JOB_STATES.includes(job.state)) return true;
     }
     return false;
   }
 
   /** Scan live payloads once per run for timestamp/random-id media jobs. */
-  private async findLiveWriteMediaIds(queues: Map<string, Queue>): Promise<Set<number>> {
+  private async findLiveWriteMediaIds(): Promise<Set<number>> {
     const mediaIds = new Set<number>();
-    for (const name of MEDIA_JOB_QUEUES) {
-      let queue = queues.get(name);
-      if (!queue) {
-        queue = JobDispatcher.createQueue(name);
-        queues.set(name, queue);
-      }
-      const jobs = await queue.getJobs([...LIVE_JOB_STATES] as JobType[], 0, -1, false);
+    for (const queue of MEDIA_JOB_QUEUES) {
+      const jobs = await this.inspector.listJobs(queue, LIVE_JOB_STATES, { withPayload: true });
       for (const job of jobs) {
         if (!MEDIA_WRITE_JOB_NAMES.has(job.name)) continue;
-        const data = job.data as { media_id?: number; media?: { id?: number } } | undefined;
+        const data = job.payload as { media_id?: number; media?: { id?: number } } | undefined;
         const mediaId = Number(data?.media_id ?? data?.media?.id);
         if (Number.isInteger(mediaId)) mediaIds.add(mediaId);
       }

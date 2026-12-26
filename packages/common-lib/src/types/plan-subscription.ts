@@ -2,6 +2,7 @@ import { EnumType } from "../constants/enums";
 import { PlanSubscriptionSchema } from "../schemas/plan-subscription";
 import { FullPlanPrice, PlanPrice } from "./plan-price";
 import { StripeError } from "./stripe";
+import type { BaseUser } from "./user";
 
 export type PlanSubscription = Omit<PlanSubscriptionSchema, 'created_at' | 'updated_at'>;
 
@@ -46,3 +47,10 @@ export type HandleSubscriptionProcessResponse = {
   stripe_error?: StripeError | null;
   retryable:boolean
 }
+
+/** Job payload enriched by the webhook processor with the previous plan's identity, used to detect upgrade vs downgrade. */
+export type SubscriptionChangesJobData = BaseUser & {
+  prevPlanId: number | null;
+  prevPlanName: string | null;
+  prevPlanBasePrice: number | null;
+};

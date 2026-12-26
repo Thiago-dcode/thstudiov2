@@ -1,6 +1,4 @@
-import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
-import { ACCOUNT_DELETION_QUEUE } from '@repo/common-lib/constants/queues';
 import { EmailPreferencesModule } from '../email-preferences/email-preferences.module';
 import { AccountDeletionWarningMail } from '../users/mails/account-deletion-warning.mail';
 import { UserModule } from '../users/users.module';
@@ -18,7 +16,6 @@ import { AccountDeletionTask } from './account-deletion.task';
     EmailPreferencesModule,
     // `UserService.deleteAccount` and `UserRepository` (deletion state, warning stamp).
     UserModule,
-    BullModule.registerQueue({ name: ACCOUNT_DELETION_QUEUE }),
   ],
   providers: [
     AccountDeletionTask,

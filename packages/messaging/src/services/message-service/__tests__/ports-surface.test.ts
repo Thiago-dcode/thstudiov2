@@ -65,16 +65,17 @@ describe('AC-38: configs and factory', () => {
         expect(factory).toMatch(/:\s*never\s*=/);
     });
 
-    it('AC-38: each case builds all four ports of its adapter', async () => {
+    it('AC-38: each case builds all five ports of its adapter', async () => {
         const { FactoryMessageService } = await import('../factory-message.service');
         for (const service of [
             FactoryMessageService.create({ driver: 'memory' }),
             FactoryMessageService.create({ driver: 'bullmq', connection: { url: 'redis://stub' } }),
         ]) {
-            expect(Object.keys(service).sort()).toEqual(['admin', 'consumer', 'producer', 'scheduler']);
+            expect(Object.keys(service).sort()).toEqual(['admin', 'consumer', 'inspector', 'producer', 'scheduler']);
             for (const port of Object.values(service)) expect(typeof (port as { close: unknown }).close).toBe('function');
         }
-    });
+        // The first import transforms the factory and both adapters (bullmq included): slow when the whole suite loads at once.
+    }, 90_000);
 });
 
 describe('AC-40: composition root', () => {

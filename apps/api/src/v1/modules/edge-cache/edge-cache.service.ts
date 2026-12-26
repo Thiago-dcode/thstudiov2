@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { UnrecoverableError } from 'bullmq';
+import { UnrecoverableJobError } from '@repo/messaging/services/message-service';
 import { JobDispatcher } from '@repo/messaging/job-dispatcher';
 import { getConfigValue } from '@repo/common-lib/config/utils';
 import { EDGE_PURGE_LOCALE_PREFIXES } from '@repo/common-lib/constants/edge-cache';
@@ -147,7 +147,7 @@ export class EdgeCacheService {
 
   /**
    * One purge request. Throws a plain `Error` on what may pass (429, 5xx, network error, timeout) so
-   * BullMQ retries with backoff, and `UnrecoverableError` on what will not (any other 4xx, or a 2xx
+   * the queue retries with backoff, and `UnrecoverableJobError` on what will not (any other 4xx, or a 2xx
    * without `success: true`), so a bad token or zone does not burn the shared rate budget. Errors
    * and logs carry the status and Cloudflare's error codes only: never the token or headers.
    */
@@ -191,8 +191,8 @@ export class EdgeCacheService {
       throw new Error(`Cloudflare purge failed, will retry (${detail})`);
     }
     if (!res.ok || body?.success !== true) {
-      // No line here: `GlobalProcessor` logs an UnrecoverableError as a permanent failure.
-      throw new UnrecoverableError(`Cloudflare purge rejected, not retried (${detail})`);
+      // No line here: the consumer logs an UnrecoverableJobError as a permanent failure.
+      throw new UnrecoverableJobError(`Cloudflare purge rejected, not retried (${detail})`);
     }
     // The ray id lets Cloudflare support find the exact request.
     return { http_status: res.status, duration_ms: Date.now() - startedAt, cf_ray: res.headers?.get?.('cf-ray') ?? null };

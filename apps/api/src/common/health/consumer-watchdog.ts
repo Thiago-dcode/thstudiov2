@@ -93,7 +93,7 @@ export class ConsumerWatchdog implements OnApplicationBootstrap {
   private async evaluate(): Promise<void> {
     // Nothing discovered is a wiring bug, not a dead connection: a restart would come back the same
     // way and loop. `/health` keeps failing; alert once and never count it.
-    if (this.health.consumerHosts().length === 0) {
+    if (this.health.consumerHandles().length === 0) {
       if (!this.noConsumersReported) {
         this.noConsumersReported = true;
         this.logger.critical(
@@ -172,18 +172,14 @@ export class ConsumerWatchdog implements OnApplicationBootstrap {
    */
   private async closeHealthyWorkers(failing: ConsumerStatus[]): Promise<void> {
     const broken = new Set(failing.map(({ queue }) => queue));
-    const closing = this.health.consumerHosts().flatMap((host) => {
-      try {
-        const worker = host.worker;
-        return broken.has(worker.name) ? [] : [worker.close()];
-      } catch {
-        return []; // never initialised: nothing to close
-      }
-    });
+    const closing = this.health
+      .consumerHandles()
+      .filter((handle) => !broken.has(handle.queue))
+      .map((handle) => handle.close());
     try {
       await withTimeout(Promise.allSettled(closing), WATCHDOG_CLOSE_TIMEOUT_MS, 'close workers');
     } catch {
-      // Out of time: exit anyway, BullMQ redelivers whatever was still active.
+      // Out of time: exit anyway, the queue redelivers whatever was still active.
     }
   }
 }

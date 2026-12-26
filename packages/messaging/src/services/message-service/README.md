@@ -1,6 +1,6 @@
 # Message service
 
-Driver-neutral queues: producers, consumers, schedules and queue settings behind four ports, with
+Driver-neutral queues: producers, consumers, schedules, queue settings and read-only inspection behind five ports, with
 BullMQ as the production adapter and an in-memory adapter for tests and local runs.
 
 ## Layout
@@ -8,7 +8,7 @@ BullMQ as the production adapter and an in-memory adapter for tests and local ru
 ```
 packages/messaging/src/services/message-service/   (@repo/messaging)
   ports.ts                  every driver-neutral type: JobProducer, JobConsumer, JobScheduler,
-                            QueueAdmin, MessageJob, ConsumerOptions, ... (no bullmq/ioredis, not even types)
+                            QueueAdmin, QueueInspector, MessageJob, ConsumerOptions, ... (no bullmq/ioredis, not even types)
   define-queue.ts           defineQueue<Jobs>(name): the typed contract a domain declares once
   errors.ts                 UnrecoverableJobError, DeferJobError, ConsumerAlreadyRunningError
   enqueue-options.ts        option merging shared by every adapter
@@ -16,14 +16,14 @@ packages/messaging/src/services/message-service/   (@repo/messaging)
   factory-message.service.ts  the ONLY place that constructs adapter classes
   index.ts                  the public surface: ports (types), defineQueue, errors, the factory
   adapters/
-    bullmq/                 producer, consumer, scheduler, admin, defer, options, config
-    in-memory/              producer, consumer, scheduler, admin, store, config
+    bullmq/                 producer, consumer, scheduler, admin, inspector, defer, options, config
+    in-memory/              producer, consumer, scheduler, admin, inspector, store, config
 ```
 
 - **Composition root:** `config/messaging.ts` is the only non-test caller of
-  `FactoryMessageService.create`. Apps get `jobProducer()`, `jobConsumer()`, `jobScheduler()` and
-  `queueAdmin()` from `@repo/messaging/config/messaging` and never see a driver. Importing it reads
-  no env and opens no connection; `closeMessaging()` closes consumer, producer, scheduler, admin.
+  `FactoryMessageService.create`. Apps get `jobProducer()`, `jobConsumer()`, `jobScheduler()`, `queueAdmin()` and
+  `queueInspector()` from `@repo/messaging/config/messaging` and never see a driver. Importing it reads
+  no env and opens no connection; `closeMessaging()` closes consumer, producer, scheduler, admin, inspector.
 - **No `index.ts` under `adapters/**`:** `package.json` maps `./services/*` to
   `dist/src/services/*/index.js`, so an adapter folder without an index cannot be deep-imported.
 - **Same lines on every adapter:** lifecycle lines go through `runJobWithLogs`, the permanent
@@ -34,11 +34,11 @@ packages/messaging/src/services/message-service/   (@repo/messaging)
 
 ## Adding an adapter
 
-1. Implement the four ports (`JobProducer`, `JobConsumer`, `JobScheduler`, `QueueAdmin`) under
+1. Implement the five ports (`JobProducer`, `JobConsumer`, `JobScheduler`, `QueueAdmin`, `QueueInspector`) under
    `adapters/<name>/`, with a `config.ts` declaring `<Name>MessageConfig { driver: '<name>'; ... }`.
    Do not add an `index.ts`.
 2. Add `<Name>MessageConfig` to the `MessageServiceConfig` union and a case to
-   `FactoryMessageService.create` that builds all four ports.
+   `FactoryMessageService.create` that builds all five ports.
 3. Add the driver to `MessageServiceDriverType` (`ports.ts`) and a case to `messagingConfig()`
    (`config/messaging.ts`).
 4. Run the conformance suite against it: a `<name>.contract.test.ts` that calls
@@ -52,6 +52,15 @@ only when `MESSAGE_SERVICE_CONTRACT_REDIS_URL` is set:
 ```
 MESSAGE_SERVICE_CONTRACT_REDIS_URL=redis://localhost:6379 pnpm --filter @repo/messaging test -- bullmq.contract
 ```
+
+## BullMQ adapter: health
+
+`ConsumerHandle.ping()` checks the worker's command connection (a real read) and its blocking
+connection (the one that waits for jobs) is `ready`. A dead blocking connection with a live command
+connection leaves a consumer that takes no jobs and logs nothing, so both are required. A
+reconnect in progress makes `ping()` reject (the watchdog's repeated ticks absorb a brief one); before
+the first connect it waits, bounded by the caller's timeout. A consumer that is paused, closed or not started reports it through
+`isRunning()`, not through `ping()`.
 
 ## In-memory adapter limits
 
